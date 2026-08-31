@@ -73,8 +73,13 @@ poster/
   board-outline.md            tri-fold board section-by-section
 ```
 
-## Status / next action
+## Start here
 
+**[`BUILD.md`](BUILD.md)** — the full step-by-step checklist from nothing to a
+finished project at the fair (Phases 0–8). Everything below is reference detail
+that `BUILD.md` points into.
+
+First three actions:
 - [ ] Read `docs/experiment-design.md` and `docs/bill-of-materials.md`
 - [ ] Place orders — **order the LiDAR first** (longest shipping)
-- [ ] Follow `docs/timeline.md` from Week 1
+- [ ] Work `BUILD.md` from Phase 0
