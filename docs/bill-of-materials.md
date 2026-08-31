@@ -125,6 +125,14 @@ much more likely to finish on schedule.
 
 ---
 
+## 3D-printed parts (≈ $3 of filament)
+
+Five printed parts mount the sensors and Pi — generated + fit-checked in
+[`../hardware/`](../hardware/) (`python hardware/generate.py` then
+`python hardware/verify_fit.py`). ~130 g of PLA/PETG total, so ~$2–3 of filament
+on the printer you already have. STLs: `deck`, `lidar_mast`, `servo_cradle`,
+`ultrasonic_head`, `battery_clip`.
+
 ## What you also need but probably already own (─ $0)
 
 - The **laptop** (Miryam) — used only to flash the SD card, SSH into the robot,

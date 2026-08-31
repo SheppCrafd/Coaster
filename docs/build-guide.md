@@ -101,9 +101,11 @@ time in `LOG.md`; re-check every run session.
 | Red (+) | 5 V |
 | Brown (−) | GND |
 
-Mount the HC-SR04 on the servo horn so it points straight ahead at the servo's
-center position. The servo axis must sit on the robot centerline with the sensor
-face at **70 mm** above the floor.
+Mount the HC-SR04 in the printed `ultrasonic_head` on the servo horn, pointing
+straight ahead at the servo's center position. The `servo_cradle` bolts to the
+shared front mount so the servo axis is on the robot centerline and the sensor's
+acoustic axis lands at **95 mm** above the floor (set by the printed parts — see
+`hardware/verify_fit.py`).
 
 Test:
 ```bash
@@ -124,10 +126,11 @@ smoothly from −90° to +90°.
    intensities. `src/robot/sensors.py` has a minimal parser; for reference
    implementations search "LD19 / LDROBOT LD06 python parser" (the packet format
    is identical across LD06/LD19/D300).
-4. Mount the LiDAR so its **scan plane is at 70 mm** (same as the HC-SR04 axis),
-   centered, with the motor's 0° reference pointing straight ahead. Note the
-   module's 0° mark — you will apply a fixed angle offset in software so
-   "forward" = 0°.
+4. Bolt the LiDAR to the printed `lidar_mast` (3× M2.5 into the LD19's base
+   holes), mast onto the shared front mount. That puts the scan plane at
+   **95 mm** (same as the HC-SR04 axis), centered. Point the module's triangle /
+   "This forward" mark straight ahead; the small residual error is removed in
+   software via `LIDAR_FORWARD_OFFSET_DEG` in `src/robot/sensors.py`.
 
 Test:
 ```bash
@@ -140,15 +143,15 @@ ahead and confirm a clear minimum near 0°.
 
 ## 6. Mounting checklist
 
-- [ ] LiDAR scan plane and HC-SR04 acoustic axis both at **70 ± 3 mm**
+- [ ] `python hardware/verify_fit.py` prints **PASS** (heights, clearances, bed size)
+- [ ] LiDAR scan plane and HC-SR04 acoustic axis both at **95 ± 3 mm** (tape-measure check)
 - [ ] Both sensors on the robot centerline, aimed straight ahead at rest
-- [ ] Nothing on the robot blocks the LiDAR's 360° view at scan height
-      (route wires low, keep the power bank behind/below the scan plane)
-- [ ] Pi, batteries, breadboard secured with standoffs / tape / zip ties — no
-      shifting between runs
+- [ ] Nothing on the robot reaches the 95 mm scan plane except the sensor itself
+      (Pi, battery, L298N all sit below ~80 mm — route wires low)
+- [ ] Pi, battery, breadboard on the printed `deck` — no shifting between runs
 - [ ] Kill switch reachable without chasing the robot
-- [ ] **Weigh the finished robot** in each configuration; add ballast (coins,
-      washers) so LiDAR-build mass = ultrasonic-build mass. Record grams in `LOG.md`.
+- [ ] **Weigh the robot** in each configuration; add coins to the `battery_clip`
+      ballast well so LiDAR-build mass = ultrasonic-build mass. Record in `LOG.md`.
 
 ---
 

@@ -18,17 +18,14 @@ import datetime as dt
 from pathlib import Path
 
 CSV_PATH = Path(__file__).resolve().parents[2] / "data" / "runs.csv"
-FIELDS = ["run_id", "date", "session", "sensor", "obstacle_type", "obstacle_name",
-          "layout", "lighting_lux", "battery_v_start", "collision",
-          "min_clearance_cm", "reaction_dist_cm", "time_s", "scan_latency_ms", "notes"]
+FIELDS = ["run_id", "date", "session", "sensor", "lighting_lux", "battery_v_start",
+          "robot_mass_g", "collision", "min_clearance_cm", "reaction_dist_cm",
+          "time_s", "scan_latency_ms", "notes"]
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sensor", required=True, choices=["lidar", "ultrasonic", "fake"])
-    ap.add_argument("--obstacle", required=True, type=int)
-    ap.add_argument("--obstacle-name", default="")
-    ap.add_argument("--layout", required=True)
     ap.add_argument("--session", required=True)
     ap.add_argument("--run", required=True)
     ap.add_argument("--lighting-lux", type=int, default=0)
@@ -42,6 +39,7 @@ def main() -> None:
             return
     except ValueError:
         print("  !! not a number"); return
+    mass = input("robot mass now in grams (match target within 10 g): ").strip()
 
     from src.robot.sensors import make_sensor
     from src.robot.motors import Drive
@@ -61,9 +59,8 @@ def main() -> None:
 
     row = {
         "run_id": args.run, "date": dt.date.today().isoformat(), "session": args.session,
-        "sensor": args.sensor, "obstacle_type": args.obstacle,
-        "obstacle_name": args.obstacle_name, "layout": args.layout,
-        "lighting_lux": args.lighting_lux, "battery_v_start": batt,
+        "sensor": args.sensor, "lighting_lux": args.lighting_lux,
+        "battery_v_start": batt, "robot_mass_g": mass,
         "collision": "", "min_clearance_cm": "", "reaction_dist_cm": "",
         "time_s": tele["elapsed_s"], "scan_latency_ms": tele["scan_latency_ms"],
         "notes": notes,

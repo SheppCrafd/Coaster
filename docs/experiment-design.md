@@ -29,79 +29,87 @@ robot avoids things.
 
 ## 3. Hypotheses
 
-- **H1 (directional).** The LiDAR-guided robot will have a significantly lower
-  mean collision rate than the ultrasonic-guided robot.
-- **H2 (interaction).** The performance gap between sensors will be largest for
-  **soft** and **angled** obstacles and smallest for a **flat hard** obstacle.
-- **H3.** The LiDAR-guided robot will begin its avoidance turn at a greater
-  distance from the obstacle (larger "reaction distance") and pass with a larger
-  minimum clearance.
-- **H0 (null).** Sensor type has no effect: mean collisions(LiDAR) =
-  mean collisions(ultrasonic), and mean clearance(LiDAR) = mean clearance(ultrasonic).
+**One independent variable only: sensor type.** Everything else is held constant
+(§4), including a single fixed obstacle course that never changes between runs.
 
-Significance level **α = 0.05**, chosen before any data is collected. Because five
-obstacle types are each tested separately, a Bonferroni-corrected threshold of
-**α = 0.01** (0.05 / 5) is also reported for the per-obstacle tests.
+- **H1 (directional, primary).** With the identical robot, code, speed, and
+  course, the **LiDAR** configuration will complete significantly more runs
+  without contact (lower collision rate) than the **ultrasonic** configuration.
+- **H2 (directional, secondary).** The LiDAR configuration will pass obstacles
+  with a larger **minimum clearance** and begin avoiding at a greater
+  **reaction distance**.
+- **H0 (null).** Sensor type has no effect:
+  collision rate(LiDAR) = collision rate(ultrasonic) and
+  mean clearance(LiDAR) = mean clearance(ultrasonic).
+
+Significance level **α = 0.05**, fixed before any data is collected.
 
 ## 4. Variables
 
 | Role | Variable | Levels / unit | How set or measured |
 |---|---|---|---|
-| **Independent** | Sensor type | Categorical: `LiDAR`, `Ultrasonic` | Physically swap the sensor; set `--sensor` flag |
-| **Dependent (primary)** | Collision | 0 / 1 per run (→ collisions per 10-run block) | Scored from overhead video |
-| Dependent (secondary) | Success rate | % of runs with no contact | Derived from collision column |
+| **Independent (the only one)** | Sensor type | Categorical: `LiDAR`, `Ultrasonic` | Physically swap the sensor module on the shared mount; set `--sensor` flag |
+| **Dependent (primary)** | Collision | 0 / 1 per run | Scored from overhead video, blind to sensor label |
+| Dependent (secondary) | Success rate | % of runs with no contact | Derived from the collision column |
 | Dependent (secondary) | Minimum clearance | cm | Overhead video + reference ruler in frame |
-| Dependent (secondary) | Reaction distance | cm | Distance to obstacle at the frame the robot starts turning |
-| Dependent (secondary) | Course completion time | s | Stopwatch / video timestamps |
-| Dependent (diagnostic) | Scan latency | ms per full scan | Logged by the robot (LiDAR ≈ 100 ms; servo sweep ≈ measured) |
+| Dependent (secondary) | Reaction distance | cm | Distance to the first obstacle at the frame the robot starts turning |
+| Dependent (secondary) | Course completion time | s | Video timestamps |
+| Dependent (diagnostic) | Scan latency | ms per scan | Logged by the robot |
 
-### Controlled variables (held constant)
+### Controlled variables (held constant — everything that is not the sensor)
 
 | Controlled | Value / method |
 |---|---|
-| Robot chassis, wheels, mass | Same 4WD chassis for both conditions; ballast added so mass is equal after sensor swap (weigh on kitchen scale, record grams) |
-| Drive speed | Fixed PWM duty → target **0.25 m/s**; verified over a 1 m taped run each session |
-| Avoidance algorithm | Identical `avoidance.py`; only `sensors.py` differs. STOP threshold = **30 cm**, pivot time = fixed, free-space windows = fixed (see §7) |
-| Sensor mounting height | LiDAR scan plane **and** HC-SR04 acoustic axis both at **70 mm** above floor, both on the robot centerline, both facing straight ahead at rest |
-| Arena | 2.0 m × 2.0 m, matte hard floor, same room |
-| Obstacle identity & position | 5 fixed layouts, marked on the floor with tape; same physical objects every session |
-| Lighting | 300–500 lux, measured each session with a lux meter / phone app; runs paused if outside band |
-| Battery voltage | Only run with motor pack at **7.2–8.0 V**; measured before every run; recharge/swap when it drops |
-| Start pose | Taped start mark + alignment jig |
+| Robot chassis, wheels, motors | One robot. The sensor module swaps on a shared 4-bolt mount; nothing else is touched |
+| Robot mass | Weighed after each swap; ballast (coins in the printed `battery_clip` well) added so LiDAR-build mass = ultrasonic-build mass within ±10 g |
+| Drive speed | Fixed PWM duty → target **0.25 m/s**; re-verified over a 1 m taped run at the start of every session |
+| Avoidance algorithm | Identical `avoidance.py` (frozen after pilot). Only `sensors.py` differs. STOP threshold **30 cm**, pivot time, and free-space windows all fixed (§7) |
+| Sensor height & aim | LiDAR scan plane **and** HC-SR04 acoustic axis both at **95 mm** above the floor (set by the printed mounts — see `hardware/`), on the robot centerline, facing straight ahead at rest |
+| **Obstacle course** | **ONE fixed layout.** Same objects, same taped floor positions, same orientations, every single run. Defined in `docs/procedure.md` |
+| Arena | 2.0 m × 2.0 m, matte hard floor, same room, same tape marks |
+| Lighting | 300–500 lux, measured every session; runs paused if outside the band |
+| Battery voltage | Motor pack **7.2–8.0 V**; measured before every run; recharge/swap when low |
+| Start pose | Taped start mark + printed alignment jig |
 | Operator | Same person releases the robot and starts recording every run |
-| Trials per cell | 10 |
+| Trials | 30 per sensor = **60 runs** (see §5) |
 
-## 5. Test matrix
+## 5. The fixed course & run count
 
-Five obstacle types, chosen to probe the physics in §2:
+A single obstacle course, built once and taped down, used for **every** run:
 
-| # | Obstacle | Property being probed | Prediction |
-|---|---|---|---|
-| 1 | Cardboard box, face perpendicular to path | Flat hard reference | Both sensors do well |
-| 2 | Round plastic bottle (empty, ~7 cm dia.) | Curved hard — scatters both beams | Small LiDAR advantage |
-| 3 | Foam block / firm pillow | Soft, sound-absorbing | Large LiDAR advantage |
-| 4 | Rigid board tilted 30–45° to the path | Angled hard — deflects sound echo | Large LiDAR advantage |
-| 5 | 15 mm wooden dowel (thin vertical pole) | Thin — tests angular resolution / narrow miss | Depends; report both |
+- **Obstacle A** — cardboard box (~20 cm cube), face square to the robot's path,
+  60 cm ahead of the start, on the centerline.
+- **Obstacle B** — foam block / firm pillow (~25 cm), 120 cm ahead, offset 30 cm
+  to the left.
+- **Obstacle C** — rigid board (~25 cm) tilted 35° to the path, 160 cm ahead,
+  offset 25 cm to the right.
 
-Optional 6th if time allows: **matte-black panel** (tests LiDAR on low-reflectivity
-surfaces — a known LiDAR weakness, good for a balanced conclusion).
+The robot must get from the start line to the far edge. A, B, and C sit on its
+natural route so it has to detect and steer around each. This mix deliberately
+includes one easy target (flat box) and two that are hard for ultrasonic (soft,
+angled) — but because the course is identical every run, **obstacle type is not a
+variable**; it is a fixed property of the one course. The only thing that ever
+changes between runs is which sensor is bolted on.
 
-### Core design
+**Run count:** 30 runs per sensor, alternating sensor every run (§6) = **60 runs**.
+30 per group gives usable power for the large collision-rate difference H1
+predicts (e.g. detecting a shift from ~15% to ~55% at power ≈ 0.8).
 
-10 trials × 2 sensors × 5 obstacle types = **100 runs**.
+### Simulation companion (see `docs/simulation.md`)
 
-### Extended design (if Week 5 has time)
-
-Add a second **lighting** factor (bright ~500 lux vs. dim ~50 lux): 200 runs.
-Expected result: neither sensor changes much — a clean demonstration that both are
-light-independent, and a fair point in the ultrasonic sensor's favor.
+The same robot and course are rebuilt in **Webots**. There the experiment is run
+hundreds of times per sensor while **domain-randomising** the things that are
+pinned in the physical test (sensor noise, beam width, obstacle pose ±cm, floor
+friction, mount height ±mm, latency). Purpose: (1) a pre-registered prediction of
+the physical result, and (2) a measured **sim-to-real gap** — how far the real
+60 runs land from the simulated distribution, and which randomised factor most
+moves the sim toward reality.
 
 ## 6. Reducing bias
 
 - **Run order.** Do not run all LiDAR trials then all ultrasonic trials (battery
-  age, floor dust, and time of day would confound the sensor). Use the
-  counterbalanced block order in `docs/procedure.md` and randomize obstacle order
-  within each session with a die or `random.shuffle`.
+  age, floor dust, and time of day would confound the sensor). **Alternate the
+  sensor every run** (L, U, L, U, …), flipping which sensor starts each session.
 - **Blind scoring.** Save each run's video as `run_<id>.mp4` with the sensor
   *not* in the filename. A helper (or a lookup table you don't look at until
   scoring is done) holds the sensor↔id mapping. Score every video for
@@ -144,42 +152,43 @@ be a diagram on the board: *same brain, different eyes.*
 
 ## 8. Data analysis (decided in advance)
 
-All analysis is done on the laptop with `analysis/analyze.py`
-(pandas + scipy + matplotlib; statsmodels for ANOVA).
+All analysis is on the laptop with `analysis/analyze.py` (pandas + scipy +
+matplotlib). One independent variable, two groups of 30 → simple two-group tests.
 
-| Question | Data | Test | Reported |
+| Question (hypothesis) | Data | Test | Reported |
 |---|---|---|---|
-| Does sensor type affect collisions overall? | collision (0/1), all 100 runs | χ² test of independence, sensor × collision (2×2), and sensor × obstacle-type on collision counts | χ², *p*, Cramér's V |
-| Per obstacle type: fewer collisions with LiDAR? | collision (0/1), 20 runs/type | Fisher's exact test (2×2) | *p*, odds ratio; flag vs α=0.05 and α=0.01 |
-| Does LiDAR give more clearance? | minimum clearance (cm) | Two-sample *t*-test per obstacle type (Welch); Mann–Whitney U if Shapiro–Wilk rejects normality | mean diff, 95% CI, Cohen's *d* |
-| Is the gap bigger for soft/angled? (H2) | minimum clearance (cm) | Two-way ANOVA: sensor × obstacle type, test the **interaction** term | F, *p* for interaction; interaction plot |
-| Reaction distance (H3) | reaction distance (cm) | Two-sample *t*-test per obstacle type | mean diff, 95% CI, Cohen's *d* |
+| Does sensor type affect whether the robot hits something? (H1) | `collision` 0/1, 30 vs 30 | 2×2 χ² test of independence (Yates); Fisher's exact as a check | χ², *p*, Cramér's V / odds ratio, 95% CI on the rate difference |
+| Does LiDAR pass with more room? (H2) | `min_clearance_cm` | Welch two-sample *t*-test; Mann–Whitney U if Shapiro–Wilk rejects normality | mean diff, 95% CI, Cohen's *d* |
+| Does LiDAR react sooner? (H2) | `reaction_dist_cm` | Welch *t* / Mann–Whitney | mean diff, 95% CI, Cohen's *d* |
+| Diagnostic | `scan_latency_ms`, `time_s` | descriptive mean ± SD per sensor | table |
 
-**Power / limitations to state in the write-up.** With 10 runs per cell the
-design can reliably detect only *large* effects (Cohen's *d* ≳ 1.3, or a shift
-from ~10% to ~70% collision rate). Non-significant results therefore mean "no
-large effect found," not "no difference." List every uncontrolled factor: wheel
-slip, floor-dust accumulation, battery sag within the 7.2–8.0 V band, servo-sweep
-latency making the ultrasonic robot effectively slower to react (this is a real
-property of the sensor-as-used, not a flaw — report it, don't hide it), and the
-small, non-random obstacle sample.
+**Power / limitations to state in the write-up.** 30 per group detects a large
+collision-rate gap (≈15% → ≈55% at power 0.8) but not a small one — a
+non-significant result means "no large effect found," not "no difference." Name
+every uncontrolled factor: wheel slip, floor-dust build-up, battery sag inside the
+7.2–8.0 V band, and the servo sweep making the ultrasonic scan slower (a real
+property of the sensor as used — report the measured latency, don't hide it). The
+result is specific to **this one course**; a different obstacle mix could shift it.
 
 ## 9. Threats to validity & how they're handled
 
 | Threat | Handling |
 |---|---|
-| Ultrasonic servo sweep is slower than LiDAR's 10 Hz spin | Measure and report scan latency for both; discuss as an inherent trade-off; optionally cap LiDAR update rate to match |
-| LiDAR close-range blind zone (~2 cm) vs. HC-SR04 min range (~2 cm) | STOP threshold (30 cm) is far above both |
-| Battery voltage drives motor speed | Voltage checked every run; narrow allowed band; speed re-verified each session |
-| Experimenter unconsciously "helps" the better sensor | Fixed release jig, same operator, blind video scoring |
-| Only 5 obstacles — not the whole world | Framed explicitly as a screening study; conclusions limited to these categories |
-| One robot, one of each sensor (no unit-to-unit variation) | Acknowledged; a stronger study would test 3 sensors of each type |
+| Ultrasonic servo sweep is slower than the LiDAR's 10 Hz spin | Measure and report scan latency for both; discuss as an inherent trade-off |
+| LiDAR blind zone (~2 cm) vs. HC-SR04 min range (~2 cm) | STOP threshold (30 cm) is far above both |
+| Battery voltage drives motor speed | Voltage checked every run; narrow band; speed re-verified each session |
+| Experimenter unconsciously "helps" the better sensor | Fixed release jig, same operator, blind video scoring, alternating sensor order |
+| Result is tied to one specific course | Stated as a scope limit; the Webots companion (§5) varies the course to test robustness |
+| One robot, one unit of each sensor | Acknowledged; a stronger study repeats with several units |
 
 ## 10. Expected outcome
 
-If the hypotheses hold: LiDAR shows near-zero collisions across all obstacle
-types; ultrasonic is comparable on obstacle #1, degrades on #2, and fails
-frequently on #3 and #4, with a statistically significant sensor × obstacle-type
-interaction on clearance. A balanced conclusion also notes ultrasonic's
-advantages: ~15× cheaper, lower power, no spinning parts, and (from the optional
-lighting factor) equally light-independent for this task.
+If the hypotheses hold: the LiDAR configuration clears the course with few or no
+contacts and a comfortable clearance at every obstacle; the ultrasonic
+configuration handles the flat box but frequently clips the foam block and the
+angled board, giving a significantly higher collision rate and smaller mean
+clearance. A balanced conclusion also credits the ultrasonic sensor: ~15× cheaper,
+lower power, no moving parts, and unaffected by lighting for this task. The Webots
+companion is expected to over-predict the LiDAR's advantage (a clean sim has no
+mud on the optical window, no wheel slip) — quantifying that gap is part of the
+result.

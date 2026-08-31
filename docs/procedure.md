@@ -1,8 +1,8 @@
 # Procedure
 
-This is the run-day protocol. Follow it the same way every session so the only
-thing that changes between runs is what you *want* to change (the sensor and the
-obstacle).
+This is the run-day protocol. Follow it identically every run so the **only** thing
+that ever changes is the sensor bolted on the front mount. The obstacle course is
+built once and never moved.
 
 ---
 
@@ -21,92 +21,72 @@ obstacle).
   reaction-distance scoring easier). Same position every session — mark the tripod
   feet with tape.
 
-## Obstacle set (buy/collect once, reuse forever)
+## The fixed obstacle course (build once, tape down, never move)
 
-| # | Object | Spec | Placement |
-|--:|---|---|---|
-| 1 | Cardboard box | ~20 cm cube, closed | Face square to the robot's path |
-| 2 | Plastic bottle | 500 mL, empty, label off | Standing upright |
-| 3 | Foam block / firm pillow | ~20–30 cm, no hard backing | Standing, broad face to robot |
-| 4 | Rigid board | clipboard / plastic cutting board, ~20–30 cm | Tilted **35°** to the path, held by a bookend |
-| 5 | Wooden dowel | **15 mm** diameter, ~30 cm tall, in a small stand | Vertical |
+Three obstacles, always the same objects in the same spots and orientations. All
+positions are from the **start line**, along the robot's straight-ahead heading
+(+ahead) and across it (+left).
 
-Photograph each obstacle next to a ruler and save to `docs/photos/`.
+| ID | Object | Spec | Position (ahead, across) | Orientation |
+|--:|---|---|---|---|
+| A | Cardboard box | ~20 cm cube, closed, taped shut | 60 cm ahead, 0 cm | One face square to the robot's path |
+| B | Foam block / firm pillow | ~25 cm, no hard backing | 120 cm ahead, 30 cm **left** | Broad face toward the robot |
+| C | Rigid board | clipboard / cutting board, ~25 cm tall | 160 cm ahead, 25 cm **right** | Tilted **35°** to the path, held upright by a bookend |
 
-## Layouts
-
-Five fixed obstacle positions inside the arena, each marked with a taped cross and
-a label. One obstacle in the arena per run (the type under test goes on the marked
-spot for that layout).
-
-```
-   +---------------------------+   edge opposite start
-   |        (C)         (D)     |
-   |                            |
-   |            (E)             |
-   |                            |
-   |   (A)              (B)     |
-   |                            |
-   |            [ T ]           |   start zone
-   +---------------------------+
-```
-
-- A: 60 cm ahead, 30 cm left of centerline
-- B: 60 cm ahead, 30 cm right
-- C: 130 cm ahead, 40 cm left
-- D: 130 cm ahead, 40 cm right
-- E: 90 cm ahead, on centerline
-
-Rotate which layout each obstacle type uses across sessions (record it) so a
-single spot's quirks (a floor seam, a glare patch) don't ride along with one
-obstacle type.
+- Draw around each object's base with a permanent marker on painter's tape so it
+  goes back in exactly the same place if bumped.
+- Photograph the whole course from the start line and from above, with a ruler in
+  frame, and save to `docs/photos/`. Re-shoot if anything is ever moved.
+- **Do not change the course after the pilot.** If an obstacle is destroyed,
+  replace it with an identical one and note it in `LOG.md`.
 
 ## Lighting
 
-- Overhead room lights on, blinds set for **300–500 lux** measured at arena
-  center with your phone light-meter app (name the app in `LOG.md`).
-- If doing the extended lighting factor: "dim" = one lamp, **~50 lux**; measure
-  and record every session.
+- Overhead room lights on, blinds fixed. Measure **300–500 lux** at the course
+  centre with a phone light-meter app (name the app in `LOG.md`); pause runs if
+  it drifts outside the band. Same lighting for every run.
 
 ---
 
 ## Per-run checklist
 
-1. **Battery:** measure motor-pack voltage. Must be **7.2–8.0 V**. If lower, swap
-   to the charged pair and put the low pair on the charger.
-2. **Config:** set the obstacle for this run on its layout mark. Confirm the
-   sensor build matches the block schedule below.
-3. **Mass check** (first run of each session): weigh the robot; confirm it matches
-   the recorded target within ±10 g; adjust ballast.
-4. **Speed check** (first run of each session): 1 m taped run, expect ~4.0 s.
-5. Place robot in the start jig.
-6. Start the overhead video. Say the run ID out loud (it's on the audio track).
-7. Launch: `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --obstacle <#> --layout <A-E> --run <NN>`
-8. Let it run until it (a) reaches the far edge, (b) collides, or (c) hits the
-   30 s timeout. Hit the kill switch / key to stop.
-9. `run_trial.py` prompts for anything it can't measure itself; it appends the row
-   to `data/runs.csv`.
-10. Stop the video. Reset robot to start. Next run.
+1. **Course check:** every obstacle is on its taped outline, right orientation.
+2. **Battery:** motor-pack voltage **7.2–8.0 V**. If lower, swap to the charged
+   pair and charge the low pair.
+3. **Sensor:** confirm the correct module (LiDAR mast **or** servo + ultrasonic
+   head) is bolted to the front mount for this run's slot in the order below.
+4. **Mass check** (first run of each session, and after every sensor swap): weigh
+   the robot; match the recorded target within ±10 g; add/remove coins in the
+   ballast well.
+5. **Speed check** (first run of each session): 1 m taped run, expect ~4.0 s.
+6. Place the robot in the start jig.
+7. Start the overhead video. Say the run ID out loud.
+8. Launch: `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --run <NN>`
+9. Let it run until it (a) crosses the far edge, (b) collides, or (c) hits the
+   30 s timeout. Kill switch to stop.
+10. `run_trial.py` prompts for what it can't measure; it appends the row to
+    `data/runs.csv`.
+11. Stop the video. Reset the robot to the start. Next run.
 
-Do **10 runs per (sensor, obstacle type)** = 100 runs core.
+**60 runs total: 30 LiDAR + 30 ultrasonic.**
 
-## Block order (counterbalanced)
+## Run order
 
-Run in **sessions of 20** (one obstacle type, both sensors, alternating). Flip
-which sensor starts each session.
+Alternate the sensor every run. Do it in **6 sessions of 10** (5 L + 5 U each),
+flipping which sensor starts:
 
-| Session | Obstacle | Order within session |
-|--:|--:|---|
-| 1 | 1 | L U L U L U L U L U  U L U L U L U L U L |
-| 2 | 2 | U L U L U L U L U L  L U L U L U L U L U |
-| 3 | 3 | L U … |
-| 4 | 4 | U L … |
-| 5 | 5 | L U … |
+| Session | Order (L = LiDAR mast, U = ultrasonic head) |
+|--:|---|
+| 1 | L U L U L U L U L U |
+| 2 | U L U L U L U L U L |
+| 3 | L U L U L U L U L U |
+| 4 | U L U L U L U L U L |
+| 5 | L U L U L U L U L U |
+| 6 | U L U L U L U L U L |
 
-(L = LiDAR build, U = Ultrasonic build.) Swapping the sensor every run is more
-work but removes battery-drift and time-of-day bias — worth it. If a full sensor
-swap between every run is impractical, do runs in sub-blocks of 5 and note it as a
-limitation.
+Swapping the module every run is the price of removing battery-drift and
+time-of-day bias — do it. Each swap = 4 bolts on the shared front mount + a mass
+re-check (step 4).
 
 ---
 
@@ -116,9 +96,9 @@ For each run record:
 
 | Field | Definition | How |
 |---|---|---|
-| `collision` | **1** if any part of the robot contacts the obstacle or moves it; **0** otherwise. A run where the robot never gets within 40 cm of the obstacle (missed it entirely) is **excluded** and re-run. | Watch full video |
-| `min_clearance_cm` | Smallest gap between robot's nearest point and the obstacle during the pass. If `collision=1`, record `0`. | Step to the closest frame; measure against the reference ruler (count pixels, scale) |
-| `reaction_dist_cm` | Distance from robot nose to obstacle at the first frame the robot visibly changes heading to avoid it. Blank if it never reacts. | Frame-step; measure |
+| `collision` | **1** if any part of the robot contacts or moves **any** of the three obstacles during the run; **0** if it reaches the far edge untouched. | Watch full video |
+| `min_clearance_cm` | Smallest gap between the robot's nearest point and **any** obstacle across the whole run. If `collision=1`, record `0`. | Step to the closest frame; measure against the reference ruler |
+| `reaction_dist_cm` | Distance from the robot's nose to **obstacle A** (the box) at the first frame the robot visibly turns to avoid it. Blank if it never reacts. | Frame-step; measure |
 | `time_s` | Start-of-motion to far-edge crossing (or to collision). | Video timestamps |
 | `notes` | Anything unusual: wheel slip, double-back, oscillation, sensor obviously lost the obstacle. | — |
 

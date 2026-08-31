@@ -1,0 +1,120 @@
+"""
+gen_usd.py -- write sim/lekiwi_bot.usda (OpenUSD) from hardware/params.py.
+
+    pip install usd-core
+    python sim/gen_usd.py
+
+Purpose: an Isaac Sim / Omniverse model for LATER -- e.g. running the
+domain-randomised sensor comparison on a machine that HAS an NVIDIA RTX GPU
+(a school/library lab, or a rented cloud instance). This file carries the
+link hierarchy, collision shapes, masses and joints. The RTX-Lidar and the
+ultrasonic (sonar) sensor prims are attached in Isaac Sim itself -- they need
+RTX and are added at /lekiwi_bot/lidar_link and /lekiwi_bot/ultrasonic_link,
+whose transforms this file already defines.
+
+Units: metres, Z-up (Isaac Sim convention).
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "hardware"))
+import params as P                      # noqa: E402
+
+OUT = Path(__file__).parent / "lekiwi_bot.usda"
+M = 1e-3
+
+
+def m(x): return x * M
+
+
+def main() -> None:
+    try:
+        from pxr import Usd, UsdGeom, UsdPhysics, Gf, Sdf, UsdShade  # noqa: F401
+    except ImportError:
+        sys.exit("pip install usd-core   (the `pxr` package) and re-run")
+
+    stage = Usd.Stage.CreateNew(str(OUT))
+    UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
+    UsdGeom.SetStageMetersPerUnit(stage, 1.0)
+    stage.SetDefaultPrim(stage.DefinePrim("/lekiwi_bot", "Xform"))
+
+    root = "/lekiwi_bot"
+    art = stage.GetPrimAtPath(root)
+    UsdPhysics.ArticulationRootAPI.Apply(art)
+
+    def rigid(path, mass, size, xyz, color, shape="Cube"):
+        prim = stage.DefinePrim(path, shape)
+        g = UsdGeom.Cube(prim) if shape == "Cube" else UsdGeom.Cylinder(prim)
+        xf = UsdGeom.Xformable(prim)
+        xf.AddTranslateOp().Set(Gf.Vec3d(*xyz))
+        if shape == "Cube":
+            g.GetSizeAttr().Set(1.0)
+            xf.AddScaleOp().Set(Gf.Vec3f(*size))
+        else:
+            g.GetRadiusAttr().Set(size[0])
+            g.GetHeightAttr().Set(size[1])
+            g.GetAxisAttr().Set("Y")
+        UsdGeom.Gprim(prim).GetDisplayColorAttr().Set([Gf.Vec3f(*color)])
+        UsdPhysics.CollisionAPI.Apply(prim)
+        UsdPhysics.RigidBodyAPI.Apply(prim)
+        mapi = UsdPhysics.MassAPI.Apply(prim)
+        mapi.GetMassAttr().Set(mass)
+        return prim
+
+    def frame(path, xyz):
+        prim = stage.DefinePrim(path, "Xform")
+        UsdGeom.Xformable(prim).AddTranslateOp().Set(Gf.Vec3d(*xyz))
+        return prim
+
+    # base
+    body_l, body_w, body_h = m(P.WHEELBASE + 70), m(P.TRACK_WIDTH - 34), m(0.028 * 1000)
+    rigid(f"{root}/base_link", 1.15, (body_l, body_w, body_h),
+          (0, 0, m(P.CHASSIS_TOP_Z - 14)), (0.20, 0.22, 0.25))
+
+    # wheels + revolute joints
+    wr, wl = m(P.WHEEL_DIAMETER / 2), m(P.WHEEL_WIDTH)
+    wheels = {
+        "wheel_fl": (+P.WHEELBASE / 2, +P.TRACK_WIDTH / 2),
+        "wheel_fr": (+P.WHEELBASE / 2, -P.TRACK_WIDTH / 2),
+        "wheel_rl": (-P.WHEELBASE / 2, +P.TRACK_WIDTH / 2),
+        "wheel_rr": (-P.WHEELBASE / 2, -P.TRACK_WIDTH / 2),
+    }
+    for name, (x, y) in wheels.items():
+        rigid(f"{root}/{name}", 0.05, (wr, wl), (m(x), m(y), wr),
+              (0.12, 0.12, 0.12), shape="Cylinder")
+        j = UsdPhysics.RevoluteJoint.Define(stage, f"{root}/{name}_joint")
+        j.CreateBody0Rel().SetTargets([f"{root}/base_link"])
+        j.CreateBody1Rel().SetTargets([f"{root}/{name}"])
+        j.CreateAxisAttr().Set("Y")
+        j.CreateLocalPos0Attr().Set(Gf.Vec3f(m(x), m(y), wr - m(P.CHASSIS_TOP_Z - 14)))
+        j.CreateLocalPos1Attr().Set(Gf.Vec3f(0, 0, 0))
+
+    # sensor frames (RTX sensors attach here in Isaac Sim)
+    frame(f"{root}/lidar_link", (m(P.FRONT_MOUNT_CENTER_X), 0, m(P.SENSOR_PLANE_Z)))
+    pan = frame(f"{root}/ultrasonic_pan_link", (m(P.PAN_AXIS_X), 0, m(P.HORN_TOP_Z)))
+    frame(f"{root}/ultrasonic_pan_link/ultrasonic_link",
+          (0, 0, m(P.SENSOR_PLANE_Z - P.HORN_TOP_Z)))
+    pj = UsdPhysics.RevoluteJoint.Define(stage, f"{root}/ultrasonic_pan_joint")
+    pj.CreateBody0Rel().SetTargets([f"{root}/base_link"])
+    pj.CreateBody1Rel().SetTargets([f"{root}/ultrasonic_pan_link"])
+    pj.CreateAxisAttr().Set("Z")
+    pj.CreateLowerLimitAttr().Set(-90.0)
+    pj.CreateUpperLimitAttr().Set(90.0)
+    pj.CreateLocalPos0Attr().Set(Gf.Vec3f(m(P.PAN_AXIS_X), 0,
+                                          m(P.HORN_TOP_Z - (P.CHASSIS_TOP_Z - 14))))
+
+    stage.GetRootLayer().Save()
+    print(f"wrote {OUT}")
+    # reopen to validate
+    chk = Usd.Stage.Open(str(OUT))
+    prims = [p.GetPath().pathString for p in chk.Traverse()]
+    print(f"  USD opens clean -- {len(prims)} prims")
+    for pth in prims:
+        print(f"    {pth}")
+
+
+if __name__ == "__main__":
+    main()

@@ -7,3 +7,5 @@ docs/photos/
 docs/receipts/
 videos/
 *.mp4
+sim/results/
+sim/controllers/avoider/*.class

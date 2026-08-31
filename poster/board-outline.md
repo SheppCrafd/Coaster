@@ -1,0 +1,101 @@
+# Tri-fold board outline
+
+Left = setup, centre = the experiment, right = results & meaning. Short text; let
+the robot photo, the course photo, and the two key charts carry it.
+
+## Title (top centre)
+**Same Brain, Different Eyes: LiDAR vs. Ultrasonic for Robot Obstacle Avoidance**
+Your name · category · year
+
+---
+
+## LEFT PANEL
+
+### 1. Question & Hypothesis
+- One sentence: *How does sensor type (360° LiDAR vs. sweeping ultrasonic) affect
+  an autonomous robot's obstacle avoidance?*
+- **One independent variable: sensor type.** Two levels: LiDAR, ultrasonic.
+- Hypothesis **with its reason** — narrow (~1°) light beam, unaffected by surface
+  angle or softness, vs. wide (~20–30°) sound beam that bounces off angled
+  surfaces and is swallowed by foam.
+- H0: sensor type has no effect on collision rate or clearance.
+
+### 2. How the two sensors work
+- Small labelled diagram: LiDAR laser + a wall, a tilted board, a foam block →
+  where each sensor is *predicted* to fail.
+- Key specs: LD19 — 360°, ~1° resolution, ±45 mm, Class 1 laser, 30 klux.
+  HC-SR04 — 40 kHz, ~15° half-beam, specular echo.
+
+### 3. Building the robot
+- Photo of the finished robot, parts labelled: LD19 on the printed mast, HC-SR04
+  on the servo head, Raspberry Pi, 4WD chassis.
+- "Identical chassis, motors, speed (0.25 m/s), avoidance code, and course. The
+  sensor swaps on a shared 4-bolt printed mount — nothing else is touched."
+- **Total cost: $____ (under the $300 budget).** Parts + ~$3 of filament.
+
+---
+
+## CENTRE PANEL
+
+### 4. The controlled design
+- The "same brain, different eyes" flow: `scan() → decide() → drive()`, with
+  `scan()` boxed as the ONLY swapped part.
+- Controlled-variables table (short version of experiment-design §4): mass (coin
+  ballast), speed, algorithm + 30 cm threshold, sensor height (95 mm), the one
+  fixed course, lighting, battery 7.2–8.0 V, start jig, operator.
+
+### 5. The fixed course
+- Overhead photo of the 2×2 m arena with the three obstacles on their taped
+  marks + the reference ruler: box (flat), foam block (soft), angled board.
+- "Built once, never moved. Same objects, same spots, every run — so obstacle
+  type is a fixed property of the course, not a variable."
+
+### 6. Procedure
+- 30 runs LiDAR + 30 runs ultrasonic, sensor alternated every run, filmed from
+  above, scored **blind** to the sensor label, code frozen after piloting.
+- One annotated video frame showing how *minimum clearance* was measured against
+  the ruler.
+
+### 7. Simulation companion
+- One line + a Webots screenshot: "The same robot and course in Webots, run
+  hundreds of times per sensor with randomised noise / obstacle jitter / friction,
+  to predict the result and measure the sim-to-real gap."
+
+---
+
+## RIGHT PANEL
+
+### 8. Results
+- **Chart 1** — collision rate, LiDAR vs. ultrasonic (`analysis/figures/collision_rate.png`).
+- **Chart 2** — minimum clearance, box + points (`clearance.png`).
+- Stats box: χ² (Yates) *p* and rate difference with 95% CI; Welch *t* /
+  Mann–Whitney on clearance with Cohen's *d*; scan-latency table.
+- Real result vs. the Webots distribution (with and without randomisation).
+
+### 9. Conclusion
+- Accept / reject H0 in one sentence, with the numbers.
+- Which hypotheses held (H1 collisions, H2 clearance & reaction distance).
+- The honest other side: ultrasonic is ~15× cheaper, lower power, no moving
+  parts, and light-independent for this task. The Webots companion over-predicts
+  the LiDAR's edge — by how much, and why.
+
+### 10. Limitations & next steps
+- 30 per group → only a large effect is detectable; result is tied to this one
+  course; one robot, one unit of each sensor; servo sweep makes the ultrasonic
+  scan slower (report the ms).
+- Next: sensor fusion, more courses, a matte-black obstacle (a fair LiDAR
+  weakness), an outdoor / sunlight run.
+
+### 11. Sources & acknowledgements
+- LD19 datasheet, HC-SR04 references, code repo, who helped and how.
+
+---
+
+## Bring to the table
+- The robot + a charged battery; both sensor modules to show the swap.
+- Laptop: one clean LiDAR run and one ultrasonic failure, side by side.
+- `LOG.md` printed; `data/runs.csv` printed; `analysis/summary.md`.
+- Rehearsed 30-second and 2-minute versions. Prep: "why not a camera?" (compute
+  cost, lighting dependence — you chose to isolate two range sensors) and
+  "why is one variable enough?" (it's the only thing you manipulated; the course
+  is a fixed control).

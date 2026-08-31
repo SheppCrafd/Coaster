@@ -1,0 +1,134 @@
+#VRML_SIM R2023b utf8
+# LiDAR vs. ultrasonic -- fixed obstacle course, matches docs/procedure.md.
+# Open in Webots (File > Open World). The robot runs the controller
+# sim/controllers/avoider/avoider.py, which imports the REAL src/robot/avoidance.py.
+# Switch sensor with the robot's controllerArgs:  --sensor lidar   |   --sensor ultrasonic
+
+WorldInfo {
+  basicTimeStep 16
+  contactProperties [
+    ContactProperties { material1 "wheel" material2 "floor" coulombFriction [ 1 ] }
+  ]
+}
+Viewpoint {
+  orientation -0.35 0.30 0.88 1.7
+  position 2.2 -2.4 2.6
+}
+TexturedBackground { }
+TexturedBackgroundLight { }
+
+RectangleArena {
+  floorSize 2 2
+  floorTileSize 0.25 0.25
+  wallHeight 0.12
+}
+
+# ---- the ONE fixed course (positions from the start line; +x ahead, +y left) ----
+# start line is at x = -0.9 ; obstacles quoted ahead of it.
+DEF OBS_A Solid {
+  translation -0.30 0 0.10
+  children [ Shape { appearance PBRAppearance { baseColor 0.75 0.6 0.4 }
+                     geometry Box { size 0.20 0.20 0.20 } } ]
+  name "obstacle_A_box"
+  boundingObject Box { size 0.20 0.20 0.20 }
+}
+DEF OBS_B Solid {
+  translation 0.30 0.30 0.125
+  children [ Shape { appearance PBRAppearance { baseColor 0.9 0.9 0.95 roughness 1 }
+                     geometry Box { size 0.25 0.12 0.25 } } ]
+  name "obstacle_B_foam"
+  boundingObject Box { size 0.25 0.12 0.25 }
+}
+DEF OBS_C Solid {
+  translation 0.70 -0.25 0.125
+  rotation 0 0 1 0.611
+  children [ Shape { appearance PBRAppearance { baseColor 0.3 0.3 0.35 }
+                     geometry Box { size 0.25 0.02 0.25 } } ]
+  name "obstacle_C_board"
+  boundingObject Box { size 0.25 0.02 0.25 }
+}
+
+# ---- robot (see sim/lekiwi_bot.urdf for the authoritative dimensions) ----
+DEF LEKIWI Robot {
+  translation -0.90 0 0.045
+  children [
+    Shape {
+      appearance PBRAppearance { baseColor 0.2 0.22 0.25 }
+      geometry Box { size 0.22 0.116 0.028 }
+    }
+    # driven wheels
+    HingeJoint {
+      jointParameters HingeJointParameters { axis 0 1 0 anchor 0.06 0.075 0 }
+      device [ RotationalMotor { name "left_motor" maxVelocity 30 } ]
+      endPoint Solid {
+        translation 0.06 0.075 0
+        rotation 1 0 0 1.5708
+        children [ DEF WHEEL Shape { appearance PBRAppearance { baseColor 0.1 0.1 0.1 }
+                   geometry Cylinder { radius 0.033 height 0.026 } } ]
+        contactMaterial "wheel"
+        boundingObject USE WHEEL
+        physics Physics { }
+      }
+    }
+    HingeJoint {
+      jointParameters HingeJointParameters { axis 0 1 0 anchor 0.06 -0.075 0 }
+      device [ RotationalMotor { name "right_motor" maxVelocity 30 } ]
+      endPoint Solid {
+        translation 0.06 -0.075 0
+        rotation 1 0 0 1.5708
+        children [ USE WHEEL ]
+        contactMaterial "wheel"
+        boundingObject USE WHEEL
+        physics Physics { }
+      }
+    }
+    # passive rear wheels
+    HingeJoint {
+      jointParameters HingeJointParameters { axis 0 1 0 anchor -0.06 0.075 0 }
+      endPoint Solid { translation -0.06 0.075 0 rotation 1 0 0 1.5708
+        children [ USE WHEEL ] contactMaterial "wheel" boundingObject USE WHEEL physics Physics { } }
+    }
+    HingeJoint {
+      jointParameters HingeJointParameters { axis 0 1 0 anchor -0.06 -0.075 0 }
+      endPoint Solid { translation -0.06 -0.075 0 rotation 1 0 0 1.5708
+        children [ USE WHEEL ] contactMaterial "wheel" boundingObject USE WHEEL physics Physics { } }
+    }
+    # 360 deg LiDAR -- scan plane 95 mm above the floor (0.05 above the body origin)
+    Lidar {
+      translation 0.055 0 0.05
+      name "lidar"
+      horizontalResolution 360
+      fieldOfView 6.283
+      numberOfLayers 1
+      minRange 0.02
+      maxRange 12
+      noise 0.004
+    }
+    # ultrasonic: a panning distance sensor, sonar type, wide beam
+    Slot {
+      type "sensor"
+      endPoint HingeJoint {
+        jointParameters HingeJointParameters { axis 0 0 1 anchor 0.06 0 0.05 }
+        device [ RotationalMotor { name "pan_motor" minPosition -1.5708 maxPosition 1.5708 maxVelocity 8 } ]
+        endPoint Solid {
+          translation 0.06 0 0.05
+          children [
+            DistanceSensor {
+              name "sonar"
+              type "sonar"
+              lookupTable [ 0.02 0.02 0.003, 4 4 0.02 ]
+              aperture 0.5
+              numberOfRays 15
+            }
+          ]
+        }
+      }
+    }
+  ]
+  name "lekiwi_bot"
+  boundingObject Box { size 0.22 0.116 0.028 }
+  physics Physics { density -1 mass 1.15 }
+  controller "avoider"
+  controllerArgs [ "--sensor" "lidar" ]
+  supervisor TRUE
+}

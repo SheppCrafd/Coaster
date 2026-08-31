@@ -7,16 +7,19 @@ identical robot**: a 360° spinning time-of-flight **LiDAR** vs. a sweeping
 > **Research question.** How does sensor type (360° LiDAR vs. sweeping ultrasonic
 > sonar) affect an autonomous robot's obstacle-avoidance performance?
 
-> **Hypothesis.** Because LiDAR uses a narrow (~0.8°) light beam that is largely
+> **Hypothesis.** Because LiDAR uses a narrow (~1°) light beam that is largely
 > unaffected by surface softness or approach angle, while an ultrasonic sensor has
 > a wide (~20–30°) sound beam that loses signal on angled or sound-absorbing
-> surfaces, the LiDAR-guided robot will have **significantly fewer collisions and
-> a larger safe stopping margin**, and the gap will be **largest for soft and
-> angled obstacles**.
+> surfaces, the LiDAR configuration will complete **significantly more runs
+> without a collision** and pass obstacles with a **larger clearance**.
 
-The robot's "brain" (avoidance algorithm, speed, chassis, motors) is held
-constant. Only the sensor and the code that reads it change. See
-[`docs/experiment-design.md`](docs/experiment-design.md) for the full method.
+**One independent variable: sensor type.** The robot, avoidance code, speed,
+and a **single fixed obstacle course** are identical for every run — only the
+sensor module bolted to the front mount changes. 30 runs per sensor = 60 total.
+A **Webots** simulation of the same robot + course adds domain randomisation to
+predict the result and measure the sim-to-real gap. See
+[`docs/experiment-design.md`](docs/experiment-design.md) and
+[`docs/simulation.md`](docs/simulation.md).
 
 ## Budget
 
@@ -38,19 +41,30 @@ docs/
   experiment-design.md        variables, hypotheses, controls, statistics plan
   bill-of-materials.md        parts list, prices, where to buy, cheaper options
   build-guide.md              wiring, mounting, Raspberry Pi setup, subsystem tests
-  procedure.md                arena spec, obstacle set, per-run protocol, scoring rubric
+  procedure.md                arena spec, fixed course, per-run protocol, scoring rubric
+  simulation.md               which sim (Webots), how to run it, domain randomisation
   timeline.md                 6-week schedule with checkboxes
   safety.md                   laser class, battery handling, moving-robot safety
+hardware/
+  params.py                   ONE source of truth for every dimension (datasheet-backed)
+  generate.py                 builds all printable STLs -> hardware/stl/
+  verify_fit.py               checks fit/clearance/heights -> hardware/FIT_REPORT.md
+  stl/                        the printable parts
 data/
   runs.csv                    data-collection template (headers + example rows)
 analysis/
   analyze.py                  loads runs.csv -> stats + charts
   requirements.txt            Python packages for the analysis (runs on the laptop)
 src/robot/
-  sensors.py                  shared Scan interface + LiDAR and Ultrasonic classes
+  sensors.py                  shared scan() interface + LiDAR and Ultrasonic classes
   motors.py                   motor + drive helpers
   avoidance.py                the ONE avoidance algorithm both sensors feed
-  run_trial.py                entry point:  python run_trial.py --sensor lidar
+  run_trial.py                entry point:  python -m src.robot.run_trial --sensor lidar
+sim/
+  gen_urdf.py / lekiwi_bot.urdf     robot model for URDF-based tools
+  gen_usd.py  / lekiwi_bot.usda     OpenUSD model (for Isaac Sim / Omniverse later)
+  worlds/arena.wbt + controllers/   the Webots simulation
+  domain_randomization.py           the "fuzziness" ranges for the sim-to-real study
 poster/
   board-outline.md            tri-fold board section-by-section
 ```

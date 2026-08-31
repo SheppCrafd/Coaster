@@ -1,0 +1,140 @@
+#usda 1.0
+(
+    defaultPrim = "lekiwi_bot"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "lekiwi_bot" (
+    prepend apiSchemas = ["PhysicsArticulationRootAPI"]
+)
+{
+    def Cube "base_link" (
+        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        float physics:mass = 1.15
+        color3f[] primvars:displayColor = [(0.2, 0.22, 0.25)]
+        double size = 1
+        float3 xformOp:scale = (0.22, 0.116, 0.028)
+        double3 xformOp:translate = (0, 0, 0.031)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Cylinder "wheel_fl" (
+        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        uniform token axis = "Y"
+        double height = 0.026000000000000002
+        float physics:mass = 0.05
+        color3f[] primvars:displayColor = [(0.12, 0.12, 0.12)]
+        double radius = 0.033
+        double3 xformOp:translate = (0.075, 0.075, 0.033)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def PhysicsRevoluteJoint "wheel_fl_joint"
+    {
+        uniform token physics:axis = "Y"
+        rel physics:body0 = </lekiwi_bot/base_link>
+        rel physics:body1 = </lekiwi_bot/wheel_fl>
+        point3f physics:localPos0 = (0.075, 0.075, 0.002)
+        point3f physics:localPos1 = (0, 0, 0)
+    }
+
+    def Cylinder "wheel_fr" (
+        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        uniform token axis = "Y"
+        double height = 0.026000000000000002
+        float physics:mass = 0.05
+        color3f[] primvars:displayColor = [(0.12, 0.12, 0.12)]
+        double radius = 0.033
+        double3 xformOp:translate = (0.075, -0.075, 0.033)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def PhysicsRevoluteJoint "wheel_fr_joint"
+    {
+        uniform token physics:axis = "Y"
+        rel physics:body0 = </lekiwi_bot/base_link>
+        rel physics:body1 = </lekiwi_bot/wheel_fr>
+        point3f physics:localPos0 = (0.075, -0.075, 0.002)
+        point3f physics:localPos1 = (0, 0, 0)
+    }
+
+    def Cylinder "wheel_rl" (
+        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        uniform token axis = "Y"
+        double height = 0.026000000000000002
+        float physics:mass = 0.05
+        color3f[] primvars:displayColor = [(0.12, 0.12, 0.12)]
+        double radius = 0.033
+        double3 xformOp:translate = (-0.075, 0.075, 0.033)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def PhysicsRevoluteJoint "wheel_rl_joint"
+    {
+        uniform token physics:axis = "Y"
+        rel physics:body0 = </lekiwi_bot/base_link>
+        rel physics:body1 = </lekiwi_bot/wheel_rl>
+        point3f physics:localPos0 = (-0.075, 0.075, 0.002)
+        point3f physics:localPos1 = (0, 0, 0)
+    }
+
+    def Cylinder "wheel_rr" (
+        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        uniform token axis = "Y"
+        double height = 0.026000000000000002
+        float physics:mass = 0.05
+        color3f[] primvars:displayColor = [(0.12, 0.12, 0.12)]
+        double radius = 0.033
+        double3 xformOp:translate = (-0.075, -0.075, 0.033)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def PhysicsRevoluteJoint "wheel_rr_joint"
+    {
+        uniform token physics:axis = "Y"
+        rel physics:body0 = </lekiwi_bot/base_link>
+        rel physics:body1 = </lekiwi_bot/wheel_rr>
+        point3f physics:localPos0 = (-0.075, -0.075, 0.002)
+        point3f physics:localPos1 = (0, 0, 0)
+    }
+
+    def Xform "lidar_link"
+    {
+        double3 xformOp:translate = (0.055, 0, 0.095)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "ultrasonic_pan_link"
+    {
+        double3 xformOp:translate = (0.0605, 0, 0.081)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        def Xform "ultrasonic_link"
+        {
+            double3 xformOp:translate = (0, 0, 0.014)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+
+    def PhysicsRevoluteJoint "ultrasonic_pan_joint"
+    {
+        uniform token physics:axis = "Z"
+        rel physics:body0 = </lekiwi_bot/base_link>
+        rel physics:body1 = </lekiwi_bot/ultrasonic_pan_link>
+        point3f physics:localPos0 = (0.0605, 0, 0.05)
+        float physics:lowerLimit = -90
+        float physics:upperLimit = 90
+    }
+}
+

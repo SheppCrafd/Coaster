@@ -1,58 +1,64 @@
 # Timeline — 6 weeks
 
 Assumes ~6 weeks from start to board due. If you have closer to 4, compress
-Weeks 2–3 and drop the extended lighting factor.
+Weeks 2–3 and skip the Webots companion (`docs/simulation.md`).
 
-## Week 1 — design locked, everything ordered
+## Week 1 — design locked, everything ordered, prints started
 - [ ] Read `experiment-design.md`; write the final question + hypotheses into `LOG.md`
 - [ ] **Order the LiDAR** (longest shipping)
 - [ ] Order Raspberry Pi + microSD
-- [ ] Order chassis kit, L298N, HC-SR04 3-pack, SG90, power bank, 18650 + charger, wiring kit, standoffs
+- [ ] Order chassis kit, L298N, HC-SR04, SG90, power bank, 18650 + charger, wiring kit, standoffs
 - [ ] Start the spend log in `bill-of-materials.md`
+- [ ] `pip install trimesh manifold3d numpy-stl`; run `python hardware/generate.py`
+      then `python hardware/verify_fit.py` — must print **PASS**
+- [ ] **Print** `deck`, `lidar_mast`, `servo_cradle`, `ultrasonic_head`, `battery_clip`
+      (PLA/PETG, 0.2 mm, 3+ walls, 25%+ infill). ~8–10 h total print time
 - [ ] Flash Raspberry Pi OS Lite; SSH in; install packages (`build-guide.md` §1)
-- [ ] Collect the 5 obstacles; buy painter's tape; pick a phone light-meter app
+- [ ] Collect the 3 course obstacles; buy painter's tape; pick a phone light-meter app
 
 ## Week 2 — mechanical build
 - [ ] Assemble chassis, mount motors and wheels
+- [ ] Fit the printed `deck`; re-run `verify_fit.py` mental checklist against the real parts
 - [ ] Wire L298N ↔ Pi ↔ 18650 pack; **common ground**; add kill switch
 - [ ] Motor drive test; straight-line trim; speed calibration to ~0.25 m/s
-- [ ] Build the arena (tape 2×2 m, start jig, reference ruler)
+- [ ] Build the arena + the ONE fixed course (tape 2×2 m, mark every obstacle base)
 - [ ] Set up the overhead camera position; mark tripod feet
 
-## Week 3 — sensors integrated
-- [ ] LiDAR: get a live `scan()` in Python; apply the forward-angle offset; ASCII-radar selftest
-- [ ] HC-SR04 + servo: divider wired; sweep + `scan()` selftest
-- [ ] Write `avoidance.py` against the shared `scan()` interface
-- [ ] First end-to-end drive with each sensor; tune `STOP_CM`, PWM, `PIVOT_MS`
+## Week 3 — sensors integrated + sim built
+- [ ] LiDAR: bolt to `lidar_mast`; live `scan()` in Python; set the forward-angle offset; ASCII-radar selftest
+- [ ] HC-SR04 + servo in `servo_cradle`/`ultrasonic_head`: divider wired; sweep + `scan()` selftest
+- [ ] Measure LiDAR scan plane and HC-SR04 axis with a ruler — both **95 ± 3 mm**
+- [ ] Finish `avoidance.py` against the shared `scan()` interface; tune `STOP_CM`, PWM, `PIVOT_MS`
 - [ ] Measure and record scan latency for both sensors
+- [ ] (Companion) install Webots; `python sim/gen_urdf.py`; open `sim/worlds/arena.wbt`;
+      run 100 sim episodes/sensor with `sim/domain_randomization.py`
 
 ## Week 4 — pilot + freeze
-- [ ] 5 pilot runs per sensor on obstacle #1 and #3
-- [ ] Fix bugs; re-verify speed and mass parity
-- [ ] Two people score 3 pilot videos; check clearance agreement
+- [ ] 5 pilot runs per sensor on the real course, no code changes needed
+- [ ] Re-verify speed and mass parity after a sensor swap
+- [ ] Two people score 3 pilot videos; check clearance agreement (±2 cm)
 - [ ] Pass the **pilot gate** checklist in `procedure.md`
 - [ ] `git commit` + `git tag pilot-frozen`; do not touch `avoidance.py` again
-- [ ] Finalize `procedure.md`; print the run-log sheet / block schedule
+- [ ] Print the run-log sheet / the 6-session order table
 
 ## Week 5 — data collection
-- [ ] Sessions 1–5 (obstacles 1–5), 20 runs each = **100 runs**, all filmed
-- [ ] Battery voltage logged every run; recharge/rotate packs
+- [ ] 6 sessions × 10 runs (5 LiDAR + 5 ultrasonic, alternating) = **60 runs**, all filmed
+- [ ] Battery voltage + robot mass logged every run; recharge/rotate packs
 - [ ] Copy `runs.csv` + videos off the Pi after every session (back up twice)
-- [ ] (If time) extended lighting factor → +100 runs
 
 ## Week 6 — analysis + board
 - [ ] Score every video (blind); build the sensor↔run-ID key last
 - [ ] Join labels; run `analysis/analyze.py`; check the figures
+- [ ] Compare the real 60 runs to the Webots distribution → the sim-to-real gap
 - [ ] Write results + discussion; state limitations honestly
 - [ ] Build the tri-fold from `poster/board-outline.md`
-- [ ] Dry-run the 2-minute explanation; prep answers to "why not just use a camera?"
+- [ ] Dry-run the 2-minute explanation; prep the "why not a camera?" answer
 - [ ] Buffer: re-run any session with a discovered protocol slip
 
 ## If you fall behind — cut in this order
-1. Extended lighting factor (Week 5 add-on)
-2. Obstacle #2 (bottle) and #5 (dowel) — keep 1 (flat), 3 (soft), 4 (angled): the
-   hypothesis-critical three. 10×2×3 = 60 runs.
-3. Drop to 7 runs per cell (note the reduced power in the write-up).
+1. The Webots companion study (keep it as "future work" on the board)
+2. Drop to 20 runs per sensor (40 total); note the reduced power in the write-up
+3. Drop to 15 runs per sensor (30 total) — the floor for a believable result
 
-Do **not** cut: the pilot gate, blind scoring, battery-voltage control, or code
-freeze. Those are what make it "legit."
+Do **not** cut: the single fixed course, the pilot gate, blind scoring,
+battery-voltage + mass control, or the code freeze. Those are what make it legit.
