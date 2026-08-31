@@ -1,0 +1,4 @@
+run_id,date,session,sensor,obstacle_type,obstacle_name,layout,lighting_lux,battery_v_start,collision,min_clearance_cm,reaction_dist_cm,time_s,scan_latency_ms,notes
+EX01,2026-09-01,0,lidar,1,cardboard_box,E,420,7.8,0,18.4,61.0,4.9,105,EXAMPLE ROW - delete before real analysis
+EX02,2026-09-01,0,ultrasonic,1,cardboard_box,E,420,7.7,0,12.1,44.0,5.3,380,EXAMPLE ROW - delete before real analysis
+EX03,2026-09-01,0,ultrasonic,3,foam_block,A,410,7.6,1,0,,6.1,375,EXAMPLE ROW - drove straight into foam
