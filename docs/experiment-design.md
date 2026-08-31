@@ -97,7 +97,7 @@ predicts (e.g. detecting a shift from ~15% to ~55% at power ≈ 0.8).
 
 ### Simulation companion (see `docs/simulation.md`)
 
-The same robot and course are rebuilt in **Webots**. There the experiment is run
+The same robot and course are rebuilt in **Gazebo**. There the experiment is run
 hundreds of times per sensor while **domain-randomising** the things that are
 pinned in the physical test (sensor noise, beam width, obstacle pose ±cm, floor
 friction, mount height ±mm, latency). Purpose: (1) a pre-registered prediction of
@@ -178,7 +178,7 @@ result is specific to **this one course**; a different obstacle mix could shift 
 | LiDAR blind zone (~2 cm) vs. HC-SR04 min range (~2 cm) | STOP threshold (30 cm) is far above both |
 | Battery voltage drives motor speed | Voltage checked every run; narrow band; speed re-verified each session |
 | Experimenter unconsciously "helps" the better sensor | Fixed release jig, same operator, blind video scoring, alternating sensor order |
-| Result is tied to one specific course | Stated as a scope limit; the Webots companion (§5) varies the course to test robustness |
+| Result is tied to one specific course | Stated as a scope limit; the Gazebo companion (§5) varies the course to test robustness |
 | One robot, one unit of each sensor | Acknowledged; a stronger study repeats with several units |
 
 ## 10. Expected outcome
@@ -188,7 +188,7 @@ contacts and a comfortable clearance at every obstacle; the ultrasonic
 configuration handles the flat box but frequently clips the foam block and the
 angled board, giving a significantly higher collision rate and smaller mean
 clearance. A balanced conclusion also credits the ultrasonic sensor: ~15× cheaper,
-lower power, no moving parts, and unaffected by lighting for this task. The Webots
+lower power, no moving parts, and unaffected by lighting for this task. The Gazebo
 companion is expected to over-predict the LiDAR's advantage (a clean sim has no
 mud on the optical window, no wheel slip) — quantifying that gap is part of the
 result.

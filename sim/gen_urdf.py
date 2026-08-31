@@ -153,47 +153,88 @@ def main() -> None:
     <origin xyz="0 0 {m(P.SENSOR_PLANE_Z - P.HORN_TOP_Z):.4f}"/>
   </joint>
 
-  <!-- ================= Gazebo / ROS 2 sensor plugins ================= -->
+  <!-- ============ Gazebo Harmonic (gz-sim8) + ROS 2 ============ -->
+  <!-- LiDAR: 360 deg gpu_lidar, one layer, publishes gz LaserScan on /scan -->
   <gazebo reference="lidar_link">
     <sensor name="lidar" type="gpu_lidar">
       <update_rate>10</update_rate>
+      <always_on>true</always_on>
+      <topic>scan</topic>
+      <gz_frame_id>lidar_link</gz_frame_id>
       <lidar>
         <scan><horizontal>
           <samples>360</samples><resolution>1</resolution>
           <min_angle>-3.14159</min_angle><max_angle>3.14159</max_angle>
-        </horizontal></scan>
+        </horizontal>
+        <vertical><samples>1</samples><min_angle>0</min_angle><max_angle>0</max_angle></vertical></scan>
         <range><min>0.02</min><max>12.0</max><resolution>0.015</resolution></range>
         <noise><type>gaussian</type><mean>0.0</mean><stddev>0.02</stddev></noise>
       </lidar>
-      <topic>scan</topic>
     </sensor>
   </gazebo>
+  <!-- Ultrasonic: a narrow gpu_lidar cone (about +/-13 deg). The node reduces
+       it to min(range) across the cone, which is what a real sonar returns. -->
   <gazebo reference="ultrasonic_link">
-    <sensor name="sonar" type="gpu_ray">
+    <sensor name="sonar" type="gpu_lidar">
       <update_rate>20</update_rate>
-      <ray>
-        <scan><horizontal>
-          <samples>15</samples><min_angle>-0.26</min_angle><max_angle>0.26</max_angle>
-        </horizontal></scan>
+      <always_on>true</always_on>
+      <topic>sonar</topic>
+      <gz_frame_id>ultrasonic_link</gz_frame_id>
+      <lidar>
+        <scan>
+          <horizontal><samples>15</samples><resolution>1</resolution>
+            <min_angle>-0.23</min_angle><max_angle>0.23</max_angle></horizontal>
+          <vertical><samples>7</samples><resolution>1</resolution>
+            <min_angle>-0.23</min_angle><max_angle>0.23</max_angle></vertical>
+        </scan>
         <range><min>0.02</min><max>4.0</max><resolution>0.01</resolution></range>
         <noise><type>gaussian</type><mean>0.0</mean><stddev>0.005</stddev></noise>
-      </ray>
-      <topic>sonar</topic>
+      </lidar>
     </sensor>
   </gazebo>
+
+  <!-- 4-wheel differential drive; subscribes gz Twist on /cmd_vel,
+       publishes odometry on /model/lekiwi_bot/odometry -->
   <gazebo>
     <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
-      <left_joint>wheel_fl_joint</left_joint><left_joint>wheel_rl_joint</left_joint>
-      <right_joint>wheel_fr_joint</right_joint><right_joint>wheel_rr_joint</right_joint>
+      <left_joint>wheel_fl_joint</left_joint>
+      <left_joint>wheel_rl_joint</left_joint>
+      <right_joint>wheel_fr_joint</right_joint>
+      <right_joint>wheel_rr_joint</right_joint>
       <wheel_separation>{m(P.TRACK_WIDTH):.4f}</wheel_separation>
       <wheel_radius>{WHEEL_R:.4f}</wheel_radius>
+      <max_linear_acceleration>2.0</max_linear_acceleration>
       <topic>cmd_vel</topic>
+      <odom_topic>odometry</odom_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_link</child_frame_id>
+      <odom_publish_frequency>50</odom_publish_frequency>
     </plugin>
+  </gazebo>
+
+  <!-- servo pan: position-controlled joint, command gz Double on /pan_cmd -->
+  <gazebo>
+    <plugin filename="gz-sim-joint-position-controller-system"
+            name="gz::sim::systems::JointPositionController">
+      <joint_name>ultrasonic_pan_joint</joint_name>
+      <topic>pan_cmd</topic>
+      <p_gain>2.5</p_gain><i_gain>0.05</i_gain><d_gain>0.02</d_gain>
+    </plugin>
+  </gazebo>
+  <gazebo>
+    <plugin filename="gz-sim-joint-state-publisher-system"
+            name="gz::sim::systems::JointStatePublisher"/>
   </gazebo>
 </robot>
 """
     OUT.write_text(urdf, encoding="utf-8")
+    # also drop a copy where the ROS 2 package installs it from
+    pkg_copy = (Path(__file__).parent / "ros2_ws" / "src" / "lekiwi_sim"
+                / "description" / "lekiwi_bot.urdf")
+    pkg_copy.parent.mkdir(parents=True, exist_ok=True)
+    pkg_copy.write_text(urdf, encoding="utf-8")
     print(f"wrote {OUT}  ({len(urdf.splitlines())} lines)")
+    print(f"wrote {pkg_copy}")
     # quick well-formed-XML check
     import xml.dom.minidom as md
     md.parseString(urdf)

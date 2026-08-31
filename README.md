@@ -16,8 +16,8 @@ identical robot**: a 360° spinning time-of-flight **LiDAR** vs. a sweeping
 **One independent variable: sensor type.** The robot, avoidance code, speed,
 and a **single fixed obstacle course** are identical for every run — only the
 sensor module bolted to the front mount changes. 30 runs per sensor = 60 total.
-A **Webots** simulation of the same robot + course adds domain randomisation to
-predict the result and measure the sim-to-real gap. See
+A **Gazebo Harmonic + ROS 2** simulation of the same robot + course adds domain
+randomisation to predict the result and measure the sim-to-real gap. See
 [`docs/experiment-design.md`](docs/experiment-design.md) and
 [`docs/simulation.md`](docs/simulation.md).
 
@@ -42,7 +42,7 @@ docs/
   bill-of-materials.md        parts list, prices, where to buy, cheaper options
   build-guide.md              wiring, mounting, Raspberry Pi setup, subsystem tests
   procedure.md                arena spec, fixed course, per-run protocol, scoring rubric
-  simulation.md               which sim (Webots), how to run it, domain randomisation
+  simulation.md               which sim (Gazebo Harmonic + ROS 2), how to run it
   timeline.md                 6-week schedule with checkboxes
   safety.md                   laser class, battery handling, moving-robot safety
 hardware/
@@ -61,10 +61,14 @@ src/robot/
   avoidance.py                the ONE avoidance algorithm both sensors feed
   run_trial.py                entry point:  python -m src.robot.run_trial --sensor lidar
 sim/
-  gen_urdf.py / lekiwi_bot.urdf     robot model for URDF-based tools
-  gen_usd.py  / lekiwi_bot.usda     OpenUSD model (for Isaac Sim / Omniverse later)
-  worlds/arena.wbt + controllers/   the Webots simulation
-  domain_randomization.py           the "fuzziness" ranges for the sim-to-real study
+  gen_urdf.py / lekiwi_bot.urdf        robot model (URDF, with Gazebo sensor blocks)
+  gen_usd.py  / lekiwi_bot.usda        OpenUSD model (for Isaac Sim later)
+  domain_randomization.py              the "fuzziness" ranges for the sim-to-real study
+  ros2_ws/src/lekiwi_sim/              >>> the Gazebo Harmonic + ROS 2 package <<<
+    launch/arena.launch.py               gz sim + bridge + spawn + avoider, one command
+    worlds/arena.sdf                     the fixed course
+    lekiwi_sim/avoider_node.py           imports the REAL src/robot/avoidance.py
+  worlds/arena.wbt + controllers/      Webots (secondary cross-check)
 poster/
   board-outline.md            tri-fold board section-by-section
 ```

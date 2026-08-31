@@ -1,44 +1,25 @@
 # Simulation — which sim, and why
 
-## "Is there something more professional than Webots?"
+## The choice: **Gazebo Harmonic + ROS 2**, on the native Ubuntu dual-boot
 
-Short version: **Webots is already a professional tool** — it's a mature
-commercial product (Cyberbotics), open-sourced in 2018, and the official
-simulator for several international robotics competitions. The thing people mean
-by "looks unprofessional" is its default grey rendering, not the engine. For a
-science fair it is completely credible and it *runs on your laptop*.
+This is the setup a robotics lab or company actually uses. Decided; the
+`sim/ros2_ws/src/lekiwi_sim` package is built for it.
 
-If you want the setup a robotics **lab or company** would actually use, that's
-one of these — ranked by how much pain each costs you on this hardware:
+| Option | Verdict |
+|---|---|
+| **Gazebo Harmonic + ROS 2** — native dual-boot Ubuntu | ✅ **chosen.** Industry/academic default; `gpu_lidar` sensors; the whole thing driven from one `ros2 launch`. |
+| Gazebo — in **WSL2** instead of the dual-boot | Works **headless** (batch runs are headless anyway). GUI is sluggish through WSLg on Iris Xe. Use the dual-boot for anything visual; WSL2 is the on-the-go fallback. |
+| Which Gazebo version | **Harmonic** (LTS to 2028, best docs). Not Ionic (non-LTS, EOLs ~2026), not Jetty (newer, needs a `ros_gz` source build on Jazzy), not Fortress (older). |
+| Webots | Kept as a **secondary cross-check** (`sim/worlds/arena.wbt`) — "validated in two independent simulators" is a nice board line, not required. |
+| NVIDIA Isaac Sim | Only if an **RTX machine** turns up (school lab). `sim/lekiwi_bot.usda` is ready. Not worth cloud-GPU money for a fair. |
+| MuJoCo / CARLA / PyBullet | MuJoCo = great for control/RL, weak on sensor sim. CARLA = full-size cars, overkill. PyBullet = trivial pip fallback if Gazebo won't cooperate. |
 
-| Tier | Simulator | On your laptop? | Why it's the "professional" answer | Cost |
-|---|---|---|---|---|
-| **A** | **Webots** | ✅ native Windows, fine on Iris Xe | Real `Lidar` + sonar `DistanceSensor` nodes; imports the URDF; competition-grade | $0 |
-| **B** | **Gazebo (`gz sim` Harmonic) + ROS 2** | ⚠ yes, via **WSL2 Ubuntu**, headless for batch runs | The academic/industry default; `gpu_lidar` + ray sensors; same URDF, `<gazebo>` sensor blocks already in `sim/lekiwi_bot.urdf`; world in `sim/worlds/arena.sdf` | $0 |
-| **C** | **NVIDIA Isaac Sim / Isaac Lab** | ❌ needs an RTX GPU — use a **school/library RTX PC** or a **rented cloud GPU** (~$0.5–1.5/hr, so ~$15–25 total) | The frontier: RTX ray-traced LiDAR, photoreal. Model is `sim/lekiwi_bot.usda` | $0–25 |
-| — | MuJoCo | ✅ CPU, fast | Gold standard for *control/RL*, but you'd hand-roll the sensor ray-casts (not its strength here) | $0 |
-| — | CARLA | ❌ heavy GPU | Built for full-size autonomous cars, overkill | — |
+**Use the native dual-boot Ubuntu, not WSL2, for the real runs** — it talks to the
+Iris Xe GPU directly (real Mesa/i915 driver), so `ogre2` rendering and the
+`gpu_lidar` sensors are much happier. WSL2's WSLg path is virtualised and slow.
 
-### Recommendation
-
-1. **Do the study in Webots (Tier A).** It's the only one that "just works" on
-   Miryam, and it's legitimately professional. Use it for the live board demo too.
-2. **If you want the extra credit / the industry story:** also run it in
-   **Gazebo + ROS 2 (Tier B)** inside WSL2. Same `sim/lekiwi_bot.urdf`, world in
-   `sim/worlds/arena.sdf`. Mention on the board that you validated across two
-   independent simulators.
-3. **Isaac Sim (Tier C)** only if an RTX machine falls in your lap — the
-   `sim/lekiwi_bot.usda` is ready for it. Not worth $25 of cloud time for a fair.
-
-All three consume the **same** `hardware/params.py` dimensions via
-`sim/gen_urdf.py` / `sim/gen_usd.py`, and the **same** decision code
-(`src/robot/avoidance.py`).
-
-### PyBullet fallback (if even Webots fights you)
-
-`pip install pybullet`, load `sim/lekiwi_bot.urdf`, simulate the LiDAR with
-`p.rayTestBatch` (360 rays from `lidar_link`) and the sonar with ~15 rays over
-±13°. Runs anywhere, pip-only, less pretty for the board.
+Everything consumes the **same** `hardware/params.py` (via `sim/gen_urdf.py`) and
+the **same** decision code (`src/robot/avoidance.py`).
 
 ---
 
@@ -80,51 +61,109 @@ data point — and name the one factor that closed most of the gap.
 
 ---
 
-## Running it
+## Running it — Gazebo Harmonic + ROS 2
+
+### Step 0 — which Ubuntu is the dual-boot?
+
+Boot into the native Ubuntu and run `cat /etc/os-release`. Then:
+
+| Ubuntu | ROS 2 distro | apt for the ROS↔Gz bridge (built against Harmonic) |
+|---|---|---|
+| **24.04** | **Jazzy** | `ros-jazzy-ros-gz` |
+| **22.04** | **Humble** | `ros-humble-ros-gzharmonic` |
+
+(The WSL2 you have is 22.04 → Humble. Your dual-boot may differ — check it.)
+
+### Step 1 — install (once)
 
 ```bash
-# 0. model files (re-run whenever hardware/params.py changes)
-python sim/gen_urdf.py         # -> sim/lekiwi_bot.urdf   (Webots, Gazebo, PyBullet, MuJoCo)
-python sim/gen_usd.py          # -> sim/lekiwi_bot.usda   (Isaac Sim; needs: pip install usd-core)
-python sim/domain_randomization.py --schema   # see the randomisation ranges
+# --- Gazebo Harmonic (OSRF apt repo) ---
+sudo apt update && sudo apt install -y curl lsb-release gnupg
+sudo curl -sSL https://packages.osrfoundation.org/gazebo.gpg \
+  -o /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] http://packages.osrfoundation.org/gazebo/ubuntu-stable $(lsb_release -cs) main" \
+  | sudo tee /etc/apt/sources.list.d/gazebo-stable.list
+sudo apt update && sudo apt install -y gz-harmonic
+
+# --- ROS 2 (follow docs.ros.org to add the ROS 2 apt repo first) ---
+# 24.04:  sudo apt install -y ros-jazzy-desktop ros-dev-tools ros-jazzy-ros-gz
+# 22.04:  sudo apt install -y ros-humble-desktop ros-dev-tools ros-humble-ros-gzharmonic
 ```
 
-### Tier A — Webots (do this one)
+> **conda:** your shell shows `(base)` — Anaconda shadows the system Python that
+> `rclpy` needs. Run `conda config --set auto_activate_base false`, open a new
+> shell, and don't `conda activate` in the ROS terminal.
 
-1. Install Webots R2023b+ from cyberbotics.com.
-2. `File > Open World >` `sim/worlds/arena.wbt`.
-3. The robot's `controllerArgs` pick the sensor: `--sensor lidar` or
-   `--sensor ultrasonic`, plus `--episodes N` and `--pinned`.
-4. Batch, headless:
-   ```
-   webots --stdout --batch --mode=fast --minimize sim/worlds/arena.wbt
-   ```
-   `sim/controllers/avoider/avoider.py` runs 50 domain-randomised episodes and
-   appends to `sim/results/sim_runs.csv` — SAME schema as `data/runs.csv`, so
-   `python analysis/analyze.py sim/results/sim_runs.csv` just works.
-5. Run once more with `--sensor ultrasonic`, and a `--pinned` batch of each for
-   the "perfect sim" baseline.
+### Step 2 — build the package
 
-### Tier B — Gazebo + ROS 2 (optional, the "industry" story)
-
-In **WSL2 Ubuntu 24.04** (Windows Gazebo is not worth the trouble):
 ```bash
-sudo apt install ros-jazzy-desktop ros-jazzy-ros-gz gz-harmonic
-gz sim -r -s --headless-rendering sim/worlds/arena.sdf          # world + sensors
-ros2 run ros_gz_sim create -world lidar_vs_ultrasonic -file sim/lekiwi_bot.urdf
-# LiDAR on /scan, sonar on /sonar, drive on /cmd_vel (blocks already in the URDF)
+cd /path/to/lidar-vs-ultrasonic
+python3 sim/gen_urdf.py                 # -> sim/ros2_ws/src/lekiwi_sim/description/lekiwi_bot.urdf
+source /opt/ros/$ROS_DISTRO/setup.bash
+cd sim/ros2_ws
+colcon build --packages-select lekiwi_sim
+source install/setup.bash
+export LEKIWI_REPO=/path/to/lidar-vs-ultrasonic   # so the node finds src/robot/avoidance.py
 ```
-Port `avoider.py`'s loop to a tiny ROS 2 node (subscribe `/scan` or `/sonar`,
-call `decide()`, publish `/cmd_vel`). Log to the same CSV schema.
 
-### Tier C — Isaac Sim
+### Step 3 — run
 
-On an RTX machine: open `sim/lekiwi_bot.usda`, add an **RTX Lidar** prim under
-`/lekiwi_bot/lidar_link` and a sonar/proximity sensor under
-`/lekiwi_bot/ultrasonic_link`, reuse `decide()`.
+```bash
+# LiDAR condition, 200 domain-randomised episodes, headless:
+ros2 launch lekiwi_sim arena.launch.py sensor:=lidar episodes:=200 \
+    gz_extra:='-s --headless-rendering '
+
+# ultrasonic condition:
+ros2 launch lekiwi_sim arena.launch.py sensor:=ultrasonic episodes:=200 \
+    gz_extra:='-s --headless-rendering '
+
+# "perfect sim" baseline (no randomisation):
+ros2 launch lekiwi_sim arena.launch.py sensor:=lidar     episodes:=50 pinned:=true
+ros2 launch lekiwi_sim arena.launch.py sensor:=ultrasonic episodes:=50 pinned:=true
+```
+
+Drop `gz_extra:=...` to watch it in the Gazebo GUI (fine on the dual-boot; slow in
+WSL2). Each run appends to `sim/results/sim_runs.csv` — **same columns as
+`data/runs.csv`** — so:
+
+```bash
+python3 analysis/analyze.py sim/results/sim_runs.csv
+```
+
+### Topics (all bridged, see `config/bridge.yaml`)
+
+| topic | type | dir |
+|---|---|---|
+| `/scan` | `sensor_msgs/LaserScan` | Gz → ROS (360° LiDAR) |
+| `/sonar` | `sensor_msgs/LaserScan` | Gz → ROS (±13° cone; node takes the min) |
+| `/cmd_vel` | `geometry_msgs/Twist` | ROS → Gz |
+| `/pan_cmd` | `std_msgs/Float64` | ROS → Gz (servo sweep) |
+| `/odom` | `nav_msgs/Odometry` | Gz → ROS (collision / clearance scoring) |
+
+### Not yet run on hardware
+
+The package is structurally complete but has **not** been run in a live
+ROS 2 + Gazebo session. Version-sensitive spots (the `gz service` reset call, exact
+plugin availability) are tagged `# VERIFY ON UBUNTU` in
+`lekiwi_sim/avoider_node.py`. Expect ~an evening of shake-out.
 
 ---
 
-`sim/controllers/avoider/avoider.py` imports the real `src/robot/avoidance.py`,
-so the decision logic is shared between every sim and the robot — exactly like
-`sensors.py` is the only thing that differs between the two real conditions.
+### Webots (secondary cross-check)
+
+`sim/worlds/arena.wbt` + `sim/controllers/avoider/avoider.py` (same
+`avoidance.py`). Install Webots R2023b+, open the world, set the robot's
+`controllerArgs` to `--sensor lidar|ultrasonic`. Optional — do it only if you want
+the "two independent simulators agreed" line on the board.
+
+### Isaac Sim (only on an RTX machine)
+
+Open `sim/lekiwi_bot.usda`, add an RTX Lidar prim under `/lekiwi_bot/lidar_link`
+and a proximity sensor under `/lekiwi_bot/ultrasonic_link`, reuse `decide()`.
+
+---
+
+`avoider_node.py` (and the Webots controller) import the real
+`src/robot/avoidance.py`, so the decision logic is shared between every sim and
+the robot — exactly like `sensors.py` is the only thing that differs between the
+two real conditions.

@@ -1,7 +1,7 @@
 # Timeline — 6 weeks
 
 Assumes ~6 weeks from start to board due. If you have closer to 4, compress
-Weeks 2–3 and skip the Webots companion (`docs/simulation.md`).
+Weeks 2–3 and skip the Gazebo companion (`docs/simulation.md`).
 
 ## Week 1 — design locked, everything ordered, prints started
 - [ ] Read `experiment-design.md`; write the final question + hypotheses into `LOG.md`
@@ -30,7 +30,7 @@ Weeks 2–3 and skip the Webots companion (`docs/simulation.md`).
 - [ ] Measure LiDAR scan plane and HC-SR04 axis with a ruler — both **95 ± 3 mm**
 - [ ] Finish `avoidance.py` against the shared `scan()` interface; tune `STOP_CM`, PWM, `PIVOT_MS`
 - [ ] Measure and record scan latency for both sensors
-- [ ] (Companion) install Webots; `python sim/gen_urdf.py`; open `sim/worlds/arena.wbt`;
+- [ ] (Companion) install Gazebo; `python sim/gen_urdf.py`; `colcon build`, `ros2 launch lekiwi_sim arena.launch.py`;
       run 100 sim episodes/sensor with `sim/domain_randomization.py`
 
 ## Week 4 — pilot + freeze
@@ -49,14 +49,14 @@ Weeks 2–3 and skip the Webots companion (`docs/simulation.md`).
 ## Week 6 — analysis + board
 - [ ] Score every video (blind); build the sensor↔run-ID key last
 - [ ] Join labels; run `analysis/analyze.py`; check the figures
-- [ ] Compare the real 60 runs to the Webots distribution → the sim-to-real gap
+- [ ] Compare the real 60 runs to the Gazebo distribution → the sim-to-real gap
 - [ ] Write results + discussion; state limitations honestly
 - [ ] Build the tri-fold from `poster/board-outline.md`
 - [ ] Dry-run the 2-minute explanation; prep the "why not a camera?" answer
 - [ ] Buffer: re-run any session with a discovered protocol slip
 
 ## If you fall behind — cut in this order
-1. The Webots companion study (keep it as "future work" on the board)
+1. The Gazebo companion study (keep it as "future work" on the board)
 2. Drop to 20 runs per sensor (40 total); note the reduced power in the write-up
 3. Drop to 15 runs per sensor (30 total) — the floor for a believable result
 

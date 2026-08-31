@@ -9,3 +9,7 @@ videos/
 *.mp4
 sim/results/
 sim/controllers/avoider/*.class
+sim/ros2_ws/build/
+sim/ros2_ws/install/
+sim/ros2_ws/log/
+sim/ros2_ws/src/lekiwi_sim/description/
