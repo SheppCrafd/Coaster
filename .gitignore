@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+analysis/figures/
+analysis/summary.md
+docs/photos/
+docs/receipts/
+videos/
+*.mp4
