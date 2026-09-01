@@ -1,6 +1,10 @@
 __pycache__/
 *.pyc
 .venv/
+.venv-rl/
+sim/rl/checkpoints/
+runs/
+runs/tb/
 analysis/figures/
 analysis/summary.md
 docs/photos/

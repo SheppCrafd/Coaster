@@ -55,22 +55,19 @@ def cal_motors() -> None:
 # --------------------------------------------------------------------------- #
 def cal_lidar_offset() -> None:
     print("\n== LiDAR FORWARD OFFSET ==")
-    print("Stand the dowel 50 cm DEAD AHEAD of the robot centre. Nothing else within 1 m.")
+    print("Stand a dowel ~50 cm DEAD AHEAD of the robot centre. Nothing else within 1 m.")
     input("  ENTER to read the LiDAR")
     from . import lidar_ld19
     dev = lidar_ld19.LD19(S.LIDAR_PORT, forward_offset_deg=0.0)
-    dev.start()
-    time.sleep(2.0)
-    cloud = dev.latest_cloud()
-    dev.stop()
-    near = [(a, v[0]) for a, v in cloud.items() if 30 < v[0] < 70]
-    if not near:
-        print("  !! no return in the 30-70 cm band -- reposition the dowel and retry")
+    hit = dev.nearest_bearing(timeout_s=3.0)
+    dev.close()
+    if hit is None:
+        print("  !! no return in the 20-80 cm band -- reposition the dowel and retry")
         return
-    a, dcm = min(near, key=lambda p: p[1])
-    print(f"  nearest return: {dcm:.0f} cm at raw bearing {a} deg")
-    print("\n  # --> sensors.py  (and lidar_ld19.FORWARD_OFFSET_DEG)")
-    print(f"  LIDAR_FORWARD_OFFSET_DEG = {float(a):.1f}")
+    a, dcm = hit
+    print(f"  nearest return: {dcm:.0f} cm at raw bearing {a:.1f} deg")
+    print("\n  # --> sensors.py")
+    print(f"  LIDAR_FORWARD_OFFSET_DEG = {a:.1f}")
 
 
 # --------------------------------------------------------------------------- #

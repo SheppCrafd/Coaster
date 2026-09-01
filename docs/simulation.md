@@ -1,5 +1,16 @@
 # Simulation — which sim, and why
 
+**There are two sims, with different jobs:**
+
+| Sim | File | Job |
+|---|---|---|
+| **2-D kinematic trainer** | `sim/rl/world2d.py` (+ `env.py`) | Fast (~1–3k steps/s/env, pure numpy). Where the **RL policy is trained** — millions of randomised steps on the laptop CPU. See `docs/rl.md`. |
+| **Gazebo Harmonic + ROS 2** | `sim/ros2_ws/src/lekiwi_sim` | Slow, 3-D, real rigid-body physics + rendered `gpu_lidar`. An **independent transfer check** and the pre-registered *prediction* of the real result. |
+
+Both roll the **same 30 domain-randomisation factors** from
+`sim/domain_randomization.py`. The rest of this file is mostly about Gazebo; the
+trainer sim is documented in `docs/rl.md`.
+
 ## The choice: **Gazebo Harmonic + ROS 2**, on the native Ubuntu dual-boot
 
 This is the setup a robotics lab or company actually uses. Decided; the
@@ -12,14 +23,16 @@ This is the setup a robotics lab or company actually uses. Decided; the
 | Which Gazebo version | **Harmonic** (LTS to 2028, best docs). Not Ionic (non-LTS, EOLs ~2026), not Jetty (newer, needs a `ros_gz` source build on Jazzy), not Fortress (older). |
 | Webots | Kept as a **secondary cross-check** (`sim/worlds/arena.wbt`) — "validated in two independent simulators" is a nice board line, not required. |
 | NVIDIA Isaac Sim | Only if an **RTX machine** turns up (school lab). `sim/lekiwi_bot.usda` is ready. Not worth cloud-GPU money for a fair. |
-| MuJoCo / CARLA / PyBullet | MuJoCo = great for control/RL, weak on sensor sim. CARLA = full-size cars, overkill. PyBullet = trivial pip fallback if Gazebo won't cooperate. |
+| MuJoCo / CARLA / PyBullet | MuJoCo = great for control/RL, weak on sensor sim. CARLA = full-size cars, overkill. PyBullet = trivial pip fallback if Gazebo won't cooperate. For RL we use a **custom 2-D numpy sim** (`sim/rl/world2d.py`) instead — no engine to fight, ~1–3k steps/s on the CPU, every physical number explicit so the real-to-sim gap is a question of values not hidden engine behaviour. |
 
 **Use the native dual-boot Ubuntu, not WSL2, for the real runs** — it talks to the
 Iris Xe GPU directly (real Mesa/i915 driver), so `ogre2` rendering and the
 `gpu_lidar` sensors are much happier. WSL2's WSLg path is virtualised and slow.
 
-Everything consumes the **same** `hardware/params.py` (via `sim/gen_urdf.py`) and
-the **same** decision code (`src/robot/avoidance.py`).
+Everything consumes the **same** `hardware/params.py` (via `sim/gen_urdf.py`). The
+Gazebo node runs whichever controller the real robot runs — the frozen reflex
+(`src/robot/avoidance.py`) or the trained RL policy — on the identical 2-number
+`(bearing, range)` stream.
 
 ---
 

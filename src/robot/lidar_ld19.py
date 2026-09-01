@@ -1,36 +1,35 @@
 """
-lidar_ld19.py  --  complete driver for the LDROBOT LD19 / D300 / STL-19P.
+lidar_ld19.py  --  minimal driver for the LDROBOT LD19 / D300 / STL-19P.
 
-The module streams fixed 47-byte packets at 230400 8N1 with no handshake. Each
-packet carries 12 (distance, intensity) samples plus a start and end angle; the
-per-sample angle is linearly interpolated between them. Byte 47 is a CRC-8 over
-the first 46 bytes (LDROBOT's table, identical across LD06/LD19/D300).
+No threads, no point cloud. read_sectors() reads packets for one revolution and
+returns just three numbers -- the nearest return straight ahead, to the left,
+and to the right -- which is all avoidance.decide() ever needs.
 
-Public API:
+The LD19 streams 47-byte packets at 230400 8N1 with no handshake: header, 12
+(distance_mm, intensity) samples, a start and end angle (0.01 deg), a timestamp,
+and a CRC-8 over the first 46 bytes (LDROBOT's table, same on LD06/LD19/D300).
 
-    dev = LD19("/dev/ttyUSB0")
-    dev.start()                       # spawns the read thread
-    cloud = dev.latest_cloud()        # {int_deg_in_robot_frame: (dist_cm, intensity)}
-    rpm   = dev.speed_rpm()
-    dev.stop()
-
-Angles are converted to the robot frame here: 0 = straight ahead, + = left,
-range [-180, 180). Set FORWARD_OFFSET_DEG (or pass forward_offset_deg=) to the
-LD19 raw angle that points at "robot forward" -- find it with calibrate.py.
+    dev = LD19("/dev/ttyUSB0", forward_offset_deg=OFFSET)
+    front, left, right, rpm = dev.read_sectors()   # cm, cm, cm, rev/min
+    dev.close()
 """
 
 from __future__ import annotations
 
 import struct
-import threading
 import time
 
 HEADER = 0x54
-VERLEN = 0x2C            # 12 points per packet
+VERLEN = 0x2C
 PACKET_LEN = 47
 POINTS = 12
+BIG_CM = 400.0
+MIN_INTENSITY = 5
 
-# LDROBOT CRC-8 table (poly 0x4D, from the official LD06/LD19 SDK)
+# sectors (robot frame, deg): FRONT |a|<=20, LEFT 30..90, RIGHT -90..-30
+FRONT_ARC = 20
+SIDE_MIN, SIDE_MAX = 30, 90
+
 _CRC = [
     0x00, 0x4d, 0x9a, 0xd7, 0x79, 0x34, 0xe3, 0xae, 0xf2, 0xbf, 0x68, 0x25, 0x8b, 0xc6, 0x11, 0x5c,
     0xa9, 0xe4, 0x33, 0x7e, 0xd0, 0x9d, 0x4a, 0x07, 0x5b, 0x16, 0xc1, 0x8c, 0x22, 0x6f, 0xb8, 0xf5,
@@ -50,9 +49,6 @@ _CRC = [
     0xb4, 0xf9, 0x2e, 0x63, 0xcd, 0x80, 0x57, 0x1a, 0x46, 0x0b, 0xdc, 0x91, 0x3f, 0x72, 0xa5, 0xe8,
 ]
 
-FORWARD_OFFSET_DEG = 0.0     # LD19 raw angle that points at robot-forward (calibrate.py)
-MIN_INTENSITY = 5           # drop very weak returns (dark / edge / rain artefacts)
-
 
 def crc8(data: bytes) -> int:
     c = 0
@@ -63,108 +59,106 @@ def crc8(data: bytes) -> int:
 
 class LD19:
     def __init__(self, port: str = "/dev/ttyUSB0", baud: int = 230400,
-                 forward_offset_deg: float = FORWARD_OFFSET_DEG):
+                 forward_offset_deg: float = 0.0):
         import serial
-        self._ser = serial.Serial(port, baud, timeout=0.2)
-        self._offset = forward_offset_deg
+        self._ser = serial.Serial(port, baud, timeout=0.1)
+        self._off = forward_offset_deg
         self._buf = bytearray()
-        self._cloud: dict[int, tuple[float, int]] = {}
-        self._acc: dict[int, tuple[float, int]] = {}
-        self._last_start = None
-        self._speed_dps = 0.0
-        self._lock = threading.Lock()
-        self._run = False
-        self._thread: threading.Thread | None = None
-        self._last_packet_t = 0.0
+        self._cloud: dict[int, tuple[float, float]] = {}   # int_deg -> (cm, monotonic_t)
 
-    # -- lifecycle ------------------------------------------------------- #
-    def start(self) -> None:
-        self._run = True
-        self._thread = threading.Thread(target=self._reader, daemon=True)
-        self._thread.start()
-
-    def stop(self) -> None:
-        self._run = False
-        if self._thread:
-            self._thread.join(timeout=1.0)
+    def close(self) -> None:
         self._ser.close()
 
-    # -- reads --------------------------------------------------------- #
-    def latest_cloud(self) -> dict[int, tuple[float, int]]:
-        with self._lock:
-            return dict(self._cloud)
+    def _packets(self, deadline: float):
+        """Yield validated 47-byte packets until `deadline`."""
+        while time.monotonic() < deadline:
+            self._buf += self._ser.read(256)
+            b = self._buf
+            i, n = 0, len(b)
+            while n - i >= PACKET_LEN:
+                if b[i] != HEADER or b[i + 1] != VERLEN:
+                    i += 1
+                    continue
+                p = bytes(b[i:i + PACKET_LEN])
+                i += PACKET_LEN
+                if crc8(p[:46]) == p[46]:
+                    yield p
+            del b[:i]
 
-    def speed_rpm(self) -> float:
-        return self._speed_dps / 6.0
+    def read_sectors(self, timeout_s: float = 0.5):
+        """One revolution -> (front_cm, left_cm, right_cm, rpm). Sentinel BIG_CM
+        for a sector with no return."""
+        f = l = r = BIG_CM
+        speed_dps = 0.0
+        first_start = None
+        t0 = time.monotonic()
+        for p in self._packets(t0 + timeout_s):
+            speed_dps, start = struct.unpack_from("<HH", p, 2)
+            start /= 100.0
+            end = struct.unpack_from("<H", p, 42)[0] / 100.0
+            step = ((end - start) % 360.0) / (POINTS - 1)
+            for k in range(POINTS):
+                dist_mm, inten = struct.unpack_from("<HB", p, 6 + k * 3)
+                if dist_mm == 0 or inten < MIN_INTENSITY:
+                    continue
+                a = ((start + step * k - self._off + 180.0) % 360.0) - 180.0
+                d = dist_mm / 10.0
+                if -FRONT_ARC <= a <= FRONT_ARC:
+                    f = min(f, d)
+                elif SIDE_MIN <= a <= SIDE_MAX:
+                    l = min(l, d)
+                elif -SIDE_MAX <= a <= -SIDE_MIN:
+                    r = min(r, d)
+            if first_start is None:
+                first_start = start
+            elif start < first_start - 10.0:        # wrapped past the start -> full rev
+                break
+        return f, l, r, speed_dps / 6.0
 
-    def is_fresh(self, max_age_s: float = 0.5) -> bool:
-        return (time.monotonic() - self._last_packet_t) < max_age_s
+    # -- streaming (for the RL policy: one virtual single-beam reading / step) - #
+    def poll(self, max_ms: float = 6.0) -> None:
+        """Ingest whatever packets are waiting into a short-lived rolling cloud."""
+        for p in self._packets(time.monotonic() + max_ms / 1000.0):
+            _, start = struct.unpack_from("<HH", p, 2)
+            start /= 100.0
+            end = struct.unpack_from("<H", p, 42)[0] / 100.0
+            step = ((end - start) % 360.0) / (POINTS - 1)
+            now = time.monotonic()
+            for k in range(POINTS):
+                dist_mm, inten = struct.unpack_from("<HB", p, 6 + k * 3)
+                if dist_mm == 0 or inten < MIN_INTENSITY:
+                    continue
+                a = ((start + step * k - self._off + 180.0) % 360.0) - 180.0
+                self._cloud[int(round(a))] = (dist_mm / 10.0, now)
 
-    # -- internals --------------------------------------------------- #
-    def _reader(self) -> None:
-        while self._run:
-            chunk = self._ser.read(512)
-            if not chunk:
-                continue
-            self._buf += chunk
-            self._consume()
+    def sample(self, bearing_deg: float, window: int = 4, max_age_s: float = 0.3) -> float:
+        """Nearest fresh return within +/-window deg of `bearing_deg`, cm (BIG_CM if none)."""
+        b = int(round(bearing_deg))
+        now = time.monotonic()
+        best = BIG_CM
+        for d in range(-window, window + 1):
+            v = self._cloud.get((b + d + 180) % 360 - 180)
+            if v and now - v[1] < max_age_s and v[0] < best:
+                best = v[0]
+        return best
 
-    def _consume(self) -> None:
-        b = self._buf
-        i = 0
-        n = len(b)
-        while n - i >= PACKET_LEN:
-            if b[i] != HEADER or b[i + 1] != VERLEN:
-                i += 1
-                continue
-            pkt = bytes(b[i:i + PACKET_LEN])
-            if crc8(pkt[:46]) != pkt[46]:
-                i += 1
-                continue
-            self._parse(pkt)
-            i += PACKET_LEN
-        del b[:i]
-
-    def _parse(self, p: bytes) -> None:
-        speed, start_a = struct.unpack_from("<HH", p, 2)
-        end_a = struct.unpack_from("<H", p, 42)[0]
-        self._speed_dps = speed
-        self._last_packet_t = time.monotonic()
-
-        start = start_a / 100.0
-        end = end_a / 100.0
-        span = (end - start) % 360.0
-        step = span / (POINTS - 1) if span else 0.0
-
-        for k in range(POINTS):
-            dist_mm, inten = struct.unpack_from("<HB", p, 6 + k * 3)
-            if dist_mm == 0 or inten < MIN_INTENSITY:
-                continue
-            raw = (start + step * k) % 360.0
-            a = ((raw - self._offset + 180.0) % 360.0) - 180.0     # robot frame
-            key = int(round(a))
-            prev = self._acc.get(key)
-            if prev is None or dist_mm / 10.0 < prev[0]:
-                self._acc[key] = (dist_mm / 10.0, inten)
-
-        # a revolution completes when the start angle wraps past the first one seen
-        if self._last_start is None:
-            self._last_start = start
-        elif start < self._last_start - 10.0:                       # wrapped
-            with self._lock:
-                self._cloud = self._acc
-            self._acc = {}
-            self._last_start = start
-        else:
-            self._last_start = start
-
-
-def nearest(cloud: dict[int, tuple[float, int]], target: float, window: int = 3) -> float:
-    """Nearest measured distance (cm) to `target` degrees, else +inf."""
-    best = float("inf")
-    t = int(round(target))
-    for d in range(-window, window + 1):
-        v = cloud.get((t + d + 180) % 360 - 180)
-        if v is not None and v[0] < best:
-            best = v[0]
-    return best
+    def nearest_bearing(self, timeout_s: float = 2.0, lo_cm: float = 20.0,
+                        hi_cm: float = 80.0):
+        """CALIBRATION ONLY: raw bearing (deg) of the single closest return in
+        [lo_cm, hi_cm]. Stand a dowel dead ahead, run this, that bearing is the
+        forward offset. Returns (bearing_deg, dist_cm) or None."""
+        best = None
+        for p in self._packets(time.monotonic() + timeout_s):
+            _, start = struct.unpack_from("<HH", p, 2)
+            start /= 100.0
+            end = struct.unpack_from("<H", p, 42)[0] / 100.0
+            step = ((end - start) % 360.0) / (POINTS - 1)
+            for k in range(POINTS):
+                dist_mm, inten = struct.unpack_from("<HB", p, 6 + k * 3)
+                d = dist_mm / 10.0
+                if dist_mm == 0 or inten < MIN_INTENSITY or not (lo_cm <= d <= hi_cm):
+                    continue
+                a = ((start + step * k + 180.0) % 360.0) - 180.0
+                if best is None or d < best[1]:
+                    best = (a, d)
+        return best

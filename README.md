@@ -13,13 +13,20 @@ identical robot**: a 360° spinning time-of-flight **LiDAR** vs. a
 > surfaces, the LiDAR configuration will complete **significantly more runs
 > without a collision** and pass obstacles with a **larger clearance**.
 
-**One independent variable: sensor type.** The robot, avoidance code, speed,
+**One independent variable: sensor type.** The robot, the controller, speed,
 and a **single fixed obstacle course** are identical for every run — only the
 sensor module bolted to the front mount changes. 30 runs per sensor = 60 total.
 A **Gazebo Harmonic + ROS 2** simulation of the same robot + course adds domain
 randomisation to predict the result and measure the real-to-sim gap. See
 [`docs/experiment-design.md`](docs/experiment-design.md) and
 [`docs/simulation.md`](docs/simulation.md).
+
+**The controller is a recurrent RL policy** trained entirely on the laptop CPU,
+consuming the 2-number `(bearing, range)` stream at 50 Hz and emitting `(v, ω)`
+at 50 Hz. It is the fixed controller for all 60 graded runs — sensor type stays
+the only independent variable. A frozen hand-coded reflex
+(`src/robot/avoidance.py`) is kept as an optional out-of-competition sanity
+reference. See [`docs/rl.md`](docs/rl.md).
 
 ## Budget
 
@@ -43,6 +50,7 @@ docs/
   build-guide.md              wiring, mounting, Raspberry Pi setup, subsystem tests
   procedure.md                arena spec, fixed course, per-run protocol, scoring rubric
   simulation.md               which sim (Gazebo Harmonic + ROS 2), how to run it
+  rl.md                       the RL policy: obs/action, network, training, real-to-sim checklist
   timeline.md                 6-week schedule with checkboxes
   safety.md                   laser class, battery handling, moving-robot safety
 hardware/
@@ -59,14 +67,23 @@ src/robot/                    complete Pi code (no skeletons)
   lidar_ld19.py               LD19 driver: threaded reader, CRC-8, angle interpolation
   sensors.py                  LidarSensor / UltrasonicSensor -> scan() -> [(angle, dist_cm), ...]
   motors.py                   Drive (gpiozero) -- forward / pivot / stop
-  avoidance.py                decide(scan) + run() -- the ONE algorithm, FROZEN after pilot
-  run_trial.py                one trial -> one row in data/runs.csv
+  avoidance.py                decide() + run() -- the baseline reflex, FROZEN after pilot
+  policy_runner.py            run the trained RL policy (ONNX) on the robot at 50 Hz
+  run_trial.py                one trial -> one row in data/runs.csv  (--controller reflex|policy)
   calibrate.py                interactive: speed, trims, LiDAR & sonar offsets, spin rate
-  requirements-pi.txt         pyserial / gpiozero / lgpio / smbus2
+  requirements-pi.txt         pyserial / gpiozero / lgpio / smbus2 / numpy / onnxruntime
+sim/rl/                       >>> the RL stack — trains on the laptop CPU, no GPU <<<
+  world2d.py                  fast 2D kinematic sim + the full domain-randomisation roll
+  env.py                      Gymnasium env: 5-number obs, 2-number action, reward
+  net.py                      recurrent actor-critic (MLP enc -> GRU-128 -> pi/vf heads)
+  ppo.py                      recurrent PPO with truncated BPTT (pure torch, no SB3)
+  train.py / eval.py          train one policy per sensor / score it in sim
+  export_onnx.py              .pt -> deterministic-actor .onnx for the robot
+  requirements-rl.txt         torch (CPU) / numpy / gymnasium / onnx / onnxruntime
 sim/
   gen_urdf.py / lekiwi_bot.urdf        robot model (URDF, with Gazebo sensor blocks)
   gen_usd.py  / lekiwi_bot.usda        OpenUSD model (for Isaac Sim later)
-  domain_randomization.py              the "fuzziness" ranges for the real-to-sim study
+  domain_randomization.py              the 30 "fuzziness" factors for the real-to-sim study (shared by Gazebo + sim/rl)
   ros2_ws/src/lekiwi_sim/              >>> the Gazebo Harmonic + ROS 2 package <<<
     launch/arena.launch.py               gz sim + bridge + spawn + avoider, one command
     worlds/arena.sdf                     the fixed course

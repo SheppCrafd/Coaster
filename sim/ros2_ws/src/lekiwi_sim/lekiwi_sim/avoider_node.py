@@ -56,7 +56,7 @@ if REPO is None:
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "sim"))
 
-from src.robot.avoidance import decide                     # noqa: E402
+from src.robot.avoidance import decide, sectors        # noqa: E402
 import domain_randomization as dr                          # noqa: E402
 
 # sampling grid -- must match src/robot/sensors.ANGLES
@@ -300,7 +300,7 @@ class Avoider(Node):
             self._decide_cooldown -= 1
             self._drive(self._last_action)
             return
-        action = decide(scan)
+        action = decide(*sectors(scan))
         self._last_action = action
         self._decide_cooldown = max(0, round(
             dr.latency_ms(self.cfg, self.rng) / 1000.0 / self.dt) - 1)

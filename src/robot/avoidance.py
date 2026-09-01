@@ -1,54 +1,64 @@
 """
-avoidance.py  —  THE ONE ALGORITHM. Both sensors feed it the same (angle, dist)
-list; this file must be byte-for-byte identical between the LiDAR and Ultrasonic
-runs.
+avoidance.py  --  THE ONE ALGORITHM.  As small as it can be.
+
+Both sensors hand it three numbers -- the nearest obstacle straight ahead, to
+the left, and to the right, in cm -- and it returns one of "forward" / "left" /
+"right". Three comparisons. No arrays, no floats beyond the compare, runs on an
+ATtiny.
 
 >>> FREEZE THIS FILE after the Week-4 pilot (git tag pilot-frozen). <<<
 Any change here invalidates every run collected before it.
 
-The design (see docs/experiment-design.md §7): "same brain, different eyes."
+The three sectors (used by sensors.py and sectors() below):
+    FRONT : |angle| <= 20 deg
+    LEFT  :  30 <= angle <= 90 deg
+    RIGHT : -90 <= angle <= -30 deg
 """
 
 from __future__ import annotations
 
-# --- frozen constants (shared by both conditions) -------------------------- #
-STOP_CM = 30.0        # start avoiding when the forward min drops below this
-FRONT_ARC = 20        # +/- degrees counted as "in front"
-SIDE_MIN, SIDE_MAX = 30, 90   # degrees averaged for "how open is that side"
+STOP_CM = 30.0     # turn if the nearest thing ahead is closer than this
+FRONT_ARC = 20     # deg
+SIDE_MIN, SIDE_MAX = 30, 90   # deg
 
 
-def _mean(vals: list[float]) -> float:
-    vals = [v for v in vals if v != float("inf")]
-    return sum(vals) / len(vals) if vals else 0.0
-
-
-def decide(scan: list[tuple[float, float]]) -> str:
-    """Return one of: 'forward', 'left', 'right'."""
-    front = min((d for a, d in scan if abs(a) <= FRONT_ARC), default=float("inf"))
-    if front > STOP_CM:
+def decide(front_cm: float, left_cm: float, right_cm: float) -> str:
+    """front/left/right = nearest obstacle in that sector, cm. Bigger = more open."""
+    if front_cm > STOP_CM:
         return "forward"
-    left_free = _mean([d for a, d in scan if SIDE_MIN <= a <= SIDE_MAX])
-    right_free = _mean([d for a, d in scan if -SIDE_MAX <= a <= -SIDE_MIN])
-    return "left" if left_free >= right_free else "right"
+    return "left" if left_cm >= right_cm else "right"
+
+
+def sectors(pairs) -> tuple[float, float, float]:
+    """Reduce a list of (angle_deg, distance_cm) to (front, left, right) minima.
+    Used by the simulation, which works with angle/distance pairs; the real
+    robot's sensors.read() computes these three directly, no list."""
+    BIG = 400.0
+    f = l = r = BIG
+    for a, d in pairs:
+        if -FRONT_ARC <= a <= FRONT_ARC:
+            f = min(f, d)
+        elif SIDE_MIN <= a <= SIDE_MAX:
+            l = min(l, d)
+        elif -SIDE_MAX <= a <= -SIDE_MIN:
+            r = min(r, d)
+    return f, l, r
 
 
 def run(sensor, drive, *, timeout_s: float = 30.0, on_step=None) -> dict:
-    """
-    Drive until timeout or the caller stops us (KeyboardInterrupt).
-    Returns telemetry used by run_trial.py (scan latency etc.); collisions and
-    clearance are scored from video, NOT here.
-    """
+    """Loop: read three clearances -> decide -> act. Until timeout or Ctrl-C.
+    Collisions/clearance are scored from video, not here."""
     import time
     t0 = time.perf_counter()
-    latencies: list[float] = []
+    latencies = []
     turns = 0
     try:
         while time.perf_counter() - t0 < timeout_s:
-            scan = sensor.scan()
+            f, l, r = sensor.read()
             latencies.append(getattr(sensor, "last_scan_latency_ms", 0.0))
-            action = decide(scan)
+            action = decide(f, l, r)
             if on_step:
-                on_step(scan, action)
+                on_step((f, l, r), action)
             if action == "forward":
                 drive.forward()
             elif action == "left":
@@ -67,8 +77,7 @@ def run(sensor, drive, *, timeout_s: float = 30.0, on_step=None) -> dict:
 
 
 if __name__ == "__main__":
-    # laptop dry-run, no hardware
     from src.robot.sensors import FakeSensor
     from src.robot.motors import Drive
     print(run(FakeSensor(wall_cm=40), Drive(simulate=True), timeout_s=2.0,
-              on_step=lambda s, a: print("decide ->", a)))
+              on_step=lambda flr, a: print(f"  {flr} -> {a}")))

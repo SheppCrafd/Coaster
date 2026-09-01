@@ -29,8 +29,8 @@ Your name · category · year
 ### 3. Building the robot
 - Photo of the finished robot, parts labelled: LD19 on the printed mast, HC-SR04
   on the spinning turret, Raspberry Pi, 4WD chassis.
-- "Identical chassis, motors, speed (0.25 m/s), avoidance code, and course. The
-  sensor swaps on a shared 4-bolt printed mount — nothing else is touched."
+- "Identical chassis, motors, speed cap, RL controller, and course. The sensor
+  swaps on a shared 4-bolt printed mount — nothing else is touched."
 - **Total cost: $____ (under the $300 budget).** Parts + ~$3 of filament.
 
 ---
@@ -38,11 +38,24 @@ Your name · category · year
 ## CENTRE PANEL
 
 ### 4. The controlled design
-- The "same brain, different eyes" flow: `scan() → decide() → drive()`, with
-  `scan()` boxed as the ONLY swapped part.
+- The "same brain, different eyes" flow:
+  `sensor.read_stream() → RL policy (GRU) → (v, ω) → drive`, at 50 Hz, with
+  `read_stream()` boxed as the ONLY swapped part — both sensors hand the policy
+  the **same two numbers** (bearing, range).
 - Controlled-variables table (short version of experiment-design §4): mass (coin
-  ballast), speed, algorithm + 30 cm threshold, sensor height (95 mm), the one
-  fixed course, lighting, battery 7.2–8.0 V, start jig, operator.
+  ballast), speed cap, **the controller** (one GRU-128 RL policy, weights frozen
+  at the pilot), sensor height (95 mm), the one fixed course, lighting, battery
+  7.2–8.0 V, start jig, operator.
+
+### 4b. The neural network  (small inset)
+- One diagram: `obs[5] → MLP → GRU(128) → (v, ω)`. "A recurrent policy trained by
+  reinforcement learning (PPO) — ~180k weights, entirely on a laptop CPU, no
+  GPU. The GRU is the memory that turns one spinning beam into a sense of the
+  room."
+- "Trained in a fast 2-D sim across 30 randomised physics factors + random
+  clutter, ~1 million steps (~30 min) per sensor, then frozen and exported to
+  ONNX for the Raspberry Pi."
+- Training-curve thumbnail: success rate vs. steps, both sensors on one axis.
 
 ### 5. The fixed course
 - Overhead photo of the 2×2 m arena with the three obstacles on their taped
@@ -52,7 +65,8 @@ Your name · category · year
 
 ### 6. Procedure
 - 30 runs LiDAR + 30 runs ultrasonic, sensor alternated every run, filmed from
-  above, scored **blind** to the sensor label, code frozen after piloting.
+  above, scored **blind** to the sensor label, **code and policy weights frozen**
+  after piloting (`git tag pilot-frozen`).
 - One annotated video frame showing how *minimum clearance* was measured against
   the ruler.
 
@@ -60,6 +74,8 @@ Your name · category · year
 - One line + a Gazebo screenshot: "The same robot and course in Gazebo, run
   hundreds of times per sensor with randomised noise / obstacle jitter / friction,
   to predict the result and measure the real-to-sim gap."
+- Second line: "The RL policy is *trained* in a faster 2-D version of the same
+  course rolling the identical 30 factors — so it never learns a clean world."
 
 ---
 
@@ -81,7 +97,9 @@ Your name · category · year
 ### 10. Limitations & next steps
 - 30 per group → only a large effect is detectable; result is tied to this one
   course; one robot, one unit of each sensor; spinning turret makes the ultrasonic
-  scan slower (report the ms).
+  scan slower (report the ms); the RL policy is trained in simulation, so some of
+  the gap is the policy's own real-to-sim transfer (report the pinned-vs-random
+  sim spread next to the real number).
 - Next: sensor fusion, more courses, a matte-black obstacle (a fair LiDAR
   weakness), an outdoor / sunlight run.
 

@@ -135,8 +135,10 @@ on the printer you already have. STLs: `deck`, `lidar_mast`, `sonar_turret_base`
 
 ## What you also need but probably already own (─ $0)
 
-- The **laptop** (Miryam) — used only to flash the SD card, SSH into the robot,
-  and run `analysis/analyze.py`. No GPU needed.
+- The **laptop** (Miryam) — flashes the SD card, SSHes into the robot, runs
+  `analysis/analyze.py`, **and trains the RL policy** (`sim/rl/`, PyTorch CPU,
+  ~25–50 min per sensor). **No GPU, no cloud, no extra spend** — the RL work adds
+  nothing to the BoM; the robot is unchanged.
 - A **phone + any tripod / stack of books** for the overhead run video.
 - A **ruler or tape measure** placed in the camera frame as a scale reference.
 - **Painter's tape** for the arena and obstacle marks.

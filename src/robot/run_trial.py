@@ -29,6 +29,8 @@ def main() -> None:
     ap.add_argument("--run", required=True)
     ap.add_argument("--lighting-lux", type=int, default=0)
     ap.add_argument("--timeout", type=float, default=30.0)
+    ap.add_argument("--controller", choices=["reflex", "policy"], default="reflex")
+    ap.add_argument("--policy", default=None, help="path to policy_<sensor>.onnx (for --controller policy)")
     args = ap.parse_args()
 
     batt = input("motor-pack voltage now (must be 7.2-8.0): ").strip()
@@ -40,27 +42,37 @@ def main() -> None:
         print("  !! not a number"); return
     mass = input("robot mass now in grams (match target within 10 g): ").strip()
 
-    from src.robot.sensors import make_sensor, CLEAR_CM
-    from src.robot.motors import Drive
-    from src.robot.avoidance import run
+    from src.robot.sensors import make_sensor, BIG_CM
 
-    sensor = make_sensor(args.sensor)
-    drive = Drive(simulate=(args.sensor == "fake"))
-
-    # sanity: one scan before we commit -- catch a dead LiDAR / stuck rotor
-    probe = sensor.scan()
-    live = sum(1 for _, d in probe if d < CLEAR_CM)
-    print(f"  pre-check: {live}/{len(probe)} angles returning, "
-          f"scan latency {sensor.last_scan_latency_ms:.0f} ms")
+    # pre-check: one read to catch a dead LiDAR / stuck rotor
+    _s = make_sensor(args.sensor)
+    try:
+        f, l, r = _s.read()
+        live = sum(1 for v in (f, l, r) if v < BIG_CM)
+        print(f"  pre-check: front={f:.0f} left={l:.0f} right={r:.0f} cm  "
+              f"({live}/3 sectors, {_s.last_scan_latency_ms:.0f} ms)")
+    finally:
+        _s.close()
     if live == 0 and args.sensor != "fake":
         print("  !! sensor returned nothing -- check the wiring / spin, then re-run")
-        sensor.close(); drive.close(); return
+        return
 
     input(f"run {args.run}: press ENTER to start (say the run id out loud for the video)")
-    try:
-        tele = run(sensor, drive, timeout_s=args.timeout)
-    finally:
-        sensor.close(); drive.close()
+    if args.controller == "policy":
+        if not args.policy:
+            print("  !! --controller policy needs --policy <path to .onnx>"); return
+        from src.robot.policy_runner import run_policy
+        tele = run_policy(args.policy, args.sensor, timeout_s=args.timeout)
+        print(f"  policy ran at {tele.get('hz', '?')} Hz")
+    else:
+        from src.robot.motors import Drive
+        from src.robot.avoidance import run
+        sensor = make_sensor(args.sensor)
+        drive = Drive(simulate=(args.sensor == "fake"))
+        try:
+            tele = run(sensor, drive, timeout_s=args.timeout)
+        finally:
+            sensor.close(); drive.close()
 
     print(f"  elapsed {tele['elapsed_s']}s  mean scan latency {tele['scan_latency_ms']}ms  "
           f"turns {tele['turns']}")

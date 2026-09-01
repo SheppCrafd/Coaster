@@ -32,7 +32,7 @@ robot avoids things.
 **One independent variable only: sensor type.** Everything else is held constant
 (§4), including a single fixed obstacle course that never changes between runs.
 
-- **H1 (directional, primary).** With the identical robot, code, speed, and
+- **H1 (directional, primary).** With the identical robot, controller, speed, and
   course, the **LiDAR** configuration will complete significantly more runs
   without contact (lower collision rate) than the **ultrasonic** configuration.
 - **H2 (directional, secondary).** The LiDAR configuration will pass obstacles
@@ -63,7 +63,7 @@ Significance level **α = 0.05**, fixed before any data is collected.
 | Robot chassis, wheels, motors | One robot. The sensor module swaps on a shared 4-bolt mount; nothing else is touched |
 | Robot mass | Weighed after each swap; ballast (coins in the printed `battery_clip` well) added so LiDAR-build mass = ultrasonic-build mass within ±10 g |
 | Drive speed | Fixed PWM duty → target **0.25 m/s**; re-verified over a 1 m taped run at the start of every session |
-| Avoidance algorithm | Identical `avoidance.py` (frozen after pilot). Only `sensors.py` differs. STOP threshold **30 cm**, pivot time, and free-space windows all fixed (§7) |
+| Controller | One recurrent **RL policy** architecture, consuming the identical 2-number `(bearing, range)` stream at 50 Hz and emitting `(v, ω)` at 50 Hz (§7, `docs/rl.md`). A separate policy is trained per sensor, then **both `.onnx` files are frozen** at the pilot tag and never retrained. Only `sensors.py` differs between conditions. A frozen hand-coded reflex (`avoidance.py`, STOP = 30 cm) is retained as an optional out-of-competition reference |
 | Sensor height & aim | LiDAR scan plane **and** HC-SR04 acoustic axis both at **95 mm** above the floor (set by the printed mounts — see `hardware/`), on the robot centerline, facing straight ahead at rest |
 | **Obstacle course** | **ONE fixed layout.** Same objects, same taped floor positions, same orientations, every single run. Defined in `docs/procedure.md` |
 | Arena | 2.0 m × 2.0 m, matte hard floor, same room, same tape marks |
@@ -110,6 +110,14 @@ Purpose: (1) a pre-registered prediction of the physical result, and (2) a
 measured **real-to-sim gap** — how far the real 60 runs land from the simulated
 distribution, and which randomised factor most moves the sim toward reality.
 
+The RL policy is **trained** in a faster 2-D version of the same course
+(`sim/rl/world2d.py`) that rolls the identical 30 factors plus 4–14 random
+clutter boxes every episode, so the policy never sees a clean world. After
+training, `sim/rl/eval.py` scores each frozen policy over ~300 randomised
+episodes and ~100 `--pinned` (all-noise-off) episodes into
+`sim/results/rl_eval.csv` — that file is the **pre-registered RL prediction**,
+recorded in `LOG.md` before the real runs.
+
 ## 6. Reducing bias
 
 - **Run order.** Do not run all LiDAR trials then all ultrasonic trials (battery
@@ -119,46 +127,62 @@ distribution, and which randomised factor most moves the sim toward reality.
   *not* in the filename. A helper (or a lookup table you don't look at until
   scoring is done) holds the sensor↔id mapping. Score every video for
   collision / clearance / reaction distance, *then* join the sensor labels.
-- **Frozen code.** After the Week 4 pilot, tag the code (`git tag pilot-frozen`)
-  and do not touch `avoidance.py` again. Any change = restart data collection.
+- **Frozen code + frozen weights.** After the Week 4 pilot, tag the repo
+  (`git tag pilot-frozen`) and do not touch `avoidance.py`, the training code, or
+  the two `policy_<sensor>.onnx` files again. Any retrain or edit = restart data
+  collection.
 - **Pre-registered analysis.** The statistics in §8 are decided now, before data
   exists, so results can't be reverse-engineered into significance.
 
-## 7. The single avoidance algorithm (identical for both sensors)
+## 7. The single controller (identical for both sensors)
 
-Both sensors expose the same function:
-
-```
-scan() -> list of (angle_deg, distance_cm)   for angle_deg in ANGLES
-ANGLES = [-90, -75, -60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60, 75, 90]
-```
-
-Both sensors are **360° spinning scanners** — the LD19 spins its laser, the
-turret spins the HC-SR04 on a continuous-rotation servo — so both build the list
-the same way:
-
-- **LiDAR** takes, for each target angle, the nearest point from its latest 360°
-  cloud (0° = straight ahead).
-- **Ultrasonic** collects one full revolution of (encoder angle, echo distance)
-  points — the **AS5600 magnetic encoder** gives the rotor angle, the way the
-  LD19 reports its own — then takes the nearest point for each target angle.
-
-The avoidance logic then runs unchanged:
+Both sensors expose the **same 2-number stream** at 50 Hz — nothing else reaches
+the controller:
 
 ```
-front  = min(distance for angle in [-20, +20])
-if front > STOP_CM (= 30):
-    drive forward at V
-else:
-    left_free  = mean(distance for angle in [+30 .. +90])
-    right_free = mean(distance for angle in [-90 .. -30])
-    pivot toward the freer side for PIVOT_MS
-    re-scan
+read_stream(dt) -> (bearing_deg, range_cm)      one beam sample per 1/50 s
 ```
 
-`STOP_CM`, `V`, `PIVOT_MS`, and the angle windows are constants shared by both
-conditions. **This is the core of the "controlled variables" argument** and should
-be a diagram on the board: *same brain, different eyes.*
+Both sensors are **360° spinning scanners**, so both produce this stream the same
+way:
+
+- **LiDAR** advances a *virtual* sweep bearing ~9°/step and returns the nearest
+  point near that bearing from its rolling cloud (0° = straight ahead).
+- **Ultrasonic** returns the real **AS5600** encoder angle of the rotor plus one
+  HC-SR04 ping — the encoder gives the bearing the way the LD19 reports its own.
+
+### 7.1 The policy (graded controller)
+
+A recurrent neural network — MLP encoder → **GRU-128** → policy/value heads,
+~180k parameters — trained by PPO entirely on the laptop CPU (`docs/rl.md`,
+`sim/rl/`). Every 1/50 s it receives the 5-number observation
+
+```
+obs = [ bearing/180 , range/350 , prev_v , prev_ω , valid ]
+```
+
+and emits `action = [a₀, a₁] ∈ [-1,1]²`, mapped to `v = (a₀·0.5+0.5)·0.30 m/s`
+and `ω = a₁·2.2 rad/s`. The GRU is the memory that fuses the sweeping single beam
+into a scene estimate. **The network architecture, the observation layout, the
+action mapping, and the 50 Hz rate are byte-identical for both sensors** — a
+separate copy of the *weights* is trained per sensor and then frozen. This is the
+core of the controlled-variables argument, and the board diagram: *same brain,
+different eyes.*
+
+### 7.2 The reflex (optional reference only)
+
+`src/robot/avoidance.py` — three comparisons on the same stream, reduced to
+front/left/right minima:
+
+```
+front, left, right = sectors(stream)        # front arc ±20°, sides 30–90°
+if front > 30 cm:  go forward
+else:              pivot toward the side with more room
+```
+
+Frozen at the pilot like everything else. Used only for a handful of
+out-of-competition sanity runs ("does the learned policy beat three `if`s?"),
+logged separately from the 60 graded runs so the one-variable design stays clean.
 
 ### 7a. Same architecture, NOT the same field of view
 
@@ -171,7 +195,8 @@ independent variable acts through**, so equalising it would delete the experimen
 |---|---|---|---|
 | Mount height | 95 mm | 95 mm | **yes (controlled)** |
 | Coverage | 360° | 360° | **yes (both spin)** |
-| Data handed to `avoidance.py` | 15 angles resampled from the cloud | 15 angles resampled from the cloud | **yes (controlled)** |
+| Data handed to the controller | one `(bearing, range)` sample per 1/50 s | one `(bearing, range)` sample per 1/50 s | **yes (controlled)** |
+| Controller | frozen GRU-128 RL policy (per-sensor weights) | frozen GRU-128 RL policy (per-sensor weights) | **yes — same architecture** |
 | Per-reading beam | ~0.1–0.5° pencil | ~±15° cone | no — this *is* the variable |
 | Angular resolution | ~1° (~450 pts/rev) | ~18–36° (~16 pts/rev: 20 Hz ping ÷ 1.25 rev/s) | no — this *is* the variable |
 | Full-scan time | ~0.1 s (10 Hz) | ~0.8 s (1.25 rev/s) | no — inherent to the sensor |
@@ -193,7 +218,8 @@ matplotlib). One independent variable, two groups of 30 → simple two-group tes
 | Does sensor type affect whether the robot hits something? (H1) | `collision` 0/1, 30 vs 30 | 2×2 χ² test of independence (Yates); Fisher's exact as a check | χ², *p*, Cramér's V / odds ratio, 95% CI on the rate difference |
 | Does LiDAR pass with more room? (H2) | `min_clearance_cm` | Welch two-sample *t*-test; Mann–Whitney U if Shapiro–Wilk rejects normality | mean diff, 95% CI, Cohen's *d* |
 | Does LiDAR react sooner? (H2) | `reaction_dist_cm` | Welch *t* / Mann–Whitney | mean diff, 95% CI, Cohen's *d* |
-| Diagnostic | `scan_latency_ms`, `time_s` | descriptive mean ± SD per sensor | table |
+| Diagnostic | `scan_latency_ms`, `time_s`, achieved control Hz | descriptive mean ± SD per sensor | table |
+| Real-to-sim | real `collision` / `min_clearance_cm` vs. `rl_eval.csv` randomised + `--pinned` | overlay + mean-difference CI | how many σ the real result sits from the randomised-sim mean, per sensor |
 
 **Power / limitations to state in the write-up.** 30 per group detects a large
 collision-rate gap (≈15% → ≈55% at power 0.8) but not a small one — a
@@ -213,6 +239,8 @@ result is specific to **this one course**; a different obstacle mix could shift 
 | Experimenter unconsciously "helps" the better sensor | Fixed release jig, same operator, blind video scoring, alternating sensor order |
 | Result is tied to one specific course | Stated as a scope limit; the Gazebo companion (§5) varies the course to test robustness |
 | One robot, one unit of each sensor | Acknowledged; a stronger study repeats with several units |
+| RL policy overfits to the simulator | Trained across 30 randomised factors + random clutter, resampled every episode; recurrent net does implicit online system-ID; weights frozen at the pilot; the `--pinned` vs. randomised sim gap is reported alongside the real result |
+| A better policy for one sensor could come from luck in training | Same architecture, hyperparameters, step budget and seed protocol for both sensors; report training curves for both on the board |
 
 ## 10. Expected outcome
 

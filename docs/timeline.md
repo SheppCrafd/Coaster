@@ -1,7 +1,8 @@
 # Timeline — 6 weeks
 
 Assumes ~6 weeks from start to board due. If you have closer to 4, compress
-Weeks 2–3 and skip the Gazebo companion (`docs/simulation.md`).
+Weeks 2–3 and skip the Gazebo companion (`docs/simulation.md`) — but keep the RL
+training (it's the controller, and it's only ~1 h of laptop time).
 
 ## Week 1 — design locked, everything ordered, prints started
 - [ ] Read `experiment-design.md`; write the final question + hypotheses into `LOG.md`
@@ -28,8 +29,11 @@ Weeks 2–3 and skip the Gazebo companion (`docs/simulation.md`).
 - [ ] LiDAR: bolt to `lidar_mast`; live `scan()` in Python; set the forward-angle offset; ASCII-radar selftest
 - [ ] HC-SR04 turret: slip-ring + AS5600 (I2C) wired, spin calibrated to ~1.25 rev/s, `scan()` selftest
 - [ ] Measure LiDAR scan plane and HC-SR04 axis with a ruler — both **95 ± 3 mm**
-- [ ] Finish `avoidance.py` against the shared `scan()` interface; tune `STOP_CM`, PWM, `PIVOT_MS`
+- [ ] Confirm the shared `read_stream()` interface (both sensors → `(bearing, range)` at 50 Hz); sanity-check the reflex baseline
 - [ ] Measure and record scan latency for both sensors
+- [ ] **Train the RL policy** on the laptop: `pip install -r sim/rl/requirements-rl.txt`, then
+      `python sim/rl/train.py --sensor lidar --steps 1000000` and `--sensor ultrasonic` (~30 min each, CPU)
+- [ ] `python sim/rl/eval.py` both policies + a `--pinned` baseline → `sim/results/rl_eval.csv`; copy the two `.onnx` to the Pi
 - [ ] (Companion) install Gazebo; `python sim/gen_urdf.py`; `colcon build`, `ros2 launch lekiwi_sim arena.launch.py`;
       run 100 sim episodes/sensor with `sim/domain_randomization.py`
 
@@ -38,7 +42,7 @@ Weeks 2–3 and skip the Gazebo companion (`docs/simulation.md`).
 - [ ] Re-verify speed and mass parity after a sensor swap
 - [ ] Two people score 3 pilot videos; check clearance agreement (±2 cm)
 - [ ] Pass the **pilot gate** checklist in `procedure.md`
-- [ ] `git commit` + `git tag pilot-frozen`; do not touch `avoidance.py` again
+- [ ] `git commit` + `git tag pilot-frozen`; do not touch `avoidance.py`, the training code, or the two `policy_<sensor>.onnx` again
 - [ ] Print the run-log sheet / the 6-session order table
 
 ## Week 5 — data collection

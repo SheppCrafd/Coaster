@@ -60,7 +60,9 @@ positions are from the **start line**, along the robot's straight-ahead heading
 5. **Speed check** (first run of each session): 1 m taped run, expect ~4.0 s.
 6. Place the robot in the start jig.
 7. Start the overhead video. Say the run ID out loud.
-8. Launch: `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --run <NN>`
+8. Launch (RL policy = the graded controller):
+   `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy --policy sim/rl/checkpoints/policy_<sensor>.onnx --session N --run <NN>`
+   (the optional out-of-competition reflex runs drop `--controller policy`; log them separately)
 9. Let it run until it (a) crosses the far edge, (b) collides, or (c) hits the
    30 s timeout. Kill switch to stop.
 10. `run_trial.py` prompts for what it can't measure; it appends the row to
@@ -107,10 +109,11 @@ sensor↔run-ID key and add the `sensor` column. Then run `analysis/analyze.py`.
 ## Pilot gate (end of Week 4)
 
 Before real data collection you must have:
-- [ ] 5 clean runs per sensor with no code changes needed
+- [ ] Both `policy_<sensor>.onnx` trained, evaluated in sim, copied to the Pi; `run_trial --controller policy` holds ~50 Hz
+- [ ] 5 clean runs per sensor with the RL policy, no code or weight changes needed
 - [ ] Scan latency measured for both (LiDAR ~0.1 s/scan; turret ~0.8 s/rev) and the turret spin re-verified at ~1.25 rev/s
 - [ ] Speed reproducible to ±0.3 s over 1 m
 - [ ] Video scoring tried on 3 pilot runs by two people, clearances agree within 2 cm
-- [ ] `avoidance.py` committed and tagged `pilot-frozen`
+- [ ] `avoidance.py`, the training code, and both `policy_<sensor>.onnx` committed and tagged `pilot-frozen`
 
 If any box is unchecked, fix it before collecting data you'll have to throw away.

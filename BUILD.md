@@ -46,6 +46,7 @@ Tick boxes as you go, then run **`python progress.py`** to refresh this table.
 - [x] 🖥️ Python 3 — already on Miryam. Check: `python --version`
 - [x] 🖥️ Git — already on Miryam. Check: `git --version`
 - [x] 🖥️ `pip install trimesh manifold3d numpy-stl usd-core`
+- [ ] 🖥️ RL trainer deps (own venv): `python -m venv .venv-rl && .venv-rl\Scripts\activate && pip install -r sim/rl/requirements-rl.txt`
 - [x] 🖥️ A slicer for your 3D printer (PrusaSlicer / OrcaSlicer / Bambu Studio / Cura)
 - [x] 🖥️ **Raspberry Pi Imager** (raspberrypi.com/software)
 - [ ] 🖥️ A phone **light-meter app** (pick one, write its name in `LOG.md`)
@@ -180,8 +181,9 @@ sensors, sensor heights are 95 ± 3 mm, masses match, speed is repeatable to ±0
 
 ---
 
-## Phase 4 — Week 3–4: simulation (Gazebo Harmonic + ROS 2)
+## Phase 4 — Week 3–4: simulation (Gazebo Harmonic + ROS 2) + RL training
 
+### 4A — Gazebo transfer sim
 On the **native Ubuntu**. Full detail in `docs/simulation.md`.
 - [ ] 🖥️ `python sim/gen_urdf.py` (regenerate after any `params.py` change), copy the repo to Ubuntu (or share it)
 - [ ] 🐧 `source /opt/ros/$ROS_DISTRO/setup.bash`
@@ -196,8 +198,24 @@ On the **native Ubuntu**. Full detail in `docs/simulation.md`.
 - [ ] 🐧 Baseline: same two commands with `episodes:=50 pinned:=true`
 - [ ] 🐧 `python3 analysis/analyze.py sim/results/sim_runs.csv` → this is your **pre-registered prediction**. Paste the numbers into `LOG.md` **before** collecting real data.
 
-**Phase 4 done when:** `sim/results/sim_runs.csv` has ~500 rows and `analyze.py`
-produces a predicted collision-rate gap + the pinned-vs-randomised comparison.
+### 4B — RL policy training  (🖥️ Miryam, CPU only — `docs/rl.md`)
+- [ ] 🖥️ `.venv-rl\Scripts\activate` (deps from Phase 0.2)
+- [ ] 🖥️ Smoke test: `python sim/rl/train.py --sensor lidar --steps 8000` finishes, writes a `.pt` + `.onnx`
+- [ ] 🖥️ Train for real, one per sensor (~25–50 min each):
+      `python sim/rl/train.py --sensor lidar --steps 1000000 --tb runs/tb`
+      `python sim/rl/train.py --sensor ultrasonic --steps 1000000 --tb runs/tb`
+- [ ] 🖥️ `tensorboard --logdir runs/tb` — check `ep_ret` rising and `success` > ~0.8 before stopping
+- [ ] 🖥️ Evaluate in sim, both sensors + a pinned baseline:
+      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar.pt --episodes 300`
+      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic.pt --episodes 300`
+      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar.pt --pinned --episodes 100`
+- [ ] 🖥️ `python analysis/analyze.py sim/results/rl_eval.csv` → the **RL prediction**; paste into `LOG.md` before real runs
+- [ ] 🍓 Copy `policy_lidar.onnx` + `policy_ultrasonic.onnx` to the Pi under `sim/rl/checkpoints/`
+- [ ] 🍓 Dry-run on the robot: `python -m src.robot.run_trial --sensor lidar --controller policy --policy sim/rl/checkpoints/policy_lidar.onnx --session 0 --run 00` — confirm it prints ~50 Hz and drives smoothly
+
+**Phase 4 done when:** `sim/results/sim_runs.csv` has ~500 rows, `analyze.py`
+produces a predicted collision-rate gap + the pinned-vs-randomised comparison,
+**and** both `policy_<sensor>.onnx` exist and run on the Pi at ~50 Hz.
 
 ---
 

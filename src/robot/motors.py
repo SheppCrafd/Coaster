@@ -22,6 +22,9 @@ RIGHT_TRIM = 1.00    # multiply right speed (drop below 1.0 if it veers left)
 PIVOT_SPEED = 0.60
 PIVOT_MS = 350        # one avoidance turn increment -- frozen after pilot
 
+V_REF = 0.25          # m/s the robot actually goes at DRIVE_SPEED (from calibrate.py)
+WHEEL_BASE = 0.15     # m, left<->right wheel centres  (MEASURE)
+
 
 class Drive:
     def __init__(self, simulate: bool = False):
@@ -37,6 +40,17 @@ class Drive:
         if self.simulate:
             print(f"  forward L={ls:.2f} R={rs:.2f}"); return
         self._robot.value = (ls, rs)          # (left, right) in [-1, 1]
+
+    def velocity(self, v_mps: float, w_radps: float) -> None:
+        """Smooth continuous drive (used by the RL policy at 50 Hz).
+        Differential mix, normalised so V_REF m/s -> full duty."""
+        vn = v_mps / V_REF
+        wn = w_radps * (WHEEL_BASE / 2.0) / V_REF
+        l = max(-1.0, min(1.0, (vn - wn) * LEFT_TRIM))
+        r = max(-1.0, min(1.0, (vn + wn) * RIGHT_TRIM))
+        if self.simulate:
+            print(f"  vel v={v_mps:.2f} w={w_radps:+.2f} -> L={l:+.2f} R={r:+.2f}"); return
+        self._robot.value = (l, r)
 
     def pivot_left(self, ms: int = PIVOT_MS) -> None:
         self._turn(-1, ms)

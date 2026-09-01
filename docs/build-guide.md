@@ -187,23 +187,31 @@ Prints angle → distance every scan. Put a box 50 cm ahead → clear minimum ne
 
 ```
 src/robot/
-  lidar_ld19.py       LD19 driver: threaded reader, CRC-8, angle interpolation, rolling revolution
-  sensors.py          LidarSensor / UltrasonicSensor -- both:  scan() -> [(angle_deg, dist_cm), ...] at ANGLES
-  motors.py           Drive.forward() / pivot_left(ms) / pivot_right(ms) / stop()  (gpiozero Robot)
-  avoidance.py        decide(scan) + run(sensor, drive)  -- FROZEN after the pilot
-  run_trial.py        python -m src.robot.run_trial --sensor lidar --session 3 --run 07
+  lidar_ld19.py       LD19 driver: threaded reader, CRC-8, angle interpolation, rolling cloud + read_stream sampler
+  sensors.py          LidarSensor / UltrasonicSensor -- both:  read_stream(dt) -> (bearing_deg, range_cm) at 50 Hz
+                      (plus read() -> (front,left,right) for the reflex baseline)
+  motors.py           Drive.forward() / pivot_*(ms) / velocity(v, w) / stop()  (gpiozero Robot)
+  avoidance.py        decide() + run(sensor, drive)  -- the reflex BASELINE, FROZEN after the pilot
+  policy_runner.py    run_policy(onnx, sensor)  -- the RL controller, 50 Hz obs -> ONNX -> (v, w)
+  run_trial.py        ... --controller {reflex,policy} --policy sim/rl/checkpoints/policy_<sensor>.onnx
   calibrate.py        python -m src.robot.calibrate  -> prints the constants to paste back
-  requirements-pi.txt  pyserial / gpiozero / lgpio / smbus2
+  requirements-pi.txt  pyserial / gpiozero / lgpio / smbus2 / numpy / onnxruntime
 ```
+
+The trained policies (`policy_lidar.onnx`, `policy_ultrasonic.onnx`) are built on
+the laptop — see `docs/rl.md` — and copied to `sim/rl/checkpoints/` on the Pi.
 
 ### Order of operations on the Pi
 1. `pip install -r src/robot/requirements-pi.txt`
 2. `python -m src.robot.calibrate` -> paste `DRIVE_SPEED` + trims into `motors.py`,
    `LIDAR_FORWARD_OFFSET_DEG` / `SONAR_*` into `sensors.py`
 3. `python -m src.robot.sensors --selftest lidar` and `--selftest ultrasonic`
-4. `python -m src.robot.avoidance` (laptop dry-run, `FakeSensor`) to sanity-check `decide()`
-5. `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --session N --run NN`
+4. `python -m src.robot.avoidance` (laptop dry-run, `FakeSensor`) to sanity-check the reflex
+5. Copy `policy_lidar.onnx` + `policy_ultrasonic.onnx` into `sim/rl/checkpoints/`
+6. `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy \`
+   `    --policy sim/rl/checkpoints/policy_<sensor>.onnx --session N --run NN`
    -- prints a pre-check (angles returning, scan latency), then waits for ENTER,
-   drives the course, and appends one row to `data/runs.csv`.
+   runs the 50 Hz policy loop, and appends one row to `data/runs.csv`.
+   (Drop `--controller policy` for an out-of-competition reflex run.)
 
 Copy `data/runs.csv` off the Pi after every session.
