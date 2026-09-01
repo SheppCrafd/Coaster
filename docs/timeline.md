@@ -49,7 +49,7 @@ Weeks 2–3 and skip the Gazebo companion (`docs/simulation.md`).
 ## Week 6 — analysis + board
 - [ ] Score every video (blind); build the sensor↔run-ID key last
 - [ ] Join labels; run `analysis/analyze.py`; check the figures
-- [ ] Compare the real 60 runs to the Gazebo distribution → the sim-to-real gap
+- [ ] Compare the real 60 runs to the Gazebo distribution → the real-to-sim gap
 - [ ] Write results + discussion; state limitations honestly
 - [ ] Build the tri-fold from `poster/board-outline.md`
 - [ ] Dry-run the 2-minute explanation; prep the "why not a camera?" answer

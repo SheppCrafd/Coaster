@@ -107,7 +107,7 @@ spikes, mount-height tolerance, and within-session battery/friction drift
 (`docs/simulation.md`). Things that would only happen on a *broken* build (Pi
 brown-outs, EMI from a bad ground, dead sensors) are deliberately left out.
 Purpose: (1) a pre-registered prediction of the physical result, and (2) a
-measured **sim-to-real gap** — how far the real 60 runs land from the simulated
+measured **real-to-sim gap** — how far the real 60 runs land from the simulated
 distribution, and which randomised factor most moves the sim toward reality.
 
 ## 6. Reducing bias

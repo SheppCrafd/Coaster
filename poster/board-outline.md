@@ -57,9 +57,9 @@ Your name · category · year
   the ruler.
 
 ### 7. Simulation companion
-- One line + a Webots screenshot: "The same robot and course in Webots, run
+- One line + a Gazebo screenshot: "The same robot and course in Gazebo, run
   hundreds of times per sensor with randomised noise / obstacle jitter / friction,
-  to predict the result and measure the sim-to-real gap."
+  to predict the result and measure the real-to-sim gap."
 
 ---
 
@@ -70,13 +70,13 @@ Your name · category · year
 - **Chart 2** — minimum clearance, box + points (`clearance.png`).
 - Stats box: χ² (Yates) *p* and rate difference with 95% CI; Welch *t* /
   Mann–Whitney on clearance with Cohen's *d*; scan-latency table.
-- Real result vs. the Webots distribution (with and without randomisation).
+- Real result vs. the Gazebo distribution (with and without randomisation).
 
 ### 9. Conclusion
 - Accept / reject H0 in one sentence, with the numbers.
 - Which hypotheses held (H1 collisions, H2 clearance & reaction distance).
 - The honest other side: ultrasonic is ~15× cheaper, lower power, no moving
-  parts, and light-independent for this task. The Webots companion over-predicts
+  parts, and light-independent for this task. The Gazebo companion over-predicts
   the LiDAR's edge — by how much, and why.
 
 ### 10. Limitations & next steps

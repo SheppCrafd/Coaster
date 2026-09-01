@@ -17,7 +17,7 @@ identical robot**: a 360° spinning time-of-flight **LiDAR** vs. a sweeping
 and a **single fixed obstacle course** are identical for every run — only the
 sensor module bolted to the front mount changes. 30 runs per sensor = 60 total.
 A **Gazebo Harmonic + ROS 2** simulation of the same robot + course adds domain
-randomisation to predict the result and measure the sim-to-real gap. See
+randomisation to predict the result and measure the real-to-sim gap. See
 [`docs/experiment-design.md`](docs/experiment-design.md) and
 [`docs/simulation.md`](docs/simulation.md).
 
@@ -63,7 +63,7 @@ src/robot/
 sim/
   gen_urdf.py / lekiwi_bot.urdf        robot model (URDF, with Gazebo sensor blocks)
   gen_usd.py  / lekiwi_bot.usda        OpenUSD model (for Isaac Sim later)
-  domain_randomization.py              the "fuzziness" ranges for the sim-to-real study
+  domain_randomization.py              the "fuzziness" ranges for the real-to-sim study
   ros2_ws/src/lekiwi_sim/              >>> the Gazebo Harmonic + ROS 2 package <<<
     launch/arena.launch.py               gz sim + bridge + spawn + avoider, one command
     worlds/arena.sdf                     the fixed course

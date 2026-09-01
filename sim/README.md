@@ -2,7 +2,7 @@
 
 Same robot, same fixed course, run hundreds of times per sensor with
 **domain randomisation** to (1) predict the physical result and (2) measure the
-**sim-to-real gap**. Full rationale + install/run steps:
+**real-to-sim gap**. Full rationale + install/run steps:
 [`../docs/simulation.md`](../docs/simulation.md).
 
 **Simulator: Gazebo Harmonic + ROS 2**, on the native Ubuntu dual-boot

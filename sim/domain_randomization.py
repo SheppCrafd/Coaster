@@ -1,5 +1,5 @@
 """
-domain_randomization.py -- close the sim-to-real gap for the companion study.
+domain_randomization.py -- close the real-to-sim gap for the companion study.
 
 Philosophy (per the project owner): model **everything a correctly built, cheap
 robot really does experience**, and model NOTHING that would only happen on a
