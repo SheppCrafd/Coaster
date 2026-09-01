@@ -150,6 +150,30 @@ else:
 conditions. **This is the core of the "controlled variables" argument** and should
 be a diagram on the board: *same brain, different eyes.*
 
+### 7a. Field of view is deliberately NOT matched
+
+A judge will ask "isn't a 360°, 1°-resolution LiDAR versus a 30°-cone sonar an
+unfair fight?" It would be, if FOV were a nuisance variable. It isn't — the beam
+geometry **is the mechanism the independent variable acts through**, so
+equalising it would delete the experiment.
+
+| Property | LD19 LiDAR | HC-SR04 ultrasonic | Matched? |
+|---|---|---|---|
+| Mount height | 95 mm | 95 mm | **yes (controlled)** |
+| Rest aim | straight ahead | straight ahead | **yes (controlled)** |
+| Data handed to `avoidance.py` | 15 angles, ±90° | 15 angles, ±90° | **yes (controlled)** |
+| Per-reading beam | ~0.1–0.5° pencil | ~±15° cone | no — this *is* the variable |
+| Angular resolution | ~1° | none (one value per cone) | no — this *is* the variable |
+| Total coverage | 360° / ~100 ms | ±90° swept, slowly | no — inherent to the sensor |
+| Vertical FOV | ~0° (one plane) | ~±15° cone | no — inherent to the sensor |
+
+The servo sweep exists only to sample the **same forward ±90°** the algorithm
+already pulls from the LiDAR's cloud — it equalises *what the code sees*, not the
+physics in front of it. Beam width, resolution, coverage and scan latency are
+reported as measured sensor properties (§8, §9), never hidden. The comparison is
+"two range-sensing technologies, as they actually are, on one identical robot,
+algorithm and course."
+
 ## 8. Data analysis (decided in advance)
 
 All analysis is on the laptop with `analysis/analyze.py` (pandas + scipy +
