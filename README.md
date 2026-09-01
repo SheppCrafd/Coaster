@@ -55,11 +55,14 @@ data/
 analysis/
   analyze.py                  loads runs.csv -> stats + charts
   requirements.txt            Python packages for the analysis (runs on the laptop)
-src/robot/
-  sensors.py                  shared scan() -> both are 360-deg spinning scanners (LD19; HC-SR04 on a CR servo + AS5600)
-  motors.py                   motor + drive helpers
-  avoidance.py                the ONE avoidance algorithm both sensors feed
-  run_trial.py                entry point:  python -m src.robot.run_trial --sensor lidar
+src/robot/                    complete Pi code (no skeletons)
+  lidar_ld19.py               LD19 driver: threaded reader, CRC-8, angle interpolation
+  sensors.py                  LidarSensor / UltrasonicSensor -> scan() -> [(angle, dist_cm), ...]
+  motors.py                   Drive (gpiozero) -- forward / pivot / stop
+  avoidance.py                decide(scan) + run() -- the ONE algorithm, FROZEN after pilot
+  run_trial.py                one trial -> one row in data/runs.csv
+  calibrate.py                interactive: speed, trims, LiDAR & sonar offsets, spin rate
+  requirements-pi.txt         pyserial / gpiozero / lgpio / smbus2
 sim/
   gen_urdf.py / lekiwi_bot.urdf        robot model (URDF, with Gazebo sensor blocks)
   gen_usd.py  / lekiwi_bot.usda        OpenUSD model (for Isaac Sim later)

@@ -25,10 +25,10 @@ it is far easier to find a wiring mistake in isolation.
    git clone <your repo>  ~/robot        # or copy this folder over with scp
    cd ~/robot
    python3 -m venv .venv && source .venv/bin/activate
-   pip install pyserial gpiozero lgpio
+   pip install -r src/robot/requirements-pi.txt
    ```
-   `gpiozero` with the `lgpio` backend is the simplest way to drive motors,
-   read the HC-SR04, spin the servo, and read the AS5600 (I2C) from Python on Pi OS Bookworm.
+   That's `pyserial` (LD19 UART), `gpiozero` + `lgpio` (motors, HC-SR04, FS90R),
+   and `smbus2` (AS5600 over I2C). Also: `sudo raspi-config nointeractive do_i2c 0`.
 
 ---
 
@@ -152,23 +152,20 @@ Wave a book at 10 / 30 / 60 cm; the printed table should show a clear minimum ne
 1. Plug the LiDAR's ribbon into its USB-UART adapter, adapter into a Pi USB port.
 2. Find the device: `ls /dev/ttyUSB*` → usually `/dev/ttyUSB0`.
    Give yourself permission: `sudo usermod -aG dialout pi` then re-login.
-3. The LD19 streams fixed 47-byte packets at **230400 baud, 8N1**, ~10 scans/s,
-   each packet carrying 12 points with a start/stop angle, distances (mm) and
-   intensities. `src/robot/sensors.py` has a minimal parser; for reference
-   implementations search "LD19 / LDROBOT LD06 python parser" (the packet format
-   is identical across LD06/LD19/D300).
+3. `src/robot/lidar_ld19.py` is the **complete** driver — a threaded reader that
+   parses the 47-byte packets (230400 8N1), **CRC-8-checks each one** with
+   LDROBOT's table, interpolates the per-point angle, and keeps a rolling
+   revolution. No external SDK.
 4. Bolt the LiDAR to the printed `lidar_mast` (3× M2.5 into the LD19's base
-   holes), mast onto the shared front mount. That puts the scan plane at
-   **95 mm** (same as the HC-SR04 axis), centered. Point the module's triangle /
-   "This forward" mark straight ahead; the small residual error is removed in
-   software via `LIDAR_FORWARD_OFFSET_DEG` in `src/robot/sensors.py`.
+   holes), mast onto the shared front mount → scan plane at **95 mm**, centered.
+   Point the module's triangle / "This forward" mark straight ahead; the residual
+   error is removed by `LIDAR_FORWARD_OFFSET_DEG` (from `calibrate.py`).
 
 Test:
 ```bash
 python -m src.robot.sensors --selftest lidar
 ```
-Should print a table of angle → distance and a rough ASCII radar. Put a box 50 cm
-ahead and confirm a clear minimum near 0°.
+Prints angle → distance every scan. Put a box 50 cm ahead → clear minimum near 0°.
 
 ---
 
@@ -186,16 +183,27 @@ ahead and confirm a clear minimum near 0°.
 
 ---
 
-## 7. Software layout
+## 7. Software layout  (all complete — no skeletons)
 
 ```
 src/robot/
-  sensors.py     LidarSensor / UltrasonicSensor — both expose  scan() -> [(angle_deg, dist_cm), ...]
-  motors.py      forward(v), pivot_left(ms), pivot_right(ms), stop()
-  avoidance.py   one loop: scan -> decide -> act    (NEVER edit after pilot freeze)
-  run_trial.py   python -m src.robot.run_trial --sensor lidar --obstacle 3 --layout B --run 07
+  lidar_ld19.py       LD19 driver: threaded reader, CRC-8, angle interpolation, rolling revolution
+  sensors.py          LidarSensor / UltrasonicSensor -- both:  scan() -> [(angle_deg, dist_cm), ...] at ANGLES
+  motors.py           Drive.forward() / pivot_left(ms) / pivot_right(ms) / stop()  (gpiozero Robot)
+  avoidance.py        decide(scan) + run(sensor, drive)  -- FROZEN after the pilot
+  run_trial.py        python -m src.robot.run_trial --sensor lidar --session 3 --run 07
+  calibrate.py        python -m src.robot.calibrate  -> prints the constants to paste back
+  requirements-pi.txt  pyserial / gpiozero / lgpio / smbus2
 ```
 
-`run_trial.py` should: read battery voltage prompt, start a timer, run
-`avoidance.py` until a key press or timeout, then append one row to
-`data/runs.csv` on the Pi. Copy `runs.csv` to the laptop after each session.
+### Order of operations on the Pi
+1. `pip install -r src/robot/requirements-pi.txt`
+2. `python -m src.robot.calibrate` -> paste `DRIVE_SPEED` + trims into `motors.py`,
+   `LIDAR_FORWARD_OFFSET_DEG` / `SONAR_*` into `sensors.py`
+3. `python -m src.robot.sensors --selftest lidar` and `--selftest ultrasonic`
+4. `python -m src.robot.avoidance` (laptop dry-run, `FakeSensor`) to sanity-check `decide()`
+5. `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --session N --run NN`
+   -- prints a pre-check (angles returning, scan latency), then waits for ENTER,
+   drives the course, and appends one row to `data/runs.csv`.
+
+Copy `data/runs.csv` off the Pi after every session.

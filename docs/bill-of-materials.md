@@ -36,61 +36,53 @@ data collection far less error-prone.
 
 ### Buy links
 
-Prices/stock drift — check before ordering. Where a row lists several, the first
-is the suggested buy.
+**Verified 2026-09-01** — each concrete product link below was fetched and
+confirmed to be a live page for the right product with a working buy button,
+except where marked ⚠ (bot-blocked page, or out of stock). Search links (`🔎`)
+are for interchangeable commodity parts — open, sort by reviews, pick one.
+Prices drift; re-check before ordering.
 
-1. **LD19 / D300 LiDAR** —
-   [AliExpress, LDROBOT store ~$99](https://www.aliexpress.com/item/1005003012681021.html) (2–4 wk ship, **order first**, usually no US sales tax) ·
-   [Waveshare DTOF LIDAR LD19](https://www.waveshare.com/dtof-lidar-ld19.htm) ·
-   [Amazon — youyeetoo FHL-LD19](https://www.amazon.com/youyeetoo-D300-Resistant-Raspberry-Tutorial/dp/B0B1QCV4XR) ·
-   [OZRobotics LD19 D300 kit](https://ozrobotics.com/shop/ld19-d300-lidar-developer-kit-360-dtof-laser-scanner-support-ros1-ros2-raspberry-pi-jetson-nano/) ·
-   [Newegg ~$115](https://www.newegg.com/p/1W7-00T2-022S4).
-   Substitute: [RPLIDAR C1](https://www.slamtec.com/en/C1) if you find it cheaper.
-2. **Raspberry Pi 4 Model B 2 GB** —
-   [PiShop.us](https://www.pishop.us/product/raspberry-pi-4-model-b-2gb/) ·
-   [CanaKit](https://www.canakit.com/raspberry-pi-4-2gb.html) ·
-   [Adafruit #4292](https://www.adafruit.com/product/4292) ·
-   [Amazon](https://www.amazon.com/Raspberry-Pi-Model-2GB/dp/B09TTNPB4J) ·
-   [Vilros](https://vilros.com/products/raspberry-pi-4-model-b-1).
-3. **microSD 32 GB** —
-   [Amazon: "SanDisk 32GB Ultra microSDHC A1"](https://www.amazon.com/s?k=sandisk+32gb+ultra+microsdhc+a1).
-4. **4WD chassis kit** —
-   [Amazon B0DSBQNCGG](https://www.amazon.com/Robot-Chassis-Smart-Arduino-Raspberry/dp/B0DSBQNCGG) ·
-   [Amazon B07F759T89 (long-running kit)](https://www.amazon.com/Robot-Chassis-Motor-Arduino-Raspberry/dp/B07F759T89) ·
-   [with speed encoders, B0DBGMNNZX](https://www.amazon.com/Robot-Smart-Chassis-Encoder-Education/dp/B0DBGMNNZX) (encoders are a nice-to-have, not required).
-5. **L298N motor driver** —
-   [Amazon 2-pack B07PFC4RRB](https://www.amazon.com/Controller-Stepper-Arduino-Electric-Projects/dp/B07PFC4RRB) ·
-   [search](https://www.amazon.com/s?k=L298N+motor+driver+module).
-6. **HC-SR04 ultrasonic** —
-   [SparkFun SEN-15569 (single, 5 V)](https://www.sparkfun.com/products/15569) ·
-   [Amazon 3–5 packs](https://www.amazon.com/s?k=HC-SR04+ultrasonic+sensor+5+pack).
-7. **Continuous-rotation micro servo** —
-   [PiShop FS90R](https://www.pishop.us/product/fs90r-360-degree-continuous-rotation-micro-servo/) ·
-   [Adafruit #2442 (FS90R)](https://www.adafruit.com/product/2442) ·
-   [Amazon: "FS90R continuous rotation servo"](https://www.amazon.com/s?k=FS90R+continuous+rotation+servo).
-8. **AS5600 magnetic encoder** —
-   [Amazon: "AS5600 magnetic encoder module"](https://www.amazon.com/s?k=AS5600+magnetic+encoder+module)
-   (comes with a diametric magnet; confirm the board's 2 mounting-hole pitch and set `AS5600_MOUNT_PITCH`).
-9. **6-wire capsule slip ring, 12.5 mm** —
-   [Amazon: "12mm capsule slip ring 6 wire"](https://www.amazon.com/s?k=12mm+capsule+slip+ring+6+wire)
-   (4 wires used: HC-SR04 VCC / TRIG / ECHO / GND).
-10. **USB power bank (5000 mAh, ≥2.4 A)** —
-    [Amazon: "10000mAh slim power bank USB-C"](https://www.amazon.com/s?k=10000mAh+slim+power+bank+usb+c).
-11. **18650 cells (protected, button-top)** —
-    [Amazon: "18650 protected button top 3000mAh 2 pack"](https://www.amazon.com/s?k=18650+protected+button+top+3000mah+2+pack).
-    ⚠ Buy from a seller with reviews; counterfeits are common (see `safety.md`).
-12. **18650 charger (2-bay)** —
-    [Amazon B09PL3PFMP](https://www.amazon.com/Battery-Universal-Rechargeable-Batteries-Compatible/dp/B09PL3PFMP) ·
-    [XTAR official store](https://www.amazon.com/stores/XTARUSOfficial/page/0A3642B2-ADA4-42EA-8EAF-2A2A1FF393B1).
-13. **Jumper wire + breadboard + resistor kit** —
-    [Amazon: "breadboard jumper wires resistor kit"](https://www.amazon.com/s?k=breadboard+jumper+wires+resistor+kit).
-    (A 1 kΩ + 2 kΩ pair makes the ECHO divider; any ~1:2 ratio in the 1–20 kΩ range works.)
-14. **Standoffs / zip ties / tape** —
-    [Amazon: "M2 M2.5 M3 nylon standoff kit"](https://www.amazon.com/s?k=m3+nylon+standoff+assortment+kit) · zip ties + foam tape from any hardware store.
+1. **LD19 / D300 LiDAR** (buy first — longest shipping)
+   - ✅ [OZRobotics — Hiwonder LD19 D300 kit, **$110.99**, Add to Cart](https://ozrobotics.com/shop/ld19-d300-lidar-developer-kit-360-dtof-laser-scanner-support-ros1-ros2-raspberry-pi-jetson-nano/) (ships from China)
+   - ✅ [Newegg #1W7-00T2-022S4, **$115.63**, Add to Cart](https://www.newegg.com/p/1W7-00T2-022S4) (marketplace seller *heimakeji*, ships from China)
+   - ✅ [Amazon — youyeetoo FHL-LD19 "Kit with Adapter"](https://www.amazon.com/youyeetoo-D300-Resistant-Raspberry-Tutorial/dp/B0B1QCV4XR) (real listing; price/cart render in-browser)
+   - ⚠ [AliExpress LDROBOT store ~$99](https://www.aliexpress.com/item/1005003012681021.html) — cheapest, but the page blocks automated checks; verify it yourself
+   - ⚠ [Waveshare DTOF LIDAR LD19](https://www.waveshare.com/dtof-lidar-ld19.htm) — real product, site blocks bots so unverified here
+   - Substitute: [RPLIDAR C1](https://www.slamtec.com/en/C1)
+2. **Raspberry Pi 4 Model B, 2 GB**
+   - ✅ [PiShop.us — **$55**, in stock, Add to Cart](https://www.pishop.us/product/raspberry-pi-4-model-b-2gb/)
+   - ✅ [CanaKit — "Pi 4 2GB Board Only", **$55**, Add to Cart](https://www.canakit.com/raspberry-pi-4-2gb.html)
+   - ⚠ [Adafruit #4292](https://www.adafruit.com/product/4292) — real, **out of stock** ($63.25) as of the check
+   - ⚠ [Vilros](https://vilros.com/products/raspberry-pi-4-model-b-1) — 2 GB $61.05, variants showing sold-out
+3. **microSD 32 GB** — 🔎 [SanDisk 32GB Ultra microSDHC A1](https://www.amazon.com/s?k=sandisk+32gb+ultra+microsdhc+a1)
+4. **4WD chassis kit** (any with 4× TT motors + ~65 mm wheels)
+   - ✅ [Amazon — YonPhsy 4WD chassis, 256×150 mm, 4× TT + 65 mm wheels](https://www.amazon.com/Robot-Chassis-Smart-Arduino-Raspberry/dp/B0DSBQNCGG)
+   - ✅ [Amazon — "Robot Chassis 4WD ... 4 TT Motor"](https://www.amazon.com/Robot-Chassis-Motor-Arduino-Raspberry/dp/B07F759T89)
+   - 🔎 [with wheel encoders](https://www.amazon.com/s?k=4WD+robot+car+chassis+kit+TT+motor+encoder) (nice-to-have, not required)
+5. **L298N motor driver** — ✅ [Amazon 2-pack #B07PFC4RRB (real listing)](https://www.amazon.com/Controller-Stepper-Arduino-Electric-Projects/dp/B07PFC4RRB) · 🔎 [search](https://www.amazon.com/s?k=L298N+motor+driver+module)
+6. **HC-SR04 ultrasonic (3-pack)** — ✅ [SparkFun SEN-15569, single 5 V, **$5.25**, in stock, Add to Cart](https://www.sparkfun.com/products/15569) · 🔎 [Amazon 3–5 packs](https://www.amazon.com/s?k=HC-SR04+ultrasonic+sensor+5+pack)
+7. **FS90R continuous-rotation micro servo**
+   - ✅ [Adafruit #2442, **$7.50**, in stock, Add to Cart](https://www.adafruit.com/product/2442)
+   - ✅ [Pololu #2820, **$9.82**, Add to Cart](https://www.pololu.com/product/2820)
+   - 🔎 [Amazon — FEETECH FS90R 5-pack #B07FVLQ94C](https://www.amazon.com/FEETECH-FS90R-Pack-Continuous-Helicopter/dp/B07FVLQ94C)
+8. **AS5600 magnetic encoder** (get the common **~23 × 23 mm** module — the printed
+   gantry is sized for it; set `AS5600_MOUNT_PITCH` to its real hole spacing)
+   - ✅ [Amazon — HiLetgo 2-pack AS5600 (w/ magnet), 12-bit I2C](https://www.amazon.com/HiLetgo-Magnetic-Encoder-Measurement-Precision/dp/B09KGWC1PT)
+   - ✅ [Amazon — DUTTY 2-pack AS5600 (w/ magnet)](https://www.amazon.com/AS5600-Magnetic-Encoder-Measurement-Precision/dp/B0DD7B64FB)
+   - alt: [Adafruit #6357 AS5600 STEMMA QT](https://www.adafruit.com/product/6357) (smaller board — re-measure the gantry recess)
+9. **6-wire 12.5 mm capsule slip ring** (only 4 wires used: HC-SR04 VCC/TRIG/ECHO/GND)
+   - ✅ [Amazon — 12.5 mm 6-wire 2 A capsule slip ring #B07KNTXYHP](https://www.amazon.com/12-5mm-CIRCUITSx2A-Capsule-Monitor-Robotic/dp/B07KNTXYHP)
+   - ✅ [Amazon — OD 12.5 mm 6-wire 2 A #B0F266B4FZ](https://www.amazon.com/Capsule-Slip-Ring-12-5-Wires/dp/B0F266B4FZ)
+10. **USB power bank (5000 mAh+, ≥2.4 A)** — 🔎 [slim 10000 mAh USB-C power bank](https://www.amazon.com/s?k=10000mAh+slim+power+bank+usb+c)
+11. **18650 cells ×2 (protected, button-top)** — 🔎 [protected button-top 3000 mAh 2-pack](https://www.amazon.com/s?k=18650+protected+button+top+3000mah+2+pack). ⚠ buy from a reviewed seller — counterfeits are common (`safety.md`)
+12. **18650 charger (2-bay)** — [XTAR official Amazon store](https://www.amazon.com/stores/XTARUSOfficial/page/0A3642B2-ADA4-42EA-8EAF-2A2A1FF393B1) · 🔎 [2-bay 18650 smart charger](https://www.amazon.com/s?k=18650+battery+charger+2+bay+smart)
+13. **Jumper wire + breadboard + resistor kit** — 🔎 [breadboard jumper wires resistor kit](https://www.amazon.com/s?k=breadboard+jumper+wires+resistor+kit) (a 1 kΩ + 2 kΩ pair makes the ECHO divider; any ~1:2 ratio, 1–20 kΩ, works)
+14. **Standoffs / zip ties / tape** — 🔎 [M2/M2.5/M3 nylon standoff kit](https://www.amazon.com/s?k=m2+m2.5+m3+nylon+standoff+assortment+kit) · zip ties + double-sided foam tape from any hardware store
 
 Reference datasheets (for the write-up, not for buying):
-[LD19 product page + manual (Waveshare)](https://www.waveshare.com/wiki/DTOF_LIDAR_LD19) ·
-[HC-SR04 hookup (SparkFun)](https://learn.sparkfun.com/tutorials/hc-sr04-ultrasonic-sensor-hookup-guide).
+[LD19 datasheet + manual (Elecrow PDF)](https://www.elecrow.com/download/product/SLD06360F/LD19_Datasheet_V1.0.pdf) ·
+[HC-SR04 hookup (SparkFun)](https://learn.sparkfun.com/tutorials/hc-sr04-ultrasonic-sensor-hookup-guide) ·
+[AS5600 datasheet (ams-OSRAM)](https://ams-osram.com/products/sensor-solutions/position-sensors/ams-as5600-position-sensor).
 
 ### Notes on the recommended cart
 

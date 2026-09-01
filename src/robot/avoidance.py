@@ -15,12 +15,11 @@ from __future__ import annotations
 STOP_CM = 30.0        # start avoiding when the forward min drops below this
 FRONT_ARC = 20        # +/- degrees counted as "in front"
 SIDE_MIN, SIDE_MAX = 30, 90   # degrees averaged for "how open is that side"
-CLEAR_CM = 45.0       # forward distance that counts as "path is clear again"
 
 
 def _mean(vals: list[float]) -> float:
     vals = [v for v in vals if v != float("inf")]
-    return sum(vals) / len(vals) if vals else float("inf")
+    return sum(vals) / len(vals) if vals else 0.0
 
 
 def decide(scan: list[tuple[float, float]]) -> str:

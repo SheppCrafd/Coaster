@@ -1,10 +1,9 @@
 """
-run_trial.py  —  run ONE trial and append ONE row to data/runs.csv (on the Pi).
+run_trial.py  --  run ONE trial and append ONE row to data/runs.csv (on the Pi).
 
-    python -m src.robot.run_trial --sensor lidar --obstacle 3 --obstacle-name foam_block \\
-        --layout A --session 3 --run 07 --lighting-lux 410
+    python -m src.robot.run_trial --sensor lidar --session 3 --run 07 --lighting-lux 410
 
-collision / min_clearance_cm / reaction_dist_cm are left BLANK here on purpose —
+collision / min_clearance_cm / reaction_dist_cm are left BLANK here on purpose --
 they are scored later from the overhead video, blind to the sensor label
 (docs/procedure.md). This script only records what the robot and operator can
 measure at run time.
@@ -41,12 +40,22 @@ def main() -> None:
         print("  !! not a number"); return
     mass = input("robot mass now in grams (match target within 10 g): ").strip()
 
-    from src.robot.sensors import make_sensor
+    from src.robot.sensors import make_sensor, CLEAR_CM
     from src.robot.motors import Drive
     from src.robot.avoidance import run
 
     sensor = make_sensor(args.sensor)
     drive = Drive(simulate=(args.sensor == "fake"))
+
+    # sanity: one scan before we commit -- catch a dead LiDAR / stuck rotor
+    probe = sensor.scan()
+    live = sum(1 for _, d in probe if d < CLEAR_CM)
+    print(f"  pre-check: {live}/{len(probe)} angles returning, "
+          f"scan latency {sensor.last_scan_latency_ms:.0f} ms")
+    if live == 0 and args.sensor != "fake":
+        print("  !! sensor returned nothing -- check the wiring / spin, then re-run")
+        sensor.close(); drive.close(); return
+
     input(f"run {args.run}: press ENTER to start (say the run id out loud for the video)")
     try:
         tele = run(sensor, drive, timeout_s=args.timeout)

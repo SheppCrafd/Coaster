@@ -22,14 +22,14 @@ Tick boxes as you go, then run **`python progress.py`** to refresh this table.
 | Phase 0 — before you touch anything | 11/20 | `███████████░░░░░░░░░` |
 | Phase 1 — Week 1 | 0/31 | `░░░░░░░░░░░░░░░░░░░░` |
 | Phase 2 — Week 2 | 0/10 | `░░░░░░░░░░░░░░░░░░░░` |
-| Phase 3 — Week 3 | 0/19 | `░░░░░░░░░░░░░░░░░░░░` |
+| Phase 3 — Week 3 | 0/18 | `░░░░░░░░░░░░░░░░░░░░` |
 | Phase 4 — Week 3–4 | 0/9 | `░░░░░░░░░░░░░░░░░░░░` |
 | Phase 5 — Week 4 | 0/7 | `░░░░░░░░░░░░░░░░░░░░` |
 | Phase 6 — Week 5 | 0/8 | `░░░░░░░░░░░░░░░░░░░░` |
 | Phase 7 — Week 6 | 0/9 | `░░░░░░░░░░░░░░░░░░░░` |
 | Phase 8 — fair day | 0/6 | `░░░░░░░░░░░░░░░░░░░░` |
 | Final acceptance checklist | 0/10 | `░░░░░░░░░░░░░░░░░░░░` |
-| **OVERALL** | **11/129** | `██░░░░░░░░░░░░░░░░░░` 9% |
+| **OVERALL** | **11/128** | `██░░░░░░░░░░░░░░░░░░` 9% |
 <!-- PROGRESS:END -->
 
 ---
@@ -158,12 +158,11 @@ the arena + course are taped down and photographed (`docs/photos/`).
 - [ ] LiDAR: ribbon → USB-UART adapter → a Pi USB port
 
 ### 3.2 🍓 Bring up each subsystem
-- [ ] Motors: the `gpiozero` one-liner in `build-guide.md` §3 — robot rolls straight ~1 s
-- [ ] **Speed calibration:** tape a 1.00 m line; tune PWM so it covers it in ~4.0 s (0.25 m/s). Record the PWM value in `LOG.md`.
-- [ ] `python -m src.robot.sensors --selftest ultrasonic` — clear minimum near 0 deg, refreshing ~1/s as the turret spins
-- [ ] `ls /dev/ttyUSB*` → note the LiDAR device; `sudo usermod -aG dialout pi` then re-login
-- [ ] `python -m src.robot.sensors --selftest lidar` — ASCII radar, clear minimum toward a box 50 cm ahead
-- [ ] Set `LIDAR_FORWARD_OFFSET_DEG` in `src/robot/sensors.py` so "forward" reads 0°
+- [ ] `pip install -r src/robot/requirements-pi.txt`; `sudo raspi-config nointeractive do_i2c 0`; `sudo usermod -aG dialout $USER`; re-login
+- [ ] `i2cdetect -y 1` shows **0x36** (AS5600); `ls /dev/ttyUSB*` shows the LiDAR
+- [ ] **`python -m src.robot.calibrate`** — walk the 4 steps; paste the printed constants into `motors.py` (`DRIVE_SPEED`, trims) and `sensors.py` (`LIDAR_FORWARD_OFFSET_DEG`, `SONAR_SPIN_VALUE`, `SONAR_SPIN_SIGN`, `SONAR_FORWARD_OFFSET_DEG`)
+- [ ] `python -m src.robot.sensors --selftest lidar` — clear minimum toward a box 50 cm ahead
+- [ ] `python -m src.robot.sensors --selftest ultrasonic` — clear minimum near 0°, refreshing ~1/s as the turret spins
 
 ### 3.3 🔩 Mount the sensors
 - [ ] Bolt the LD19 to `lidar_mast` (3× M2.5), mast to the deck's front mount (4× M3)
@@ -171,10 +170,10 @@ the arena + course are taped down and photographed (`docs/photos/`).
 - [ ] 🔩 **Measure with a ruler:** LiDAR scan plane and HC-SR04 axis are both **95 ± 3 mm** off the floor
 - [ ] Weigh the robot in each config; add coins to the `battery_clip`/deck tray so the two masses match within ±10 g. Record both in `LOG.md`.
 
-### 3.4 🍓 Finish + tune the avoidance code
-- [ ] Fill in any `TODO` in `src/robot/sensors.py` (LiDAR packet parse; AS5600 offset + spin-speed calibration)
-- [ ] Drive the full course with each sensor; tune `STOP_CM`, PWM, `PIVOT_MS` in `src/robot/avoidance.py` / `motors.py` until both configs *usually* clear it
-- [ ] Measure and record **scan latency** for both sensors (`run` prints it)
+### 3.4 🍓 Tune + dry-run
+- [ ] `python -m src.robot.avoidance` on the laptop (FakeSensor) — `decide()` sanity
+- [ ] Drive the full course with each sensor; tune only `STOP_CM` / `PIVOT_MS` (in `avoidance.py`) and the trims until both configs *usually* clear it
+- [ ] `run_trial.py` prints the mean **scan latency** each run — record both in `LOG.md`
 
 **Phase 3 done when:** the robot drives the course autonomously on **both**
 sensors, sensor heights are 95 ± 3 mm, masses match, speed is repeatable to ±0.3 s/m.
