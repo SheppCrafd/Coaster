@@ -97,13 +97,18 @@ predicts (e.g. detecting a shift from ~15% to ~55% at power ≈ 0.8).
 
 ### Simulation companion (see `docs/simulation.md`)
 
-The same robot and course are rebuilt in **Gazebo**. There the experiment is run
-hundreds of times per sensor while **domain-randomising** the things that are
-pinned in the physical test (sensor noise, beam width, obstacle pose ±cm, floor
-friction, mount height ±mm, latency). Purpose: (1) a pre-registered prediction of
-the physical result, and (2) a measured **sim-to-real gap** — how far the real
-60 runs land from the simulated distribution, and which randomised factor most
-moves the sim toward reality.
+The same robot and course are rebuilt in **Gazebo Harmonic + ROS 2**. There the
+experiment is run hundreds of times per sensor while **domain-randomising 29
+factors** that are pinned in the physical test — sensor noise & dropout, ultrasonic
+beam width / specular & absorption failures / multipath / ringing / servo backlash
+/ speed-of-sound-vs-temperature, LiDAR dropout on dark surfaces / rotor-speed
+latency / mast tilt, chassis vibration, gear-cogging, a constant veer, latency
+spikes, mount-height tolerance, and within-session battery/friction drift
+(`docs/simulation.md`). Things that would only happen on a *broken* build (Pi
+brown-outs, EMI from a bad ground, dead sensors) are deliberately left out.
+Purpose: (1) a pre-registered prediction of the physical result, and (2) a
+measured **sim-to-real gap** — how far the real 60 runs land from the simulated
+distribution, and which randomised factor most moves the sim toward reality.
 
 ## 6. Reducing bias
 

@@ -38,26 +38,39 @@ a companion study with two jobs:
 
 ## Domain randomisation ("the fuzziness")
 
-Defined in `sim/domain_randomization.py`. Each simulated episode samples these;
-the *physical* experiment pins every one of them.
+**Principle:** model everything a *correctly built* $200 robot really does, and
+model *nothing* that only a broken robot does. Defined in
+`sim/domain_randomization.py` (`python sim/domain_randomization.py --schema` prints
+the live table). The **29 factors**, by group:
 
-| Factor | Range sampled in sim | Why it matters |
-|---|---|---|
-| LiDAR range noise σ | 0–30 mm | Datasheet is ±45 mm; clean sim is 0 |
-| LiDAR dropout (missed returns) | 0–5 % of points | Dust on the window, dark/shiny spots |
-| LiDAR angular jitter | 0–2° | Datasheet angular error |
-| Sonar beam half-angle | 10–20° | Real HC-SR04 ≈ 15°; sim default is a thin ray |
-| Sonar specular dropout on surfaces >20° tilt | 0–80 % "no echo" | The angled-board failure mode |
-| Sonar absorption dropout on the foam block | 0–70 % "no echo" | The soft-obstacle failure mode |
-| Obstacle pose | ±3 cm, ±5° per obstacle | You never tape them down perfectly |
-| Floor friction coefficient | 0.6–1.0 | Wheel slip on the turn |
-| Motor gain / speed | ±12 % | Battery sag inside the 7.2–8.0 V band |
-| Sensor mount height | 95 ± 4 mm | Print tolerance + assembly |
-| Control loop latency | 20–120 ms | Pi scheduling, servo settle |
+| Group | Factors |
+|---|---|
+| **LiDAR physics** | range noise σ (5–30 mm), missed returns (0.5–4 %), **extra dropout on the dark/angled obstacle** (10–55 %), angular jitter (0.2–2°), rotor-speed → scan latency (7–12 Hz), mast-not-level pitch (±1.5°) |
+| **Ultrasonic physics** | beam half-angle (11–18°), specular no-echo off the angled board (15–80 %), absorption no-echo off the foam (10–70 %), **multipath / ghost echo** (2–12 %), **transducer ringing / dead-zone** (3–6 cm), servo settle (60–140 ms), **servo backlash** (0.5–2.5°), **speed-of-sound vs room temperature** (±1.8 %) |
+| **Vibration** (only while moving) | extra range jitter (0–10 mm), sensor-aim wobble (0–1.5°) — smears both sensors |
+| **Drivetrain / body** | motor gain (0.85–1.12), **gear-cogging speed/heading micro-noise** (0–6 %), **constant veer** from wheel-diameter mismatch (±2°/s), floor friction (0.55–1.0) |
+| **Timing** | control-loop latency (20–90 ms) **with a 2–10 % chance of a 2–4× scheduler spike** |
+| **Setup tolerances** (fixed per build) | sensor mount height 95 ± 5 mm, start-heading error (±2°), residual build-to-build mass gap (±10 g) |
+| **Course** | obstacle position ±3 cm, heading ±5° |
+| **Within-session drift** | battery sag fades motor gain up to 10 % across a session; floor dust drifts friction up to 8 % |
 
-**Report on the board:** the sim distribution with *no* randomisation (over-
-optimistic for LiDAR), the sim with *full* randomisation, and the single real
-data point — and name the one factor that closed most of the gap.
+`run`-kind factors resample every episode; `build`-kind stay fixed for a block of
+10 (mimicking one physical assembly / session); `drift`-kind ramp 0 → full across
+those 10. The sensor + actuator maths lives in **one shared layer**
+(`lidar_postprocess`, `sonar_postprocess`, `drive_postprocess`, `latency_ms`) that
+**both** the Gazebo node and the Webots controller call — same idea as sharing
+`avoidance.decide`.
+
+### Deliberately NOT modelled (that would mean a broken build — fix the robot)
+
+Pi brown-out / reset from motor current (we split the supplies), EMI spikes on the
+echo line from a bad ground (twisted leads + common ground + divider), intermittent
+loose connectors, a dead sensor, a wheel falling off, running a battery below
+7.2 V (the protocol forbids it).
+
+**Report on the board:** the `--pinned` sim distribution (over-optimistic for
+LiDAR), the fully randomised sim distribution, and the single real result — and
+name the one factor that closed most of the gap.
 
 ---
 

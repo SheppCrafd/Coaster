@@ -12,7 +12,9 @@ kept as an optional second simulator.
 ```
 gen_urdf.py            -> lekiwi_bot.urdf  +  ros2_ws/src/lekiwi_sim/description/lekiwi_bot.urdf
 gen_usd.py             -> lekiwi_bot.usda  (Isaac Sim; pip install usd-core)
-domain_randomization.py  the 14 randomised factors  (python sim/domain_randomization.py --schema)
+domain_randomization.py  29 factors + the SHARED sensor/actuator physics layer
+                         (lidar_postprocess / sonar_postprocess / drive_postprocess);
+                         python sim/domain_randomization.py --schema
 
 ros2_ws/src/lekiwi_sim/           the ROS 2 package  (colcon build --packages-select lekiwi_sim)
   launch/arena.launch.py          gz sim + ros_gz bridge + spawn robot + avoider node

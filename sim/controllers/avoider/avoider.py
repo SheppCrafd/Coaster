@@ -31,7 +31,8 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "sim"))
 
-from src.robot.avoidance import decide, STOP_CM                     # noqa: E402
+import random                                                      # noqa: E402
+from src.robot.avoidance import decide                              # noqa: E402
 from src.robot.sensors import ANGLES_SORT as ANGLES                 # noqa: E402
 import domain_randomization as dr                                   # noqa: E402
 
@@ -46,11 +47,14 @@ HALF_TRACK = 0.075
 TIMEOUT_S = 40.0
 FINISH_X = 0.95        # far edge of the 2 m arena, robot starts at x = -0.90
 
+START_X = -0.90
 OBST = {  # DEF name -> (half-x, half-y) footprint for collision / clearance
     "OBS_A": (0.10, 0.10),
     "OBS_B": (0.125, 0.06),
     "OBS_C": (0.125, 0.02),
 }
+DEF2NAME = {"OBS_A": "obstacle_A_box", "OBS_B": "obstacle_B_foam",
+            "OBS_C": "obstacle_C_board"}
 
 
 def parse_args():
@@ -81,52 +85,66 @@ class SimRobot:
         self.obst = {k: self.sup.getFromDef(k) for k in OBST}
         self._home_obst = {k: list(n.getField("translation").getSFVec3f())
                            for k, n in self.obst.items()}
+        self.rng = random.Random()
+        self.run_frac = 0.0
+        self.course_abs = {}       # obstacle_* name -> (x, y)
 
-    # -- sensing ---------------------------------------------------------- #
+    def _dark_bearing_deg(self):
+        rx, ry, ryaw = self._pose_yaw()
+        ox, oy = self.course_abs[dr.DARK_OBSTACLE]
+        if math.hypot(ox - rx, oy - ry) > 2.5:
+            return None
+        return math.degrees(math.atan2(oy - ry, ox - rx) - ryaw)
+
+    def _pose_yaw(self):
+        x, y, _ = self.tr.getSFVec3f()
+        r = self.rot.getSFRotation()          # axis-angle; z-axis -> yaw = angle
+        yaw = r[3] if abs(r[2]) > 0.5 else 0.0
+        return x, y, yaw
+
+    # -- sensing (raw sim readings -> shared physics layer in dr) -------- #
     def scan_lidar(self, cfg) -> list[tuple[float, float]]:
         img = self.lidar.getRangeImage()          # metres, len = horizontalResolution
         n = len(img)
         fov = self.lidar.getFov()
-        out = []
+        pairs = []
         for a in ANGLES:
-            # Webots ray i spans [-fov/2 .. +fov/2]; 0 deg = straight ahead (+x)
             frac = (math.radians(a) + fov / 2) / fov            # CHECK IN WEBOTS
             idx = int(round(frac * (n - 1))) % n
             d = img[idx]
             if math.isinf(d) or d <= 0:
-                d = 12.0
-            d += _gauss(cfg.lidar_range_noise_m)
-            if _chance(cfg.lidar_dropout_frac):
-                d = 12.0
-            out.append((float(a), max(d, 0.02) * 100.0))
-        return out
+                d = dr.CLEAR_CM / 100.0
+            pairs.append((float(a), min(d, dr.CLEAR_CM / 100.0) * 100.0))
+        return dr.lidar_postprocess(pairs, cfg, moving=True, rng=self.rng,
+                                    dark_bearing_deg=self._dark_bearing_deg())
 
     def scan_sonar(self, cfg) -> list[tuple[float, float]]:
+        rx, ry, ryaw = self._pose_yaw()
         out = []
         for a in ANGLES:
             self.pan.setPosition(math.radians(a))
             self._step(int(cfg.sonar_settle_ms))
-            d = self.sonar.getValue()
-            # extra failure modes the Webots sonar model doesn't capture
-            if _chance(cfg.sonar_specular_dropout) and a in (-45, 45, -60, 60):
-                d = 4.0
-            if d <= 0 or d >= 3.99:
-                d = 4.0
-            out.append((float(a), d * 100.0))
+            name, _rng = dr.beam_obstacle(rx, ry, ryaw, float(a), self.course_abs,
+                                          cfg.sonar_half_angle_deg)
+            eff_a, d_cm = dr.sonar_postprocess(
+                float(a), self.sonar.getValue(), cfg, moving=False, rng=self.rng,
+                hard_angled=(name == dr.ANGLED_OBSTACLE),
+                soft=(name == dr.SOFT_OBSTACLE))
+            out.append((eff_a, d_cm))
         self.pan.setPosition(0.0)
         return out
 
     # -- driving -------------------------------------------------------- #
-    def drive(self, action, gain):
-        v = CRUISE * gain / WHEEL_R
-        if action == "forward":
-            l = r = v
-        elif action == "left":
-            l, r = -0.6 * v, 0.6 * v
-        else:
-            l, r = 0.6 * v, -0.6 * v
-        self.left.setVelocity(l)
-        self.right.setVelocity(r)
+    def drive(self, action):
+        base_lin = CRUISE if action == "forward" else 0.0
+        base_ang = (2.0 if action == "left" else -2.0 if action == "right" else 0.0)
+        lin, ang = dr.drive_postprocess(base_lin, base_ang, self.cfg,
+                                        self.run_frac, self.rng)
+        # differential-drive wheel speeds (rad/s)
+        v = lin / WHEEL_R
+        w = ang * HALF_TRACK / WHEEL_R
+        self.left.setVelocity(v - w)
+        self.right.setVelocity(v + w)
 
     def stop(self):
         self.left.setVelocity(0.0)
@@ -149,21 +167,25 @@ class SimRobot:
                 hit = True
         return max(worst, 0.0) * 100.0, hit
 
-    def reset(self, cfg, seed):
+    def reset(self, cfg, seed, run_frac):
+        self.cfg = cfg
+        self.run_frac = run_frac
+        self.rng.seed(seed * 7919 + 13)
         self.stop()
-        self.tr.setSFVec3f([-0.90, 0.0, 0.045])
-        yaw = math.radians(_gauss(cfg.start_yaw_noise_deg))
+        self.tr.setSFVec3f([START_X, 0.0, 0.045])
+        yaw = math.radians(self.rng.uniform(-cfg.start_yaw_noise_deg,
+                                            cfg.start_yaw_noise_deg))
         self.rot.setSFRotation([0, 0, 1, yaw])
         course = dr.randomized_course(cfg, seed)
-        for defname, key in (("OBS_A", "obstacle_A_box"),
-                             ("OBS_B", "obstacle_B_foam"),
-                             ("OBS_C", "obstacle_C_board")):
+        self.course_abs = {}
+        for defname, key in DEF2NAME.items():
             ahead, left, cyaw = course[key]
             z = self._home_obst[defname][2]
             self.obst[defname].getField("translation").setSFVec3f(
-                [-0.90 + ahead, left, z])
+                [START_X + ahead, left, z])
             self.obst[defname].getField("rotation").setSFRotation(
                 [0, 0, 1, math.radians(cyaw)])
+            self.course_abs[key] = (START_X + ahead, left)
         self.self_node.resetPhysics()
         self._step(200)
 
@@ -173,18 +195,9 @@ class SimRobot:
                 raise SystemExit
 
 
-def _gauss(sigma):
-    import random
-    return random.gauss(0, sigma) if sigma > 0 else 0.0
-
-
-def _chance(p):
-    import random
-    return random.random() < p
-
-
-def run_episode(rob: SimRobot, sensor: str, cfg, ep: int) -> dict:
-    rob.reset(cfg, seed=ep)
+def run_episode(rob: SimRobot, sensor: str, cfg, ep: int, n_per_session: int) -> dict:
+    ridx = ep % n_per_session
+    rob.reset(cfg, seed=ep, run_frac=ridx / max(n_per_session - 1, 1))
     t = 0.0
     min_clear = 1e9
     reaction = ""
@@ -192,11 +205,13 @@ def run_episode(rob: SimRobot, sensor: str, cfg, ep: int) -> dict:
     latencies = []
     while t < TIMEOUT_S:
         scan = (rob.scan_lidar(cfg) if sensor == "lidar" else rob.scan_sonar(cfg))
-        latencies.append(100.0 if sensor == "lidar" else 15 * cfg.sonar_settle_ms)
+        latencies.append(dr.scan_period_s(cfg) * 1000.0 if sensor == "lidar"
+                         else len(ANGLES) * cfg.sonar_settle_ms + cfg.control_latency_ms)
         action = decide(scan)
-        rob.drive(action, cfg.motor_gain)
-        rob._step(int(cfg.control_latency_ms) + rob.ts)
-        t += (cfg.control_latency_ms + rob.ts) / 1000.0
+        rob.drive(action)
+        lat = dr.latency_ms(cfg, rob.rng)
+        rob._step(int(lat) + rob.ts)
+        t += (lat + rob.ts) / 1000.0
 
         clear, hit = rob.clearance_and_hit()
         min_clear = min(min_clear, clear)
@@ -229,6 +244,7 @@ def _row(sensor, ep, coll, clear, reaction, t, lat, note):
 def main():
     args = parse_args()
     rob = SimRobot()
+    N = 10                              # runs per "session" (build-fixed params + drift)
     RESULTS.parent.mkdir(parents=True, exist_ok=True)
     new = not RESULTS.exists()
     with RESULTS.open("a", newline="", encoding="utf-8") as f:
@@ -236,8 +252,9 @@ def main():
         if new:
             w.writeheader()
         for ep in range(args.episodes):
-            cfg = dr.PINNED if args.pinned else dr.sample(ep)
-            row = run_episode(rob, args.sensor, cfg, ep)
+            cfg = (dr.PINNED if args.pinned else
+                   dr.sample(seed=ep, run_idx=ep % N, n_runs=N, build_seed=ep // N))
+            row = run_episode(rob, args.sensor, cfg, ep, N)
             w.writerow(row)
             f.flush()
             print(f"ep {ep:3d}  {args.sensor:10s}  "

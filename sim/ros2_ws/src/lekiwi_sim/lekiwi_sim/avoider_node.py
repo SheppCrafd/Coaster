@@ -23,6 +23,7 @@ import csv
 import datetime as dt
 import math
 import os
+import random
 import subprocess
 import sys
 from pathlib import Path
@@ -55,7 +56,7 @@ if REPO is None:
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "sim"))
 
-from src.robot.avoidance import decide, STOP_CM            # noqa: E402
+from src.robot.avoidance import decide                     # noqa: E402
 import domain_randomization as dr                          # noqa: E402
 
 # sampling grid -- must match src/robot/sensors.ANGLES
@@ -107,10 +108,16 @@ class Avoider(Node):
         self.min_clear = 1e9
         self.reaction = ""
         self.turned = False
-        self.course = {}
+        self.course = {}          # name -> (ahead, left, yaw_deg)
+        self.course_abs = {}      # name -> (x, y) absolute
         self.pan_idx = 0
         self.pan_readings: list[tuple[float, float]] = []
         self.pan_wait = 0
+        self.rng = random.Random()
+        self.run_frac = 0.0
+        self._decide_cooldown = 0
+        self._last_action = "forward"
+        self.n_per_session = 10
 
         self.dt = 0.05
         self.create_timer(self.dt, self._tick)
@@ -127,40 +134,46 @@ class Avoider(Node):
                          1 - 2 * (q.y * q.y + q.z * q.z))
         self.pose = (p.x, p.y, yaw)
 
-    # -- sensing --------------------------------------------------------- #
-    def _lidar_scan(self, cfg) -> list[tuple[float, float]]:
+    # -- sensing (raw sim readings -> shared physics layer in dr) --------- #
+    def _dark_bearing_deg(self):
+        """Robot-frame bearing to the low-reflectivity obstacle, or None."""
+        if self.pose is None:
+            return None
+        rx, ry, ryaw = self.pose
+        ox, oy = self.course_abs[dr.DARK_OBSTACLE]
+        if math.hypot(ox - rx, oy - ry) > 2.5:
+            return None
+        return math.degrees(math.atan2(oy - ry, ox - rx) - ryaw)
+
+    def _lidar_scan(self, cfg):
         m = self.scan_msg
         n = len(m.ranges)
-        out = []
+        pairs = []
         for a in ANGLES:
-            ang = math.radians(a)
-            idx = int(round((ang - m.angle_min) / m.angle_increment)) % n
+            idx = int(round((math.radians(a) - m.angle_min) / m.angle_increment)) % n
             d = m.ranges[idx]
             if not math.isfinite(d) or d <= 0:
-                d = m.range_max
-            d += _gauss(cfg.lidar_range_noise_m)
-            if _chance(cfg.lidar_dropout_frac):
-                d = m.range_max
-            out.append((float(a), max(d, 0.02) * 100.0))
-        return out
+                d = dr.CLEAR_CM / 100.0
+            pairs.append((float(a), min(d, dr.CLEAR_CM / 100.0) * 100.0))
+        return dr.lidar_postprocess(pairs, cfg, moving=True, rng=self.rng,
+                                    dark_bearing_deg=self._dark_bearing_deg())
 
-    def _sonar_min(self, cfg) -> float:
+    def _sonar_raw_min_m(self):
         m = self.sonar_msg
         if m is None:
             return 4.0
         vals = [d for d in m.ranges if math.isfinite(d) and d > 0]
-        d = min(vals) if vals else m.range_max
-        return d + _gauss(cfg.lidar_range_noise_m)
+        return min(vals) if vals else m.range_max
 
     # -- driving ------------------------------------------------------- #
-    def _drive(self, action, gain):
+    def _drive(self, action, moving=True):
+        base_lin = CRUISE if action == "forward" else 0.0
+        base_ang = (TURN_RATE if action == "left"
+                    else -TURN_RATE if action == "right" else 0.0)
+        lin, ang = dr.drive_postprocess(base_lin, base_ang, self.cfg,
+                                        self.run_frac, self.rng)
         t = Twist()
-        if action == "forward":
-            t.linear.x = CRUISE * gain
-        elif action == "left":
-            t.angular.z = TURN_RATE
-        else:
-            t.angular.z = -TURN_RATE
+        t.linear.x, t.angular.z = lin, ang
         self.cmd.publish(t)
 
     def _halt(self):
@@ -182,12 +195,19 @@ class Avoider(Node):
             self.get_logger().warn(f"set_pose failed for {name}: {e}")
 
     def _reset_episode(self):
-        cfg = dr.PINNED if self.pinned else dr.sample(self.ep)
+        ridx = self.ep % self.n_per_session
+        self.run_frac = ridx / max(self.n_per_session - 1, 1)
+        cfg = (dr.PINNED if self.pinned else
+               dr.sample(seed=self.ep, run_idx=ridx, n_runs=self.n_per_session,
+                         build_seed=self.ep // self.n_per_session))
         self.cfg = cfg
+        self.rng.seed(self.ep * 7919 + 13)
         self.course = dr.randomized_course(cfg, self.ep)
+        self.course_abs = {k: (START[0] + a, l) for k, (a, l, _y) in self.course.items()}
         self._halt()
         self._set_pose("lekiwi_bot", START[0], START[1], 0.05,
-                       math.radians(_gauss(cfg.start_yaw_noise_deg)))
+                       math.radians(self.rng.uniform(-cfg.start_yaw_noise_deg,
+                                                     cfg.start_yaw_noise_deg)))
         for key, (ahead, left, cyaw) in self.course.items():
             z = 0.10 if key == "obstacle_A_box" else 0.125
             self._set_pose(GZ_NAME[key], START[0] + ahead, left, z, math.radians(cyaw))
@@ -198,6 +218,8 @@ class Avoider(Node):
         self.pan_idx = 0
         self.pan_readings = []
         self.pan_wait = 0
+        self._decide_cooldown = 0
+        self._last_action = "forward"
 
     # -- collision / clearance from odom + known obstacle poses -------- #
     def _clearance_hit(self):
@@ -235,31 +257,43 @@ class Avoider(Node):
         clear, hit = self._clearance_hit()
         self.min_clear = min(self.min_clear, clear)
 
-        # build the (angle, dist_cm) list
+        # --- build the (angle, dist_cm) list -------------------------------
         if self.sensor == "lidar":
             scan = self._lidar_scan(self.cfg)
         else:
-            # sweep: command the pan joint through ANGLES, one per few ticks
-            target = ANGLES[self.pan_idx]
+            # sweep the servo through ANGLES, one target per few ticks
+            target = float(ANGLES[self.pan_idx])
             self.pan.publish(Float64(data=math.radians(target)))
             self.pan_wait += 1
             settle_ticks = max(2, int(self.cfg.sonar_settle_ms / 1000 / self.dt))
             if self.pan_wait < settle_ticks:
-                self._drive("forward", 0.0)          # hold still while sweeping
+                self._drive("forward", moving=False)      # hold still while sweeping
                 return
             self.pan_wait = 0
-            d = self._sonar_min(self.cfg)
-            if _chance(self.cfg.sonar_specular_dropout) and abs(target) >= 40:
-                d = 4.0
-            self.pan_readings.append((float(target), max(d, 0.02) * 100.0))
+            rx, ry, ryaw = self.pose
+            name, _rngm = dr.beam_obstacle(rx, ry, ryaw, target, self.course_abs,
+                                           self.cfg.sonar_half_angle_deg)
+            eff_a, d_cm = dr.sonar_postprocess(
+                target, self._sonar_raw_min_m(), self.cfg, moving=False, rng=self.rng,
+                hard_angled=(name == dr.ANGLED_OBSTACLE),
+                soft=(name == dr.SOFT_OBSTACLE))
+            self.pan_readings.append((eff_a, d_cm))
             self.pan_idx += 1
             if self.pan_idx < len(ANGLES):
                 return
             scan = self.pan_readings
             self.pan_idx, self.pan_readings = 0, []
 
+        # --- decide, but only every control_latency_ms (scheduler modelled) ---
+        if self._decide_cooldown > 0:
+            self._decide_cooldown -= 1
+            self._drive(self._last_action)
+            return
         action = decide(scan)
-        self._drive(action, self.cfg.motor_gain)
+        self._last_action = action
+        self._decide_cooldown = max(0, round(
+            dr.latency_ms(self.cfg, self.rng) / 1000.0 / self.dt) - 1)
+        self._drive(action)
         if action != "forward" and not self.turned:
             self.reaction = round((START[0] - 0.30 - self.pose[0]) * 100.0, 1)
             self.turned = True
@@ -294,7 +328,9 @@ class Avoider(Node):
                 "reaction_dist_cm", "time_s", "scan_latency_ms", "notes"])
             if new:
                 w.writeheader()
-            lat = 100.0 if self.sensor == "lidar" else 15 * self.cfg.sonar_settle_ms
+            lat = (dr.scan_period_s(self.cfg) * 1000.0 if self.sensor == "lidar"
+                   else len(ANGLES) * self.cfg.sonar_settle_ms
+                   + self.cfg.control_latency_ms)
             w.writerow({
                 "run_id": f"S{self.ep:03d}", "date": dt.date.today().isoformat(),
                 "session": "sim", "sensor": self.sensor, "lighting_lux": 400,
@@ -304,16 +340,6 @@ class Avoider(Node):
         self.get_logger().info(
             f"ep {self.ep:3d} {self.sensor:10s} collision={coll} "
             f"clear={clear:.1f}cm t={t:.1f}s")
-
-
-def _gauss(sigma):
-    import random
-    return random.gauss(0.0, sigma) if sigma and sigma > 0 else 0.0
-
-
-def _chance(p):
-    import random
-    return random.random() < p
 
 
 def main(args=None):
