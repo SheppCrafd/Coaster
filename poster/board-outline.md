@@ -12,7 +12,7 @@ Your name · category · year
 ## LEFT PANEL
 
 ### 1. Question & Hypothesis
-- One sentence: *How does sensor type (360° LiDAR vs. sweeping ultrasonic) affect
+- One sentence: *How does sensor type (360° LiDAR vs. 360° spinning ultrasonic sonar) affect
   an autonomous robot's obstacle avoidance?*
 - **One independent variable: sensor type.** Two levels: LiDAR, ultrasonic.
 - Hypothesis **with its reason** — narrow (~1°) light beam, unaffected by surface
@@ -28,7 +28,7 @@ Your name · category · year
 
 ### 3. Building the robot
 - Photo of the finished robot, parts labelled: LD19 on the printed mast, HC-SR04
-  on the servo head, Raspberry Pi, 4WD chassis.
+  on the spinning turret, Raspberry Pi, 4WD chassis.
 - "Identical chassis, motors, speed (0.25 m/s), avoidance code, and course. The
   sensor swaps on a shared 4-bolt printed mount — nothing else is touched."
 - **Total cost: $____ (under the $300 budget).** Parts + ~$3 of filament.
@@ -75,13 +75,12 @@ Your name · category · year
 ### 9. Conclusion
 - Accept / reject H0 in one sentence, with the numbers.
 - Which hypotheses held (H1 collisions, H2 clearance & reaction distance).
-- The honest other side: ultrasonic is ~15× cheaper, lower power, no moving
-  parts, and light-independent for this task. The Gazebo companion over-predicts
-  the LiDAR's edge — by how much, and why.
+- The honest other side: the ultrasonic turret is ~4x cheaper (~$25 vs $99), simpler, and
+  light-independent for this task. The Gazebo companion over-predicts the LiDAR — by how much, and why.
 
 ### 10. Limitations & next steps
 - 30 per group → only a large effect is detectable; result is tied to this one
-  course; one robot, one unit of each sensor; servo sweep makes the ultrasonic
+  course; one robot, one unit of each sensor; spinning turret makes the ultrasonic
   scan slower (report the ms).
 - Next: sensor fusion, more courses, a matte-black obstacle (a fair LiDAR
   weakness), an outdoor / sunlight run.

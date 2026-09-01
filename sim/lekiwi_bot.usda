@@ -115,26 +115,24 @@ def Xform "lekiwi_bot" (
         uniform token[] xformOpOrder = ["xformOp:translate"]
     }
 
-    def Xform "ultrasonic_pan_link"
+    def Xform "ultrasonic_rotor_link"
     {
-        double3 xformOp:translate = (0.0605, 0, 0.081)
+        double3 xformOp:translate = (0.055, 0, 0.095)
         uniform token[] xformOpOrder = ["xformOp:translate"]
 
         def Xform "ultrasonic_link"
         {
-            double3 xformOp:translate = (0, 0, 0.014)
+            double3 xformOp:translate = (0.04, 0, 0)
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
     }
 
-    def PhysicsRevoluteJoint "ultrasonic_pan_joint"
+    def PhysicsRevoluteJoint "ultrasonic_spin_joint"
     {
         uniform token physics:axis = "Z"
         rel physics:body0 = </lekiwi_bot/base_link>
-        rel physics:body1 = </lekiwi_bot/ultrasonic_pan_link>
-        point3f physics:localPos0 = (0.0605, 0, 0.05)
-        float physics:lowerLimit = -90
-        float physics:upperLimit = 90
+        rel physics:body1 = </lekiwi_bot/ultrasonic_rotor_link>
+        point3f physics:localPos0 = (0.055, 0, 0.064)
     }
 }
 

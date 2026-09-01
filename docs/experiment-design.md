@@ -2,8 +2,8 @@
 
 ## 1. Question
 
-How does **sensor type** (360° time-of-flight LiDAR vs. sweeping ultrasonic
-rangefinder) affect an autonomous ground robot's **obstacle-avoidance
+How does **sensor type** (360° time-of-flight LiDAR vs. a 360° spinning ultrasonic
+sonar) affect an autonomous ground robot's **obstacle-avoidance
 performance**?
 
 ## 2. Background (why this is worth testing)
@@ -98,9 +98,9 @@ predicts (e.g. detecting a shift from ~15% to ~55% at power ≈ 0.8).
 ### Simulation companion (see `docs/simulation.md`)
 
 The same robot and course are rebuilt in **Gazebo Harmonic + ROS 2**. There the
-experiment is run hundreds of times per sensor while **domain-randomising 29
+experiment is run hundreds of times per sensor while **domain-randomising 30
 factors** that are pinned in the physical test — sensor noise & dropout, ultrasonic
-beam width / specular & absorption failures / multipath / ringing / servo backlash
+beam width / specular & absorption failures / multipath / ringing / servo speed wobble / encoder angle error
 / speed-of-sound-vs-temperature, LiDAR dropout on dark surfaces / rotor-speed
 latency / mast tilt, chassis vibration, gear-cogging, a constant veer, latency
 spikes, mount-height tolerance, and within-session battery/friction drift
@@ -133,10 +133,15 @@ scan() -> list of (angle_deg, distance_cm)   for angle_deg in ANGLES
 ANGLES = [-90, -75, -60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60, 75, 90]
 ```
 
-- **LiDAR** builds this list by taking, for each target angle, the nearest
-  measured point from the latest 360° cloud (0° = straight ahead).
-- **Ultrasonic** builds this list by stepping the servo to each angle, firing the
-  HC-SR04, and converting echo time to distance.
+Both sensors are **360° spinning scanners** — the LD19 spins its laser, the
+turret spins the HC-SR04 on a continuous-rotation servo — so both build the list
+the same way:
+
+- **LiDAR** takes, for each target angle, the nearest point from its latest 360°
+  cloud (0° = straight ahead).
+- **Ultrasonic** collects one full revolution of (encoder angle, echo distance)
+  points — the **AS5600 magnetic encoder** gives the rotor angle, the way the
+  LD19 reports its own — then takes the nearest point for each target angle.
 
 The avoidance logic then runs unchanged:
 
@@ -155,29 +160,28 @@ else:
 conditions. **This is the core of the "controlled variables" argument** and should
 be a diagram on the board: *same brain, different eyes.*
 
-### 7a. Field of view is deliberately NOT matched
+### 7a. Same architecture, NOT the same field of view
 
-A judge will ask "isn't a 360°, 1°-resolution LiDAR versus a 30°-cone sonar an
-unfair fight?" It would be, if FOV were a nuisance variable. It isn't — the beam
-geometry **is the mechanism the independent variable acts through**, so
-equalising it would delete the experiment.
+Both sensors now spin a full 360° and both report their own angle (LD19 in its
+packet stream, the turret from the AS5600). What is **not** matched is the beam
+physics — and that is deliberate: the beam geometry **is the mechanism the
+independent variable acts through**, so equalising it would delete the experiment.
 
-| Property | LD19 LiDAR | HC-SR04 ultrasonic | Matched? |
+| Property | LD19 LiDAR | HC-SR04 spinning turret | Matched? |
 |---|---|---|---|
 | Mount height | 95 mm | 95 mm | **yes (controlled)** |
-| Rest aim | straight ahead | straight ahead | **yes (controlled)** |
-| Data handed to `avoidance.py` | 15 angles, ±90° | 15 angles, ±90° | **yes (controlled)** |
+| Coverage | 360° | 360° | **yes (both spin)** |
+| Data handed to `avoidance.py` | 15 angles resampled from the cloud | 15 angles resampled from the cloud | **yes (controlled)** |
 | Per-reading beam | ~0.1–0.5° pencil | ~±15° cone | no — this *is* the variable |
-| Angular resolution | ~1° | none (one value per cone) | no — this *is* the variable |
-| Total coverage | 360° / ~100 ms | ±90° swept, slowly | no — inherent to the sensor |
+| Angular resolution | ~1° (~450 pts/rev) | ~18–36° (~16 pts/rev: 20 Hz ping ÷ 1.25 rev/s) | no — this *is* the variable |
+| Full-scan time | ~0.1 s (10 Hz) | ~0.8 s (1.25 rev/s) | no — inherent to the sensor |
 | Vertical FOV | ~0° (one plane) | ~±15° cone | no — inherent to the sensor |
 
-The servo sweep exists only to sample the **same forward ±90°** the algorithm
-already pulls from the LiDAR's cloud — it equalises *what the code sees*, not the
-physics in front of it. Beam width, resolution, coverage and scan latency are
-reported as measured sensor properties (§8, §9), never hidden. The comparison is
-"two range-sensing technologies, as they actually are, on one identical robot,
-algorithm and course."
+The spinning turret makes the two sensors *architecturally identical* — the
+comparison is now cleanly "same spinning-scanner robot, laser vs. sonar
+transducer." Beam width, resolution, point density and scan latency are reported
+as measured sensor properties (§8, §9), never hidden. "We built a ~$25 spinning
+sonar and raced it against a $99 spinning LiDAR."
 
 ## 8. Data analysis (decided in advance)
 
@@ -195,7 +199,7 @@ matplotlib). One independent variable, two groups of 30 → simple two-group tes
 collision-rate gap (≈15% → ≈55% at power 0.8) but not a small one — a
 non-significant result means "no large effect found," not "no difference." Name
 every uncontrolled factor: wheel slip, floor-dust build-up, battery sag inside the
-7.2–8.0 V band, and the servo sweep making the ultrasonic scan slower (a real
+7.2–8.0 V band, and the spinning turret making the ultrasonic scan slower (~0.8 s/rev vs ~0.1 s) (a real
 property of the sensor as used — report the measured latency, don't hide it). The
 result is specific to **this one course**; a different obstacle mix could shift it.
 
@@ -203,7 +207,7 @@ result is specific to **this one course**; a different obstacle mix could shift 
 
 | Threat | Handling |
 |---|---|
-| Ultrasonic servo sweep is slower than the LiDAR's 10 Hz spin | Measure and report scan latency for both; discuss as an inherent trade-off |
+| Ultrasonic turret spins slower (~1.25 rev/s) than the LiDAR (10 Hz) | Measure and report scan latency for both; discuss as an inherent trade-off |
 | LiDAR blind zone (~2 cm) vs. HC-SR04 min range (~2 cm) | STOP threshold (30 cm) is far above both |
 | Battery voltage drives motor speed | Voltage checked every run; narrow band; speed re-verified each session |
 | Experimenter unconsciously "helps" the better sensor | Fixed release jig, same operator, blind video scoring, alternating sensor order |

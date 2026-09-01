@@ -28,7 +28,7 @@ it is far easier to find a wiring mistake in isolation.
    pip install pyserial gpiozero lgpio
    ```
    `gpiozero` with the `lgpio` backend is the simplest way to drive motors,
-   read the HC-SR04, and command the servo from Python on Pi OS Bookworm.
+   read the HC-SR04, spin the servo, and read the AS5600 (I2C) from Python on Pi OS Bookworm.
 
 ---
 
@@ -83,36 +83,67 @@ time in `LOG.md`; re-check every run session.
 
 ---
 
-## 4. HC-SR04 ultrasonic + SG90 servo
+## 4. HC-SR04 spinning turret (continuous servo + AS5600 encoder + slip ring)
 
-**ECHO is 5 V — the Pi is 3.3 V. Use a divider** (1 kΩ from ECHO to the GPIO,
-2 kΩ from that GPIO node to GND). TRIG can be driven directly from 3.3 V.
+The HC-SR04 rides on the `sonar_turret_rotor`, which the **continuous-rotation
+servo** spins forever. Its 4 wires run **through the slip ring** so nothing winds
+up. The **AS5600** on the `sonar_encoder_gantry` reads a magnet in the rotor crown
+and reports the angle over I2C.
 
-| Sensor pin | To |
+### HC-SR04 → through the slip ring → the Pi
+The HC-SR04's VCC/TRIG/ECHO/GND go to 4 of the slip ring's **rotor** wires; the
+matching 4 **stator** wires go to the Pi. **ECHO is 5 V — use the divider**
+(1 kΩ ECHO→GPIO, 2 kΩ GPIO→GND) on the *stator* side.
+
+| HC-SR04 pin | slip-ring pair → Pi |
 |---|---|
-| VCC | 5 V (Pi pin 2 or 4) |
+| VCC | 5 V (Pi pin 2/4) |
 | TRIG | GPIO 23 |
 | ECHO | divider → GPIO 24 |
 | GND | GND |
 
-| SG90 wire | To |
+### Continuous servo (does NOT go through the slip ring — it's on the stator)
+| CR-servo wire | To |
 |---|---|
-| Orange (signal) | GPIO 25 |
-| Red (+) | 5 V |
-| Brown (−) | GND |
+| Signal | GPIO 25 |
+| + | 5 V |
+| − | GND |
 
-Mount the HC-SR04 in the printed `ultrasonic_head` on the servo horn, pointing
-straight ahead at the servo's center position. The `servo_cradle` bolts to the
-shared front mount so the servo axis is on the robot centerline and the sensor's
-acoustic axis lands at **95 mm** above the floor (set by the printed parts — see
-`hardware/verify_fit.py`).
+### AS5600 encoder (on the fixed gantry — no slip ring)
+| AS5600 pin | To |
+|---|---|
+| VCC | 3.3 V (Pi pin 1) |
+| GND | GND |
+| SDA | GPIO 2 (SDA1) |
+| SCL | GPIO 3 (SCL1) |
+
+Enable I2C: `sudo raspi-config nointeractive do_i2c 0 && sudo reboot`, then
+`i2cdetect -y 1` should show **0x36**. `pip install smbus2`.
+
+### Assembly
+1. CR servo into `sonar_turret_base`, shaft up, flange screwed to the ledges.
+2. Slip-ring stator into the base lid bore; rotor coupled to the printed
+   `sonar_turret_rotor`; rotor pressed onto the servo horn.
+3. Diametric magnet into the rotor-crown pocket. `sonar_encoder_gantry` bolts to
+   the base's two rear bosses; AS5600 in its face-down recess, **~1.5 mm** above
+   the magnet (`i2cdetect` must still see 0x36 when you spin it by hand).
+4. HC-SR04 in the rotor arm, acoustic axis **95 mm** above the floor
+   (`hardware/verify_fit.py` sets this).
+5. Turret base bolts to the shared front mount.
+
+### Calibrate the spin
+`SONAR_SPIN_VALUE` in `src/robot/sensors.py` sets the CR-servo speed. Tune it so a
+full revolution takes ~0.8 s (**~1.25 rev/s**); confirm with the encoder
+(`_angle_deg()` should sweep 360° in ~0.8 s). Set `SONAR_FORWARD_OFFSET_DEG` to
+the AS5600 reading when the HC-SR04 faces robot-forward, and flip
+`SONAR_SPIN_SIGN` if the angle runs backwards.
 
 Test:
 ```bash
 python -m src.robot.sensors --selftest ultrasonic
 ```
-Wave a book at 10 / 30 / 60 cm and confirm sane readings; sweep should step
-smoothly from −90° to +90°.
+Wave a book at 10 / 30 / 60 cm; the printed table should show a clear minimum near
+0° and "--" (no echo) elsewhere, refreshing about once per second.
 
 ---
 

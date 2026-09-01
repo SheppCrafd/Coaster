@@ -104,24 +104,28 @@ DEF LEKIWI Robot {
       maxRange 12
       noise 0.004
     }
-    # ultrasonic: a panning distance sensor, sonar type, wide beam
-    Slot {
-      type "sensor"
-      endPoint HingeJoint {
-        jointParameters HingeJointParameters { axis 0 0 1 anchor 0.06 0 0.05 }
-        device [ RotationalMotor { name "pan_motor" minPosition -1.5708 maxPosition 1.5708 maxVelocity 8 } ]
-        endPoint Solid {
-          translation 0.06 0 0.05
-          children [
-            DistanceSensor {
-              name "sonar"
-              type "sonar"
-              lookupTable [ 0.02 0.02 0.003, 4 4 0.02 ]
-              aperture 0.5
-              numberOfRays 15
-            }
-          ]
-        }
+    # ultrasonic: HC-SR04 on a CONTINUOUSLY spinning rotor (arm radius 0.04 m).
+    # spin_motor runs in velocity mode; spin_pos reports the rotor angle.
+    HingeJoint {
+      jointParameters HingeJointParameters { axis 0 0 1 anchor 0.055 0 0.05 }
+      device [
+        RotationalMotor { name "spin_motor" maxVelocity 20 }
+        PositionSensor { name "spin_pos" }
+      ]
+      endPoint Solid {
+        translation 0.055 0 0.05
+        children [
+          DistanceSensor {
+            name "sonar"
+            translation 0.04 0 0
+            type "sonar"
+            lookupTable [ 0.02 0.02 0.003, 4 4 0.02 ]
+            aperture 0.5
+            numberOfRays 15
+          }
+        ]
+        boundingObject Box { size 0.05 0.05 0.02 }
+        physics Physics { density -1 mass 0.02 }
       }
     }
   ]

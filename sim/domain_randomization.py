@@ -27,7 +27,8 @@ sensor, a battery below 7.2 V (the protocol forbids running it).
 
 Usage:
     from domain_randomization import sample, PINNED, lidar_postprocess, \\
-        sonar_postprocess, drive_postprocess, latency_ms, scan_period_s
+        sonar_postprocess, drive_postprocess, latency_ms, scan_period_s, \\
+        sonar_period_s
     cfg = sample(seed=ep, run_idx=ep % 10, n_runs=10, build_seed=ep // 10)
     cfg = PINNED                                # the "perfect sim" baseline
 
@@ -62,8 +63,9 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "sonar_absorb_dropout":    (0.10,  0.70,  "run",   "P(no echo) off the foam block"),
     "sonar_multipath_prob":    (0.02,  0.12,  "run",   "P(ghost echo): reading lands 1.3-2.2x long (occasionally short)"),
     "sonar_ring_min_cm":       (3.0,   6.0,   "run",   "transducer ringing / dead-zone floor; closer than this is unreliable"),
-    "sonar_settle_ms":         (60.0,  140.0, "run",   "servo move + acoustic settle per swept step (ms)"),
-    "sonar_backlash_deg":      (0.5,   2.5,   "run",   "SG90 gear slop -> commanded vs actual pan angle error"),
+    "sonar_spin_hz":           (0.9,   1.6,   "run",   "rotor speed (rev/s); CR servos hold speed poorly"),
+    "sonar_spin_wobble":       (0.00,  0.15,  "run",   "fractional rev-to-rev period jitter of the CR servo"),
+    "encoder_angle_err_deg":   (0.3,   3.0,   "run",   "AS5600 read + slip-ring wobble + latency -> rotor-angle error"),
     "sos_temp_scale":          (0.982, 1.018, "build", "speed-of-sound scale vs room temp (10-28 C); HC-SR04 assumes 20 C"),
 
     # ---- vibration: both sensors, only while the robot is moving ----
@@ -99,8 +101,9 @@ _PINNED = {
     "lidar_range_noise_m": 0.0, "lidar_dropout_frac": 0.0, "lidar_dark_dropout": 0.0,
     "lidar_angle_jitter_deg": 0.0, "lidar_scan_hz": 10.0, "lidar_pitch_err_deg": 0.0,
     "sonar_half_angle_deg": 14.0, "sonar_specular_dropout": 0.0, "sonar_absorb_dropout": 0.0,
-    "sonar_multipath_prob": 0.0, "sonar_ring_min_cm": 2.0, "sonar_settle_ms": 80.0,
-    "sonar_backlash_deg": 0.0, "sos_temp_scale": 1.0,
+    "sonar_multipath_prob": 0.0, "sonar_ring_min_cm": 2.0,
+    "sonar_spin_hz": 1.25, "sonar_spin_wobble": 0.0, "encoder_angle_err_deg": 0.0,
+    "sos_temp_scale": 1.0,
     "vib_range_noise_m": 0.0, "vib_angle_noise_deg": 0.0,
     "motor_gain": 1.0, "motor_cog_noise": 0.0, "heading_bias_deg_per_s": 0.0,
     "floor_friction": 0.9,
@@ -151,6 +154,12 @@ def scan_period_s(cfg) -> float:
     return 1.0 / max(cfg.lidar_scan_hz, 1.0)
 
 
+def sonar_period_s(cfg, rng: random.Random) -> float:
+    """One rotor revolution of the spinning sonar, with CR-servo speed wobble."""
+    hz = cfg.sonar_spin_hz * (1.0 + _g(rng, cfg.sonar_spin_wobble))
+    return 1.0 / max(hz, 0.3)
+
+
 # --------------------------------------------------------------------------- #
 # sensor + actuator post-processing -- SHARED by the Webots controller and the
 # ROS 2 node so the "physics layer" lives in exactly one place.
@@ -191,12 +200,13 @@ def lidar_postprocess(pairs, cfg, moving: bool, rng: random.Random,
     return out
 
 
-def sonar_postprocess(angle_cmd_deg: float, dist_m, cfg, moving: bool,
+def sonar_postprocess(angle_meas_deg: float, dist_m, cfg, moving: bool,
                       rng: random.Random, *, hard_angled: bool = False,
                       soft: bool = False, no_echo: bool = False):
-    """One swept HC-SR04 reading. dist_m may be None/large for 'no echo'.
+    """One HC-SR04 reading from the spinning rotor. `angle_meas_deg` is the
+    encoder / joint angle at the ping. dist_m may be None/large for 'no echo'.
     Returns (effective_angle_deg, distance_cm)."""
-    eff_angle = angle_cmd_deg + _g(rng, cfg.sonar_backlash_deg)
+    eff_angle = angle_meas_deg + _g(rng, cfg.encoder_angle_err_deg)
     if moving:
         eff_angle += _g(rng, cfg.vib_angle_noise_deg)
 

@@ -41,12 +41,12 @@ a companion study with two jobs:
 **Principle:** model everything a *correctly built* $200 robot really does, and
 model *nothing* that only a broken robot does. Defined in
 `sim/domain_randomization.py` (`python sim/domain_randomization.py --schema` prints
-the live table). The **29 factors**, by group:
+the live table). The **30 factors**, by group:
 
 | Group | Factors |
 |---|---|
 | **LiDAR physics** | range noise σ (5–30 mm), missed returns (0.5–4 %), **extra dropout on the dark/angled obstacle** (10–55 %), angular jitter (0.2–2°), rotor-speed → scan latency (7–12 Hz), mast-not-level pitch (±1.5°) |
-| **Ultrasonic physics** | beam half-angle (11–18°), specular no-echo off the angled board (15–80 %), absorption no-echo off the foam (10–70 %), **multipath / ghost echo** (2–12 %), **transducer ringing / dead-zone** (3–6 cm), servo settle (60–140 ms), **servo backlash** (0.5–2.5°), **speed-of-sound vs room temperature** (±1.8 %) |
+| **Ultrasonic physics** | beam half-angle (11–18°), specular no-echo off the angled board (15–80 %), absorption no-echo off the foam (10–70 %), **multipath / ghost echo** (2–12 %), **transducer ringing / dead-zone** (3–6 cm), rotor speed 0.9–1.6 rev/s + period wobble, **encoder angle error** (0.3–3°), **speed-of-sound vs room temperature** (±1.8 %) |
 | **Vibration** (only while moving) | extra range jitter (0–10 mm), sensor-aim wobble (0–1.5°) — smears both sensors |
 | **Drivetrain / body** | motor gain (0.85–1.12), **gear-cogging speed/heading micro-noise** (0–6 %), **constant veer** from wheel-diameter mismatch (±2°/s), floor friction (0.55–1.0) |
 | **Timing** | control-loop latency (20–90 ms) **with a 2–10 % chance of a 2–4× scheduler spike** |
@@ -148,9 +148,10 @@ python3 analysis/analyze.py sim/results/sim_runs.csv
 | topic | type | dir |
 |---|---|---|
 | `/scan` | `sensor_msgs/LaserScan` | Gz → ROS (360° LiDAR) |
-| `/sonar` | `sensor_msgs/LaserScan` | Gz → ROS (±13° cone; node takes the min) |
+| `/sonar` | `sensor_msgs/LaserScan` | Gz → ROS (±13° cone on the spinning rotor; node takes the min) |
 | `/cmd_vel` | `geometry_msgs/Twist` | ROS → Gz |
-| `/pan_cmd` | `std_msgs/Float64` | ROS → Gz (servo sweep) |
+| `/spin_cmd` | `std_msgs/Float64` | ROS → Gz (sonar rotor speed, rad/s) |
+| `/joint_states` | `sensor_msgs/JointState` | Gz → ROS (rotor angle) |
 | `/odom` | `nav_msgs/Odometry` | Gz → ROS (collision / clearance scoring) |
 
 ### Not yet run on hardware

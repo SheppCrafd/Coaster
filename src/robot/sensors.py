@@ -8,8 +8,13 @@ Both classes expose exactly the same method:
 angle_deg 0 = straight ahead, + = left, - = right, for the angles in ANGLES.
 avoidance.py consumes that list and never knows which sensor produced it.
 
-STATUS: skeleton. The LiDAR packet parser and the servo timing need to be
-finished and bench-tested in Week 3 (see docs/build-guide.md). Run the selftests:
+BOTH sensors are 360-degree spinning scanners: the LD19 spins its laser; the
+ultrasonic spins the HC-SR04 on a continuous-rotation servo, with an AS5600
+magnetic encoder reporting the true rotor angle (the analogue of the LD19's own
+angle output) and a slip ring carrying the HC-SR04's wires.
+
+STATUS: skeleton. The LiDAR packet parser, the AS5600 read, and the spin-speed
+calibration need bench work in Week 3 (see docs/build-guide.md). Selftests:
 
     python -m src.robot.sensors --selftest lidar
     python -m src.robot.sensors --selftest ultrasonic
@@ -25,13 +30,18 @@ ANGLES = [-90, -75, -60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60, 75, 90]
 
 LIDAR_PORT = "/dev/ttyUSB0"
 LIDAR_BAUD = 230400
-LIDAR_FORWARD_OFFSET_DEG = 0.0   # measured in Week 3: value that puts the module's
-                                 # 0 mark at "robot forward"
+LIDAR_FORWARD_OFFSET_DEG = 0.0   # measured in Week 3: puts the module's 0 mark at "robot forward"
 
 TRIG_PIN = 23
 ECHO_PIN = 24
-SERVO_PIN = 25
+CRSERVO_PIN = 25                 # continuous-rotation servo PWM
 SOUND_CM_PER_S = 34300.0
+
+AS5600_ADDR = 0x36              # I2C; RAW ANGLE registers 0x0C (hi) / 0x0D (lo), 12-bit
+AS5600_I2C_BUS = 1
+SONAR_FORWARD_OFFSET_DEG = 0.0  # measured: AS5600 reading when the HC-SR04 faces robot-forward
+SONAR_SPIN_VALUE = 0.35        # CR-servo `.value` for ~1.25 rev/s -- CALIBRATE in Week 3
+SONAR_SPIN_SIGN = +1           # flip if the encoder angle runs backwards vs the spin
 
 
 # --------------------------------------------------------------------------- #
@@ -92,37 +102,59 @@ class LidarSensor:
 
 # --------------------------------------------------------------------------- #
 class UltrasonicSensor:
-    """HC-SR04 on an SG90 servo, swept through ANGLES to build the same map."""
+    """
+    A 360-degree spinning sonar: a continuous-rotation servo spins the HC-SR04;
+    an AS5600 magnetic encoder gives the rotor angle; a slip ring carries the
+    HC-SR04 wires. scan() collects one revolution of (angle, distance) points
+    and resamples them to ANGLES -- exactly like LidarSensor.
+    """
 
     def __init__(self):
-        from gpiozero import DistanceSensor, AngularServo
-        # DistanceSensor handles TRIG/ECHO timing; max_distance in metres
+        from gpiozero import DistanceSensor, Servo
+        import smbus2
         self._us = DistanceSensor(echo=ECHO_PIN, trigger=TRIG_PIN,
-                                  max_distance=3.0, queue_len=3)
-        self._servo = AngularServo(SERVO_PIN, min_angle=-90, max_angle=90,
-                                   min_pulse_width=0.5e-3, max_pulse_width=2.4e-3)
-        self._servo.angle = 0
-        time.sleep(0.4)
+                                  max_distance=4.0, queue_len=1)   # queue_len 1 = fast
+        self._servo = Servo(CRSERVO_PIN, min_pulse_width=0.5e-3, max_pulse_width=2.5e-3)
+        self._bus = smbus2.SMBus(AS5600_I2C_BUS)
+        self._servo.value = SONAR_SPIN_VALUE                       # start spinning
+        time.sleep(1.0)                                            # spin-up
         self.last_scan_latency_ms = 0.0
-        self.settle_s = 0.12    # servo move + acoustic settle; measure in Week 3
+
+    def _angle_deg(self) -> float:
+        hi = self._bus.read_byte_data(AS5600_ADDR, 0x0C)
+        lo = self._bus.read_byte_data(AS5600_ADDR, 0x0D)
+        raw = ((hi & 0x0F) << 8) | lo                             # 0..4095
+        a = SONAR_SPIN_SIGN * raw * 360.0 / 4096.0 - SONAR_FORWARD_OFFSET_DEG
+        return ((a + 180.0) % 360.0) - 180.0                      # -> [-180, 180), + = left
+
+    @staticmethod
+    def _nearest(cloud: list[tuple[float, float]], target: float, window: float = 12.0) -> float:
+        cands = [d for a, d in cloud if abs(((a - target + 180) % 360) - 180) <= window]
+        return min(cands) if cands else float("inf")
 
     def scan(self) -> list[tuple[float, float]]:
         t0 = time.perf_counter()
-        out: list[tuple[float, float]] = []
-        for a in ANGLES:                      # sweep in order (then reverse next call)
-            self._servo.angle = a
-            time.sleep(self.settle_s)
-            d_cm = self._us.distance * 100.0   # gpiozero returns metres
-            if d_cm <= 0 or d_cm >= 300:
-                d_cm = float("inf")            # no echo == treat as clear
-            out.append((float(a), d_cm))
-        ANGLES.reverse()                       # serpentine: halves servo travel
-        out.sort(key=lambda p: ANGLES_SORT.index(int(p[0])))
+        cloud: list[tuple[float, float]] = []
+        a0 = self._angle_deg()
+        unwrapped = 0.0
+        prev = a0
+        # keep pinging until the rotor has covered a full turn
+        while abs(unwrapped) < 362.0 and (time.perf_counter() - t0) < 3.0:
+            d_cm = self._us.distance * 100.0                      # gpiozero returns metres
+            a = self._angle_deg()
+            if d_cm <= 2.0 or d_cm >= 395.0:
+                d_cm = float("inf")                               # no echo -> clear
+            cloud.append((a, d_cm))
+            step = ((a - prev + 180) % 360) - 180
+            unwrapped += step
+            prev = a
         self.last_scan_latency_ms = (time.perf_counter() - t0) * 1000.0
-        return out
+        return [(float(t), self._nearest(cloud, t)) for t in ANGLES]
 
     def close(self) -> None:
-        self._servo.angle = 0
+        self._servo.value = 0.0
+        self._servo.detach()
+        self._bus.close()
 
 
 ANGLES_SORT = sorted(ANGLES)

@@ -53,8 +53,7 @@ positions are from the **start line**, along the robot's straight-ahead heading
 1. **Course check:** every obstacle is on its taped outline, right orientation.
 2. **Battery:** motor-pack voltage **7.2–8.0 V**. If lower, swap to the charged
    pair and charge the low pair.
-3. **Sensor:** confirm the correct module (LiDAR mast **or** servo + ultrasonic
-   head) is bolted to the front mount for this run's slot in the order below.
+3. **Sensor:** confirm the correct module (LiDAR mast **or** sonar turret) is bolted to the front mount for this run's slot in the order below.
 4. **Mass check** (first run of each session, and after every sensor swap): weigh
    the robot; match the recorded target within ±10 g; add/remove coins in the
    ballast well.
@@ -75,7 +74,7 @@ positions are from the **start line**, along the robot's straight-ahead heading
 Alternate the sensor every run. Do it in **6 sessions of 10** (5 L + 5 U each),
 flipping which sensor starts:
 
-| Session | Order (L = LiDAR mast, U = ultrasonic head) |
+| Session | Order (L = LiDAR mast, U = sonar turret) |
 |--:|---|
 | 1 | L U L U L U L U L U |
 | 2 | U L U L U L U L U L |
@@ -109,7 +108,7 @@ sensor↔run-ID key and add the `sensor` column. Then run `analysis/analyze.py`.
 
 Before real data collection you must have:
 - [ ] 5 clean runs per sensor with no code changes needed
-- [ ] Scan latency measured for both sensors, written down
+- [ ] Scan latency measured for both (LiDAR ~0.1 s/scan; turret ~0.8 s/rev) and the turret spin re-verified at ~1.25 rev/s
 - [ ] Speed reproducible to ±0.3 s over 1 m
 - [ ] Video scoring tried on 3 pilot runs by two people, clearances agree within 2 cm
 - [ ] `avoidance.py` committed and tagged `pilot-frozen`

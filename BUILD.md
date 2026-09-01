@@ -81,7 +81,7 @@ Tick boxes as you go, then run **`python progress.py`** to refresh this table.
 Use the buy links in `docs/bill-of-materials.md`.
 - [ ] LDROBOT **LD19 / D300** 360° LiDAR  ← order today
 - [ ] Raspberry Pi 4 (2 GB) + 32 GB microSD
-- [ ] 4WD chassis kit · L298N · HC-SR04 (3-pack) · SG90 servo
+- [ ] 4WD chassis kit · L298N · HC-SR04 (3-pack) · FS90R continuous servo · AS5600 encoder · 6-wire slip ring
 - [ ] USB power bank (5000 mAh, ≥2.4 A) · 2× 18650 + 2-bay charger
 - [ ] Jumper wires + mini breadboard + resistor kit (need 1 kΩ + 2 kΩ)
 - [ ] Zip ties, double-sided foam tape, M3 nylon standoff kit
@@ -90,14 +90,14 @@ Use the buy links in `docs/bill-of-materials.md`.
 
 ### 1.3 🖥️ Miryam dev environment
 - [ ] `cd` into the repo. `python hardware/generate.py` → prints 5 parts, no errors
-- [ ] `python hardware/verify_fit.py` → **"25/25 passed"** (else stop, fix params)
+- [ ] `python hardware/verify_fit.py` → **"31/31 passed"** (else stop, fix params)
 - [ ] `python sim/gen_urdf.py` → "XML OK"
 - [ ] `python sim/gen_usd.py` → "USD opens clean"
 - [ ] `python sim/domain_randomization.py --schema` → prints the 14 factors
 
 ### 1.4 🔩 Print the parts
 - [ ] Load `hardware/stl/*.stl` into the slicer. PLA or PETG, 0.2 mm, ≥3 walls, ≥25 % infill, **no supports** needed.
-- [ ] Print: `deck`, `lidar_mast`, `servo_cradle`, `ultrasonic_head`, `battery_clip` (~130 g, ~8–10 h total)
+- [ ] Print: `deck`, `lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_encoder_gantry`, `battery_clip` (~170 g, ~11 h total)
 - [ ] Test-fit an M3 bolt in a `deck` hole; test-fit an M2.5 in `lidar_mast`'s 3 holes. Ream lightly if tight.
 
 ### 1.5 🍓 Raspberry Pi — flash + first boot  (do while parts ship)
@@ -124,7 +124,7 @@ Per `docs/procedure.md`.
 - [ ] Obstacle **C**: rigid board (clipboard / cutting board) + a bookend to stand it at 35°
 - [ ] Painter's tape, 30 cm ruler, find a ~2×2 m matte-floor spot (not carpet)
 
-**Phase 1 done when:** all parts ordered, 5 parts printed, `verify_fit.py` passes,
+**Phase 1 done when:** all parts ordered, 6 parts printed, `verify_fit.py` passes,
 Pi answers SSH, `gz sim --version` works on Ubuntu.
 
 ---
@@ -154,25 +154,25 @@ the arena + course are taped down and photographed (`docs/photos/`).
 - [ ] Motors: left pair → `OUT1/2`, right pair → `OUT3/4`
 - [ ] Pi ↔ L298N: ENA=GPIO12, IN1=5, IN2=6, IN3=13, IN4=19, ENB=GPIO18, GND shared
 - [ ] HC-SR04: VCC=5V, TRIG=GPIO23, **ECHO through the 1 kΩ/2 kΩ divider** → GPIO24, GND
-- [ ] SG90: signal=GPIO25, +=5V, −=GND
+- [ ] CR servo: signal=GPIO25, +=5V, −=GND.  AS5600: SDA=GPIO2, SCL=GPIO3, 3V3, GND (enable I2C; `i2cdetect -y 1` -> 0x36).  HC-SR04 4 wires via the slip ring
 - [ ] LiDAR: ribbon → USB-UART adapter → a Pi USB port
 
 ### 3.2 🍓 Bring up each subsystem
 - [ ] Motors: the `gpiozero` one-liner in `build-guide.md` §3 — robot rolls straight ~1 s
 - [ ] **Speed calibration:** tape a 1.00 m line; tune PWM so it covers it in ~4.0 s (0.25 m/s). Record the PWM value in `LOG.md`.
-- [ ] `python -m src.robot.sensors --selftest ultrasonic` — sane distances, servo sweeps smoothly
+- [ ] `python -m src.robot.sensors --selftest ultrasonic` — clear minimum near 0 deg, refreshing ~1/s as the turret spins
 - [ ] `ls /dev/ttyUSB*` → note the LiDAR device; `sudo usermod -aG dialout pi` then re-login
 - [ ] `python -m src.robot.sensors --selftest lidar` — ASCII radar, clear minimum toward a box 50 cm ahead
 - [ ] Set `LIDAR_FORWARD_OFFSET_DEG` in `src/robot/sensors.py` so "forward" reads 0°
 
 ### 3.3 🔩 Mount the sensors
 - [ ] Bolt the LD19 to `lidar_mast` (3× M2.5), mast to the deck's front mount (4× M3)
-- [ ] Bolt `servo_cradle` to the **same** front mount (for the ultrasonic runs); SG90 in it; `ultrasonic_head` on the horn; HC-SR04 in the head
+- [ ] Assemble the sonar turret (CR servo in `sonar_turret_base`, `sonar_turret_rotor` on the horn + slip ring, magnet in the crown, `sonar_encoder_gantry` holding the AS5600 ~1.5 mm above it, HC-SR04 in the arm); bolt to the **same** front mount
 - [ ] 🔩 **Measure with a ruler:** LiDAR scan plane and HC-SR04 axis are both **95 ± 3 mm** off the floor
 - [ ] Weigh the robot in each config; add coins to the `battery_clip`/deck tray so the two masses match within ±10 g. Record both in `LOG.md`.
 
 ### 3.4 🍓 Finish + tune the avoidance code
-- [ ] Fill in any `TODO` in `src/robot/sensors.py` (LiDAR packet parse, servo settle time)
+- [ ] Fill in any `TODO` in `src/robot/sensors.py` (LiDAR packet parse; AS5600 offset + spin-speed calibration)
 - [ ] Drive the full course with each sensor; tune `STOP_CM`, PWM, `PIVOT_MS` in `src/robot/avoidance.py` / `motors.py` until both configs *usually* clear it
 - [ ] Measure and record **scan latency** for both sensors (`run` prints it)
 
@@ -246,7 +246,7 @@ videos backed up, all battery voltages in band.
 - [ ] Compare real vs. sim: put the real numbers next to the Phase 4 prediction and the pinned baseline. Name the one randomised factor that most closes the gap.
 
 ### 7.3 Write-up + board
-- [ ] Results + discussion. State **every** limitation (30/group power, one course, one unit each, servo-sweep latency).
+- [ ] Results + discussion. State **every** limitation (30/group power, one course, one unit each, the turret spins slower than the LiDAR).
 - [ ] Build the tri-fold from `poster/board-outline.md`. Charts: `collision_rate.png`, `clearance.png`.
 - [ ] Print `LOG.md`, `data/runs.csv`, `analysis/summary.md` for the table.
 - [ ] Rehearse a 30-second and a 2-minute version. Prep answers: "why one variable?" and "why not a camera?"
@@ -269,7 +269,7 @@ can explain the result in 2 minutes without notes.
 
 ## Final acceptance checklist (the project is "done" when ALL are true)
 
-- [ ] `hardware/verify_fit.py` → 25/25, and the printed parts physically fit
+- [ ] `hardware/verify_fit.py` → 31/31, and the printed parts physically fit
 - [ ] Robot drives the fixed course autonomously on both sensors, code frozen (`git tag pilot-frozen`)
 - [ ] LiDAR scan plane and HC-SR04 axis measured at 95 ± 3 mm; build masses within ±10 g
 - [ ] `data/runs.csv` has 60 real rows; every battery voltage 7.2–8.0 V

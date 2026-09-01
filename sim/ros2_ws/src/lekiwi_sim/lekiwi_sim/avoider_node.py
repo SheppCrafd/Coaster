@@ -34,7 +34,7 @@ from rclpy.qos import qos_profile_sensor_data
 
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
-from sensor_msgs.msg import LaserScan
+from sensor_msgs.msg import JointState, LaserScan
 from std_msgs.msg import Float64
 
 
@@ -78,6 +78,11 @@ GZ_NAME = {"obstacle_A_box": "obstacle_A_box",
            "obstacle_C_board": "obstacle_C_board"}
 
 
+def _nearest(cloud, target, window=12.0):
+    cands = [d for a, d in cloud if abs(((a - target + 180) % 360) - 180) <= window]
+    return min(cands) if cands else float("inf")
+
+
 class Avoider(Node):
     def __init__(self):
         super().__init__("avoider")
@@ -93,14 +98,16 @@ class Avoider(Node):
         self.out_csv.parent.mkdir(parents=True, exist_ok=True)
 
         self.cmd = self.create_publisher(Twist, "/cmd_vel", 10)
-        self.pan = self.create_publisher(Float64, "/pan_cmd", 10)
+        self.spin = self.create_publisher(Float64, "/spin_cmd", 10)   # rotor rad/s
         self.create_subscription(LaserScan, "/scan", self._on_scan, qos_profile_sensor_data)
         self.create_subscription(LaserScan, "/sonar", self._on_sonar, qos_profile_sensor_data)
         self.create_subscription(Odometry, "/odom", self._on_odom, 10)
+        self.create_subscription(JointState, "/joint_states", self._on_joints, 10)
 
         self.scan_msg: LaserScan | None = None
         self.sonar_msg: LaserScan | None = None
         self.pose = None                       # (x, y, yaw)
+        self.spin_angle_deg = 0.0              # ultrasonic_spin_joint position
 
         self.ep = 0
         self.state = "BOOT"
@@ -110,9 +117,9 @@ class Avoider(Node):
         self.turned = False
         self.course = {}          # name -> (ahead, left, yaw_deg)
         self.course_abs = {}      # name -> (x, y) absolute
-        self.pan_idx = 0
-        self.pan_readings: list[tuple[float, float]] = []
-        self.pan_wait = 0
+        self.cloud: list[tuple[float, float]] = []   # accumulating sonar revolution
+        self.cloud_unwrapped = 0.0
+        self.cloud_prev = None
         self.rng = random.Random()
         self.run_frac = 0.0
         self._decide_cooldown = 0
@@ -127,6 +134,11 @@ class Avoider(Node):
     # -- subscriptions ----------------------------------------------------- #
     def _on_scan(self, m): self.scan_msg = m
     def _on_sonar(self, m): self.sonar_msg = m
+
+    def _on_joints(self, m):
+        if "ultrasonic_spin_joint" in m.name:
+            rad = m.position[m.name.index("ultrasonic_spin_joint")]
+            self.spin_angle_deg = ((math.degrees(rad) + 180.0) % 360.0) - 180.0
 
     def _on_odom(self, m):
         p, q = m.pose.pose.position, m.pose.pose.orientation
@@ -211,13 +223,15 @@ class Avoider(Node):
         for key, (ahead, left, cyaw) in self.course.items():
             z = 0.10 if key == "obstacle_A_box" else 0.125
             self._set_pose(GZ_NAME[key], START[0] + ahead, left, z, math.radians(cyaw))
+        # spin the sonar rotor (no-op for the LiDAR condition)
+        self.spin.publish(Float64(data=2.0 * math.pi * cfg.sonar_spin_hz))
         self.t0 = self.get_clock().now()
         self.min_clear = 1e9
         self.reaction = ""
         self.turned = False
-        self.pan_idx = 0
-        self.pan_readings = []
-        self.pan_wait = 0
+        self.cloud = []
+        self.cloud_unwrapped = 0.0
+        self.cloud_prev = None
         self._decide_cooldown = 0
         self._last_action = "forward"
 
@@ -261,28 +275,25 @@ class Avoider(Node):
         if self.sensor == "lidar":
             scan = self._lidar_scan(self.cfg)
         else:
-            # sweep the servo through ANGLES, one target per few ticks
-            target = float(ANGLES[self.pan_idx])
-            self.pan.publish(Float64(data=math.radians(target)))
-            self.pan_wait += 1
-            settle_ticks = max(2, int(self.cfg.sonar_settle_ms / 1000 / self.dt))
-            if self.pan_wait < settle_ticks:
-                self._drive("forward", moving=False)      # hold still while sweeping
-                return
-            self.pan_wait = 0
+            # spinning sonar: accumulate a full revolution of (angle, dist), then
+            # resample to ANGLES. The robot keeps driving while the cloud builds.
             rx, ry, ryaw = self.pose
-            name, _rngm = dr.beam_obstacle(rx, ry, ryaw, target, self.course_abs,
+            ang = self.spin_angle_deg
+            name, _rngm = dr.beam_obstacle(rx, ry, ryaw, ang, self.course_abs,
                                            self.cfg.sonar_half_angle_deg)
             eff_a, d_cm = dr.sonar_postprocess(
-                target, self._sonar_raw_min_m(), self.cfg, moving=False, rng=self.rng,
+                ang, self._sonar_raw_min_m(), self.cfg, moving=True, rng=self.rng,
                 hard_angled=(name == dr.ANGLED_OBSTACLE),
                 soft=(name == dr.SOFT_OBSTACLE))
-            self.pan_readings.append((eff_a, d_cm))
-            self.pan_idx += 1
-            if self.pan_idx < len(ANGLES):
+            self.cloud.append((eff_a, d_cm))
+            if self.cloud_prev is not None:
+                self.cloud_unwrapped += ((ang - self.cloud_prev + 180) % 360) - 180
+            self.cloud_prev = ang
+            if abs(self.cloud_unwrapped) < 360.0:
+                self._drive(self._last_action)
                 return
-            scan = self.pan_readings
-            self.pan_idx, self.pan_readings = 0, []
+            scan = [(float(t), _nearest(self.cloud, t)) for t in ANGLES]
+            self.cloud, self.cloud_unwrapped, self.cloud_prev = [], 0.0, None
 
         # --- decide, but only every control_latency_ms (scheduler modelled) ---
         if self._decide_cooldown > 0:
@@ -329,8 +340,7 @@ class Avoider(Node):
             if new:
                 w.writeheader()
             lat = (dr.scan_period_s(self.cfg) * 1000.0 if self.sensor == "lidar"
-                   else len(ANGLES) * self.cfg.sonar_settle_ms
-                   + self.cfg.control_latency_ms)
+                   else dr.sonar_period_s(self.cfg, self.rng) * 1000.0)
             w.writerow({
                 "run_id": f"S{self.ep:03d}", "date": dt.date.today().isoformat(),
                 "session": "sim", "sensor": self.sensor, "lighting_lux": 400,

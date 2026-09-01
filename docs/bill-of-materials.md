@@ -8,7 +8,7 @@ shipping.
 
 ---
 
-## Recommended cart — "safe under $300" (~$260 delivered)
+## Recommended cart — "safe under $300" (~$276 delivered)
 
 Raspberry Pi as the brain. It reads the LiDAR over USB, reads the ultrasonic over
 GPIO, drives the motors, **and logs every run to CSV on the robot** — which makes
@@ -21,16 +21,18 @@ data collection far less error-prone.
 | 3 | microSD card 32 GB, A1/C10 (SanDisk/Samsung) | 1 | Pi OS | **$8** |
 | 4 | 4WD robot car chassis kit — acrylic plate, 4× TT gear motors, 4 wheels, hardware, 18650×2 battery holder | 1 | Rolling platform | **$18** |
 | 5 | L298N dual H-bridge motor driver board | 1 | Pi GPIO → motor power | **$5** |
-| 6 | HC-SR04 ultrasonic sensor (3-pack) | 1 | The ultrasonic condition (1 used on servo; spares / optional fixed array) | **$8** |
-| 7 | SG90 micro servo (9 g) | 1 | Sweeps the HC-SR04 so it produces an angular scan like the LiDAR | **$4** |
-| 8 | USB power bank, 5000 mAh, ≥2.4 A output, + short USB-C cable | 1 | Powers the Pi (separate from motors) | **$12** |
-| 9 | 2× 18650 Li-ion cells (protected button-top, ~3000 mAh) | 1 pr | Motor power (into the kit's holder → L298N) | **$6** |
-| 10 | 18650 charger (2-bay smart charger) | 1 | Recharge between run blocks | **$9** |
-| 11 | Jumper wires (M-M, M-F, F-F), mini breadboard, resistor assortment (need 1 kΩ + 2 kΩ) | 1 kit | Wiring; resistor divider on HC-SR04 ECHO (5 V → 3.3 V) | **$10** |
-| 12 | Zip ties, double-sided foam tape, spare M3 nylon standoffs | 1 | Mounting the Pi, LiDAR, servo, breadboard | **$6** |
-| | **Parts subtotal** | | | **~$240** |
-| | Est. tax + shipping on US items | | | **~$20** |
-| | **Delivered total** | | | **~$260** — leaves ~$40 for one dead part |
+| 6 | HC-SR04 ultrasonic sensor (3-pack) | 1 | The ultrasonic condition (1 on the spinning turret, 2 spare) | **$8** |
+| 7 | **Continuous-rotation micro servo** (FS90R or continuous SG90) | 1 | Spins the HC-SR04 turret 360° | **$5** |
+| 8 | **AS5600 magnetic encoder breakout** (+ diametric magnet, usually included) | 1 | True rotor angle — the analogue of the LD19's own angle output | **$4** |
+| 9 | **6-wire 12.5 mm capsule slip ring** | 1 | Carries the HC-SR04's 4 wires across the spinning joint | **$9** |
+| 10 | USB power bank, 5000 mAh, ≥2.4 A output, + short USB-C cable | 1 | Powers the Pi (separate from motors) | **$12** |
+| 11 | 2× 18650 Li-ion cells (protected button-top, ~3000 mAh) | 1 pr | Motor power (into the kit's holder → L298N) | **$6** |
+| 12 | 18650 charger (2-bay smart charger) | 1 | Recharge between run blocks | **$9** |
+| 13 | Jumper wires (M-M, M-F, F-F), mini breadboard, resistor assortment (need 1 kΩ + 2 kΩ) | 1 kit | Wiring; resistor divider on HC-SR04 ECHO (5 V → 3.3 V) | **$10** |
+| 14 | Zip ties, double-sided foam tape, spare M3 nylon standoffs | 1 | Mounting the Pi, LiDAR, turret, breadboard | **$6** |
+| | **Parts subtotal** | | | **~$254** |
+| | Est. tax + shipping on US items | | | **~$22** |
+| | **Delivered total** | | | **~$276** — leaves ~$24 under the $300 ceiling |
 
 ### Buy links
 
@@ -62,22 +64,28 @@ is the suggested buy.
 6. **HC-SR04 ultrasonic** —
    [SparkFun SEN-15569 (single, 5 V)](https://www.sparkfun.com/products/15569) ·
    [Amazon 3–5 packs](https://www.amazon.com/s?k=HC-SR04+ultrasonic+sensor+5+pack).
-7. **SG90 micro servo** —
-   [PiShop SG90](https://www.pishop.us/product/sg90-180-degrees-9g-micro-servo-motor-tower-pro/) ·
-   [Adafruit #169 (TowerPro SG92R equivalent)](https://www.adafruit.com/product/169) ·
-   [Amazon 3-pack](https://www.amazon.com/s?k=SG90+micro+servo+3+pack).
-8. **USB power bank (5000 mAh, ≥2.4 A)** —
-   [Amazon: "10000mAh slim power bank USB-C"](https://www.amazon.com/s?k=10000mAh+slim+power+bank+usb+c) (10000 is fine too, more runtime).
-9. **18650 cells (protected, button-top)** —
-   [Amazon: "18650 protected button top 3000mAh 2 pack"](https://www.amazon.com/s?k=18650+protected+button+top+3000mah+2+pack).
-   ⚠ Buy from a seller with reviews; counterfeits are common (see `safety.md`).
-10. **18650 charger (2-bay)** —
+7. **Continuous-rotation micro servo** —
+   [PiShop FS90R](https://www.pishop.us/product/fs90r-360-degree-continuous-rotation-micro-servo/) ·
+   [Adafruit #2442 (FS90R)](https://www.adafruit.com/product/2442) ·
+   [Amazon: "FS90R continuous rotation servo"](https://www.amazon.com/s?k=FS90R+continuous+rotation+servo).
+8. **AS5600 magnetic encoder** —
+   [Amazon: "AS5600 magnetic encoder module"](https://www.amazon.com/s?k=AS5600+magnetic+encoder+module)
+   (comes with a diametric magnet; confirm the board's 2 mounting-hole pitch and set `AS5600_MOUNT_PITCH`).
+9. **6-wire capsule slip ring, 12.5 mm** —
+   [Amazon: "12mm capsule slip ring 6 wire"](https://www.amazon.com/s?k=12mm+capsule+slip+ring+6+wire)
+   (4 wires used: HC-SR04 VCC / TRIG / ECHO / GND).
+10. **USB power bank (5000 mAh, ≥2.4 A)** —
+    [Amazon: "10000mAh slim power bank USB-C"](https://www.amazon.com/s?k=10000mAh+slim+power+bank+usb+c).
+11. **18650 cells (protected, button-top)** —
+    [Amazon: "18650 protected button top 3000mAh 2 pack"](https://www.amazon.com/s?k=18650+protected+button+top+3000mah+2+pack).
+    ⚠ Buy from a seller with reviews; counterfeits are common (see `safety.md`).
+12. **18650 charger (2-bay)** —
     [Amazon B09PL3PFMP](https://www.amazon.com/Battery-Universal-Rechargeable-Batteries-Compatible/dp/B09PL3PFMP) ·
     [XTAR official store](https://www.amazon.com/stores/XTARUSOfficial/page/0A3642B2-ADA4-42EA-8EAF-2A2A1FF393B1).
-11. **Jumper wire + breadboard + resistor kit** —
+13. **Jumper wire + breadboard + resistor kit** —
     [Amazon: "breadboard jumper wires resistor kit"](https://www.amazon.com/s?k=breadboard+jumper+wires+resistor+kit).
     (A 1 kΩ + 2 kΩ pair makes the ECHO divider; any ~1:2 ratio in the 1–20 kΩ range works.)
-12. **Standoffs / zip ties / tape** —
+14. **Standoffs / zip ties / tape** —
     [Amazon: "M2 M2.5 M3 nylon standoff kit"](https://www.amazon.com/s?k=m3+nylon+standoff+assortment+kit) · zip ties + foam tape from any hardware store.
 
 Reference datasheets (for the write-up, not for buying):
@@ -120,18 +128,18 @@ Swap the Raspberry Pi for an **ESP32**. Saves ~$75, but:
 | Add [MP1584 / LM2596 buck converter](https://www.amazon.com/s?k=lm2596+buck+converter+module) (7.4 V → 5 V for the ESP32) | +$3 |
 | **New delivered total** | **~$185** |
 
-Only take Path B if the budget genuinely can't reach ~$260. The Pi version is
+Only take Path B if the budget genuinely can't reach ~$276. The Pi version is
 much more likely to finish on schedule.
 
 ---
 
-## 3D-printed parts (≈ $3 of filament)
+## 3D-printed parts (≈ $4 of filament)
 
-Five printed parts mount the sensors and Pi — generated + fit-checked in
+Six printed parts mount the sensors and Pi — generated + fit-checked in
 [`../hardware/`](../hardware/) (`python hardware/generate.py` then
-`python hardware/verify_fit.py`). ~130 g of PLA/PETG total, so ~$2–3 of filament
-on the printer you already have. STLs: `deck`, `lidar_mast`, `servo_cradle`,
-`ultrasonic_head`, `battery_clip`.
+`python hardware/verify_fit.py`, 31/31). ~170 g of PLA/PETG, so ~$3–4 of filament
+on the printer you already have. STLs: `deck`, `lidar_mast`, `sonar_turret_base`,
+`sonar_turret_rotor`, `sonar_encoder_gantry`, `battery_clip`.
 
 ## What you also need but probably already own (─ $0)
 
@@ -155,7 +163,7 @@ on the printer you already have. STLs: `deck`, `lidar_mast`, `servo_cradle`,
 1. **LiDAR** — longest lead time. Order the day you start.
 2. **Raspberry Pi + microSD** — so you can set up the OS while other parts ship.
 3. **Chassis kit + L298N + power** — the mechanical build.
-4. **HC-SR04 3-pack + SG90 servo + wiring kit + standoffs/zip ties** — one Amazon
+4. **HC-SR04 3-pack + FS90R servo + AS5600 + slip ring + wiring kit + standoffs/zip ties** — one Amazon
    order.
 
 Keep every receipt in `docs/` (a `receipts/` folder) — a real project logs its

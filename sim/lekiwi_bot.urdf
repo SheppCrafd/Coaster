@@ -131,17 +131,24 @@
     <origin xyz="0.0550 0 0.0950"/>
   </joint>
 
-  <!-- Ultrasonic: SG90 pan joint (yaw), then the HC-SR04 sensor frame (faces +X) -->
-  <link name="ultrasonic_pan_link">
-    <inertial><mass value="0.01"/>
-      <inertia ixx="1e-6" iyy="1e-6" izz="1e-6" ixy="0" ixz="0" iyz="0"/></inertial>
+  <!-- Ultrasonic: a CONTINUOUS spin joint, then the HC-SR04 on a radial arm.
+       The rotor spins forever; the AS5600 (real robot) / joint_states (sim)
+       give the angle. HC-SR04 sits SONAR_ARM_RADIUS out along the rotor's +X. -->
+  <link name="ultrasonic_rotor_link">
+    <visual>
+      <origin xyz="0.0200 0 0"/>
+      <geometry><box size="0.0400 0.016 0.010"/></geometry>
+      <material name="arm"><color rgba="0.6 0.6 0.62 1"/></material>
+    </visual>
+    <inertial><mass value="0.020"/>
+      <inertia ixx="1e-5" iyy="4e-5" izz="4e-5" ixy="0" ixz="0" iyz="0"/></inertial>
   </link>
-  <joint name="ultrasonic_pan_joint" type="revolute">
+  <joint name="ultrasonic_spin_joint" type="continuous">
     <parent link="base_link"/>
-    <child link="ultrasonic_pan_link"/>
-    <origin xyz="0.0605 0 0.0810"/>
+    <child link="ultrasonic_rotor_link"/>
+    <origin xyz="0.0550 0 0.0950"/>
     <axis xyz="0 0 1"/>
-    <limit lower="-1.5708" upper="1.5708" effort="0.5" velocity="6.0"/>
+    <dynamics damping="0.0002" friction="0.0"/>
   </joint>
   <link name="ultrasonic_link">
     <visual>
@@ -152,9 +159,9 @@
       <inertia ixx="1e-6" iyy="1e-6" izz="1e-6" ixy="0" ixz="0" iyz="0"/></inertial>
   </link>
   <joint name="ultrasonic_joint" type="fixed">
-    <parent link="ultrasonic_pan_link"/>
+    <parent link="ultrasonic_rotor_link"/>
     <child link="ultrasonic_link"/>
-    <origin xyz="0 0 0.0140"/>
+    <origin xyz="0.0400 0 0"/>
   </joint>
 
   <!-- ============ Gazebo Harmonic (gz-sim8) + ROS 2 ============ -->
@@ -176,11 +183,12 @@
       </lidar>
     </sensor>
   </gazebo>
-  <!-- Ultrasonic: a narrow gpu_lidar cone (about +/-13 deg). The node reduces
-       it to min(range) across the cone, which is what a real sonar returns. -->
+  <!-- Ultrasonic: a narrow gpu_lidar cone (about +/-13 deg) on the SPINNING
+       rotor. The node reduces it to min(range) across the cone (what a real
+       sonar returns) and tags it with the spin joint's angle. -->
   <gazebo reference="ultrasonic_link">
     <sensor name="sonar" type="gpu_lidar">
-      <update_rate>20</update_rate>
+      <update_rate>25</update_rate>
       <always_on>true</always_on>
       <topic>sonar</topic>
       <gz_frame_id>ultrasonic_link</gz_frame_id>
@@ -216,13 +224,15 @@
     </plugin>
   </gazebo>
 
-  <!-- servo pan: position-controlled joint, command gz Double on /pan_cmd -->
+  <!-- sonar rotor: VELOCITY-controlled continuous joint, command rad/s (gz
+       Double) on /spin_cmd. ~1.25 rev/s = ~7.85 rad/s. -->
   <gazebo>
-    <plugin filename="gz-sim-joint-position-controller-system"
-            name="gz::sim::systems::JointPositionController">
-      <joint_name>ultrasonic_pan_joint</joint_name>
-      <topic>pan_cmd</topic>
-      <p_gain>2.5</p_gain><i_gain>0.05</i_gain><d_gain>0.02</d_gain>
+    <plugin filename="gz-sim-joint-controller-system"
+            name="gz::sim::systems::JointController">
+      <joint_name>ultrasonic_spin_joint</joint_name>
+      <topic>spin_cmd</topic>
+      <use_velocity_commands>true</use_velocity_commands>
+      <p_gain>0.05</p_gain>
     </plugin>
   </gazebo>
   <gazebo>

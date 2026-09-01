@@ -12,14 +12,14 @@ kept as an optional second simulator.
 ```
 gen_urdf.py            -> lekiwi_bot.urdf  +  ros2_ws/src/lekiwi_sim/description/lekiwi_bot.urdf
 gen_usd.py             -> lekiwi_bot.usda  (Isaac Sim; pip install usd-core)
-domain_randomization.py  29 factors + the SHARED sensor/actuator physics layer
+domain_randomization.py  30 factors + the SHARED sensor/actuator physics layer
                          (lidar_postprocess / sonar_postprocess / drive_postprocess);
                          python sim/domain_randomization.py --schema
 
 ros2_ws/src/lekiwi_sim/           the ROS 2 package  (colcon build --packages-select lekiwi_sim)
   launch/arena.launch.py          gz sim + ros_gz bridge + spawn robot + avoider node
   worlds/arena.sdf                the fixed 3-obstacle course
-  config/bridge.yaml              /scan /sonar /cmd_vel /pan_cmd /odom topic map
+  config/bridge.yaml              /scan /sonar /cmd_vel /spin_cmd /odom /joint_states topic map
   lekiwi_sim/avoider_node.py      sense -> src.robot.avoidance.decide() -> /cmd_vel, log, reset
   description/lekiwi_bot.urdf     written by gen_urdf.py (git-ignored; regenerate)
 

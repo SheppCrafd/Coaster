@@ -57,6 +57,11 @@ DEF2NAME = {"OBS_A": "obstacle_A_box", "OBS_B": "obstacle_B_foam",
             "OBS_C": "obstacle_C_board"}
 
 
+def _nearest(cloud, target, window=12.0):
+    cands = [d for a, d in cloud if abs(((a - target + 180) % 360) - 180) <= window]
+    return min(cands) if cands else float("inf")
+
+
 def parse_args():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sensor", choices=["lidar", "ultrasonic"], default="lidar")
@@ -71,10 +76,15 @@ class SimRobot:
         self.ts = int(self.sup.getBasicTimeStep())
         self.left = self.sup.getDevice("left_motor")
         self.right = self.sup.getDevice("right_motor")
-        self.pan = self.sup.getDevice("pan_motor")
+        self.spin = self.sup.getDevice("spin_motor")     # continuous-rotation sonar rotor
+        self.spin_pos = self.sup.getDevice("spin_pos")   # PositionSensor on the spin joint
+        if self.spin_pos:
+            self.spin_pos.enable(self.ts)
         for mtr in (self.left, self.right):
             mtr.setPosition(math.inf)
             mtr.setVelocity(0.0)
+        if self.spin:
+            self.spin.setPosition(math.inf)              # velocity mode
         self.lidar = self.sup.getDevice("lidar")
         self.lidar.enable(self.ts)
         self.sonar = self.sup.getDevice("sonar")
@@ -119,20 +129,26 @@ class SimRobot:
                                     dark_bearing_deg=self._dark_bearing_deg())
 
     def scan_sonar(self, cfg) -> list[tuple[float, float]]:
-        rx, ry, ryaw = self._pose_yaw()
-        out = []
-        for a in ANGLES:
-            self.pan.setPosition(math.radians(a))
-            self._step(int(cfg.sonar_settle_ms))
-            name, _rng = dr.beam_obstacle(rx, ry, ryaw, float(a), self.course_abs,
+        """One rotor revolution of the spinning sonar, resampled to ANGLES.
+        The rotor spins continuously (set in reset()); here we just collect."""
+        cloud, unwrapped, prev = [], 0.0, None
+        t0 = time.perf_counter()
+        while abs(unwrapped) < 362.0 and (time.perf_counter() - t0) < 5.0:
+            self._step(self.ts)
+            rx, ry, ryaw = self._pose_yaw()
+            ang = math.degrees(self.spin_pos.getValue()) if self.spin_pos else 0.0
+            ang = ((ang + 180) % 360) - 180
+            name, _rng = dr.beam_obstacle(rx, ry, ryaw, ang, self.course_abs,
                                           cfg.sonar_half_angle_deg)
             eff_a, d_cm = dr.sonar_postprocess(
-                float(a), self.sonar.getValue(), cfg, moving=False, rng=self.rng,
+                ang, self.sonar.getValue(), cfg, moving=True, rng=self.rng,
                 hard_angled=(name == dr.ANGLED_OBSTACLE),
                 soft=(name == dr.SOFT_OBSTACLE))
-            out.append((eff_a, d_cm))
-        self.pan.setPosition(0.0)
-        return out
+            cloud.append((eff_a, d_cm))
+            if prev is not None:
+                unwrapped += ((ang - prev + 180) % 360) - 180
+            prev = ang
+        return [(float(t), _nearest(cloud, t)) for t in ANGLES]
 
     # -- driving -------------------------------------------------------- #
     def drive(self, action):
@@ -186,6 +202,8 @@ class SimRobot:
             self.obst[defname].getField("rotation").setSFRotation(
                 [0, 0, 1, math.radians(cyaw)])
             self.course_abs[key] = (START_X + ahead, left)
+        if self.spin:
+            self.spin.setVelocity(2.0 * math.pi * cfg.sonar_spin_hz)   # spin the rotor
         self.self_node.resetPhysics()
         self._step(200)
 
@@ -206,7 +224,7 @@ def run_episode(rob: SimRobot, sensor: str, cfg, ep: int, n_per_session: int) ->
     while t < TIMEOUT_S:
         scan = (rob.scan_lidar(cfg) if sensor == "lidar" else rob.scan_sonar(cfg))
         latencies.append(dr.scan_period_s(cfg) * 1000.0 if sensor == "lidar"
-                         else len(ANGLES) * cfg.sonar_settle_ms + cfg.control_latency_ms)
+                         else dr.sonar_period_s(cfg, rob.rng) * 1000.0)
         action = decide(scan)
         rob.drive(action)
         lat = dr.latency_ms(cfg, rob.rng)

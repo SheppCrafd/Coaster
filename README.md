@@ -1,10 +1,10 @@
 # LiDAR vs. Ultrasonic — Autonomous Robot Obstacle Avoidance
 
 A physical science-fair project comparing two obstacle-detection sensors on **one
-identical robot**: a 360° spinning time-of-flight **LiDAR** vs. a sweeping
-**ultrasonic** rangefinder.
+identical robot**: a 360° spinning time-of-flight **LiDAR** vs. a
+**spinning HC-SR04 turret** (both are 360° spinning scanners).
 
-> **Research question.** How does sensor type (360° LiDAR vs. sweeping ultrasonic
+> **Research question.** How does sensor type (360° LiDAR vs. 360° spinning ultrasonic sonar
 > sonar) affect an autonomous robot's obstacle-avoidance performance?
 
 > **Hypothesis.** Because LiDAR uses a narrow (~1°) light beam that is largely
@@ -56,7 +56,7 @@ analysis/
   analyze.py                  loads runs.csv -> stats + charts
   requirements.txt            Python packages for the analysis (runs on the laptop)
 src/robot/
-  sensors.py                  shared scan() interface + LiDAR and Ultrasonic classes
+  sensors.py                  shared scan() -> both are 360-deg spinning scanners (LD19; HC-SR04 on a CR servo + AS5600)
   motors.py                   motor + drive helpers
   avoidance.py                the ONE avoidance algorithm both sensors feed
   run_trial.py                entry point:  python -m src.robot.run_trial --sensor lidar

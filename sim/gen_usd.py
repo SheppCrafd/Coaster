@@ -94,17 +94,16 @@ def main() -> None:
 
     # sensor frames (RTX sensors attach here in Isaac Sim)
     frame(f"{root}/lidar_link", (m(P.FRONT_MOUNT_CENTER_X), 0, m(P.SENSOR_PLANE_Z)))
-    pan = frame(f"{root}/ultrasonic_pan_link", (m(P.PAN_AXIS_X), 0, m(P.HORN_TOP_Z)))
-    frame(f"{root}/ultrasonic_pan_link/ultrasonic_link",
-          (0, 0, m(P.SENSOR_PLANE_Z - P.HORN_TOP_Z)))
-    pj = UsdPhysics.RevoluteJoint.Define(stage, f"{root}/ultrasonic_pan_joint")
+    # ultrasonic: a continuously spinning rotor, HC-SR04 on a radial arm
+    frame(f"{root}/ultrasonic_rotor_link", (m(P.SPIN_AXIS_X), 0, m(P.SENSOR_PLANE_Z)))
+    frame(f"{root}/ultrasonic_rotor_link/ultrasonic_link",
+          (m(P.SONAR_ARM_RADIUS), 0, 0))
+    pj = UsdPhysics.RevoluteJoint.Define(stage, f"{root}/ultrasonic_spin_joint")
     pj.CreateBody0Rel().SetTargets([f"{root}/base_link"])
-    pj.CreateBody1Rel().SetTargets([f"{root}/ultrasonic_pan_link"])
-    pj.CreateAxisAttr().Set("Z")
-    pj.CreateLowerLimitAttr().Set(-90.0)
-    pj.CreateUpperLimitAttr().Set(90.0)
-    pj.CreateLocalPos0Attr().Set(Gf.Vec3f(m(P.PAN_AXIS_X), 0,
-                                          m(P.HORN_TOP_Z - (P.CHASSIS_TOP_Z - 14))))
+    pj.CreateBody1Rel().SetTargets([f"{root}/ultrasonic_rotor_link"])
+    pj.CreateAxisAttr().Set("Z")            # no limits -- continuous spin
+    pj.CreateLocalPos0Attr().Set(Gf.Vec3f(m(P.SPIN_AXIS_X), 0,
+                                          m(P.SENSOR_PLANE_Z - (P.CHASSIS_TOP_Z - 14))))
 
     stage.GetRootLayer().Save()
     print(f"wrote {OUT}")

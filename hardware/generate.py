@@ -9,11 +9,12 @@ part sits flat, no overhangs steeper than ~45 deg). The assembly transform that
 places each part on the robot lives in hardware/verify_fit.py.
 
 Parts:
-    deck.stl            main plate: front sensor mount + Pi + L298N + battery bays
-    lidar_mast.stl      raises the LD19 so its scan plane is at SENSOR_PLANE_Z
-    servo_cradle.stl    holds the SG90 (shaft up) on the shared front mount
-    ultrasonic_head.stl carries the HC-SR04 on the servo horn, axis at SENSOR_PLANE_Z
-    battery_clip.stl    retains the 18650 holder + a coin well for mass ballast
+    deck.stl                  main plate: front sensor mount + Pi standoffs + ballast tray
+    lidar_mast.stl            raises the LD19 so its scan plane is at SENSOR_PLANE_Z
+    sonar_turret_base.stl     cradles the continuous servo + slip-ring stator + gantry bosses
+    sonar_turret_rotor.stl    spinning arm: HC-SR04 at SENSOR_PLANE_Z + magnet crown
+    sonar_encoder_gantry.stl  fixed arch holding the AS5600 over the rotor magnet
+    battery_clip.stl          under-chassis 18650-holder cradle
 """
 
 from __future__ import annotations
@@ -145,74 +146,114 @@ def build_lidar_mast() -> trimesh.Trimesh:
 
 
 # --------------------------------------------------------------------------- #
-def build_servo_cradle() -> trimesh.Trimesh:
+def build_sonar_turret_base() -> trimesh.Trimesh:
+    """
+    Bolts to the shared front mount. Cradles the continuous-rotation servo
+    (shaft up), a shelf clamps the slip-ring stator concentric with the shaft,
+    and two rear bosses take `sonar_encoder_gantry`. Local +X points toward the
+    robot; the gantry leg sits rearward so it occludes only the rear of the
+    HC-SR04's spin.
+    """
     base_t = 4.0
-    wall_h = P.SERVO_FLANGE_FROM_BASE          # flange rests at base_t + wall_h
-    inner_w = P.SERVO_BODY_W + 0.6
-    inner_l = P.SERVO_BODY_L + 0.6
+    wall_h = P.CRSERVO_FLANGE_FROM_BASE
     wall = 3.0
-    outer_l = P.SERVO_FLANGE_SPAN + 8.0
-    outer_w = inner_w + 2 * wall + 6.0
+    inner_w = P.CRSERVO_BODY_W + 0.6
+    inner_l = P.CRSERVO_BODY_L + 0.6
+    outer_w = max(inner_w + 2 * wall + 10.0, 40.0)
+    leg_x = P.GANTRY_LEG_X                                   # gantry leg foot (rearward)
+    plate_x0, plate_x1 = leg_x - 6.0, inner_l / 2 + 12.0
 
-    base = _box(max(outer_l, 50.0), max(outer_w, 40.0), base_t,
-                at=(0, 0, base_t / 2))
-    side_walls = [
+    base = _box(plate_x1 - plate_x0, outer_w, base_t, at=((plate_x0 + plate_x1) / 2, 0, base_t / 2))
+    walls = [
         _box(inner_l, wall, wall_h, at=(0, +inner_w / 2 + wall / 2, base_t + wall_h / 2)),
         _box(inner_l, wall, wall_h, at=(0, -inner_w / 2 - wall / 2, base_t + wall_h / 2)),
+        _box(6.0, outer_w, wall_h, at=(+inner_l / 2 + 3.0, 0, base_t + wall_h / 2)),
+        _box(6.0, outer_w, wall_h, at=(-inner_l / 2 - 3.0, 0, base_t + wall_h / 2)),
     ]
-    # end ledges that the SG90 flange screws down onto
-    ledge = []
-    for s in (-1, 1):
-        ledge.append(_box(6.0, outer_w, wall_h,
-                          at=(s * (inner_l / 2 + 3.0), 0, base_t + wall_h / 2)))
-    body = _add([base, *side_walls, *ledge])
+    # slip-ring / cradle lid: a plate across the cradle top with a bore for the ring
+    lid_z = base_t + wall_h + 1.5
+    lid = _box(inner_l + 12.0, outer_w, 3.0, at=(0, 0, lid_z))
+    # two gantry bosses at the rear foot
+    bosses = [_cyl(8.0, 10.0, at=(leg_x, s * 12.0, base_t + 5.0)) for s in (-1, 1)]
+    body = _add([base, *walls, lid, *bosses])
 
     cut = []
     cut += _square_holes(P.FRONT_MOUNT_BOLT_SQUARE, P.FRONT_MOUNT_BOLT_SQUARE,
-                         P.FRONT_MOUNT_BOLT_D, base_t + 2, at=(0, 0, base_t / 2))
-    # servo-body pocket (open top, open bottom is fine -- shaft points up)
-    cut.append(_box(inner_l, inner_w, wall_h + 2, at=(0, 0, base_t + wall_h / 2 + 1)))
-    # flange pilot holes (2, along X on the centreline)
-    for s in (-1, 1):
-        cut.append(_cyl(P.SERVO_FLANGE_HOLE_D, wall_h + 4,
-                        at=(s * P.SERVO_FLANGE_HOLE_PITCH / 2, 0, base_t + wall_h / 2)))
-    # cable notch in the -X end ledge
-    cut.append(_box(8.0, 6.0, 8.0, at=(-(inner_l / 2 + 3.0), 0, base_t + wall_h - 4)))
+                         P.FRONT_MOUNT_BOLT_D, base_t + 4, at=(0, 0, base_t / 2))
+    cut.append(_box(inner_l, inner_w, wall_h + 6, at=(0, 0, base_t + wall_h / 2 + 3)))  # servo pocket
+    for s in (-1, 1):                                                                  # flange pilots
+        cut.append(_cyl(P.CRSERVO_FLANGE_HOLE_D, wall_h + 8,
+                        at=(s * P.CRSERVO_FLANGE_HOLE_PITCH / 2, 0, base_t + wall_h / 2)))
+    cut.append(_cyl(P.SLIPRING_BODY_D + 0.8, 8.0, at=(0, 0, lid_z)))                   # slip-ring bore
+    for s in (-1, 1):                                                                  # gantry M3
+        cut.append(_cyl(P.FRONT_MOUNT_BOLT_D, 14.0, at=(leg_x, s * 12.0, base_t + 4.0)))
+    cut.append(_box(8.0, 6.0, 10.0, at=(-plate_x0 * 0 + leg_x + 3, 0, base_t + wall_h - 4)))  # cable notch
     return _sub(body, cut)
 
 
 # --------------------------------------------------------------------------- #
-def build_ultrasonic_head() -> trimesh.Trimesh:
+def build_sonar_turret_rotor() -> trimesh.Trimesh:
     """
-    Clips to a single-arm SG90 horn; carries the HC-SR04 with its two transducer
-    cans on the +X face, centreline at local z = ULTRASONIC_HEAD_RISE so that, on
-    the assembled robot, the acoustic axis sits at SENSOR_PLANE_Z.
+    Presses onto the CR-servo horn, rides in the slip-ring rotor. A radial arm
+    carries the HC-SR04 so the acoustic axis sits at SENSOR_PLANE_Z; a magnet
+    pocket in the crown faces up at the AS5600 on the gantry. Local z = 0 is the
+    horn interface.
     """
-    can_z = P.ULTRASONIC_HEAD_RISE
-    face_x = 8.0                                        # block depth in X
-    blk_y = P.HCSR04_CAN_PITCH + P.HCSR04_CAN_D + 12.0  # along Y
-    blk_z = can_z + P.HCSR04_CAN_D / 2 + 5.0            # along Z (from horn face up)
+    hub_r = 11.0
+    crown_z = P.ROTOR_TOP_Z - P.ROTOR_HUB_Z                     # magnet crown, local
+    arm_z = P.SONAR_ARM_RISE                                    # HC-SR04 axis, local
+    R = P.SONAR_ARM_RADIUS
 
-    block = _box(face_x, blk_y, blk_z, at=(face_x / 2, 0, blk_z / 2))
-    pad = _box(18.0, 18.0, 4.0, at=(face_x / 2, 0, 2.0))   # horn coupling pad
-    body = _add([block, pad])
+    hub = _cyl(2 * hub_r, crown_z, at=(0, 0, crown_z / 2))
+    ring_lip = _cyl(P.SLIPRING_FLANGE_D + 3.0, 4.0, at=(0, 0, 2.0))   # engages slip-ring rotor
+    # radial arm out along +X to the sensor
+    arm = _box(R + 10.0, 16.0, 10.0, at=((R + 10.0) / 2, 0, arm_z))
+    head = _box(10.0, P.HCSR04_CAN_PITCH + P.HCSR04_CAN_D + 12.0,
+                P.SONAR_HEAD_H, at=(R + 3.0, 0, arm_z))
+    body = _add([hub, ring_lip, arm, head])
 
     cut = []
-    # single-arm horn pocket + centre-screw hole + arm-tip screw hole
-    cut.append(_box(5.2, 22.0, 2.4, at=(face_x / 2, 0, 1.2)))
-    cut.append(_cyl(5.5, 10.0, at=(face_x / 2, 0, 5.0)))
-    cut.append(_cyl(2.2, 10.0, at=(face_x / 2, 9.0, 5.0)))
-    # two transducer bores through the +X face, axis along X
+    # horn capture (single-arm) + centre screw
+    cut.append(_box(5.2, 24.0, 2.6, at=(0, 0, 1.3)))
+    cut.append(_cyl(5.5, 8.0, at=(0, 0, 4.0)))
+    # magnet pocket in the crown, opening UP toward the gantry
+    cut.append(_cyl(P.MAGNET_D, P.MAGNET_H + 0.3, at=(0, 0, crown_z - P.MAGNET_H / 2)))
+    # transducer bores through the +X face of the head, axis along X
     rotY = trimesh.transformations.rotation_matrix(np.pi / 2, (0, 1, 0))
     for s in (-1, 1):
         cut.append(trimesh.creation.cylinder(
-            radius=P.HCSR04_CAN_D / 2 + 0.25, height=face_x + 6, sections=48,
-            transform=T((face_x / 2, s * P.HCSR04_CAN_PITCH / 2, can_z)) @ rotY))
-    # PCB slot (board sits vertically against the back of the face) + header relief
-    cut.append(_box(2.4, P.HCSR04_PCB_L + 1, P.HCSR04_PCB_W + 1,
-                    at=(face_x - 1.0, 0, can_z)))
+            radius=P.HCSR04_CAN_D / 2 + 0.25, height=14.0, sections=48,
+            transform=T((R + 3.0, s * P.HCSR04_CAN_PITCH / 2, arm_z)) @ rotY))
+    cut.append(_box(2.4, P.HCSR04_PCB_L + 1, P.HCSR04_PCB_W + 1, at=(R + 7.0, 0, arm_z)))
     cut.append(_box(6.0, 16.0, P.HCSR04_HEADER_H + 2,
-                    at=(face_x + 1.0, 0, can_z - P.HCSR04_CAN_D / 2 - 2.0)))
+                    at=(R + 9.0, 0, arm_z - P.HCSR04_CAN_D / 2 - 2.0)))
+    return _sub(body, cut)
+
+
+# --------------------------------------------------------------------------- #
+def build_sonar_encoder_gantry() -> trimesh.Trimesh:
+    """
+    An L: a leg that bolts to the turret base's two rear bosses, and an arm that
+    reaches over the spin axis holding the AS5600 board face-down at
+    AS5600_MAGNET_GAP above the rotor crown magnet. Prints lying on its back, no
+    supports. Local frame matches the base (z 0 = base underside, x -46 = leg).
+    """
+    leg_x = P.GANTRY_LEG_X
+    top_z = P.GANTRY_Z - P.DECK_TOP_Z                # local: base underside = 0 (= assembly GANTRY_Z)
+    arm_t = P.GANTRY_ARM_T
+    leg = _box(16.0, 26.0, top_z, at=(leg_x, 0, top_z / 2))
+    arm = _box(abs(leg_x) + 16.0, 26.0, arm_t, at=(leg_x / 2 + 8.0, 0, top_z - arm_t / 2))
+    web = _box(abs(leg_x), 4.0, top_z * 0.5,         # vertical web stiffens the long cantilever
+               at=(leg_x / 2, 0, top_z - top_z * 0.25 - arm_t / 2))
+    body = _add([leg, arm, web])
+    cut = []
+    for s in (-1, 1):                                             # bolts to the base bosses
+        cut.append(_cyl(P.FRONT_MOUNT_BOLT_D, 20.0, at=(leg_x, s * 12.0, 10.0)))
+    # AS5600 board recess in the arm UNDERSIDE (chip faces down at the rotor magnet)
+    cut.append(_cyl(P.AS5600_PCB_D + 0.6, 2.0, at=(0, 0, top_z - arm_t + 1.0)))
+    for s in (-1, 1):
+        cut.append(_cyl(P.AS5600_MOUNT_HOLE_D, arm_t + 2, at=(0, s * P.AS5600_MOUNT_PITCH / 2, top_z - arm_t / 2)))
+    cut.append(_cyl(8.0, arm_t + 2, at=(0, 0, top_z - arm_t / 2)))  # field / wire clearance
     return _sub(body, cut)
 
 
@@ -243,8 +284,9 @@ def build_battery_clip() -> trimesh.Trimesh:
 PARTS = {
     "deck": build_deck,
     "lidar_mast": build_lidar_mast,
-    "servo_cradle": build_servo_cradle,
-    "ultrasonic_head": build_ultrasonic_head,
+    "sonar_turret_base": build_sonar_turret_base,
+    "sonar_turret_rotor": build_sonar_turret_rotor,
+    "sonar_encoder_gantry": build_sonar_encoder_gantry,
     "battery_clip": build_battery_clip,
 }
 

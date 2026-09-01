@@ -7,11 +7,11 @@ Weeks 2–3 and skip the Gazebo companion (`docs/simulation.md`).
 - [ ] Read `experiment-design.md`; write the final question + hypotheses into `LOG.md`
 - [ ] **Order the LiDAR** (longest shipping)
 - [ ] Order Raspberry Pi + microSD
-- [ ] Order chassis kit, L298N, HC-SR04, SG90, power bank, 18650 + charger, wiring kit, standoffs
+- [ ] Order chassis kit, L298N, HC-SR04, FS90R continuous servo, AS5600 encoder, 6-wire slip ring, power bank, 18650 + charger, wiring kit, standoffs
 - [ ] Start the spend log in `bill-of-materials.md`
 - [ ] `pip install trimesh manifold3d numpy-stl`; run `python hardware/generate.py`
       then `python hardware/verify_fit.py` — must print **PASS**
-- [ ] **Print** `deck`, `lidar_mast`, `servo_cradle`, `ultrasonic_head`, `battery_clip`
+- [ ] **Print** `deck`, `lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_encoder_gantry`, `battery_clip`
       (PLA/PETG, 0.2 mm, 3+ walls, 25%+ infill). ~8–10 h total print time
 - [ ] Flash Raspberry Pi OS Lite; SSH in; install packages (`build-guide.md` §1)
 - [ ] Collect the 3 course obstacles; buy painter's tape; pick a phone light-meter app
@@ -26,7 +26,7 @@ Weeks 2–3 and skip the Gazebo companion (`docs/simulation.md`).
 
 ## Week 3 — sensors integrated + sim built
 - [ ] LiDAR: bolt to `lidar_mast`; live `scan()` in Python; set the forward-angle offset; ASCII-radar selftest
-- [ ] HC-SR04 + servo in `servo_cradle`/`ultrasonic_head`: divider wired; sweep + `scan()` selftest
+- [ ] HC-SR04 turret: slip-ring + AS5600 (I2C) wired, spin calibrated to ~1.25 rev/s, `scan()` selftest
 - [ ] Measure LiDAR scan plane and HC-SR04 axis with a ruler — both **95 ± 3 mm**
 - [ ] Finish `avoidance.py` against the shared `scan()` interface; tune `STOP_CM`, PWM, `PIVOT_MS`
 - [ ] Measure and record scan latency for both sensors

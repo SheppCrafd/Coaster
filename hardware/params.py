@@ -48,7 +48,7 @@ BALLAST_TRAY_Y  = 78.0
 BALLAST_WALL_H  = 14.0
 
 # --------------------------------------------------------------------------- #
-# Shared front sensor mount -- BOTH lidar_mast and servo_cradle bolt to this
+# Shared front sensor mount -- BOTH lidar_mast and sonar_turret_base bolt to this
 # --------------------------------------------------------------------------- #
 FRONT_MOUNT_CENTER_X    = 55.0    # forward of the rotation centre
 FRONT_MOUNT_BOLT_SQUARE = 30.0    # 4x M3 on a 30 mm square
@@ -72,18 +72,38 @@ LIDAR_HOLES_XY = [(+LIDAR_HOLE_SPAN_FWD / 2, +LIDAR_HOLE_SPAN_LAT / 2),
                   (-LIDAR_HOLE_SPAN_FWD / 2, 0.0)]
 
 # --------------------------------------------------------------------------- #
-# SG90 micro servo   (typical TowerPro dimensions)
+# Ultrasonic: 360-degree spinning sonar
 # --------------------------------------------------------------------------- #
-SERVO_BODY_L = 22.8
-SERVO_BODY_W = 12.2
-SERVO_BODY_H = 22.5
-SERVO_FLANGE_SPAN       = 32.2   # tab tip -> tab tip (along body length)
-SERVO_FLANGE_HOLE_PITCH = 27.8   # between the 2 mounting screws
-SERVO_FLANGE_HOLE_D     = 1.8    # pilot for an M2 self-tapper
-SERVO_FLANGE_FROM_BASE  = 16.0   # flange underside above the body bottom
-SERVO_SHAFT_FROM_TABEND = 5.9    # output-shaft axis, offset from the near tab end
-SERVO_TOP_ABOVE_FLANGE  = 6.0    # body top (where the shaft emerges) above the flange
-SERVO_HORN_STACK        = 6.0    # shaft protrusion + single-arm horn thickness
+#   A continuous-rotation micro servo (shaft up) spins a rotor arm carrying the
+#   HC-SR04. An AS5600 magnetic encoder on a fixed gantry over the top reads a
+#   diametric magnet in the rotor's crown -> true absolute rotor angle. A 6-wire
+#   12 mm capsule slip ring carries the HC-SR04's 4 wires so nothing winds up.
+#   Same footprint / flange as an SG90 -- an FS90R or a continuous SG90 fits.
+CRSERVO_BODY_L = 22.8
+CRSERVO_BODY_W = 12.2
+CRSERVO_BODY_H = 22.5
+CRSERVO_FLANGE_SPAN       = 32.2
+CRSERVO_FLANGE_HOLE_PITCH = 27.8
+CRSERVO_FLANGE_HOLE_D     = 1.8   # pilot for an M2 self-tapper
+CRSERVO_FLANGE_FROM_BASE  = 16.0  # flange underside above the body bottom
+CRSERVO_TOP_ABOVE_FLANGE  = 6.0   # body top (shaft emerges) above the flange
+CRSERVO_HORN_STACK        = 6.0   # shaft protrusion + horn thickness
+
+AS5600_PCB_D        = 22.0        # round breakout (MEASURE yours)
+AS5600_MOUNT_PITCH  = 18.0        # 2x M2 across the board
+AS5600_MOUNT_HOLE_D = 2.4
+AS5600_MAGNET_GAP   = 1.5         # datasheet 0.5-3.0 mm, chip face to magnet face
+MAGNET_D = 6.3                    # 6 mm diametric magnet + fit clearance
+MAGNET_H = 2.8
+
+SLIPRING_BODY_D   = 12.5          # 12 mm capsule slip ring
+SLIPRING_BODY_LEN = 20.0
+SLIPRING_FLANGE_D = 19.0
+
+SONAR_ARM_RADIUS  = 40.0          # HC-SR04 acoustic axis distance from the spin axis
+GANTRY_LEG_X      = -60.0         # encoder-gantry leg, rearward, outside the swept circle
+SONAR_SPIN_HZ     = 1.25          # nominal rotor speed (rev/s) -- calibrated per session
+SONAR_PING_HZ     = 20.0          # HC-SR04 max reliable ping rate -> ~16 points/rev
 
 # --------------------------------------------------------------------------- #
 # HC-SR04 ultrasonic
@@ -135,10 +155,18 @@ PI_YAW = 90.0            # 90 -> Pi's 85 mm length runs along Y (across the robo
 # --------------------------------------------------------------------------- #
 LIDAR_BASE_Z       = SENSOR_PLANE_Z - LIDAR_BASE_TO_SCANPLANE      # 71.0
 LIDAR_MAST_HEIGHT  = LIDAR_BASE_Z - DECK_TOP_Z                     # 22.0
-SERVO_FLANGE_Z     = DECK_TOP_Z + 4.0 + SERVO_FLANGE_FROM_BASE     # base plate + walls
-HORN_TOP_Z         = SERVO_FLANGE_Z + SERVO_TOP_ABOVE_FLANGE + SERVO_HORN_STACK
-ULTRASONIC_HEAD_RISE = SENSOR_PLANE_Z - HORN_TOP_Z                 # head lifts cans this far
-PAN_AXIS_X         = FRONT_MOUNT_CENTER_X + (SERVO_BODY_L / 2 - SERVO_SHAFT_FROM_TABEND)
+
+CRSERVO_FLANGE_Z   = DECK_TOP_Z + 4.0 + CRSERVO_FLANGE_FROM_BASE   # base plate + walls
+ROTOR_HUB_Z        = CRSERVO_FLANGE_Z + CRSERVO_TOP_ABOVE_FLANGE + CRSERVO_HORN_STACK
+SONAR_ARM_RISE     = SENSOR_PLANE_Z - ROTOR_HUB_Z                  # arm lifts the HC-SR04 this far
+SPIN_AXIS_X        = FRONT_MOUNT_CENTER_X                          # servo shaft on the mount centre
+SONAR_HEAD_H       = HCSR04_CAN_D + 6.0                            # rotor head vertical extent
+ROTOR_TOP_Z        = SENSOR_PLANE_Z + SONAR_HEAD_H / 2 + 2.0       # magnet crown top
+GANTRY_ARM_T       = 8.0
+GANTRY_Z           = ROTOR_TOP_Z + GANTRY_ARM_T + AS5600_MAGNET_GAP + 1.0   # gantry arm TOP (chip ~1 mm proud)
+# rotor swept radius = worst-case corner of the HC-SR04 head as it spins
+SONAR_SWEPT_R      = ((SONAR_ARM_RADIUS + 8.0) ** 2
+                     + ((HCSR04_CAN_PITCH + HCSR04_CAN_D + 12.0) / 2) ** 2) ** 0.5
 
 # --------------------------------------------------------------------------- #
 # Printer
