@@ -26,8 +26,10 @@ OOB_MARGIN_M = 0.10
 
 GOAL_XY = (5.842, 1.8288)   # fixed: far end, centred laterally  (== length - 0.25, width / 2)
 GOAL_RADIUS_M = 0.4572      # 3 ft diameter
-ROBOT_RADIUS_M = 0.16
-HOLD_S = 0.5                # footprint fully inside the goal disc, held this long = success
+ROBOT_RADIUS_M = 0.16       # bounding circle (kept for OOB / reference)
+ROBOT_HALF_L = 0.10         # chassis fore-aft half-extent  -- MUST match sim/rl/world2d
+ROBOT_HALF_W = 0.118        # chassis left-right half-extent (wheel half-track)
+HOLD_S = 0.5                # whole chassis inside the goal disc, held this long = success
 
 # 14 identical traffic cones -- 10 in (0.254 m) base diameter, 18 in (0.4572 m) tall.
 # (x, y) centres, metres. Diagram + feet-inches spec: docs/course_map.png / docs/course.md
@@ -50,9 +52,19 @@ def goal_dist(x: float, y: float) -> float:
     return math.hypot(x - GOAL_XY[0], y - GOAL_XY[1])
 
 
-def in_goal(x: float, y: float) -> bool:
-    """Whole robot footprint inside the goal disc (matches the sim's success_mask)."""
-    return goal_dist(x, y) + ROBOT_RADIUS_M <= GOAL_RADIUS_M
+def in_goal(x: float, y: float, yaw: float = 0.0) -> bool:
+    """Whole chassis rectangle inside the goal disc -- byte-for-byte world2d.World.in_goal
+    (all four corners within GOAL_RADIUS_M of the goal centre)."""
+    import math as _m
+    c, s = _m.cos(yaw), _m.sin(yaw)
+    gx, gy, gr2 = GOAL_XY[0], GOAL_XY[1], GOAL_RADIUS_M * GOAL_RADIUS_M
+    for dx, dy in ((ROBOT_HALF_L, ROBOT_HALF_W), (ROBOT_HALF_L, -ROBOT_HALF_W),
+                   (-ROBOT_HALF_L, -ROBOT_HALF_W), (-ROBOT_HALF_L, ROBOT_HALF_W)):
+        px = x + dx * c - dy * s
+        py = y + dx * s + dy * c
+        if (px - gx) ** 2 + (py - gy) ** 2 > gr2:
+            return False
+    return True
 
 
 def out_of_bounds(x: float, y: float) -> bool:

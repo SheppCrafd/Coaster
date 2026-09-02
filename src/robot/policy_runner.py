@@ -131,7 +131,7 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
             x += v_est * math.cos(yaw) * dt
             y += v_est * math.sin(yaw) * dt
 
-            hold = hold + 1 if course.in_goal(x, y) else 0
+            hold = hold + 1 if course.in_goal(x, y, yaw) else max(0, hold - 1)
             if on_step:
                 on_step((b_deg, r_cm), (v_cmd, w_cmd), (x, y, yaw))
             steps += 1

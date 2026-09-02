@@ -315,7 +315,7 @@ class AvoidEnv(gym.Env):
         r = W_APPROACH * (self._prev_gd - gd)                       # + toward the goal, - away
         self._prev_gd = gd
         r -= W_SMOOTH * float(np.sum((a - self._prev) ** 2))        # anti-thrash regulariser
-        if not self._success_fired and self.world.hold_steps == self._hold_req:
+        if not self._success_fired and self.world.hold_steps >= self._hold_req:
             r += W_SUCCESS                                          # (2) BIG -- footprint held in the zone
             self._success_fired = True
         self._prev[:] = a

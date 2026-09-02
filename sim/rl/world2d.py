@@ -327,7 +327,10 @@ class World:
             adv *= 1.0 + self.rng.uniform(-self.sen.sweep_wobble, self.sen.sweep_wobble)
         self.bearing_deg = (self.bearing_deg + adv + 180.0) % 360.0 - 180.0
         self._min_dc, self._min_db = self._dists()
-        self.hold_steps = self.hold_steps + 1 if self.in_goal() else 0
+        # hold counter: +1 in the zone, -1 out (not snap-to-0) so drivetrain jitter /
+        # odometry wobble at the zone edge can't keep resetting a robot that IS parked
+        self.hold_steps = (self.hold_steps + 1 if self.in_goal()
+                           else max(0, self.hold_steps - 1))
 
     # -- range beam ------------------------------------------------- #
     def beam_reading(self) -> tuple[float, float]:
@@ -484,7 +487,17 @@ class World:
         return math.hypot(self.x - self.goal_x, self.y - self.goal_y)
 
     def in_goal(self) -> bool:
-        return self.goal_dist() + ROBOT_RADIUS <= self.goal_r
+        # whole chassis rectangle inside the goal disc -- same footprint the viewer
+        # draws and collisions use, so "looks parked in the zone" == success
+        c, s = math.cos(self.yaw), math.sin(self.yaw)
+        gx, gy, gr2 = self.goal_x, self.goal_y, self.goal_r * self.goal_r
+        for dx, dy in ((ROBOT_HALF_L, ROBOT_HALF_W), (ROBOT_HALF_L, -ROBOT_HALF_W),
+                       (-ROBOT_HALF_L, -ROBOT_HALF_W), (-ROBOT_HALF_L, ROBOT_HALF_W)):
+            px = self.x + dx * c - dy * s
+            py = self.y + dx * s + dy * c
+            if (px - gx) ** 2 + (py - gy) ** 2 > gr2:
+                return False
+        return True
 
     def min_clearance_m(self) -> float:
         return self._min_dc if self._min_dc > 0.0 else 0.0
