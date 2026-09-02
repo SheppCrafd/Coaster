@@ -41,7 +41,8 @@ from gymnasium import spaces
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # sim/
 import domain_randomization as dr                              # noqa: E402
 from world2d import (World, Dynamics, SensorModel,             # noqa: E402
-                     V_MAX, W_MAX, BEAM_MAX_M, EP_LEN_S, HOLD_S)
+                     V_MAX, W_MAX, BEAM_MAX_M, EP_LEN_S, HOLD_S,
+                     LIDAR_BEAM_HALFWIDTH_DEG)
 
 OBS_DIM = 12
 ACT_DIM = 2                       # [v in 0..1 after remap, omega in -1..1]
@@ -107,18 +108,25 @@ class AvoidEnv(gym.Env):
         if son:
             sen = SensorModel(kind="sonar",
                               sweep_dps=cfg.sonar_spin_hz * 360.0,
+                              sweep_wobble=0.0 if z else cfg.sonar_spin_wobble,
+                              beam_half_deg=14.0 if z else cfg.sonar_half_angle_deg,
+                              bearing_read_err_deg=0.0 if z else cfg.encoder_angle_err_deg,
+                              range_scale=1.0 if z else cfg.sos_temp_scale,
                               range_noise_m=0.0 if z else 0.010,
                               range_quant_m=0.0 if z else 0.003,
                               dropout=0.0 if z else 0.02,
+                              ring_min_cm=0.0 if z else cfg.sonar_ring_min_cm,
                               phantom_prob=0.0 if z else cfg.sonar_multipath_prob,
                               specular_dropout=cfg.sonar_specular_dropout,
                               jitter_v_ref=0.2, **common)
         else:
             sen = SensorModel(kind="lidar",
                               sweep_dps=450.0,
+                              beam_half_deg=LIDAR_BEAM_HALFWIDTH_DEG,
                               range_noise_m=cfg.lidar_range_noise_m,
                               range_quant_m=0.0 if z else 0.015,      # LD19 ~15 mm resolution
                               dropout=cfg.lidar_dropout_frac,
+                              misread_prob=0.0 if z else cfg.lidar_misread_prob,
                               dark_dropout=cfg.lidar_dark_dropout,
                               jitter_v_ref=0.2, **common)
 
@@ -128,7 +136,7 @@ class AvoidEnv(gym.Env):
             spawn_pos_jitter_m=0.0 if z else 0.03,
             spawn_yaw_jitter_deg=0.0 if z else 3.0,
             cone_pos_jitter_m=0.0 if z else cfg.obstacle_pos_noise_m,
-            n_clutter=0 if z else r.randint(4, 14),
+            n_clutter=0 if z else r.randint(6, 16),      # == lekiwi randomize_surroundings_clutter
             ep_len_s=EP_LEN_S,
         )
         self._hold_req = max(1, round(HOLD_S * dyn.ctrl_hz))

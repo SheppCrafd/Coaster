@@ -55,17 +55,17 @@ prediction, `--course heldout` to show how course-specific the result is):
 **Principle:** model everything a *correctly built* $200 robot really does, and
 model *nothing* that only a broken robot does. Defined in
 `sim/domain_randomization.py` (`python sim/domain_randomization.py --schema` prints
-the live table). The **30 factors**, by group:
+the live table). The **31 factors**, by group:
 
 | Group | Factors |
 |---|---|
-| **LiDAR physics** | range noise σ (5–30 mm), missed returns (0.5–4 %), **faint extra dropout off a cone** (`lidar_dark_dropout`, small — cones are bright), angular jitter (0.2–2°), rotor-speed → scan latency (7–12 Hz), mast-not-level pitch (±1.5°) |
-| **Ultrasonic physics** | beam half-angle (11–18°), **specular no-echo off a cone's slanted face** (15–80 %, fires on every cone hit), **multipath / ghost echo** (2–12 %), **transducer ringing / dead-zone** (3–6 cm), rotor speed 0.9–1.6 rev/s + period wobble, **encoder angle error** (0.3–3°), **speed-of-sound vs room temperature** (±1.8 %).  (`sonar_absorb_dropout` is still defined for the legacy 3-obstacle sim front-ends; the RL env doesn't use it — no soft targets on the cone course.) |
-| **Vibration** (only while moving) | extra range jitter (0–10 mm), sensor-aim wobble (0–1.5°) — smears both sensors |
+| **LiDAR physics** | range noise σ (5–30 mm), missed returns (0.5–4 %), **multipath misread** — a valid return reads falsely *close* (0.5–3 %, ghost = 0.1–0.6× true range), faint extra dropout off a cone (`lidar_dark_dropout`, small — cones are bright), angular jitter (0.2–2°), rotor-speed → scan latency (7–12 Hz), mast-not-level pitch (±1.5°) |
+| **Ultrasonic physics** | beam half-angle randomised **per episode** (11–18°), **specular no-echo off a cone's slanted face** (15–80 %, fires on every cone hit), **multipath** — no-echo → fake near reading *or* a valid return reads *long* (2–12 %), **transducer ringing / dead-zone** (3–6 cm — closer reads are dropped), **CR-servo spin rate** 0.9–1.6 rev/s **+ rev-to-rev period wobble** (0–15 %), **AS5600 angle-read error** (0.3–3°, per step), **speed-of-sound vs room temperature** (±1.8 %, scales range). (`sonar_absorb_dropout` stays defined for the legacy Webots controller; no soft targets on the cone course.) |
+| **Vibration** (scales with speed; a fast in-place spin counts too) | speed-scaled angular jitter (still ~0.1° → moving 0.8–2.5°), extra range jitter (0–10 mm), sensor-aim wobble (0–1.5°) — smears both sensors |
 | **Drivetrain / body** | motor gain (0.85–1.12), **gear-cogging speed/heading micro-noise** (0–6 %), **constant veer** from wheel-diameter mismatch (±2°/s), floor friction (0.55–1.0) |
 | **Timing** | control-loop latency (20–90 ms) **with a 2–10 % chance of a 2–4× scheduler spike** |
 | **Setup tolerances** (fixed per build) | sensor mount height 95 ± 5 mm, start-heading error (±2°), residual build-to-build mass gap (±10 g) |
-| **Course** | fresh generated cone layout + spawn every episode (`--course random`); per-episode cone-position jitter ±3 cm; 4–14 clutter boxes around the footprint |
+| **Course** | fresh generated cone layout + spawn every episode (`--course random`); per-episode cone-position jitter ±3 cm; 6–16 clutter boxes around the footprint |
 | **Within-session drift** | battery sag fades motor gain up to 10 % across a session; floor dust drifts friction up to 8 % |
 
 `run`-kind factors resample every episode; `build`-kind stay fixed for a block of
@@ -166,32 +166,38 @@ python3 analysis/analyze.py sim/results/sim_runs.csv
 | `/cmd_vel` | `geometry_msgs/Twist` | ROS → Gz |
 | `/spin_cmd` | `std_msgs/Float64` | ROS → Gz (sonar rotor speed, rad/s) |
 | `/joint_states` | `sensor_msgs/JointState` | Gz → ROS (rotor angle) |
-| `/odom` | `nav_msgs/Odometry` | Gz → ROS (collision / clearance scoring) |
+| `/odom` | `nav_msgs/Odometry` | Gz → ROS (pose + body velocity for the obs; collision / clearance scoring) |
+
+`avoider_node.py` runs the **same trained ONNX policy** the real robot runs, on
+the 14-cone hero course, with the same 12-number obs and the same
+cone-contact / off-course / held-goal / timeout outcomes as `sim/rl/env.py`. It
+needs `onnxruntime` in the ROS 2 Python env; point it at a policy with
+`policy:=/abs/path/policy_lidar.onnx` (defaults to `sim/rl/checkpoints/`).
 
 ### Not yet run on hardware
 
 The package is structurally complete but has **not** been run in a live
-ROS 2 + Gazebo session. Version-sensitive spots (the `gz service` reset call, exact
-plugin availability) are tagged `# VERIFY ON UBUNTU` in
+ROS 2 + Gazebo session. Version-sensitive spots (the `gz service` reset call, the
+`/odom` frame convention, plugin availability) are tagged `# VERIFY ON UBUNTU` in
 `lekiwi_sim/avoider_node.py`. Expect ~an evening of shake-out.
 
 ---
 
-### Webots (secondary cross-check)
+### Webots — LEGACY (not maintained)
 
-`sim/worlds/arena.wbt` + `sim/controllers/avoider/avoider.py` (same
-`avoidance.py`). Install Webots R2023b+, open the world, set the robot's
-`controllerArgs` to `--sensor lidar|ultrasonic`. Optional — do it only if you want
-the "two independent simulators agreed" line on the board.
+`sim/worlds/arena.wbt` + `sim/controllers/avoider/avoider.py` are frozen at the
+pre-cone-course design (3-obstacle course, reflex `decide()`). Not ported, not on
+the critical path — the Gazebo companion already gives the independent-simulator
+check. Left in the tree for reference only.
 
 ### Isaac Sim (only on an RTX machine)
 
 Open `sim/lekiwi_bot.usda`, add an RTX Lidar prim under `/lekiwi_bot/lidar_link`
-and a proximity sensor under `/lekiwi_bot/ultrasonic_link`, reuse `decide()`.
+and a proximity sensor under `/lekiwi_bot/ultrasonic_link`, run the ONNX policy.
 
 ---
 
-`avoider_node.py` (and the Webots controller) import the real
-`src/robot/avoidance.py`, so the decision logic is shared between every sim and
+`avoider_node.py` and the real robot run the same `policy_<sensor>.onnx` on the
+same 12-number obs, so the controller is shared between the Gazebo companion and
 the robot — exactly like `sensors.py` is the only thing that differs between the
 two real conditions.

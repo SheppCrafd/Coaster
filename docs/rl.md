@@ -91,16 +91,23 @@ motor gain down over the episode.
 `[0, 900k)` (`--course heldout` = `[900k, 1M)`, `--course hero` = the built
 layout): footprint, 14 cone positions, spawn and heading all re-rolled and
 flood-fill-validated as solvable. Plus a per-episode cone-position jitter
-("didn't put it back exactly") and **4–14 clutter boxes** around the footprint.
+("didn't put it back exactly") and **6–16 clutter boxes** around the footprint.
 So the policy navigates off geometry it has never seen, not a memorised room.
 
-**Sensor** — per-episode mount bias (bearing + range offset = assembly
+**Sensor (both)** — per-episode mount bias (bearing + range offset = assembly
 tolerance); per-step: range noise, dropout, **speed-scaled angular jitter**
-(vibration: small when still, large when moving), range quantisation (LD19
-15 mm), a **"freeze" glitch** (repeat the last reading), a **phantom near
-reading** (ringing/multipath); and by what the beam hits — the cones are slanted
-hard plastic, so **sonar specular dropout** fires on every cone hit (the whole
-course is specular-hostile for sonar) and a faint LiDAR dropout too.
+(vibration — small when still, large when moving; a fast in-place spin counts as
+motion), a **"freeze" glitch** (repeat the last reading).
+
+**LiDAR** — LD19 15 mm quantisation, a **multipath misread** (a valid return
+reads falsely *close*, 0.1–0.6× true range), faint dropout off a cone.
+
+**Ultrasonic** — beam half-angle re-rolled per episode (11–18°); **specular
+dropout on every cone hit** (the whole course is specular-hostile for sonar);
+multipath that either fakes a near reading on a miss or makes a real one read
+*long*; a **ringing dead-zone** that drops sub-3–6 cm reads; **CR-servo spin-rate
++ rev-to-rev wobble**; **AS5600 angle-read error**; speed-of-sound range scaling
+with room temperature.
 
 **Setup** — start pose ±3 cm / ±3°, residual build-to-build mass gap.
 
@@ -137,9 +144,10 @@ python sim/rl/eval.py --policy ...policy_lidar.pt --pinned --episodes 100       
 python sim/rl/eval.py --policy ...policy_lidar.pt --course heldout --episodes 300 # generalisation
 python analysis/analyze.py sim/results/rl_eval.csv
 
-# 3. (optional) cross-check in Gazebo -- world is the 14-cone hero course
-#    (python sim/gen_arena_sdf.py); avoider_node.py still needs the policy + cone
-#    port -- see its header.
+# 3. (optional) cross-check in Gazebo Harmonic on Ubuntu -- runs the SAME .onnx
+#    on the 14-cone hero world (python sim/gen_arena_sdf.py first; needs onnxruntime):
+#    ros2 launch lekiwi_sim arena.launch.py sensor:=lidar episodes:=200 \
+#        policy:=$PWD/sim/rl/checkpoints/policy_lidar.onnx gz_extra:='-s --headless-rendering '
 
 # 4. deploy: copy policy_<sensor>.onnx to the Pi, then (spawn from the run sheet)
 python -m src.robot.run_trial --sensor lidar --controller policy \

@@ -76,20 +76,29 @@ class Dynamics:
 class SensorModel:
     kind: str = "lidar"
     sweep_dps: float = 450.0
+    sweep_wobble: float = 0.0         # sonar: fractional rev-to-rev period jitter of the CR servo
+    beam_half_deg: float = 0.5        # lidar pencil vs sonar cone half-angle (sonar: randomised per episode)
     bearing_bias_deg: float = 0.0     # per-episode mount tolerance
+    bearing_read_err_deg: float = 0.0 # per-step angle-read error (sonar: AS5600 + slip-ring + latency)
     range_bias_m: float = 0.0
+    range_scale: float = 1.0          # sonar: speed-of-sound vs room temperature
     range_noise_m: float = 0.0        # per-step
     range_quant_m: float = 0.0
     dropout: float = 0.0
+    ring_min_cm: float = 0.0          # sonar: transducer ringing / dead-zone floor -- readings below this are unreliable
     jitter_still_deg: float = 0.15
     jitter_moving_deg: float = 1.5
     jitter_v_ref: float = 0.2
     freeze_prob: float = 0.0
-    phantom_prob: float = 0.0
+    phantom_prob: float = 0.0         # P(multipath ghost): no-echo -> fake near reading, or a VALID return reads long
     phantom_cm: tuple = (4.0, 12.0)
+    phantom_long: tuple = (1.3, 2.2)  # sonar multipath "reads long": valid range * uniform(*phantom_long)
+    misread_prob: float = 0.0         # P(a VALID return reads falsely CLOSE off a reflection) -- lekiwi apply_lidar_misreads
+    misread_frac: tuple = (0.1, 0.6)  # ghost range = true range * uniform(*misread_frac)
     specular_dropout: float = 0.0     # sonar: echo glances off a slanted cone
     absorb_dropout: float = 0.0       # kept for API compat (no soft targets on this course)
     dark_dropout: float = 0.0         # lidar: faint dropout off a cone
+    omega_shake: float = 0.15         # rad/s -> m/s equivalence when folding spin into the vibration metric
 
 
 # --------------------------------------------------------------------------- #
@@ -225,7 +234,10 @@ class World:
         self.y += self.v * math.sin(yaw) * dt
         self.yaw = _wrap(yaw)
         self.t += dt
-        self.bearing_deg = (self.bearing_deg + self.sen.sweep_dps * dt + 180.0) % 360.0 - 180.0
+        adv = self.sen.sweep_dps * dt
+        if self.sen.sweep_wobble:
+            adv *= 1.0 + self.rng.uniform(-self.sen.sweep_wobble, self.sen.sweep_wobble)
+        self.bearing_deg = (self.bearing_deg + adv + 180.0) % 360.0 - 180.0
         self._dc, self._db = self._dists()
         self.hold_steps = self.hold_steps + 1 if self.in_goal() else 0
 
@@ -234,11 +246,13 @@ class World:
         s = self.sen
         if s.freeze_prob and self.rng.random() < s.freeze_prob:
             return self._last_reading
-        speed_frac = min(abs(self.v) / max(s.jitter_v_ref, 1e-3), 1.5)
+        # vibration metric folds spin into linear speed (lekiwi _pure_math.speed_metric)
+        shake = abs(self.v) + s.omega_shake * abs(self.w)
+        speed_frac = min(shake / max(s.jitter_v_ref, 1e-3), 1.5)
         jit = s.jitter_still_deg + (s.jitter_moving_deg - s.jitter_still_deg) * speed_frac
-        bearing = self.bearing_deg + s.bearing_bias_deg + _g(self.rng, jit)
-        half = LIDAR_BEAM_HALFWIDTH_DEG if s.kind == "lidar" else SONAR_BEAM_HALFWIDTH_DEG
-        rng_m = self._cast_cone(bearing, half)
+        bearing = (self.bearing_deg + s.bearing_bias_deg
+                   + _g(self.rng, jit) + _g(self.rng, s.bearing_read_err_deg))
+        rng_m = self._cast_cone(bearing, s.beam_half_deg)
         hit = self._last_hit_name
         if s.kind == "lidar" and hit == "cone" and self.rng.random() < s.dark_dropout:
             rng_m = BEAM_MAX_M
@@ -247,7 +261,16 @@ class World:
         if self.rng.random() < s.dropout:
             rng_m = BEAM_MAX_M
         if rng_m < BEAM_MAX_M:
-            rng_m = max(0.02, rng_m + s.range_bias_m + _g(self.rng, s.range_noise_m))
+            # multipath off a reflective surface -> a real return reads falsely CLOSE...
+            if s.misread_prob and self.rng.random() < s.misread_prob:
+                rng_m = max(0.02, rng_m * self.rng.uniform(*s.misread_frac))
+            # ...or (sonar) a real return reads LONG off an oblique bounce
+            elif s.phantom_prob and self.rng.random() < s.phantom_prob:
+                rng_m *= self.rng.uniform(*s.phantom_long)
+            rng_m = max(0.02, (rng_m * s.range_scale) + s.range_bias_m
+                        + _g(self.rng, s.range_noise_m))
+            if s.ring_min_cm and rng_m * 100.0 < s.ring_min_cm:   # transducer dead-zone: unreliable
+                rng_m = BEAM_MAX_M if self.rng.random() < 0.5 else s.ring_min_cm / 100.0
             if s.range_quant_m:
                 rng_m = round(rng_m / s.range_quant_m) * s.range_quant_m
         elif self.rng.random() < s.phantom_prob:

@@ -1,14 +1,15 @@
 """
 domain_randomization.py -- close the real-to-sim gap for the companion study.
 
-STATUS (2026-09-01): the scalar factor TABLE + sample()/PINNED are current and
-are what sim/rl/env.py consumes.  The 3-obstacle COURSE helpers lower down
+STATUS (2026-09-01): the scalar factor TABLE + sample()/PINNED + the postprocess
+helpers (lidar_postprocess, sonar_postprocess, latency_ms, scan_period_s,
+sonar_period_s) are CURRENT -- sim/rl/env.py consumes the factors directly, and
+the Gazebo companion (sim/ros2_ws/.../avoider_node.py) calls the postprocess
+helpers on its live readings.  The 3-obstacle COURSE helpers lower down
 (randomized_course, beam_obstacle, COURSE, SOFT_OBSTACLE, ANGLED_OBSTACLE, and
-the sonar_absorb_dropout factor) are LEGACY from the pre-cone-course design --
-only the two un-ported sim front-ends still call them
-(sim/controllers/avoider/avoider.py, sim/ros2_ws/.../avoider_node.py).  The RL
-env ignores them; the hero course is 14 identical cones, no soft/angled targets.
-See avoider_node.py's header for the cone port TODO.
+the sonar_absorb_dropout factor) are LEGACY -- only the un-ported Webots
+controller (sim/controllers/avoider/avoider.py) still calls them.  The hero
+course is 14 identical cones: no soft/angled targets, so absorb_dropout is 0.
 
 Philosophy (per the project owner): model **everything a correctly built, cheap
 robot really does experience**, and model NOTHING that would only happen on a
@@ -61,6 +62,7 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     # ---- LiDAR: normal sensor physics ----
     "lidar_range_noise_m":     (0.005, 0.030, "run",   "gaussian sigma on each LiDAR return (m); datasheet std ~0.01, max 0.045"),
     "lidar_dropout_frac":      (0.005, 0.040, "run",   "fraction of LiDAR points with no return"),
+    "lidar_misread_prob":      (0.005, 0.030, "run",   "P(a VALID return reads falsely CLOSE off a glossy/reflective surface: multipath). ghost = true range * U(0.1, 0.6)"),
     "lidar_dark_dropout":      (0.10,  0.55,  "run",   "EXTRA no-return prob for rays hitting a low-reflectivity (dark) obstacle"),
     "lidar_angle_jitter_deg":  (0.2,   2.0,   "run",   "per-scan angular error (deg); datasheet <= 2"),
     "lidar_scan_hz":           (7.0,   12.0,  "run",   "rotor speed (Hz); datasheet 5-13 -> sets the effective scan latency"),
@@ -107,7 +109,7 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
 
 # the "perfect sim" -- nominal values, zero noise
 _PINNED = {
-    "lidar_range_noise_m": 0.0, "lidar_dropout_frac": 0.0, "lidar_dark_dropout": 0.0,
+    "lidar_range_noise_m": 0.0, "lidar_dropout_frac": 0.0, "lidar_misread_prob": 0.0, "lidar_dark_dropout": 0.0,
     "lidar_angle_jitter_deg": 0.0, "lidar_scan_hz": 10.0, "lidar_pitch_err_deg": 0.0,
     "sonar_half_angle_deg": 14.0, "sonar_specular_dropout": 0.0, "sonar_absorb_dropout": 0.0,
     "sonar_multipath_prob": 0.0, "sonar_ring_min_cm": 2.0,
@@ -196,6 +198,9 @@ def lidar_postprocess(pairs, cfg, moving: bool, rng: random.Random,
         if clear:
             out.append((a, CLEAR_CM))
             continue
+        # multipath off a glossy surface -> a real return reads falsely CLOSE
+        if rng.random() < getattr(cfg, "lidar_misread_prob", 0.0):
+            d *= rng.uniform(0.1, 0.6)
         # range: sensor noise + vibration (only moving) + tiny pitch cosine error
         d = d / max(math.cos(pitch), 0.9)
         d += _g(rng, cfg.lidar_range_noise_m * 100.0)

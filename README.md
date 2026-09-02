@@ -89,7 +89,7 @@ sim/
   gen_arena_sdf.py                     the 14-cone Gazebo world from the hero course
   gen_urdf.py / lekiwi_bot.urdf        robot model (URDF, with Gazebo sensor blocks)
   gen_usd.py  / lekiwi_bot.usda        OpenUSD model (for Isaac Sim later)
-  domain_randomization.py              the 30 "fuzziness" factors for the real-to-sim study (shared by Gazebo + sim/rl)
+  domain_randomization.py              the 31 "fuzziness" factors for the real-to-sim study (shared by Gazebo + sim/rl)
   rl/                        >>> the RL stack — trains on the laptop CPU, no GPU <<<
     world2d.py                fast 2D sim of the cone course + full DR roll (circle cones + clutter boxes)
     env.py                    Gymnasium env: 12-number obs (beam + odometry), 2-number action, the original's reward
@@ -101,8 +101,8 @@ sim/
   ros2_ws/src/lekiwi_sim/              >>> the Gazebo Harmonic + ROS 2 package <<<
     launch/arena.launch.py               gz sim + bridge + spawn + avoider, one command
     worlds/arena.sdf                     the 14-cone hero course (generated)
-    lekiwi_sim/avoider_node.py           imports the REAL src/robot/avoidance.py (cone/policy port: see its header)
-  worlds/arena.wbt + controllers/      Webots (secondary cross-check)
+    lekiwi_sim/avoider_node.py           runs the SAME policy_<sensor>.onnx the robot runs (needs onnxruntime)
+  worlds/arena.wbt + controllers/      Webots -- LEGACY (pre-cone-course, not maintained)
 poster/
   board-outline.md            tri-fold board section-by-section
 ```

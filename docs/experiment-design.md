@@ -101,20 +101,22 @@ predicts (e.g. detecting a shift from ~15% to ~55% at power ≈ 0.8).
 ### Simulation companion (see `docs/simulation.md`)
 
 The same robot and course are rebuilt in **Gazebo Harmonic + ROS 2**. There the
-experiment is run hundreds of times per sensor while **domain-randomising 30
-factors** that are pinned in the physical test — sensor noise & dropout, ultrasonic
-beam width / specular & absorption failures / multipath / ringing / servo speed wobble / encoder angle error
-/ speed-of-sound-vs-temperature, LiDAR dropout on dark surfaces / rotor-speed
-latency / mast tilt, chassis vibration, gear-cogging, a constant veer, latency
-spikes, mount-height tolerance, and within-session battery/friction drift
-(`docs/simulation.md`). Things that would only happen on a *broken* build (Pi
-brown-outs, EMI from a bad ground, dead sensors) are deliberately left out.
+experiment is run hundreds of times per sensor while **domain-randomising 31
+factors** that are pinned in the physical test — sensor noise & dropout, LiDAR
+multipath misreads (falsely-close) & faint dark-surface dropout & rotor-speed
+latency & mast tilt, ultrasonic beam width / specular loss off the slanted cones /
+multipath / ringing / servo speed wobble / encoder angle error /
+speed-of-sound-vs-temperature, chassis vibration (spin folded in), gear-cogging, a
+constant veer, latency spikes, mount-height tolerance, and within-session
+battery/friction drift (`docs/simulation.md`). Things that would only happen on a
+*broken* build (Pi brown-outs, EMI from a bad ground, dead sensors) are
+deliberately left out.
 Purpose: (1) a pre-registered prediction of the physical result, and (2) a
 measured **real-to-sim gap** — how far the real 60 runs land from the simulated
 distribution, and which randomised factor most moves the sim toward reality.
 
 The RL policy is **trained** in a faster 2-D version of the same course
-(`sim/rl/world2d.py`) that rolls the identical 30 factors plus 4–14 random
+(`sim/rl/world2d.py`) that rolls the identical 31 factors plus 6–16 random
 clutter boxes every episode, so the policy never sees a clean world. After
 training, `sim/rl/eval.py` scores each frozen policy over ~300 randomised
 episodes and ~100 `--pinned` (all-noise-off) episodes into
