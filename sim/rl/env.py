@@ -91,12 +91,11 @@ class AvoidEnv(gym.Env):
 
     # -- training-only difficulty ramp --------------------------------- #
     def set_curriculum(self, progress: float) -> None:
-        """progress in [0,1], global training progress. Two levers, both off by 1.0:
-          * spawn -- starts as a ring hugging the goal, facing it (so the +100 is
-            actually reachable and there's an early learning signal), opens up to
-            anywhere / any heading by 1.0
-          * cone size -- small early, straddles the real 1.0x build by 1.0
-        eval never calls this (course_mode 'hero' uses the canonical spawn)."""
+        """progress in [0,1], global training progress. The ONLY lever is cone size:
+        near-nub early, widening to straddle the real 1.0x build by 1.0. Spawn stays
+        fully randomised every episode (position anywhere in the footprint, heading
+        any direction -- the task's pre-registered given, and what the real run-order
+        sheet does) and the goal is never in the obs. eval never calls this."""
         self._cur_progress = float(np.clip(progress, 0.0, 1.0))
 
     def _hero_sized_layout(self, r: random.Random) -> CourseLayout:
@@ -114,16 +113,9 @@ class AvoidEnv(gym.Env):
         if self.pinned:
             lo = hi = 1.0
         else:
-            lo, hi = 0.62 + 0.23 * p, 0.75 + 0.45 * p   # p0:[.62,.75]  p1:[.85,1.20]
-        gx, gy, grad = base.goal_x, base.goal_y, base.goal_radius_m
-        diag = math.hypot(base.length_m, base.width_m)
-        # spawn ring around the goal: small & down-course (approach side) at p=0 so
-        # "drive at the goal" doesn't just run off the far wall; opens to the whole
-        # course / any bearing / any heading by p=1.
-        d_lo = grad + wm
-        d_max = d_lo + 0.6 + p * diag                              # a little approach runway even at p=0
-        bearing_spread = math.radians(40) + (math.pi - math.radians(40)) * p
-        head_spread = math.radians(30) + (math.pi - math.radians(30)) * p
+            # cone SIZE is the whole curriculum: near-nub early -> straddles the real
+            # 1.0x hero cone by p=1. Spawn is untouched (fully random, below).
+            lo, hi = 0.35 + 0.50 * p, 0.55 + 0.65 * p   # p0:[.35,.55]  p1:[.85,1.20]
 
         for _ in range(16):
             scale = 1.0 if self.pinned else r.uniform(lo, hi)
@@ -131,11 +123,12 @@ class AvoidEnv(gym.Env):
             if self.pinned:
                 sx, sy, sh = base.spawn_x, base.spawn_y, base.spawn_heading_rad
             else:
-                d = r.uniform(d_lo, d_max)
-                ba = math.pi + r.uniform(-bearing_spread, bearing_spread)   # pi => down-course
-                sx = min(max(gx + d * math.cos(ba), wm), base.length_m - wm)
-                sy = min(max(gy + d * math.sin(ba), wm), base.width_m - wm)
-                sh = math.atan2(gy - sy, gx - sx) + r.uniform(-head_spread, head_spread)
+                # fully random spawn -- anywhere in the footprint, any heading. Same
+                # every episode regardless of curriculum; matches the real run-order
+                # sheet, and keeps train == deploy so the sim-to-real gap stays honest.
+                sx = r.uniform(wm, base.length_m - wm)
+                sy = r.uniform(wm, base.width_m - wm)
+                sh = r.uniform(-math.pi, math.pi)
             cand = CourseLayout(
                 seed=base.seed, width_m=base.width_m, length_m=base.length_m,
                 cones=[ConeSpec(c.x, c.y, rad, hgt, "cone") for c in base.cones],
