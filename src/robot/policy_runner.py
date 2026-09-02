@@ -36,7 +36,7 @@ V_MAX = 0.30
 W_MAX = 2.2
 BEAM_MAX_CM = 350.0        # must match sim/rl/world2d.BEAM_MAX_M * 100
 MOTOR_TAU = 0.12           # must match world2d.Dynamics.motor_tau nominal
-BEAM_HIST = 6              # must match sim/rl/env.BEAM_HIST -- last N sweep samples in the obs
+CLOUD_PTS = 24             # must match sim/rl/env.CLOUD_PTS -- rolling local obstacle cloud
 
 
 def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float = 45.0,
@@ -51,7 +51,8 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
     n_layers, hidden = int(h_shape[0]), int(h_shape[-1])
     h = np.zeros((n_layers, 1, hidden), np.float32)
     prev = np.zeros(2, np.float32)
-    beam_hist = deque([(0.0, 0.0, 0.0)] * BEAM_HIST, maxlen=BEAM_HIST)
+    cloud: deque = deque(maxlen=CLOUD_PTS)          # rolling local obstacle point cloud (odom frame)
+    BEAM_MAX_M = BEAM_MAX_CM / 100.0
 
     sensor = make_sensor(sensor_name)
     drive = Drive(simulate=(sensor_name == "fake"))
@@ -73,18 +74,31 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
             b_deg, r_cm = sensor.read_stream(dt)
             lat.append(sensor.last_scan_latency_ms)
             r_cm = min(r_cm, BEAM_MAX_CM)
+            r_m = r_cm / 100.0
             b_n = b_deg / 180.0
             r_n = r_cm / BEAM_MAX_CM
             valid = 0.0 if r_cm >= BEAM_MAX_CM - 0.1 else 1.0
 
+            # a valid hit -> its point in the odometry frame, into the rolling cloud;
+            # then project every stored point into the CURRENT odometry-body frame
+            if valid:
+                wa = yaw + math.radians(b_deg)
+                cloud.append((x + r_m * math.cos(wa), y + r_m * math.sin(wa)))
+            cy_, sy_ = math.cos(yaw), math.sin(yaw)
+            pts = []
+            for hx, hy in cloud:
+                dx, dy = hx - x, hy - y
+                pts.append((( dx * cy_ + dy * sy_) / BEAM_MAX_M,
+                            (-dx * sy_ + dy * cy_) / BEAM_MAX_M, 1.0))
+            pts += [(0.0, 0.0, 0.0)] * (CLOUD_PTS - len(pts))
+
             obs = np.array([[
                 b_n, r_n, valid,
-                x, y, math.cos(yaw), math.sin(yaw),
+                x, y, cy_, sy_,
                 v_est, 0.0, w_est,
                 prev[0], prev[1],
-                *[u for s in beam_hist for u in s],     # last BEAM_HIST sweep samples, oldest first
+                *[u for p in pts for u in p],
             ]], np.float32)
-            beam_hist.append((b_n, r_n, valid))
 
             action, h = sess.run(["action", "h_out"], {"obs": obs, "h_in": h})
             a = np.clip(action[0], -1.0, 1.0)

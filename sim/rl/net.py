@@ -1,11 +1,12 @@
 """
 net.py  --  the recurrent actor-critic policy.
 
-  obs (30): current spinning-beam sample (bearing, range, valid)
+  obs (84): current spinning-beam sample (bearing, range, valid)
             + wheel-odometry pose (x, y, cos yaw, sin yaw)
             + body velocity (vx, vy, omega)
             + own last command (prev_v, prev_omega)
-            + the last BEAM_HIST beam samples (bearing, range, valid) x 6   -- see env.py
+            + a rolling local point cloud: the last CLOUD_PTS=24 valid beam hits,
+              each (x_body, y_body, present) in the current odometry frame  -- see env.py
     -> MLP encoder (2 layers, LayerNorm + GELU)
     -> 2-layer GRU (the memory that integrates the sweeping beam over time)
     -> LayerNorm

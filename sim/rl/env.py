@@ -48,10 +48,12 @@ from world2d import (World, Dynamics, SensorModel, hero_layout,   # noqa: E402
                      LIDAR_STREAM_SWEEP_DPS)
 
 ACT_DIM = 2                       # [v in 0..1 after remap, omega in -1..1]
-BEAM_HIST = 6                     # past single-beam samples kept in the obs (the real LD19
-                                 # holds a ~0.3 s cloud -> this is robot-available). MUST match
-                                 # src/robot/policy_runner.BEAM_HIST
-OBS_DIM = 12 + 3 * BEAM_HIST      # 12 base + (bearing, range, valid) x BEAM_HIST = 30
+CLOUD_PTS = 24                    # rolling local point-cloud: the last N valid beam hits,
+                                 # each projected into the robot's CURRENT odometry frame
+                                 # (scan accumulation -- both real sensors stream bearing/range
+                                 # samples and policy_runner has the odom pose to project).
+                                 # MUST match src/robot/policy_runner.CLOUD_PTS
+OBS_DIM = 12 + 3 * CLOUD_PTS      # 12 base + (x_body, y_body, present) x CLOUD_PTS = 84
 HARD_STEP_CAP = int(EP_LEN_S * 50 * 1.5)   # safety only; real end is world.t >= EP_LEN_S
 
 # reward weights. Base three terms are the original env_cfg_base.RewardsCfg; the
@@ -83,6 +85,7 @@ class AvoidEnv(gym.Env):
         self.world: World | None = None
         self._n = 0
         self._act_buf: deque = deque()
+        self._cloud: deque = deque(maxlen=CLOUD_PTS)
         self._prev = np.zeros(ACT_DIM, np.float32)
         self._prev_gd = 0.0
         self._hold_req = 25
@@ -240,17 +243,32 @@ class AvoidEnv(gym.Env):
         valid = 0.0 if r_m >= BEAM_MAX_M - 1e-3 else 1.0
         b_n = b_deg / 180.0
         r_n = min(r_m, BEAM_MAX_M) / BEAM_MAX_M
-        o = np.array([
+        ox, oy, oyaw = w.ox, w.oy, w.oyaw
+
+        # a valid hit -> its world point in the ODOMETRY frame, kept in the rolling cloud
+        if valid:
+            wa = oyaw + math.radians(b_deg)
+            self._cloud.append((ox + r_m * math.cos(wa), oy + r_m * math.sin(wa)))
+
+        # project every stored point into the CURRENT odometry-body frame (scan deskew)
+        c, s = math.cos(oyaw), math.sin(oyaw)
+        pts = []
+        for hx, hy in self._cloud:
+            dx, dy = hx - ox, hy - oy
+            pts.append((( dx * c + dy * s) / BEAM_MAX_M,      # forward (body +x)
+                        (-dx * s + dy * c) / BEAM_MAX_M,      # left    (body +y)
+                        1.0))
+        pts += [(0.0, 0.0, 0.0)] * (CLOUD_PTS - len(pts))     # pad empty slots
+
+        return np.array([
             b_n, r_n, valid,
             # pose + velocity are the ONBOARD ODOMETRY estimate (drifts from truth),
             # exactly what src/robot/policy_runner feeds the net -- not the true pose
-            w.ox, w.oy, math.cos(w.oyaw), math.sin(w.oyaw),
+            ox, oy, c, s,
             w.ov, 0.0, w.ow,                            # vx, vy(=0 unicycle), omega
             self._prev[0], self._prev[1],
-            *[u for s in self._beam_hist for u in s],   # BEAM_HIST prior samples, oldest first
+            *[u for p in pts for u in p],               # CLOUD_PTS body-frame obstacle points
         ], np.float32)
-        self._beam_hist.append((b_n, r_n, valid))
-        return o
 
     # -- gym API ------------------------------------------------ #
     def reset(self, *, seed=None, options=None):
@@ -262,7 +280,7 @@ class AvoidEnv(gym.Env):
         self._prev[:] = 0.0
         self._prev_gd = self._init_gd = self.world.goal_dist()
         self._success_fired = False
-        self._beam_hist = deque([(0.0, 0.0, 0.0)] * BEAM_HIST, maxlen=BEAM_HIST)
+        self._cloud = deque(maxlen=CLOUD_PTS)     # rolling local obstacle point cloud
         return self._obs(), {}
 
     def step(self, action):
