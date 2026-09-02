@@ -87,8 +87,6 @@ class Dynamics:
     motor_deadband: float = 0.0       # per-wheel PWM duty the gearbox stiction eats (0..1)
     turn_stiction: float = 0.0        # |yaw rate| below this can't scrub the tyres -> no rotation
     turn_scrub: float = 0.0           # forward speed lost per rad/s of turn (s/rad), skid-steer
-    slope_drift: float = 0.0          # constant downhill drift speed on a tilted floor (m/s)
-    slope_dir: float = 0.0            # world-frame direction of "downhill" (rad)
 
 
 @dataclass
@@ -312,9 +310,6 @@ class World:
         yaw = self.yaw + (self.w + d.heading_bias) * dt
         self.x += self.v * math.cos(yaw) * dt
         self.y += self.v * math.sin(yaw) * dt
-        if d.slope_drift:                         # tilted garage floor -> constant downhill creep
-            self.x += d.slope_drift * math.cos(d.slope_dir) * dt
-            self.y += d.slope_drift * math.sin(d.slope_dir) * dt
         self.yaw = _wrap(yaw)
 
         # --- onboard odometry: raw command, fixed lag, fixed 50 Hz, no gain / veer /

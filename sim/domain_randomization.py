@@ -91,7 +91,6 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "motor_deadband":          (0.04,  0.14,  "build", "per-wheel PWM duty below which the TT gearbox stiction eats the command (0..1 duty)"),
     "turn_stiction_radps":     (0.03,  0.14,  "build", "skid-steer: |yaw rate| below this won't break the tyres loose -> no rotation"),
     "turn_scrub_s_per_rad":    (0.03,  0.16,  "run",   "skid-steer: forward speed lost per rad/s of turn (tyre scrub), on top of the wheel-duty clip"),
-    "floor_slope_deg":         (0.0,   2.2,   "build", "garage floor tilt (slopes to the door); constant downhill drift over the course"),
 
     # ---- timing ----
     "control_latency_ms":      (20.0,  90.0,  "run",   "nominal scan -> decide -> act loop delay (ms)"),
@@ -132,7 +131,6 @@ _PINNED = {
     "motor_gain": 1.0, "motor_cog_noise": 0.0, "heading_bias_deg_per_s": 0.0,
     "floor_friction": 0.9,
     "motor_deadband": 0.0, "turn_stiction_radps": 0.0, "turn_scrub_s_per_rad": 0.0,
-    "floor_slope_deg": 0.0,
     "control_latency_ms": 20.0, "latency_tail_prob": 0.0,
     "sensor_mount_height_m": 0.095, "start_yaw_noise_deg": 0.0, "mass_delta_g": 0.0,
     "lidar_fwd_offset_m": 0.055, "sonar_fwd_offset_m": 0.034, "sonar_arm_m": 0.055,

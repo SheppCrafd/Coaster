@@ -165,9 +165,6 @@ class AvoidEnv(gym.Env):
             motor_deadband=0.0 if z else cfg.motor_deadband,
             turn_stiction=0.0 if z else cfg.turn_stiction_radps,
             turn_scrub=0.0 if z else cfg.turn_scrub_s_per_rad,
-            # garage floor slopes to the door: ~0.014 m/s downhill drift per degree
-            slope_drift=0.0 if z else 0.014 * cfg.floor_slope_deg,
-            slope_dir=0.0 if z else r.uniform(-math.pi, math.pi),
         )
         common = dict(
             bearing_bias_deg=0.0 if z else r.gauss(0, 1.2),          # mount tolerance
