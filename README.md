@@ -48,6 +48,8 @@ docs/
   experiment-design.md        variables, hypotheses, controls, statistics plan
   bill-of-materials.md        parts list, prices, where to buy, cheaper options
   build-guide.md              wiring, mounting, Raspberry Pi setup, subsystem tests
+  wiring_diagram.png          two-panel wiring diagram (power split + BCM pin map)
+  wiring.html                 the diagram + full per-subsystem connection tables
   procedure.md                arena spec, fixed course, per-run protocol, scoring rubric
   simulation.md               which sim (Gazebo Harmonic + ROS 2), how to run it
   rl.md                       the RL policy: obs/action, network, training, real-to-sim checklist
@@ -57,6 +59,7 @@ hardware/
   params.py                   ONE source of truth for every dimension (datasheet-backed)
   generate.py                 builds all printable STLs -> hardware/stl/
   verify_fit.py               checks fit/clearance/heights -> hardware/FIT_REPORT.md
+  wiring_diagram.py           renders docs/wiring_diagram.png (matplotlib, no deps)
   stl/                        the printable parts
 data/
   runs.csv                    data-collection template (headers + example rows)

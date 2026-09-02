@@ -3,6 +3,10 @@
 Work through this top to bottom. Test each subsystem **before** adding the next —
 it is far easier to find a wiring mistake in isolation.
 
+> **Wiring diagram:** `docs/wiring_diagram.png` (two panels — power split + signal
+> wiring with every BCM pin). Regenerate with `python hardware/wiring_diagram.py`.
+> `docs/wiring.html` is the same diagram with the full connection tables.
+
 ---
 
 ## 1. Raspberry Pi OS setup (do while parts ship)
