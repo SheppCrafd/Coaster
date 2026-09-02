@@ -8,10 +8,14 @@ Loads the exported ONNX actor (sim/rl/checkpoints/policy_<sensor>.onnx). Every
   2. dead-reckon the robot's pose: first-order-lag the commanded (v, omega) the
      same way world2d does (motor_tau), integrate a unicycle model from the
      given spawn.  The robot has no wheel encoders -- this open-loop odometry is
-     exactly what the sim trained against (world2d.World.step + base_pose_2d).
-  3. build the 12-number obs  (identical layout to sim/rl/env.py:_obs)
-  4. ONNX forward, carrying the GRU hidden state
-  5. (v, omega) -> motors
+     exactly what the sim trained against (world2d.World.step).
+  3. project the hit into a rolling 24-point local obstacle cloud (odometry
+     frame, from the scan origin), then re-express every point in the current
+     body frame -- scan accumulation / deskew
+  4. build the 84-number obs  (identical layout to sim/rl/env.py:_obs:
+     current beam(3) + odom pose(4) + body vel(3) + last cmd(2) + cloud(24x3))
+  5. ONNX forward, carrying the 2-layer GRU hidden state
+  6. (v, omega) -> motors
 
     from src.robot.policy_runner import run_policy
     run_policy("sim/rl/checkpoints/policy_lidar.onnx", "lidar",
@@ -37,7 +41,9 @@ W_MAX = 2.2
 BEAM_MAX_CM = 350.0        # must match sim/rl/world2d.BEAM_MAX_M * 100
 MOTOR_TAU = 0.12           # must match world2d.Dynamics.motor_tau nominal
 CLOUD_PTS = 24             # must match sim/rl/env.CLOUD_PTS -- rolling local obstacle cloud
-# scan origin ahead of robot centre (nominal; sim spans a DR range around these)
+# Scan origin ahead of robot centre -- MEASURE on the built robot (tape from the
+# wheel-axle centreline to the LiDAR window / to the sonar turret spin axis).
+# Nominal values are from hardware/FIT_REPORT.md; the sim spans a DR band around them.
 LIDAR_FWD_M = 0.055
 SONAR_FWD_M = 0.034
 SONAR_ARM_M = 0.055       # HC-SR04 head radius from the turret spin axis
@@ -91,9 +97,9 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
             # point into the CURRENT odometry-body frame
             if valid:
                 wa = yaw + math.radians(b_deg)
-                sx = x + S_FWD * math.cos(yaw) + S_ARM * math.cos(wa)
-                sy = y + S_FWD * math.sin(yaw) + S_ARM * math.sin(wa)
-                cloud.append((sx + r_m * math.cos(wa), sy + r_m * math.sin(wa)))
+                sox = x + S_FWD * math.cos(yaw) + S_ARM * math.cos(wa)
+                soy = y + S_FWD * math.sin(yaw) + S_ARM * math.sin(wa)
+                cloud.append((sox + r_m * math.cos(wa), soy + r_m * math.sin(wa)))
             cy_, sy_ = math.cos(yaw), math.sin(yaw)
             pts = []
             for hx, hy in cloud:
@@ -161,3 +167,18 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
         "pose_est": (round(x, 3), round(y, 3), round(math.degrees(yaw), 1)),
         "goal_dist_m": round(course.goal_dist(x, y), 3),
     }
+
+
+if __name__ == "__main__":
+    # pipeline smoke test on the Pi -- confirms the ONNX loads, the 84-number obs is
+    # the right shape, inference runs and the loop holds ~50 Hz. Use --sensor fake
+    # first (no hardware), then the real sensor with the wheels off the ground.
+    #   python -m src.robot.policy_runner sim/rl/checkpoints/policy_lidar.onnx fake
+    import sys
+    onnx = sys.argv[1] if len(sys.argv) > 1 else "sim/rl/checkpoints/policy_lidar.onnx"
+    name = sys.argv[2] if len(sys.argv) > 2 else "fake"
+    tele = run_policy(onnx, name, timeout_s=float(sys.argv[3]) if len(sys.argv) > 3 else 6.0)
+    print(f"  loop {tele['hz']} Hz   scan {tele['scan_latency_ms']} ms   -> {tele['outcome']}")
+    print(f"  pose_est {tele['pose_est']}   goal_dist {tele['goal_dist_m']} m")
+    if tele["hz"] < 45:
+        print("  !! loop below 45 Hz -- widen sim/rl/env ctrl_hz to match, or trim the net")

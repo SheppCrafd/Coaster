@@ -57,6 +57,7 @@ def main() -> None:
 
     # pre-check: one read to catch a dead LiDAR / stuck rotor
     _s = make_sensor(args.sensor)
+    live = 0
     try:
         f, l, r = _s.read()
         live = sum(1 for v in (f, l, r) if v < BIG_CM)

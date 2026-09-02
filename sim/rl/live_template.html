@@ -283,6 +283,12 @@
       }
     }
 
+    // the policy's rolling obstacle cloud (odometry frame — drifts off the real cones)
+    if(e.cloud){
+      g.fillStyle = hx(ch, 0.45);
+      for(const [px,py] of e.cloud){ g.beginPath(); g.arc(t.X(px),t.Y(py),2,0,7); g.fill(); }
+    }
+
     // ---- SIGNATURE: persistence sweep ----
     // one bright leading beam trailing a fan of decaying afterglow rays — dim =
     // swept a while ago, bright = just now. The literal behaviour of a

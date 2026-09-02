@@ -31,7 +31,8 @@ import torch                                            # noqa: E402
 
 import rollout                                          # noqa: E402
 from env import AvoidEnv                                 # noqa: E402
-from world2d import V_MAX, W_MAX, BEAM_MAX_M, ROBOT_RADIUS   # noqa: E402
+from world2d import (V_MAX, W_MAX, BEAM_MAX_M, ROBOT_RADIUS,   # noqa: E402
+                     ROBOT_HALF_L, ROBOT_HALF_W)
 
 try:
     import pygame
@@ -82,12 +83,14 @@ class Rollout:
         """Frame 0 -- current state, no step taken yet (keys match rollout.step_frame)."""
         w = self.env.world
         o = self.obs
+        _bd = float(o[0]) * 180.0
+        _so = w._scan_origin(_bd)
         return {"x": w.x, "y": w.y, "yaw": w.yaw, "ox": w.ox, "oy": w.oy, "oyaw": w.oyaw,
-                "v": w.v, "w": w.w,
-                "beam_ang": w.yaw + math.radians(float(o[0]) * 180.0),
+                "v": w.v, "w": w.w, "scan": [float(_so[0]), float(_so[1])],
+                "cloud": [[float(p[0]), float(p[1])] for p in self.env._cloud],
+                "beam_ang": w.yaw + math.radians(_bd),
                 "beam_rng": float(o[1]) * BEAM_MAX_M, "beam_valid": bool(o[2] > 0.5),
-                "truth_rng": min(float(w._cast_cone(*w._scan_origin(float(o[0]) * 180.0),
-                                                    float(o[0]) * 180.0, w.sen.beam_half_deg)),
+                "truth_rng": min(float(w._cast_cone(_so[0], _so[1], _bd, w.sen.beam_half_deg)),
                                  BEAM_MAX_M),
                 "clear_cm": w.min_clearance_m() * 100.0, "hold": w.hold_steps,
                 "t": w.t, "cmd_v": 0.0, "cmd_w": 0.0, "value": 0.0, "reward": 0.0}
@@ -95,7 +98,8 @@ class Rollout:
     def _record(self) -> None:
         f = self.frame
         self.hist.append((f["x"], f["y"]))
-        self.sweep.append((f["x"], f["y"], f["beam_ang"], f["beam_rng"], f["beam_valid"]))
+        sc = f.get("scan", (f["x"], f["y"]))
+        self.sweep.append((sc[0], sc[1], f["beam_ang"], f["beam_rng"], f["beam_valid"]))
         del self.hist[:-TRAIL_LEN]
         del self.sweep[:-SWEEP_LEN]
 
@@ -275,6 +279,10 @@ def main() -> None:
             pygame.draw.line(ov, (201, 213, 225, a), (X(h[i - 1][0]), Y(h[i - 1][1])),
                              (X(h[i][0]), Y(h[i][1])))
 
+        # the policy's rolling obstacle cloud (odometry frame -- drifts off the real cones)
+        for px, py in f.get("cloud", ()):
+            pygame.draw.circle(ov, (*accent, 130), (X(px), Y(py)), 2)
+
         nsw = len(roll.sweep)
         half = sc["dr"]["beam_half_deg"]
         for i, (sx, sy, ang, rng, valid) in enumerate(roll.sweep):
@@ -294,34 +302,40 @@ def main() -> None:
                 pygame.draw.circle(ov, accent, (X(sx + rng * math.cos(ang)),
                                                 Y(sy + rng * math.sin(ang))), 4)
 
-        pygame.draw.circle(ov, (*accent, 26), (X(f["x"]), Y(f["y"])), int(BEAM_MAX_M * s), 1)
+        so = f.get("scan", (f["x"], f["y"]))
+        pygame.draw.circle(ov, (*accent, 26), (X(so[0]), Y(so[1])), int(BEAM_MAX_M * s), 1)
 
         # ground-truth range along the reported bearing: dim red stub short of the
         # bright ray = a dropped / misread return
         if f["truth_rng"] < BEAM_MAX_M - 0.02:
-            ex = f["x"] + f["truth_rng"] * math.cos(f["beam_ang"])
-            ey = f["y"] + f["truth_rng"] * math.sin(f["beam_ang"])
-            pygame.draw.line(ov, (233, 90, 90, 200), (X(f["x"]), Y(f["y"])), (X(ex), Y(ey)))
+            ex = so[0] + f["truth_rng"] * math.cos(f["beam_ang"])
+            ey = so[1] + f["truth_rng"] * math.sin(f["beam_ang"])
+            pygame.draw.line(ov, (233, 90, 90, 200), (X(so[0]), Y(so[1])), (X(ex), Y(ey)))
             pygame.draw.circle(ov, (233, 90, 90, 220), (X(ex), Y(ey)), 3)
 
-        # odometry ghost: where the policy thinks it is
+        def _chassis_pts(cx, cy, yaw):
+            ca, sa = math.cos(-yaw), math.sin(-yaw)
+            hl, hw = ROBOT_HALF_L * s, ROBOT_HALF_W * s
+            return [(cx + dx * ca - dy * sa, cy + dx * sa + dy * ca)
+                    for dx, dy in ((hl, hw), (hl, -hw), (-hl, -hw), (-hl, hw))]
+
+        # odometry ghost: where the policy thinks it is (rect)
         rp = ROBOT_RADIUS * s
         if math.hypot(f["x"] - f["ox"], f["y"] - f["oy"]) > 0.04:
             pygame.draw.line(ov, (201, 213, 225, 70), (X(f["x"]), Y(f["y"])),
                              (X(f["ox"]), Y(f["oy"])))
-            oc_ = (int(X(f["ox"])), int(Y(f["oy"])))
-            pygame.draw.circle(ov, (201, 213, 225, 80), oc_, int(rp), 1)
-            ot = (oc_[0] + math.cos(-f["oyaw"]) * rp * 1.4, oc_[1] + math.sin(-f["oyaw"]) * rp * 1.4)
-            op2 = (oc_[0] + math.cos(-f["oyaw"] + 2.4) * rp * 0.85, oc_[1] + math.sin(-f["oyaw"] + 2.4) * rp * 0.85)
-            op3 = (oc_[0] + math.cos(-f["oyaw"] - 2.4) * rp * 0.85, oc_[1] + math.sin(-f["oyaw"] - 2.4) * rp * 0.85)
-            pygame.draw.polygon(ov, (201, 213, 225, 70), [ot, op2, op3])
+            pygame.draw.polygon(ov, (201, 213, 225, 80),
+                                _chassis_pts(X(f["ox"]), Y(f["oy"]), f["oyaw"]), 1)
 
         screen.blit(ov, (0, 0))
 
+        # robot -- oriented chassis rectangle (TRUE pose); this is the cone-contact footprint
         rc = (int(X(f["x"])), int(Y(f["y"])))
-        pygame.draw.circle(screen, (11, 15, 22), rc, int(rp))
-        pygame.draw.circle(screen, accent, rc, int(rp), 2)
-        tip = (rc[0] + math.cos(-f["yaw"]) * rp * 1.5, rc[1] + math.sin(-f["yaw"]) * rp * 1.5)
+        _cp = _chassis_pts(rc[0], rc[1], f["yaw"])
+        pygame.draw.polygon(screen, (11, 15, 22), _cp)
+        pygame.draw.polygon(screen, accent, _cp, 2)
+        _hl = ROBOT_HALF_L * s
+        tip = (rc[0] + math.cos(-f["yaw"]) * _hl * 1.6, rc[1] + math.sin(-f["yaw"]) * _hl * 1.6)
         base = f["yaw"]
         p2 = (rc[0] + math.cos(-base + 2.4) * rp * 0.9, rc[1] + math.sin(-base + 2.4) * rp * 0.9)
         p3 = (rc[0] + math.cos(-base - 2.4) * rp * 0.9, rc[1] + math.sin(-base - 2.4) * rp * 0.9)

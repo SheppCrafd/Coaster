@@ -23,7 +23,7 @@ import torch                            # noqa: E402
 
 from net import RecurrentActorCritic    # noqa: E402
 from env import AvoidEnv                 # noqa: E402
-from world2d import BEAM_MAX_M, ROBOT_RADIUS   # noqa: E402
+from world2d import BEAM_MAX_M, ROBOT_RADIUS, ROBOT_HALF_L, ROBOT_HALF_W   # noqa: E402
 
 
 # --------------------------------------------------------------------------- #
@@ -66,8 +66,13 @@ def scene(env: AvoidEnv) -> dict:
         "cones": [[float(x), float(y), float(r)]
                   for x, y, r in zip(w._ccx, w._ccy, w._cr)],
         "clutter": _clutter_polys(w),
+        "clutter_tall": [bool(b[6]) for b in (w._boxes_s or [])],
         "sensor": "ultrasonic" if env.sensor == "sonar" else "lidar",
         "robot_radius": ROBOT_RADIUS,
+        "robot_half_l": ROBOT_HALF_L,
+        "robot_half_w": ROBOT_HALF_W,
+        "scan_fwd_m": round(w.sen.fwd_offset_m, 4),
+        "scan_arm_m": round(w.sen.arm_m, 4),
         "beam_max_m": BEAM_MAX_M,
         "hold_req": env._hold_req,
         "curriculum": env._cur_progress,
@@ -77,6 +82,8 @@ def scene(env: AvoidEnv) -> dict:
             "motor_tau_s": round(w.dyn.motor_tau, 3),
             "heading_bias_dps": round(math.degrees(w.dyn.heading_bias), 2),
             "friction_slip": round(w.dyn.friction_slip, 3),
+            "motor_deadband": round(w.dyn.motor_deadband, 3),
+            "turn_scrub": round(w.dyn.turn_scrub, 3),
             "act_delay_steps": int(w.dyn.act_delay_steps),
             "gain_sag": round(w.dyn.gain_sag, 3),
             "beam_half_deg": round(w.sen.beam_half_deg, 2),
@@ -128,17 +135,20 @@ def step_frame(env, ac, h, obs, ret: float):
     # clean geometric range along that same bearing -- where the beam SHOULD have
     # landed. Diverges from beam_rng exactly where a reading dropped or misread.
     _bd = float(obs[0]) * 180.0
-    _sx, _sy = w._scan_origin(_bd)
+    _sx, _sy = w._scan_origin(_bd)                              # true-frame scan origin
     truth_rng = min(float(w._cast_cone(_sx, _sy, _bd, w.sen.beam_half_deg)), BEAM_MAX_M)
     fr = {
         "t": round(w.t, 3),
         "x": round(w.x, 4), "y": round(w.y, 4), "yaw": round(w.yaw, 4),
         "ox": round(w.ox, 4), "oy": round(w.oy, 4), "oyaw": round(w.oyaw, 4),
         "v": round(w.v, 4), "w": round(w.w, 4),
+        "scan": [round(float(_sx), 4), round(float(_sy), 4)],
         "beam_ang": round(b_ang, 4), "beam_rng": round(b_rng, 3), "beam_valid": b_valid,
         "truth_rng": round(truth_rng, 3),
-        "hit": [round(w.x + b_rng * math.cos(b_ang), 4),
-                round(w.y + b_rng * math.sin(b_ang), 4)],
+        # the policy's rolling obstacle cloud, in the ODOMETRY frame (drifts with odom)
+        "cloud": [[round(float(px), 3), round(float(py), 3)] for px, py in env._cloud],
+        "hit": [round(float(_sx) + b_rng * math.cos(b_ang), 4),
+                round(float(_sy) + b_rng * math.sin(b_ang), 4)],
         "cmd_v": round(float(act[0]), 4), "cmd_w": round(float(act[1]), 4),
         "value": round(float(val.item()), 3),
         "clear_cm": round(w.min_clearance_m() * 100.0, 1),

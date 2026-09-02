@@ -159,6 +159,8 @@ class TrainView:
                 "odom": [round(float(w.ox), 3), round(float(w.oy), 3), round(float(w.oyaw), 3)],
                 "beams": list(self.beams[i]),
                 "trail": list(self.trails[i]),
+                # the policy's rolling obstacle cloud (odometry frame)
+                "cloud": [[round(float(px), 2), round(float(py), 2)] for px, py in e._cloud],
                 "hold": int(w.hold_steps),
                 "hold_req": int(e._hold_req),
                 "t": round(float(w.t), 1),
