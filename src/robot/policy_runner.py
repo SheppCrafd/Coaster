@@ -38,7 +38,7 @@ from .motors import Drive
 HZ = 50.0
 V_MAX = 0.30
 W_MAX = 2.2
-BEAM_MAX_CM = 350.0        # must match sim/rl/world2d.BEAM_MAX_M * 100
+BEAM_MAX_CM = 1200.0       # LD19 rated range; must match sim/rl/world2d.BEAM_MAX_M * 100
 MOTOR_TAU = 0.12           # must match world2d.Dynamics.motor_tau nominal
 CLOUD_PTS = 24             # must match sim/rl/env.CLOUD_PTS -- rolling local obstacle cloud
 # Scan origin ahead of robot centre -- MEASURE on the built robot (tape from the

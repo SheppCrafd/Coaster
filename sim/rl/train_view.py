@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
-from world2d import BEAM_MAX_M
+from world2d import BEAM_MAX_M, ROBOT_HALF_L, ROBOT_HALF_W
 
 
 def _jsonable(o):
@@ -179,6 +179,8 @@ class TrainView:
             "suc_series": [round(v, 4) for v in (stats.get("suc_hist") or [])],
             "hidden": self.hidden, "sensor": self.sensor, "sid": self.sid,
             "n_envs": len(envs), "beam_max": BEAM_MAX_M,
+            "max_range": 4.0 if self.sensor == "ultrasonic" else 12.0,
+            "rhl": ROBOT_HALF_L, "rhw": ROBOT_HALF_W,
             "elapsed": round(time.time() - self._t0, 1),
             "envs": snap,
         })

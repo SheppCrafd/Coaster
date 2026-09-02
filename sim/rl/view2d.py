@@ -283,13 +283,16 @@ def main() -> None:
         for px, py in f.get("cloud", ()):
             pygame.draw.circle(ov, (*accent, 130), (X(px), Y(py)), 2)
 
-        nsw = len(roll.sweep)
+        # sweep: short bright leading beam, fast-fading tail; no-echo = short stub
+        sweep = roll.sweep[-26:]
+        nsw = len(sweep)
         half = sc["dr"]["beam_half_deg"]
-        for i, (sx, sy, ang, rng, valid) in enumerate(roll.sweep):
+        for i, (sx, sy, ang, rng, valid) in enumerate(sweep):
             last = i == nsw - 1
-            a = 235 if last else int(6 + 210 * ((i + 1) / nsw) ** 2.2)
-            rr = rng if valid else BEAM_MAX_M
-            if last and half > 1:
+            frac = (i + 1) / nsw
+            a = 240 if last else int(4 + (110 if valid else 26) * frac ** 4)
+            rr = rng if valid else 0.45
+            if last and half > 1 and valid:
                 wedge = [(X(sx), Y(sy))]
                 for k in range(-4, 5):
                     aa = ang + math.radians(half) * k / 4
@@ -303,11 +306,14 @@ def main() -> None:
                                                 Y(sy + rng * math.sin(ang))), 4)
 
         so = f.get("scan", (f["x"], f["y"]))
-        pygame.draw.circle(ov, (*accent, 26), (X(so[0]), Y(so[1])), int(BEAM_MAX_M * s), 1)
+        reach = min(sc.get("max_range_m", BEAM_MAX_M), 6.0)
+        pygame.draw.circle(ov, (*accent, 26), (X(so[0]), Y(so[1])), int(reach * s), 1)
 
-        # ground-truth range along the reported bearing: dim red stub short of the
-        # bright ray = a dropped / misread return
-        if f["truth_rng"] < BEAM_MAX_M - 0.02:
+        # ground truth along the bearing -- drawn ONLY on a faulty reading (no-echo
+        # with something really there, or a big range disagreement)
+        _bshown = f["beam_rng"] if f["beam_valid"] else BEAM_MAX_M
+        if (f["truth_rng"] < BEAM_MAX_M - 0.05
+                and (not f["beam_valid"] or abs(_bshown - f["truth_rng"]) > 0.25)):
             ex = so[0] + f["truth_rng"] * math.cos(f["beam_ang"])
             ey = so[1] + f["truth_rng"] * math.sin(f["beam_ang"])
             pygame.draw.line(ov, (233, 90, 90, 200), (X(so[0]), Y(so[1])), (X(ex), Y(ey)))

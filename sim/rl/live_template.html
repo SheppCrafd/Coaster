@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>Range · training vigil</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -85,11 +86,12 @@
     background:repeating-linear-gradient(0deg, #0000 0 2px, #00000026 2px 3px);
   }
   .scope-tag{
-    position:absolute; left:16px; bottom:13px;
+    position:absolute; left:12px; bottom:10px;
     font-family:var(--label); font-size:10px; font-weight:600; letter-spacing:.2em;
-    text-transform:uppercase; color:var(--ash-faint);
+    text-transform:uppercase; color:var(--ash-dim);
+    background:rgba(7,11,16,.72); padding:3px 8px; border-radius:2px;   /* chip so sweep rays don't wash it out */
   }
-  .scope-tag b{ color:var(--ash-dim); font-weight:600; }
+  .scope-tag b{ color:var(--ash); font-weight:600; }
 
   /* ---- readout column ---- */
   .col{ padding:15px 16px; overflow-y:auto; }
@@ -284,60 +286,61 @@
       }
     }
 
-    // the policy's rolling obstacle cloud (odometry frame — drifts off the real cones)
-    if(e.cloud){
-      g.fillStyle = hx(ch, 0.45);
-      for(const [px,py] of e.cloud){ g.beginPath(); g.arc(t.X(px),t.Y(py),2,0,7); g.fill(); }
+    const hl = (D.rhl || 0.10) * t.s, hw = (D.rhw || 0.118) * t.s;
+    const rob = [t.X(e.robot[0]), t.Y(e.robot[1])];
+    const odo = e.odom ? [t.X(e.odom[0]), t.Y(e.odom[1])] : rob;
+    const bmax = D.beam_max || 12;
+    const maxr = Math.min(D.max_range || bmax, 6.0);   // don't draw a reach ring bigger than the room
+
+    // the policy's rolling obstacle cloud -- its perceived obstacle map, in the
+    // odometry frame. Anchored to the odom ghost, so its offset from the red cones
+    // IS the dead-reckoning error the policy is coping with.
+    if(e.cloud && e.cloud.length){
+      g.fillStyle = hx(ch, 0.7);
+      for(const [px,py] of e.cloud){ g.beginPath(); g.arc(t.X(px),t.Y(py),2.4,0,7); g.fill(); }
     }
 
-    // ---- SIGNATURE: persistence sweep ----
-    // one bright leading beam trailing a fan of decaying afterglow rays — dim =
-    // swept a while ago, bright = just now. The literal behaviour of a
-    // long-persistence radar/sonar CRT, and it reads staleness at a glance.
-    const bs = e.beams || [], K = bs.length, bmax = D.beam_max || 3.5;
-    for(let k=0;k<K;k++){
-      const age = K<2 ? 1 : k/(K-1);            // 0 old → 1 new
-      const last = k === K-1;
-      const [a,r,v] = bs[k], [hxp,hyp] = ep(e, a, v?r:bmax);
-      g.strokeStyle = hx(ch, last ? 0.95 : 0.03 + 0.55*Math.pow(age,2.8));
+    // ---- SIGNATURE: persistence sweep ----  a short bright leading beam with a
+    // fast-fading tail (~1/4 turn). No-echo samples read as a faint stub, not a
+    // full-length ray, so "nothing there" doesn't look like a fault.
+    const bs = e.beams || [], K = bs.length, SHOW = Math.min(K, 9);
+    for(let i=0;i<SHOW;i++){
+      const k = K - SHOW + i, last = k === K-1;
+      const age = SHOW<2 ? 1 : i/(SHOW-1);           // 0 oldest shown -> 1 newest
+      const [a,r,v] = bs[k];
+      const rr = v ? r : 0.45;                        // no echo -> short stub
+      const [hxp,hyp] = ep(e, a, rr);
+      g.strokeStyle = hx(ch, last ? 0.95 : 0.05 * age);   // one bright beam, whisper of tail
       g.lineWidth = last ? 1.8 : 1;
-      g.beginPath(); g.moveTo(t.X(e.robot[0]),t.Y(e.robot[1])); g.lineTo(t.X(hxp),t.Y(hyp)); g.stroke();
+      g.beginPath(); g.moveTo(rob[0],rob[1]); g.lineTo(t.X(hxp),t.Y(hyp)); g.stroke();
     }
-    // hit blooms on the few most-recent contacts
-    for(let k=Math.max(0,K-6); k<K; k++){
-      const [a,r,v] = bs[k]; if(!v) continue;
-      const [hxp,hyp] = ep(e, a, r), X = t.X(hxp), Y = t.Y(hyp), rad = 8;
-      const grd = g.createRadialGradient(X,Y,0, X,Y,rad);
-      grd.addColorStop(0, hx(ch, 0.16 + 0.5*(k-(K-6))/6));
-      grd.addColorStop(1, hx(ch, 0));
-      g.fillStyle = grd; g.beginPath(); g.arc(X,Y,rad,0,7); g.fill();
-    }
-    if(K){                                       // solid dot on the leading contact
+    if(K){                                            // bloom + dot on the leading contact
       const [a,r,v] = bs[K-1];
-      if(v){ const [hxp,hyp] = ep(e,a,r); g.fillStyle = ch;
-        g.beginPath(); g.arc(t.X(hxp),t.Y(hyp),3,0,7); g.fill(); }
+      if(v){ const [hxp,hyp] = ep(e,a,r), X=t.X(hxp), Y=t.Y(hyp);
+        const grd = g.createRadialGradient(X,Y,0, X,Y,9);
+        grd.addColorStop(0, hx(ch,0.5)); grd.addColorStop(1, hx(ch,0));
+        g.fillStyle = grd; g.beginPath(); g.arc(X,Y,9,0,7); g.fill();
+        g.fillStyle = ch; g.beginPath(); g.arc(X,Y,3,0,7); g.fill(); }
     }
-    // sensor reach ring
-    g.strokeStyle = hx(ch, 0.09); g.setLineDash([2,6]);
-    g.beginPath(); g.arc(t.X(e.robot[0]),t.Y(e.robot[1]), bmax*t.s, 0, 7); g.stroke(); g.setLineDash([]);
+    // sensor reach ring (capped so a 12 m LiDAR range doesn't fill the void)
+    g.strokeStyle = hx(ch, 0.08); g.setLineDash([2,6]);
+    g.beginPath(); g.arc(rob[0],rob[1], maxr*t.s, 0, 7); g.stroke(); g.setLineDash([]);
 
-    // odometry ghost — where the robot BELIEVES it is
-    const rp = RR*t.s;
-    if(e.odom && Math.hypot(e.robot[0]-e.odom[0], e.robot[1]-e.odom[1]) > 0.04){
-      g.strokeStyle = "rgba(143,163,173,.26)"; g.setLineDash([2,3]);
-      g.beginPath(); g.moveTo(t.X(e.robot[0]),t.Y(e.robot[1])); g.lineTo(t.X(e.odom[0]),t.Y(e.odom[1])); g.stroke();
-      g.setLineDash([]);
-      g.save(); g.translate(t.X(e.odom[0]),t.Y(e.odom[1])); g.rotate(-(e.odom[2]||0));
-      g.strokeStyle = "rgba(143,163,173,.34)"; g.lineWidth = 1;
-      g.beginPath(); g.arc(0,0,rp,0,7); g.stroke();
-      g.beginPath(); g.moveTo(rp*1.4,0); g.lineTo(rp*0.1,rp*.55); g.lineTo(rp*0.1,-rp*.55); g.closePath();
-      g.fillStyle = "rgba(143,163,173,.3)"; g.fill(); g.restore();
+    // odometry ghost -- where the robot BELIEVES it is (rectangle, matches the true one)
+    if(e.odom && Math.hypot(e.robot[0]-e.odom[0], e.robot[1]-e.odom[1]) > 0.03){
+      g.strokeStyle = "rgba(143,163,173,.4)"; g.lineWidth = 1.2; g.setLineDash([3,3]);
+      g.beginPath(); g.moveTo(rob[0],rob[1]); g.lineTo(odo[0],odo[1]); g.stroke(); g.setLineDash([]);
+      g.save(); g.translate(odo[0],odo[1]); g.rotate(-(e.odom[2]||0));
+      g.strokeStyle = "rgba(143,163,173,.5)"; g.lineWidth = 1;
+      g.strokeRect(-hl,-hw,2*hl,2*hw);
+      g.beginPath(); g.moveTo(hl*1.5,0); g.lineTo(hl*0.2,hw*.6); g.lineTo(hl*0.2,-hw*.6); g.closePath();
+      g.fillStyle = "rgba(143,163,173,.4)"; g.fill(); g.restore();
     }
-    // robot — true pose
-    g.save(); g.translate(t.X(e.robot[0]),t.Y(e.robot[1])); g.rotate(-e.robot[2]);
-    g.beginPath(); g.arc(0,0,rp,0,7); g.fillStyle = "#070b10"; g.fill();
-    g.strokeStyle = ch; g.lineWidth = 1.6; g.stroke();
-    g.beginPath(); g.moveTo(rp*1.5,0); g.lineTo(rp*0.1,rp*.62); g.lineTo(rp*0.1,-rp*.62); g.closePath();
+    // robot -- true pose, oriented chassis rectangle
+    g.save(); g.translate(rob[0],rob[1]); g.rotate(-e.robot[2]);
+    g.fillStyle = "#070b10"; g.fillRect(-hl,-hw,2*hl,2*hw);
+    g.strokeStyle = ch; g.lineWidth = 1.6; g.strokeRect(-hl,-hw,2*hl,2*hw);
+    g.beginPath(); g.moveTo(hl*1.6,0); g.lineTo(hl*0.2,hw*.6); g.lineTo(hl*0.2,-hw*.6); g.closePath();
     g.fillStyle = ch; g.fill(); g.restore();
   }
 
@@ -357,15 +360,19 @@
       ctx.strokeStyle = "rgba(143,163,173,.32)"; ctx.beginPath();
       e.trail.forEach((p,k)=> k?ctx.lineTo(t.X(p[0]),t.Y(p[1])):ctx.moveTo(t.X(p[0]),t.Y(p[1]))); ctx.stroke();
     }
+    if(e.cloud){ ctx.fillStyle = hx(ch,0.6);
+      for(const [px,py] of e.cloud){ ctx.beginPath(); ctx.arc(t.X(px),t.Y(py),1.1,0,7); ctx.fill(); } }
     const bs = e.beams || [];
     if(bs.length){
-      const [a,r,v] = bs[bs.length-1], rr = v?r:(D.beam_max||3.5);
-      ctx.strokeStyle = ch; ctx.beginPath();
+      const [a,r,v] = bs[bs.length-1], rr = v ? r : 0.4;   // no echo -> stub, not a full ray
+      ctx.strokeStyle = hx(ch, v?0.9:0.35); ctx.beginPath();
       ctx.moveTo(t.X(e.robot[0]),t.Y(e.robot[1]));
       ctx.lineTo(t.X(e.robot[0]+rr*Math.cos(a)),t.Y(e.robot[1]+rr*Math.sin(a))); ctx.stroke();
     }
+    const mhl=(D.rhl||0.10)*t.s, mhw=(D.rhw||0.118)*t.s;
     ctx.save(); ctx.translate(t.X(e.robot[0]),t.Y(e.robot[1])); ctx.rotate(-e.robot[2]);
-    ctx.fillStyle = ch; ctx.beginPath(); ctx.moveTo(6,0); ctx.lineTo(-3,3); ctx.lineTo(-3,-3); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = ch; ctx.lineWidth = 1; ctx.strokeRect(-mhl,-mhw,2*mhl,2*mhw);
+    ctx.fillStyle = ch; ctx.beginPath(); ctx.moveTo(mhl*1.4,0); ctx.lineTo(-mhl*0.4,mhw*0.7); ctx.lineTo(-mhl*0.4,-mhw*0.7); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
 
@@ -386,8 +393,8 @@
       ctx.fillStyle = "#4a5c65"; ctx.font = "9px 'JetBrains Mono',monospace";
       ctx.fillText("85% target", 6, ty - 4);
     } else {
-      ctx.fillStyle = "#33424b"; ctx.font = "9px 'JetBrains Mono',monospace";
-      ctx.fillText("top of axis " + (top*100).toFixed(0) + "%  ·  85% target is up there", 6, 12);
+      ctx.fillStyle = "#4a5c65"; ctx.font = "9px 'JetBrains Mono',monospace";
+      ctx.fillText("axis top " + (top*100).toFixed(0) + "%", 6, 12);
     }
     const pt = i => [ W*i/(hs.length-1), Y(hs[i]) ];
     ctx.beginPath(); ctx.moveTo(0,H);

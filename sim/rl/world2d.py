@@ -47,7 +47,9 @@ from render_course_map import build_hero_course                  # noqa: E402
 
 V_MAX = 0.30                 # action denorm ceiling -- MUST match src/robot/policy_runner.V_MAX
 W_MAX = 2.2                  #                        -- MUST match src/robot/policy_runner.W_MAX
-BEAM_MAX_M = 3.5             # == src/robot/policy_runner.BEAM_MAX_CM / 100
+BEAM_MAX_M = 12.0            # LDROBOT LD19 rated range (0.02-12 m) -- the obs range ceiling /
+                            #   "no echo" sentinel. == src/robot/policy_runner.BEAM_MAX_CM / 100.
+                            #   The HC-SR04's real ~4 m limit is SensorModel.max_range_m (env.py).
 LIDAR_BEAM_HALFWIDTH_DEG = 0.5
 SONAR_BEAM_HALFWIDTH_DEG = 15.0
 
@@ -93,6 +95,7 @@ class Dynamics:
 class SensorModel:
     kind: str = "lidar"
     sweep_dps: float = 450.0
+    max_range_m: float = 12.0         # physical sensing limit: LD19 12 m, HC-SR04 ~4 m. Beyond -> no echo.
     fwd_offset_m: float = 0.0         # scan origin ahead of robot centre (LiDAR mast / sonar turret)
     arm_m: float = 0.0               # sonar only: HC-SR04 head radius from the spin axis
     sweep_wobble: float = 0.0         # sonar: fractional rev-to-rev period jitter of the CR servo
@@ -367,6 +370,8 @@ class World:
                 rng_m = round(rng_m / s.range_quant_m) * s.range_quant_m
         elif self.rng.random() < s.phantom_prob:
             rng_m = self.rng.uniform(*s.phantom_cm) / 100.0
+        if rng_m > s.max_range_m:                # past this sensor's physical reach -> no echo
+            rng_m = BEAM_MAX_M
         out = (bearing, min(rng_m, BEAM_MAX_M) * 100.0)
         self._last_reading = out
         return out

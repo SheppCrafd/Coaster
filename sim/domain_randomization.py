@@ -84,9 +84,9 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "vib_angle_noise_deg":     (0.0,   1.5,   "run",   "sensor aim wobble from vibration when driving/turning"),
 
     # ---- drivetrain / body ----
-    "motor_gain":              (0.85,  1.12,  "run",   "commanded-vs-actual speed multiplier (build + battery)"),
+    "motor_gain":              (0.93,  1.08,  "run",   "commanded-vs-actual speed multiplier -- CALIBRATED robot: residual build + battery-level spread only"),
     "motor_cog_noise":         (0.00,  0.06,  "run",   "TT-motor torque ripple: per-tick speed & heading micro-noise"),
-    "heading_bias_deg_per_s":  (-2.0,  2.0,   "build", "slight constant veer while driving (wheel-diameter mismatch)"),
+    "heading_bias_deg_per_s":  (-0.6,  0.6,   "build", "residual constant veer AFTER the motors.py LEFT/RIGHT_TRIM calibration"),
     "floor_friction":          (0.55,  1.00,  "world", "wheel-ground friction; set in the world file, vary between campaigns"),
     "motor_deadband":          (0.04,  0.14,  "build", "per-wheel PWM duty below which the TT gearbox stiction eats the command (0..1 duty)"),
     "turn_stiction_radps":     (0.03,  0.14,  "build", "skid-steer: |yaw rate| below this won't break the tyres loose -> no rotation"),

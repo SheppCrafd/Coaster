@@ -41,7 +41,7 @@ SONAR_FORWARD_OFFSET_DEG = 0.0
 SONAR_SPIN_VALUE = 0.35
 SONAR_SPIN_SIGN = +1
 
-BIG_CM = 400.0
+BIG_CM = 1200.0     # >= world2d.BEAM_MAX_M*100 -> maps to "no echo" (LD19 rated 12 m)
 STREAM_SWEEP_DPS = 450.0     # virtual single-beam sweep rate (deg/s); 9 deg/step at 50 Hz.
                             # MUST match sim/rl/world2d.LIDAR_STREAM_SWEEP_DPS
 

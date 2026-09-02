@@ -23,7 +23,7 @@ HEADER = 0x54
 VERLEN = 0x2C
 PACKET_LEN = 47
 POINTS = 12
-BIG_CM = 400.0
+BIG_CM = 1200.0     # >= world2d.BEAM_MAX_M*100 -> maps to "no echo" (LD19 rated 12 m)
 MIN_INTENSITY = 5
 
 # sectors (robot frame, deg): FRONT |a|<=20, LEFT 30..90, RIGHT -90..-30

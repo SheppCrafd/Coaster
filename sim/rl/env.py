@@ -120,9 +120,9 @@ class AvoidEnv(gym.Env):
         if self.pinned:
             lo = hi = 1.0
         else:
-            # cone SIZE is the whole curriculum: near-nub early -> straddles the real
-            # 1.0x hero cone by p=1. Spawn is untouched (fully random, below).
-            lo, hi = 0.35 + 0.50 * p, 0.55 + 0.65 * p   # p0:[.35,.55]  p1:[.85,1.20]
+            # cone SIZE is the whole curriculum: near-nub early -> a WIDE spread by p=1
+            # (0.55x-1.60x the real 10in hero cone -> 5.5-16 cm base). Spawn untouched.
+            lo, hi = 0.30 + 0.25 * p, 0.55 + 1.05 * p   # p0:[.30,.55]  p1:[.55,1.60]
 
         for _ in range(16):
             scale = 1.0 if self.pinned else r.uniform(lo, hi)
@@ -158,7 +158,7 @@ class AvoidEnv(gym.Env):
         dyn = Dynamics(
             wheel_base=WHEEL_BASE_M * (1.0 if z else r.uniform(0.94, 1.06)),
             motor_gain=cfg.motor_gain,
-            motor_tau=0.12 if z else 0.08 + 0.08 * r.random(),   # z: nominal, == MOTOR_TAU_ODO
+            motor_tau=0.12 if z else 0.10 + 0.05 * r.random(),   # [0.10,0.15]; odometry assumes 0.12
             heading_bias=np.deg2rad(cfg.heading_bias_deg_per_s),
             friction_slip=0.0 if z else max(0.0, (1.0 - cfg.floor_friction) * 0.35),
             ctrl_hz=50.0 if z else (r.uniform(40.0, 50.0) if son else r.uniform(47.0, 50.0)),
@@ -178,6 +178,7 @@ class AvoidEnv(gym.Env):
         if son:
             sen = SensorModel(kind="sonar",
                               sweep_dps=cfg.sonar_spin_hz * 360.0,
+                              max_range_m=4.0,               # HC-SR04 reliable ceiling (== sensors.py 395 cm reject)
                               fwd_offset_m=0.034 if z else cfg.sonar_fwd_offset_m,
                               arm_m=0.055 if z else cfg.sonar_arm_m,
                               sweep_wobble=0.0 if z else cfg.sonar_spin_wobble,
@@ -198,6 +199,7 @@ class AvoidEnv(gym.Env):
         else:
             sen = SensorModel(kind="lidar",
                               sweep_dps=LIDAR_STREAM_SWEEP_DPS,
+                              max_range_m=12.0,              # LD19 rated range
                               fwd_offset_m=0.055 if z else cfg.lidar_fwd_offset_m,
                               beam_half_deg=LIDAR_BEAM_HALFWIDTH_DEG,
                               range_noise_m=cfg.lidar_range_noise_m,

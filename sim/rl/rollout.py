@@ -74,6 +74,7 @@ def scene(env: AvoidEnv) -> dict:
         "scan_fwd_m": round(w.sen.fwd_offset_m, 4),
         "scan_arm_m": round(w.sen.arm_m, 4),
         "beam_max_m": BEAM_MAX_M,
+        "max_range_m": round(w.sen.max_range_m, 2),
         "hold_req": env._hold_req,
         "curriculum": env._cur_progress,
         "dr": {
