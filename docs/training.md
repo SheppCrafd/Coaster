@@ -16,43 +16,62 @@ pip install -r sim/rl/requirements-rl.txt
 
 ## 1. Train — identical hyperparameters + seed for both
 
-The experiment compares **sensors**, not training luck, so the only thing that
-differs between these two commands is `--sensor` (`docs/experiment-design.md` §9).
+**Goal: the strongest policy this laptop can produce** — one that clears the
+14-cone hero course most of the time but *will still clip a cone now and then*.
+That residual crash rate is not a failure; it is the quantity the experiment
+measures. Don't chase a perfect policy — chase the best one you can get in an
+overnight run, on **the same recipe for both sensors** (the experiment compares
+sensors, not training luck — `docs/experiment-design.md` §9).
 
 ```bash
-# LiDAR   (~30-60 min on the i7-1355U)
-python sim/rl/train.py --sensor lidar --steps 1000000 --seed 0 --envs 8 --tb runs/tb
+# LiDAR   (~2-4 h on the i7-1355U)
+python sim/rl/train.py --sensor lidar \
+  --steps 4000000 --hidden 256 --envs 16 --seed 0 --tb runs/tb
 
-# then ultrasonic  (slower: wider beam, lower control rate -- budget ~1-2 h)
-python sim/rl/train.py --sensor ultrasonic --steps 1000000 --seed 0 --envs 8 --tb runs/tb
+# then ultrasonic  -- SAME flags, only --sensor changes  (~3-6 h: wider beam, lower control rate)
+python sim/rl/train.py --sensor ultrasonic \
+  --steps 4000000 --hidden 256 --envs 16 --seed 0 --tb runs/tb
 ```
 
-Each writes `sim/rl/checkpoints/policy_<sensor>.pt` **and** `policy_<sensor>.onnx`.
+Why these numbers:
 
-- Run them **sequentially** — 8 envs already saturates the CPU.
-- The script saves **only at the end** (no mid-run checkpoint). Leave the terminal
-  open; if it dies, restart the command.
-- Rough timing: `steps/s x wall-seconds = --steps`. The console prints `steps/s`
-  every rollout; expect ~300-600, so 1M steps ≈ 30-60 min for LiDAR, longer for
-  ultrasonic.
+| flag | value | effect |
+|---|---|---|
+| `--steps 4000000` | the big lever | 1M barely learns this course; 3-5M is where success settles. Overnight = free. |
+| `--hidden 256` | ~600k params | more GRU capacity to hold the swept scene. Still < 1 ms inference on a Pi. ~2× slower to train. |
+| `--envs 16` | wider batch | the sims run **sequentially** (no speed-up), but 16 parallel episodes give a steadier gradient on a hard, sparse-success course. |
+| `--seed 0` | fixed | so the two sensors get the same start. |
+
+- Run the two **sequentially** — the CPU is already saturated.
+- The script saves **only at the end** (no mid-run checkpoint). If it dies,
+  restart — or run smaller first (`--steps 1000000`) to get *a* policy in the
+  bank, then the long run.
+- Rough timing: `steps/s × wall-seconds = --steps`. Console prints `steps/s`
+  every rollout; at `--hidden 256` expect ~150-350, so 4M ≈ 3-7 h.
 
 ### Watch it
-
-Separate terminal:
 
 ```bash
 tensorboard --logdir runs/tb        # -> http://localhost:6006
 ```
 
 - `ep_ret` climbs out of the negatives and keeps rising.
-- `success_rate` reaches **~0.8+** and plateaus — that's the stop signal.
-- The console also prints `ep_ret / success / steps/s` every rollout.
+- `success_rate` should reach **~0.85-0.95** on this course and flatten. That
+  flat top is your stop point — a policy that clears ~9 runs in 10 in sim is
+  "really good"; the last few percent is diminishing returns and partly just the
+  course being genuinely hard.
 
-### If success plateaus low
+### Want it even stronger (only if success plateaus below ~0.8 after 4M steps)
 
-- More steps: `--steps 2000000`.
-- Bigger net: `--hidden 256` (still CPU-fine, ~2x slower).
-- Keep `--seed`, `--hidden`, `--steps` **identical** between the two sensors.
+Best-of-3 seeds — train `--seed 0/1/2` for **each** sensor, then pick the one
+with the highest `--course heldout` success (below). Reliable, but 3× the time.
+
+Or add a **difficulty curriculum** (code change, mirrors the original task's
+`anneal_course_difficulty`): in `sim/rl/env.py._configure`, start episodes with
+~5 cones / a shorter footprint and ramp to the full 14 / full size over the first
+~1M steps. This attacks the real blocker — early on, a fresh random 14-cone
+course almost never yields a success for the policy to learn from. Do this for
+both sensors identically or the comparison breaks.
 
 ## 2. Evaluate — writes `sim/results/rl_eval.csv` (runs.csv schema)
 
