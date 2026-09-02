@@ -111,7 +111,7 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     # ---- venue: the course runs in an enclosed room (garage). Every footprint side
     #      has a wall/bench a short way past the tape, so the beam terminates at the
     #      course edge; a side is only "open" on the rare garage-door / doorway draw ----
-    "venue_wall_prob":         (0.0,   0.30,  "build", "P a given footprint side is a WIDE OPENING (garage door up / doorway) rather than a near wall"),
+    "venue_wall_prob":         (0.0,   0.12,  "build", "P a given footprint side is a WIDE OPENING (garage door up / doorway) rather than a near wall -- rare in an enclosed garage, and walls are what the policy localises against"),
     "venue_wall_setback_m":    (0.0,   1.20,  "build", "gap from the taped edge to the wall/bench behind it (m)"),
 
     # ---- within-session drift (trend, scaled by run fraction 0..1) ----

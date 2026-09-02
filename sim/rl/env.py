@@ -56,16 +56,20 @@ CLOUD_PTS = 24                    # rolling local point-cloud: the last N valid 
 OBS_DIM = 12 + 3 * CLOUD_PTS      # 12 base + (x_body, y_body, present) x CLOUD_PTS = 84
 HARD_STEP_CAP = int(EP_LEN_S * 50 * 1.5)   # safety only; real end is world.t >= EP_LEN_S
 
-# reward weights. Base three terms are the original env_cfg_base.RewardsCfg; the
-# last two were added to get off the "freeze and time out" equilibrium that
-# capped the first 4M-step run near 9% success (see docs/training.md).
-W_APPROACH = 1.0        # potential-based approach shaping
-W_SUCCESS = 100.0       # one-shot, on the held goal
-W_COLLISION = 2.5       # per-step cone contact (was 5.0 -- dominated the approach signal)
-W_SMOOTH = 0.01         # action-delta penalty
-W_TIME = 0.010         # per-step; ~-14 over a full 30 s timeout -> moving beats idling
-W_CLOSE = 8.0          # one-shot at any non-success episode end: fraction of the start
-                       #   distance actually closed -- a goal gradient that survives a timeout
+# Reward -- three rules, nothing else (the policy never sees reward, sim or robot;
+# this only steers training):
+#   1. a small reward every step it gets CLOSER to the end zone
+#      (potential-based: W_APPROACH * (prev_dist - dist) -- +ve toward, -ve away,
+#       telescopes so circling nets ~0 and can't be farmed)
+#   2. a BIG one-shot reward for holding the whole footprint in the goal zone
+#      -> that episode is a SUCCESS, and restarts
+#   3. touching anything -- a cone, clutter, or (via leaving the taped area) a wall
+#      -> that episode is a FAILURE, and restarts. No explicit penalty: ending the
+#      episode forfeits all the future approach reward and the +100, which is cost
+#      enough, and lets a graze near the goal still count as "mostly made it".
+W_APPROACH = 4.0
+W_SUCCESS = 100.0
+W_SMOOTH = 0.01        # tiny action-delta regulariser -- keeps the real motors from thrashing
 
 
 class AvoidEnv(gym.Env):
@@ -292,7 +296,7 @@ class AvoidEnv(gym.Env):
         self.world.reset()
         self._n = 0
         self._prev[:] = 0.0
-        self._prev_gd = self._init_gd = self.world.goal_dist()
+        self._prev_gd = self.world.goal_dist()
         self._success_fired = False
         self._cloud = deque(maxlen=CLOUD_PTS)     # rolling local obstacle point cloud
         return self._obs(), {}
@@ -306,26 +310,24 @@ class AvoidEnv(gym.Env):
         self.world.step(v_cmd, w_cmd)
         self._n += 1
 
-        # ---- reward ----
+        # ---- reward: (1) closer to the end zone, (2) BIG on holding the goal ----
         gd = self.world.goal_dist()
-        r = W_APPROACH * (self._prev_gd - gd)                       # potential-based approach shaping
+        r = W_APPROACH * (self._prev_gd - gd)                       # + toward the goal, - away
         self._prev_gd = gd
-        r -= W_SMOOTH * float(np.sum((a - self._prev) ** 2))        # action smoothness
-        r -= W_TIME                                                 # idling is not free
-        if self.world.collided():
-            r -= W_COLLISION                                        # per-step cone-contact penalty
+        r -= W_SMOOTH * float(np.sum((a - self._prev) ** 2))        # anti-thrash regulariser
         if not self._success_fired and self.world.hold_steps == self._hold_req:
-            r += W_SUCCESS                                          # one-shot success bonus
+            r += W_SUCCESS                                          # (2) BIG -- footprint held in the zone
             self._success_fired = True
         self._prev[:] = a
 
-        # ---- terminations: cone contact / out of bounds / held goal / timeout ----
+        # ---- outcomes: hit anything = FAILURE, held goal = SUCCESS, 30 s = timeout;
+        #      all of them restart the episode ----
         terminated = truncated = False
         info = {}
-        if self.world.collided():
+        if self.world.collided():                                  # (3) cone or clutter contact
             terminated = True
             info["outcome"] = "collision"
-        elif self.world.out_of_bounds():
+        elif self.world.out_of_bounds():                           # (3) left the taped area / into a wall
             terminated = True
             info["outcome"] = "out_of_bounds"
         elif self.world.succeeded(self._hold_req):
@@ -334,11 +336,6 @@ class AvoidEnv(gym.Env):
         elif self.world.t >= EP_LEN_S or self._n >= HARD_STEP_CAP:
             truncated = True
             info["outcome"] = "timeout"
-
-        # one-shot terminal shaping on any non-success end: reward the fraction of the
-        # start distance actually closed, so a near miss still points the gradient home
-        if (terminated or truncated) and info["outcome"] != "cleared":
-            r += W_CLOSE * max(0.0, min(1.0, 1.0 - gd / max(self._init_gd, 1e-6)))
 
         info["min_clearance_cm"] = self.world.min_clearance_m() * 100.0
         info["goal_dist_m"] = gd
