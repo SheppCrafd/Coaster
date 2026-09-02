@@ -26,10 +26,13 @@ Also keep these running facts up to date near the top once known:
 | Robot mass — Ultrasonic build | g | |
 | LiDAR forward-angle offset | deg | |
 | LiDAR mean scan latency | ms | |
-| Ultrasonic servo settle time | s | |
+| Sonar turret spin rate (frozen) | rev/s | |
+| Sonar forward-angle offset (AS5600) | deg | |
 | Ultrasonic mean scan latency | ms | |
+| RL policy — LiDAR: steps / hidden / sim success | | |
+| RL policy — Ultrasonic: steps / hidden / sim success | | |
 | Light-meter app used | | |
-| Code freeze commit / tag | | |
+| Code + policy freeze commit / tag | | |
 
 ---
 

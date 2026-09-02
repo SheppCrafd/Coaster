@@ -100,9 +100,8 @@ For each run record:
 | `collision` | **1** if any part of the robot contacts or moves **any** of the 14 cones during the run; **0** otherwise. | Watch full video |
 | `min_clearance_cm` | Smallest gap between the robot's nearest point and the **nearest cone** across the whole run. If `collision=1`, record `0`. | Step to the closest frame; measure against the reference ruler |
 | `reaction_dist_cm` | Distance from the robot's nose to the **first cone it must avoid** at the first frame it visibly turns for that cone. Blank if it never reacts. | Frame-step; measure |
-| `outcome` | `cleared` (held in the goal disc) / `cone` / `off-course` / `timeout`. | Watch full video |
 | `time_s` | Start-of-motion to the goal-disc hold (or to the fail). | Video timestamps |
-| `notes` | Anything unusual: wheel slip, spiralling, oscillation, odometry visibly off (missed the disc), sensor obviously lost a cone. | — |
+| `notes` | **Start with the outcome word** — `cleared` / `cone` / `off-course` / `timeout` — then anything unusual: wheel slip, spiralling, oscillation, odometry visibly off (missed the disc), sensor obviously lost a cone. | Watch full video |
 
 Score **every** video first. Only after all scoring is done, join the
 sensor↔run-ID key and add the `sensor` column. Then run `analysis/analyze.py`.

@@ -1,6 +1,15 @@
 """
 domain_randomization.py -- close the real-to-sim gap for the companion study.
 
+STATUS (2026-09-01): the scalar factor TABLE + sample()/PINNED are current and
+are what sim/rl/env.py consumes.  The 3-obstacle COURSE helpers lower down
+(randomized_course, beam_obstacle, COURSE, SOFT_OBSTACLE, ANGLED_OBSTACLE, and
+the sonar_absorb_dropout factor) are LEGACY from the pre-cone-course design --
+only the two un-ported sim front-ends still call them
+(sim/controllers/avoider/avoider.py, sim/ros2_ws/.../avoider_node.py).  The RL
+env ignores them; the hero course is 14 identical cones, no soft/angled targets.
+See avoider_node.py's header for the cone port TODO.
+
 Philosophy (per the project owner): model **everything a correctly built, cheap
 robot really does experience**, and model NOTHING that would only happen on a
 broken or badly wired robot.

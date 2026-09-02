@@ -1,6 +1,11 @@
 """
 avoider.py -- Webots controller for lekiwi_bot.
 
+LEGACY (2026-09-01): still the pre-cone-course design -- the 3-obstacle course
+and the reflex decide(), not the 14-cone hero course or the trained RL policy.
+Same cone + 12-number-policy port TODO as the Gazebo node
+(sim/ros2_ws/.../avoider_node.py header).  Optional secondary cross-check only.
+
 Runs the REAL avoidance policy (src/robot/avoidance.decide) against Webots'
 Lidar or DistanceSensor, so the decision logic is shared between sim and robot
 exactly the way sensors.py is the only thing that differs between the two real

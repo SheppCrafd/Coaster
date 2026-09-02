@@ -75,7 +75,7 @@ analysis/
   requirements.txt            Python packages for the analysis (runs on the laptop)
 src/robot/                    complete Pi code (no skeletons)
   lidar_ld19.py               LD19 driver: threaded reader, CRC-8, angle interpolation
-  sensors.py                  LidarSensor / UltrasonicSensor -> scan() -> [(angle, dist_cm), ...]
+  sensors.py                  LidarSensor / UltrasonicSensor -> read_stream(dt) -> (bearing_deg, range_cm) at 50 Hz
   motors.py                   Drive (gpiozero) -- forward / pivot / stop
   avoidance.py                decide() + run() -- the baseline reflex, FROZEN after pilot
   policy_runner.py            run the trained RL policy (ONNX) on the robot at 50 Hz + dead-reckoned odometry

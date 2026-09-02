@@ -15,9 +15,9 @@ Your name · category · year
 - One sentence: *How does sensor type (360° LiDAR vs. 360° spinning ultrasonic sonar) affect
   an autonomous robot's obstacle avoidance?*
 - **One independent variable: sensor type.** Two levels: LiDAR, ultrasonic.
-- Hypothesis **with its reason** — narrow (~1°) light beam, unaffected by surface
-  angle or softness, vs. wide (~20–30°) sound beam that bounces off angled
-  surfaces and is swallowed by foam.
+- Hypothesis **with its reason** — narrow (~1°) light beam, reflects off a cone
+  at almost any angle, vs. wide (~20–30°) sound beam that glances off a cone's
+  slanted face (specular) and can straddle two cones at once.
 - H0: sensor type has no effect on collision rate or clearance.
 
 ### 2. How the two sensors work

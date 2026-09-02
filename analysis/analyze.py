@@ -153,7 +153,7 @@ def main() -> None:
     # ---- H2: clearance & reaction distance ------------------------------- #
     lines.append("\n## H2 - clearance and reaction distance\n")
     continuous_test(df, "min_clearance_cm", lines, "Minimum clearance")
-    continuous_test(df, "reaction_dist_cm", lines, "Reaction distance to obstacle A")
+    continuous_test(df, "reaction_dist_cm", lines, "Reaction distance to the first cone")
 
     # ---- diagnostics --------------------------------------------------- #
     lines.append("\n## Diagnostics\n")
