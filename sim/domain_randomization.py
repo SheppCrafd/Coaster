@@ -88,6 +88,10 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "motor_cog_noise":         (0.00,  0.06,  "run",   "TT-motor torque ripple: per-tick speed & heading micro-noise"),
     "heading_bias_deg_per_s":  (-2.0,  2.0,   "build", "slight constant veer while driving (wheel-diameter mismatch)"),
     "floor_friction":          (0.55,  1.00,  "world", "wheel-ground friction; set in the world file, vary between campaigns"),
+    "motor_deadband":          (0.04,  0.14,  "build", "per-wheel PWM duty below which the TT gearbox stiction eats the command (0..1 duty)"),
+    "turn_stiction_radps":     (0.03,  0.14,  "build", "skid-steer: |yaw rate| below this won't break the tyres loose -> no rotation"),
+    "turn_scrub_s_per_rad":    (0.03,  0.16,  "run",   "skid-steer: forward speed lost per rad/s of turn (tyre scrub), on top of the wheel-duty clip"),
+    "floor_slope_deg":         (0.0,   2.2,   "build", "garage floor tilt (slopes to the door); constant downhill drift over the course"),
 
     # ---- timing ----
     "control_latency_ms":      (20.0,  90.0,  "run",   "nominal scan -> decide -> act loop delay (ms)"),
@@ -95,6 +99,9 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
 
     # ---- setup tolerances (fixed per build) ----
     "sensor_mount_height_m":   (0.090, 0.100, "build", "actual sensor-plane height (m); nominal 0.095, print + assembly"),
+    "lidar_fwd_offset_m":      (0.050, 0.060, "build", "LiDAR scan origin ahead of robot centre (mast at X[31,79]mm, FIT_REPORT)"),
+    "sonar_fwd_offset_m":      (0.028, 0.040, "build", "spinning-sonar turret centre ahead of robot centre"),
+    "sonar_arm_m":             (0.050, 0.060, "build", "HC-SR04 head radius from the turret spin axis -- the ping origin orbits this circle"),
     "start_yaw_noise_deg":     (0.0,   2.0,   "run",   "start-heading error in the jig (deg)"),
     "mass_delta_g":            (-10.0, 10.0,  "build", "residual LiDAR-build vs ultrasonic-build mass gap, within the +-10 g spec"),
 
@@ -124,8 +131,11 @@ _PINNED = {
     "vib_range_noise_m": 0.0, "vib_angle_noise_deg": 0.0,
     "motor_gain": 1.0, "motor_cog_noise": 0.0, "heading_bias_deg_per_s": 0.0,
     "floor_friction": 0.9,
+    "motor_deadband": 0.0, "turn_stiction_radps": 0.0, "turn_scrub_s_per_rad": 0.0,
+    "floor_slope_deg": 0.0,
     "control_latency_ms": 20.0, "latency_tail_prob": 0.0,
     "sensor_mount_height_m": 0.095, "start_yaw_noise_deg": 0.0, "mass_delta_g": 0.0,
+    "lidar_fwd_offset_m": 0.055, "sonar_fwd_offset_m": 0.034, "sonar_arm_m": 0.055,
     "obstacle_pos_noise_m": 0.0, "obstacle_yaw_noise_deg": 0.0,
     "venue_wall_prob": 0.0, "venue_wall_setback_m": 0.0,
     "drift_battery": 0.0, "drift_friction": 0.0,

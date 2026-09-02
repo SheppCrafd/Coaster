@@ -37,6 +37,10 @@ W_MAX = 2.2
 BEAM_MAX_CM = 350.0        # must match sim/rl/world2d.BEAM_MAX_M * 100
 MOTOR_TAU = 0.12           # must match world2d.Dynamics.motor_tau nominal
 CLOUD_PTS = 24             # must match sim/rl/env.CLOUD_PTS -- rolling local obstacle cloud
+# scan origin ahead of robot centre (nominal; sim spans a DR range around these)
+LIDAR_FWD_M = 0.055
+SONAR_FWD_M = 0.034
+SONAR_ARM_M = 0.055       # HC-SR04 head radius from the turret spin axis
 
 
 def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float = 45.0,
@@ -53,6 +57,9 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
     prev = np.zeros(2, np.float32)
     cloud: deque = deque(maxlen=CLOUD_PTS)          # rolling local obstacle point cloud (odom frame)
     BEAM_MAX_M = BEAM_MAX_CM / 100.0
+    _sonar = sensor_name == "ultrasonic"
+    S_FWD = SONAR_FWD_M if _sonar else LIDAR_FWD_M
+    S_ARM = SONAR_ARM_M if _sonar else 0.0
 
     sensor = make_sensor(sensor_name)
     drive = Drive(simulate=(sensor_name == "fake"))
@@ -79,11 +86,14 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
             r_n = r_cm / BEAM_MAX_CM
             valid = 0.0 if r_cm >= BEAM_MAX_CM - 0.1 else 1.0
 
-            # a valid hit -> its point in the odometry frame, into the rolling cloud;
-            # then project every stored point into the CURRENT odometry-body frame
+            # a valid hit -> its point in the odometry frame, from the SCAN origin
+            # (mast/turret fwd offset + sonar head arm); then project every stored
+            # point into the CURRENT odometry-body frame
             if valid:
                 wa = yaw + math.radians(b_deg)
-                cloud.append((x + r_m * math.cos(wa), y + r_m * math.sin(wa)))
+                sx = x + S_FWD * math.cos(yaw) + S_ARM * math.cos(wa)
+                sy = y + S_FWD * math.sin(yaw) + S_ARM * math.sin(wa)
+                cloud.append((sx + r_m * math.cos(wa), sy + r_m * math.sin(wa)))
             cy_, sy_ = math.cos(yaw), math.sin(yaw)
             pts = []
             for hx, hy in cloud:

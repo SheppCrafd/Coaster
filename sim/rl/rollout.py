@@ -127,7 +127,9 @@ def step_frame(env, ac, h, obs, ret: float):
     b_valid = bool(obs[2] > 0.5)
     # clean geometric range along that same bearing -- where the beam SHOULD have
     # landed. Diverges from beam_rng exactly where a reading dropped or misread.
-    truth_rng = min(float(w._cast_cone(float(obs[0]) * 180.0, w.sen.beam_half_deg)), BEAM_MAX_M)
+    _bd = float(obs[0]) * 180.0
+    _sx, _sy = w._scan_origin(_bd)
+    truth_rng = min(float(w._cast_cone(_sx, _sy, _bd, w.sen.beam_half_deg)), BEAM_MAX_M)
     fr = {
         "t": round(w.t, 3),
         "x": round(w.x, 4), "y": round(w.y, 4), "yaw": round(w.yaw, 4),

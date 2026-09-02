@@ -86,7 +86,8 @@ class Rollout:
                 "v": w.v, "w": w.w,
                 "beam_ang": w.yaw + math.radians(float(o[0]) * 180.0),
                 "beam_rng": float(o[1]) * BEAM_MAX_M, "beam_valid": bool(o[2] > 0.5),
-                "truth_rng": min(float(w._cast_cone(float(o[0]) * 180.0, w.sen.beam_half_deg)),
+                "truth_rng": min(float(w._cast_cone(*w._scan_origin(float(o[0]) * 180.0),
+                                                    float(o[0]) * 180.0, w.sen.beam_half_deg)),
                                  BEAM_MAX_M),
                 "clear_cm": w.min_clearance_m() * 100.0, "hold": w.hold_steps,
                 "t": w.t, "cmd_v": 0.0, "cmd_w": 0.0, "value": 0.0, "reward": 0.0}

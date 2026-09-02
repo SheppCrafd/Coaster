@@ -162,6 +162,12 @@ class AvoidEnv(gym.Env):
             act_delay_steps=max(1, round(cfg.control_latency_ms / 1000.0 * (44 if son else 49))),
             latency_spike_prob=0.0 if z else cfg.latency_tail_prob,
             gain_sag=0.0 if z else cfg.drift_battery,
+            motor_deadband=0.0 if z else cfg.motor_deadband,
+            turn_stiction=0.0 if z else cfg.turn_stiction_radps,
+            turn_scrub=0.0 if z else cfg.turn_scrub_s_per_rad,
+            # garage floor slopes to the door: ~0.014 m/s downhill drift per degree
+            slope_drift=0.0 if z else 0.014 * cfg.floor_slope_deg,
+            slope_dir=0.0 if z else r.uniform(-math.pi, math.pi),
         )
         common = dict(
             bearing_bias_deg=0.0 if z else r.gauss(0, 1.2),          # mount tolerance
@@ -171,6 +177,8 @@ class AvoidEnv(gym.Env):
         if son:
             sen = SensorModel(kind="sonar",
                               sweep_dps=cfg.sonar_spin_hz * 360.0,
+                              fwd_offset_m=0.034 if z else cfg.sonar_fwd_offset_m,
+                              arm_m=0.055 if z else cfg.sonar_arm_m,
                               sweep_wobble=0.0 if z else cfg.sonar_spin_wobble,
                               beam_half_deg=14.0 if z else cfg.sonar_half_angle_deg,
                               bearing_read_err_deg=0.0 if z else cfg.encoder_angle_err_deg,
@@ -178,8 +186,9 @@ class AvoidEnv(gym.Env):
                               range_noise_m=0.0 if z else 0.010,
                               range_quant_m=0.0 if z else 0.003,
                               dropout=0.0 if z else 0.02,
-                              # one live ping per step, no rolling buffer -> misses more
-                              freeze_prob=0.0 if z else r.uniform(0.0, 0.03),
+                              # HC-SR04 ping (6-24 ms) sometimes isn't back when the 50 Hz loop
+                              # reads gpiozero .distance -> the previous ping's value is re-read
+                              freeze_prob=0.0 if z else r.uniform(0.05, 0.20),
                               jitter_moving_deg=0.1 if z else r.uniform(0.8, 2.5),
                               ring_min_cm=0.0 if z else cfg.sonar_ring_min_cm,
                               phantom_prob=0.0 if z else cfg.sonar_multipath_prob,
@@ -188,6 +197,7 @@ class AvoidEnv(gym.Env):
         else:
             sen = SensorModel(kind="lidar",
                               sweep_dps=LIDAR_STREAM_SWEEP_DPS,
+                              fwd_offset_m=0.055 if z else cfg.lidar_fwd_offset_m,
                               beam_half_deg=LIDAR_BEAM_HALFWIDTH_DEG,
                               range_noise_m=cfg.lidar_range_noise_m,
                               range_quant_m=0.0 if z else 0.015,      # LD19 ~15 mm resolution
@@ -198,9 +208,9 @@ class AvoidEnv(gym.Env):
                               # the curved face. cfg.lidar_dark_dropout (0.10-0.55) is for genuine
                               # low-reflectivity obstacles -- the 14-cone course has none.
                               dark_dropout=0.0 if z else r.uniform(0.0, 0.06),
-                              # LD19 sample() keeps a 0.3 s rolling cloud -> the virtual beam
-                              # rarely goes fully stale
-                              freeze_prob=0.0 if z else r.uniform(0.0, 0.012),
+                              # a correctly-spinning LD19 always has a <0.3 s return for the virtual
+                              # beam -- a genuinely stale beam is "no return" (dropout), not a freeze
+                              freeze_prob=0.0,
                               jitter_moving_deg=0.1 if z else r.uniform(0.3, 1.3),
                               jitter_v_ref=0.2, **common)
 
@@ -245,10 +255,17 @@ class AvoidEnv(gym.Env):
         r_n = min(r_m, BEAM_MAX_M) / BEAM_MAX_M
         ox, oy, oyaw = w.ox, w.oy, w.oyaw
 
-        # a valid hit -> its world point in the ODOMETRY frame, kept in the rolling cloud
+        # a valid hit -> its point in the ODOMETRY frame, from the SCAN origin
+        # (mast/turret fwd offset, + sonar head arm), into the rolling cloud
         if valid:
             wa = oyaw + math.radians(b_deg)
-            self._cloud.append((ox + r_m * math.cos(wa), oy + r_m * math.sin(wa)))
+            se = w.sen
+            sx = ox + se.fwd_offset_m * math.cos(oyaw)
+            sy = oy + se.fwd_offset_m * math.sin(oyaw)
+            if se.arm_m:
+                sx += se.arm_m * math.cos(wa)
+                sy += se.arm_m * math.sin(wa)
+            self._cloud.append((sx + r_m * math.cos(wa), sy + r_m * math.sin(wa)))
 
         # project every stored point into the CURRENT odometry-body frame (scan deskew)
         c, s = math.cos(oyaw), math.sin(oyaw)

@@ -58,7 +58,14 @@ MOTOR_TAU_ODO = 0.12         # fixed lag the onboard odometry assumes -- src/rob
 DT_ODO = 1.0 / 50.0         # fixed dt the onboard odometry integrates at -- src/robot/policy_runner.HZ
 LIDAR_STREAM_SWEEP_DPS = 450.0   # virtual single-beam sweep rate -- MUST match src/robot/sensors.STREAM_SWEEP_DPS
 
-ROBOT_RADIUS = 0.16          # == course_generator.CourseGeneratorCfg.robot_radius_m; src/robot/course.ROBOT_RADIUS_M
+ROBOT_RADIUS = 0.16          # bounding circle -- course_generator reachability + in_goal / OOB (== src/robot/course)
+# physical chassis footprint for CONE contact + clearance (FIT_REPORT: deck +-82 x +-50 mm,
+# wheels at 117.6 mm half-track). An oriented rectangle, not the bounding circle -- the real
+# collision is the actual body touching a cone (video-scored), and this robot is not round.
+ROBOT_HALF_L = 0.10          # fore-aft half-extent (m)
+ROBOT_HALF_W = 0.118         # left-right half-extent (m) -- wheel half-track
+ROBOT_BND_R = math.hypot(ROBOT_HALF_L, ROBOT_HALF_W)   # rect bounding circle, used for clutter
+SCAN_PLANE_M = 0.095         # sensor beam height -- clutter shorter than this passes UNDER the beam
 EP_LEN_S = 30.0              # == original env_cfg_base.episode_length_s
 HOLD_S = 0.5                # == original 15 steps @ 30 Hz  (success must be *held*); src/robot/course.HOLD_S
 OOB_MARGIN_M = 0.10          # == original terminations.out_of_bounds default; src/robot/course.OOB_MARGIN_M
@@ -77,12 +84,19 @@ class Dynamics:
     act_delay_steps: int = 1
     latency_spike_prob: float = 0.0    # P(this step's dt is 2-4x)
     gain_sag: float = 0.0             # motor_gain *= (1 - gain_sag * t/T) over the episode
+    motor_deadband: float = 0.0       # per-wheel PWM duty the gearbox stiction eats (0..1)
+    turn_stiction: float = 0.0        # |yaw rate| below this can't scrub the tyres -> no rotation
+    turn_scrub: float = 0.0           # forward speed lost per rad/s of turn (s/rad), skid-steer
+    slope_drift: float = 0.0          # constant downhill drift speed on a tilted floor (m/s)
+    slope_dir: float = 0.0            # world-frame direction of "downhill" (rad)
 
 
 @dataclass
 class SensorModel:
     kind: str = "lidar"
     sweep_dps: float = 450.0
+    fwd_offset_m: float = 0.0         # scan origin ahead of robot centre (LiDAR mast / sonar turret)
+    arm_m: float = 0.0               # sonar only: HC-SR04 head radius from the spin axis
     sweep_wobble: float = 0.0         # sonar: fractional rev-to-rev period jitter of the CR servo
     beam_half_deg: float = 0.5        # lidar pencil vs sonar cone half-angle (sonar: randomised per episode)
     bearing_bias_deg: float = 0.0     # per-episode mount tolerance
@@ -228,7 +242,7 @@ class World:
         self._cr = np.array([c.radius for c in L.cones], float)
         self._cr2 = self._cr * self._cr           # ray-vs-circle, recomputed every beam otherwise
 
-        bcx, bcy, byaw, bhx, bhy = [], [], [], [], []
+        bcx, bcy, byaw, bhx, bhy, btall = [], [], [], [], [], []
         xmin, xmax, ymin, ymax = self.bounds
         for i in range(self.n_clutter):
             if i == 0 and r.random() < 0.25:                       # one mean one just inside
@@ -242,6 +256,9 @@ class World:
                 else:             px, py = xmin + r.uniform(-0.5, 0.15), r.uniform(ymin, ymax)
             bcx.append(px); bcy.append(py); byaw.append(r.uniform(-math.pi, math.pi))
             bhx.append(r.uniform(0.03, 0.20)); bhy.append(r.uniform(0.03, 0.20))
+            # garage junk is a mix of heights: below the 95 mm beam it's a physical
+            # obstacle the sensor can't see (the robot can still drive into it).
+            btall.append(r.uniform(0.02, 0.40) >= SCAN_PLANE_M)
         self._bcx = np.array(bcx); self._bcy = np.array(bcy)
         by = -np.array(byaw) if byaw else np.array([])
         self._bc = np.cos(by); self._bs = np.sin(by)
@@ -253,9 +270,9 @@ class World:
         # The numpy arrays above stay for the viewers / scene() readers.
         self._cones_s = [(float(cx), float(cy), float(cr), float(cr2))
                          for cx, cy, cr, cr2 in zip(self._ccx, self._ccy, self._cr, self._cr2)]
-        self._boxes_s = [(float(cx), float(cy), float(bc), float(bs), float(hx), float(hy))
-                         for cx, cy, bc, bs, hx, hy in
-                         zip(self._bcx, self._bcy, self._bc, self._bs, self._bhx, self._bhy)]
+        self._boxes_s = [(float(cx), float(cy), float(bc), float(bs), float(hx), float(hy), bool(tall))
+                         for cx, cy, bc, bs, hx, hy, tall in
+                         zip(self._bcx, self._bcy, self._bc, self._bs, self._bhx, self._bhy, btall)]
 
         self._min_dc, self._min_db = self._dists()
 
@@ -277,8 +294,15 @@ class World:
         wn = max(-W_MAX, min(W_MAX, w_cmd)) * (d.wheel_base / 2.0) / V_REF
         lw = max(-1.0, min(1.0, vn - wn))
         rw = max(-1.0, min(1.0, vn + wn))
+        db = d.motor_deadband                     # gearbox stiction eats a small PWM duty
+        if db:
+            if -db < lw < db: lw = 0.0
+            if -db < rw < db: rw = 0.0
         v_eff = (lw + rw) / 2.0 * V_REF
         w_eff = (rw - lw) / max(d.wheel_base, 1e-3) * V_REF
+        if abs(w_eff) < d.turn_stiction:          # skid-steer: tyres won't scrub -> no rotation
+            w_eff = 0.0
+        v_eff *= max(0.0, 1.0 - d.turn_scrub * abs(w_eff))   # turning scrubs off forward speed
 
         v_tgt = v_eff * gain
         w_tgt = w_eff * gain * (1.0 - d.friction_slip)
@@ -288,6 +312,9 @@ class World:
         yaw = self.yaw + (self.w + d.heading_bias) * dt
         self.x += self.v * math.cos(yaw) * dt
         self.y += self.v * math.sin(yaw) * dt
+        if d.slope_drift:                         # tilted garage floor -> constant downhill creep
+            self.x += d.slope_drift * math.cos(d.slope_dir) * dt
+            self.y += d.slope_drift * math.sin(d.slope_dir) * dt
         self.yaw = _wrap(yaw)
 
         # --- onboard odometry: raw command, fixed lag, fixed 50 Hz, no gain / veer /
@@ -318,7 +345,8 @@ class World:
         jit = s.jitter_still_deg + (s.jitter_moving_deg - s.jitter_still_deg) * speed_frac
         bearing = (self.bearing_deg + s.bearing_bias_deg
                    + _g(self.rng, jit) + _g(self.rng, s.bearing_read_err_deg))
-        rng_m = self._cast_cone(bearing, s.beam_half_deg)
+        sox, soy = self._scan_origin(bearing)
+        rng_m = self._cast_cone(sox, soy, bearing, s.beam_half_deg)
         hit = self._last_hit_name
         if s.kind == "lidar" and hit == "cone" and self.rng.random() < s.dark_dropout:
             rng_m = BEAM_MAX_M
@@ -345,15 +373,27 @@ class World:
         self._last_reading = out
         return out
 
-    def _cast_cone(self, bearing_deg: float, half_deg: float) -> float:
-        # scalar transcription of the old vectorised cast -- same closed-form
-        # ray/circle and ray/AABB math, term for term, just without the numpy
-        # temporaries. Cones (14) and clutter boxes (~10) are far too few for
-        # numpy to pay off; a plain loop with `math.*` locals is ~4x quicker.
+    def _scan_origin(self, bearing_deg: float) -> tuple[float, float]:
+        """World point the beam leaves from: LiDAR mast / sonar turret is fwd_offset_m
+        ahead of the robot centre, and the spinning sonar head orbits arm_m further
+        out along the beam it is currently on."""
+        s = self.sen
+        sox = self.x + s.fwd_offset_m * math.cos(self.yaw)
+        soy = self.y + s.fwd_offset_m * math.sin(self.yaw)
+        if s.arm_m:
+            wa = self.yaw + math.radians(bearing_deg)
+            sox += s.arm_m * math.cos(wa)
+            soy += s.arm_m * math.sin(wa)
+        return sox, soy
+
+    def _cast_cone(self, ox: float, oy: float, bearing_deg: float, half_deg: float) -> float:
+        # closed-form ray/circle + ray/AABB, scalar loop (14 cones / ~10 boxes is
+        # far too few for numpy to pay off). Ray starts at the SCAN origin (ox, oy),
+        # not the robot centre -- see beam_reading.
         offs = (0.0,) if half_deg <= 1.0 else (-half_deg, 0.0, half_deg)
         best = BEAM_MAX_M
         self._last_hit_name = ""
-        x0, y0, yaw = self.x, self.y, self.yaw
+        x0, y0, yaw = ox, oy, self.yaw
         cones, boxes, wall_sb = self._cones_s, self._boxes_s, self.wall_setback
         rad, cos, sin, sqrt = math.radians, math.cos, math.sin, math.sqrt
         INF = math.inf
@@ -376,7 +416,9 @@ class World:
                 if t < best:
                     best, self._last_hit_name = t, "cone"
 
-            for bx, by, bc, bs, bhx, bhy in boxes:               # ray vs clutter AABBs (box frame)
+            for bx, by, bc, bs, bhx, bhy, tall in boxes:         # ray vs clutter AABBs (box frame)
+                if not tall:                                     # shorter than the beam -> unseen
+                    continue
                 lx = x0 - bx; ly = y0 - by
                 rx = lx * bc - ly * bs
                 ry = lx * bs + ly * bc
@@ -410,26 +452,35 @@ class World:
 
     # -- outcomes ------------------------------------------------- #
     def _dists(self) -> tuple[float, float]:
-        """Nearest signed footprint clearance to (cones, clutter): <=0 means contact.
-        Scalar loop -- same math as the old vectorised form, returns the two minima
-        directly so collided()/min_clearance_m() don't re-reduce an array each call."""
-        RR = ROBOT_RADIUS
+        """Nearest signed clearance of the PHYSICAL chassis to (cones, clutter);
+        <=0 means contact. Cones use the oriented rectangle (the robot isn't round
+        and the real collision is body-on-cone); clutter uses the rect's bounding
+        circle (background, a cm of slack is fine). Returns the two minima."""
         x0, y0 = self.x, self.y
         hyp = math.hypot
+        HL, HW = ROBOT_HALF_L, ROBOT_HALF_W
+        c, s = math.cos(self.yaw), math.sin(self.yaw)
         md = BEAM_MAX_M
         for cx, cy, cr, _cr2 in self._cones_s:
-            d = hyp(x0 - cx, y0 - cy) - cr - RR
+            dx = cx - x0; dy = cy - y0
+            lx = abs(dx * c + dy * s) - HL         # fore-aft distance outside the rect
+            ly = abs(-dx * s + dy * c) - HW        # left-right distance outside the rect
+            inside = lx if lx > ly else ly
+            if inside > 0.0:
+                inside = 0.0
+            d = hyp(lx if lx > 0.0 else 0.0, ly if ly > 0.0 else 0.0) + inside - cr
             if d < md:
                 md = d
+        RB = ROBOT_BND_R
         mdb = BEAM_MAX_M
-        for bx, by, bc, bs, bhx, bhy in self._boxes_s:
+        for bx, by, bc, bs, bhx, bhy, _tall in self._boxes_s:
             lx = x0 - bx; ly = y0 - by
             rx = abs(lx * bc - ly * bs); ry = abs(lx * bs + ly * bc)
             qx = rx - bhx; qy = ry - bhy
             inside = qx if qx > qy else qy
             if inside > 0.0:
                 inside = 0.0
-            d = hyp(qx if qx > 0.0 else 0.0, qy if qy > 0.0 else 0.0) + inside - RR
+            d = hyp(qx if qx > 0.0 else 0.0, qy if qy > 0.0 else 0.0) + inside - RB
             if d < mdb:
                 mdb = d
         return md, mdb
