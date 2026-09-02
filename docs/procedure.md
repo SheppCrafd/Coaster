@@ -12,6 +12,10 @@ built once and never moved.
   carpet — wheel slip). Tape the outline. Origin `(0,0)` = the spawn-end /
   lateral-min corner; **X** runs the 20 ft length toward the goal, **Y** the 12 ft
   width.
+- **Walls:** stand plastic-cardboard (coroplast) sheeting on all four sides, right
+  at the tape line, tall enough to be in the sensor plane (≥ 20 cm). The policy
+  localises off these walls — the sim assumes they're present on every side, no
+  gaps. No other objects in the arena.
 - **Goal disc:** far end, centred — X = 5.84 m (19′2″), Y = 1.83 m (6′0″),
   **3 ft diameter**. Tape/paint it once. Never moves.
 - **Spawn points:** mark ~10 points on tape across the open area, each ≥ 0.2 m
@@ -35,12 +39,12 @@ The **hero cone course** — full spec, feet-inches table and diagram in
 - Photograph the whole course from a corner and from above, ruler in frame, into
   `docs/photos/`. Re-shoot if anything moves.
 - **Do not change the course after the pilot.** A crushed cone is replaced with an
-  identical one; note it in `LOG.md`.
+  identical one; note it in your lab notebook.
 
 ## Lighting
 
 - Overhead room lights on, blinds fixed. Measure **300–500 lux** at the course
-  centre with a phone light-meter app (name the app in `LOG.md`); pause runs if
+  centre with a phone light-meter app (name the app in your lab notebook); pause runs if
   it drifts outside the band. Same lighting for every run.
 
 ---

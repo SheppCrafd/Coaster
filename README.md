@@ -47,7 +47,6 @@ Full line items, links, and alternates: [`docs/bill-of-materials.md`](docs/bill-
 
 ```
 README.md                     you are here
-LOG.md                        lab notebook — date-stamped build/run entries
 docs/
   experiment-design.md        variables, hypotheses, controls, statistics plan
   bill-of-materials.md        parts list, prices, where to buy, cheaper options
@@ -89,12 +88,14 @@ sim/
   gen_arena_sdf.py                     the 14-cone Gazebo world from the hero course
   gen_urdf.py / lekiwi_bot.urdf        robot model (URDF, with Gazebo sensor blocks)
   gen_usd.py  / lekiwi_bot.usda        OpenUSD model (for Isaac Sim later)
-  domain_randomization.py              the 31 "fuzziness" factors for the real-to-sim study (shared by Gazebo + sim/rl)
+  domain_randomization.py              the "fuzziness" factors for the real-to-sim study (shared by Gazebo + sim/rl)
   rl/                        >>> the RL stack — trains on the laptop CPU, no GPU <<<
-    world2d.py                fast 2D sim of the cone course + full DR roll (circle cones + clutter boxes)
-    env.py                    Gymnasium env: 12-number obs (beam + odometry), 2-number action, the original's reward
-    net.py                    recurrent actor-critic (MLP enc -> GRU-128 -> pi/vf heads)
+    world2d.py                fast 2D sim of the frozen hero cone course + full DR roll (sealed coroplast arena)
+    env.py                    Gymnasium env: 84-number obs (beam + dead-reckoned pose + persistent obstacle map), 2-number action, 3-rule reward
+    obs_spec.py (src/robot/)  the ONE shared obs builder + ObstacleMap — imported by env.py AND policy_runner.py
+    net.py                    recurrent actor-critic (MLP enc -> 2-layer GRU-256 -> pi/vf heads)
     ppo.py                    recurrent PPO with truncated BPTT (pure torch, no SB3)
+    range_scene.js            the one canvas renderer shared by both --view dashboards + the baked trace player
     train.py / eval.py        train one policy per sensor / score it (--course hero|random|heldout)
     export_onnx.py            .pt -> deterministic-actor .onnx for the robot
     requirements-rl.txt       torch (CPU) / numpy / gymnasium / onnx / onnxruntime

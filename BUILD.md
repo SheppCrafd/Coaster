@@ -49,7 +49,7 @@ Tick boxes as you go, then run **`python progress.py`** to refresh this table.
 - [ ] 🖥️ RL trainer deps (own venv): `python -m venv .venv-rl && .venv-rl\Scripts\activate && pip install -r sim/rl/requirements-rl.txt`
 - [x] 🖥️ A slicer for your 3D printer (PrusaSlicer / OrcaSlicer / Bambu Studio / Cura)
 - [x] 🖥️ **Raspberry Pi Imager** (raspberrypi.com/software)
-- [ ] 🖥️ A phone **light-meter app** (pick one, write its name in `LOG.md`)
+- [ ] 🖥️ A phone **light-meter app** (pick one, write its name in your lab notebook)
 - [ ] 🐧 Confirm the dual-boot Ubuntu version: boot it, `cat /etc/os-release`
       → 24.04 = ROS 2 Jazzy · 22.04 = ROS 2 Humble (both use Gazebo **Harmonic**)
 - [ ] 🐧 If `conda`/Anaconda is installed: `conda config --set auto_activate_base false`,
@@ -75,7 +75,7 @@ Tick boxes as you go, then run **`python progress.py`** to refresh this table.
 ## Phase 1 — Week 1: design lock · orders · computer setup · start printing
 
 ### 1.1 Lock the design
-- [ ] Open `LOG.md`, fill in the first entry: final question, hypothesis (H1/H2), H0.
+- [ ] Open your lab notebook, fill in the first entry: final question, hypothesis (H1/H2), H0.
 - [ ] Confirm the **single fixed cone course** (`docs/course.md` — 14 cones, fixed goal disc, never moved).
 
 ### 1.2 Order parts — **LiDAR FIRST** (longest shipping)
@@ -168,12 +168,12 @@ the arena + course are taped down and photographed (`docs/photos/`).
 - [ ] Bolt the LD19 to `lidar_mast` (3× M2.5), mast to the deck's front mount (4× M3)
 - [ ] Assemble the sonar turret (CR servo in `sonar_turret_base`, `sonar_turret_rotor` on the horn + slip ring, magnet in the crown, `sonar_encoder_gantry` holding the AS5600 ~1.5 mm above it, HC-SR04 in the arm); bolt to the **same** front mount
 - [ ] 🔩 **Measure with a ruler:** LiDAR scan plane and HC-SR04 axis are both **95 ± 3 mm** off the floor
-- [ ] Weigh the robot in each config; add coins to the `battery_clip`/deck tray so the two masses match within ±10 g. Record both in `LOG.md`.
+- [ ] Weigh the robot in each config; add coins to the `battery_clip`/deck tray so the two masses match within ±10 g. Record both in your lab notebook.
 
 ### 3.4 🍓 Tune + dry-run
 - [ ] `python -m src.robot.avoidance` on the laptop (FakeSensor) — `decide()` sanity
 - [ ] Drive the full course with each sensor; tune only `STOP_CM` / `PIVOT_MS` (in `avoidance.py`) and the trims until both configs *usually* clear it
-- [ ] `run_trial.py` prints the mean **scan latency** each run — record both in `LOG.md`
+- [ ] `run_trial.py` prints the mean **scan latency** each run — record both in your lab notebook
 
 **Phase 3 done when:** the robot drives the course autonomously on **both**
 sensors, sensor heights are 95 ± 3 mm, masses match, speed is repeatable to ±0.3 s/m.
@@ -195,7 +195,7 @@ On the **native Ubuntu**. Full detail in `docs/simulation.md`.
       `ros2 launch lekiwi_sim arena.launch.py sensor:=lidar episodes:=200 gz_extra:='-s --headless-rendering '`
       `ros2 launch lekiwi_sim arena.launch.py sensor:=ultrasonic episodes:=200 gz_extra:='-s --headless-rendering '`
 - [ ] 🐧 Baseline: same two commands with `episodes:=50 pinned:=true`
-- [ ] 🐧 `python3 analysis/analyze.py sim/results/sim_runs.csv` → this is your **pre-registered prediction**. Paste the numbers into `LOG.md` **before** collecting real data.
+- [ ] 🐧 `python3 analysis/analyze.py sim/results/sim_runs.csv` → this is your **pre-registered prediction**. Paste the numbers into your lab notebook **before** collecting real data.
 
 ### 4B — RL policy training  (🖥️ Miryam, CPU only — `docs/rl.md`)
 - [ ] 🖥️ `.venv-rl\Scripts\activate` (deps from Phase 0.2)
@@ -208,7 +208,7 @@ On the **native Ubuntu**. Full detail in `docs/simulation.md`.
       `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar.pt --episodes 300`
       `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic.pt --episodes 300`
       `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar.pt --pinned --episodes 100`
-- [ ] 🖥️ `python analysis/analyze.py sim/results/rl_eval.csv` → the **RL prediction**; paste into `LOG.md` before real runs
+- [ ] 🖥️ `python analysis/analyze.py sim/results/rl_eval.csv` → the **RL prediction**; paste into your lab notebook before real runs
 - [ ] 🍓 Copy `policy_lidar.onnx` + `policy_ultrasonic.onnx` to the Pi under `sim/rl/checkpoints/`
 - [ ] 🍓 Dry-run on the robot: `python -m src.robot.run_trial --sensor lidar --controller policy --policy sim/rl/checkpoints/policy_lidar.onnx --session 0 --run 00` — confirm it prints ~50 Hz and drives smoothly
 
@@ -264,7 +264,7 @@ videos backed up, all battery voltages in band.
 ### 7.3 Write-up + board
 - [ ] Results + discussion. State **every** limitation (30/group power, one course, one unit each, the turret spins slower than the LiDAR).
 - [ ] Build the tri-fold from `poster/board-outline.md`. Charts: `collision_rate.png`, `clearance.png`.
-- [ ] Print `LOG.md`, `data/runs.csv`, `analysis/summary.md` for the table.
+- [ ] Bring the lab notebook; print `data/runs.csv`, `analysis/summary.md` for the table.
 - [ ] Rehearse a 30-second and a 2-minute version. Prep answers: "why one variable?" and "why not a camera?"
 
 **Phase 7 done when:** the board is built, `summary.md` has real numbers, and you
@@ -277,7 +277,7 @@ can explain the result in 2 minutes without notes.
 - [ ] Robot + a **charged** 18650 pair + the charger
 - [ ] Both sensor modules (show the swap = the one variable)
 - [ ] Laptop with one clean LiDAR run and one ultrasonic failure video queued
-- [ ] Printed `LOG.md`, `runs.csv`, `summary.md`
+- [ ] Printed `runs.csv`, `summary.md`
 - [ ] Tape, a spare box obstacle (in case they want a live demo)
 - [ ] Arrive early, set up, do one dry run of your explanation
 

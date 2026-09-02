@@ -83,7 +83,7 @@ trim one side's speed in `motors.py`.
 
 **Speed calibration.** Tape a 1.00 m line on the floor. Adjust the PWM value until
 the robot covers it in ~4.0 s (≈ 0.25 m/s). Record the PWM value and the measured
-time in `LOG.md`; re-check every run session.
+time in your lab notebook; re-check every run session.
 
 ---
 
@@ -183,7 +183,7 @@ Prints angle → distance every scan. Put a box 50 cm ahead → clear minimum ne
 - [ ] Pi, battery, breadboard on the printed `deck` — no shifting between runs
 - [ ] Kill switch reachable without chasing the robot
 - [ ] **Weigh the robot** in each configuration; add coins to the `battery_clip`
-      ballast well so LiDAR-build mass = ultrasonic-build mass. Record in `LOG.md`.
+      ballast well so LiDAR-build mass = ultrasonic-build mass. Record in your lab notebook.
 
 ---
 

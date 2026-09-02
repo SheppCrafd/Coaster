@@ -4,12 +4,12 @@
 
 | Sim | File | Job |
 |---|---|---|
-| **2-D kinematic trainer** | `sim/rl/world2d.py` (+ `env.py`) | Fast (~2k steps/s/env, pure numpy). Where the **RL policy is trained** — the hero cone course (a fresh generated seed every episode), the original's reward + success/fail, millions of randomised steps on the laptop CPU. See `docs/rl.md` / `docs/course.md`. |
+| **2-D kinematic trainer** | `sim/rl/world2d.py` (+ `env.py`) | Fast (~575–750 steps/s, scalar hot path). Where the **RL policy is trained** — the frozen hero cone course (only cone size varies per episode), the 3-rule reward + success/fail, millions of randomised steps on the laptop CPU. See `docs/rl.md` / `docs/course.md`. |
 | **Gazebo Harmonic + ROS 2** | `sim/ros2_ws/src/lekiwi_sim` | Slow, 3-D, real rigid-body physics + rendered `gpu_lidar`. An **independent transfer check** and the pre-registered *prediction* of the real result. |
 
-Both roll the **same 30 domain-randomisation factors** from
-`sim/domain_randomization.py`. The rest of this file is mostly about Gazebo; the
-trainer sim is documented in `docs/rl.md`.
+Both roll the domain-randomisation factors from `sim/domain_randomization.py`
+(`python sim/domain_randomization.py --schema` prints the live table). The rest of
+this file is mostly about Gazebo; the trainer sim is documented in `docs/rl.md`.
 
 ## The choice: **Gazebo Harmonic + ROS 2**, on the native Ubuntu dual-boot
 
@@ -52,21 +52,21 @@ prediction, `--course heldout` to show how course-specific the result is):
 
 ## Domain randomisation ("the fuzziness")
 
-**Principle:** model everything a *correctly built* $200 robot really does, and
-model *nothing* that only a broken robot does. Defined in
-`sim/domain_randomization.py` (`python sim/domain_randomization.py --schema` prints
-the live table). The **31 factors**, by group:
+**Principle:** model everything a *correctly built* cheap robot really does, model
+*nothing* a broken one does, and nothing that only exists as a sim artifact —
+the real-to-sim gap target is **zero**. Defined in `sim/domain_randomization.py`
+(`--schema` prints the live table). By group:
 
 | Group | Factors |
 |---|---|
-| **LiDAR physics** | range noise σ (5–30 mm), missed returns (0.5–4 %), **multipath misread** — a valid return reads falsely *close* (0.5–3 %, ghost = 0.1–0.6× true range), faint extra dropout off a cone (`lidar_dark_dropout`, small — cones are bright), angular jitter (0.2–2°), rotor-speed → scan latency (7–12 Hz), mast-not-level pitch (±1.5°) |
-| **Ultrasonic physics** | beam half-angle randomised **per episode** (11–18°), **specular no-echo off a cone's slanted face** (15–80 %, fires on every cone hit), **multipath** — no-echo → fake near reading *or* a valid return reads *long* (2–12 %), **transducer ringing / dead-zone** (3–6 cm — closer reads are dropped), **CR-servo spin rate** 0.9–1.6 rev/s **+ rev-to-rev period wobble** (0–15 %), **AS5600 angle-read error** (0.3–3°, per step), **speed-of-sound vs room temperature** (±1.8 %, scales range). (`sonar_absorb_dropout` stays defined for the legacy Webots controller; no soft targets on the cone course.) |
-| **Vibration** (scales with speed; a fast in-place spin counts too) | speed-scaled angular jitter (still ~0.1° → moving 0.8–2.5°), extra range jitter (0–10 mm), sensor-aim wobble (0–1.5°) — smears both sensors |
-| **Drivetrain / body** | motor gain (0.85–1.12), **gear-cogging speed/heading micro-noise** (0–6 %), **constant veer** from wheel-diameter mismatch (±2°/s), floor friction (0.55–1.0) |
-| **Timing** | control-loop latency (20–90 ms) **with a 2–10 % chance of a 2–4× scheduler spike** |
-| **Setup tolerances** (fixed per build) | sensor mount height 95 ± 5 mm, start-heading error (±2°), residual build-to-build mass gap (±10 g) |
-| **Course** | fresh generated cone layout + spawn every episode (`--course random`); per-episode cone-position jitter ±3 cm; 6–16 clutter boxes around the footprint |
-| **Within-session drift** | battery sag fades motor gain up to 10 % across a session; floor dust drifts friction up to 8 % |
+| **LiDAR physics** | range noise σ (5–30 mm), missed returns (0.5–4 %), **multipath misread** — a valid return reads falsely *close* (0.5–3 %, ghost = 0.1–0.6× true range), faint grazing loss off a cone's curved face (0–6 %), angular jitter (0.2–2°), rotor-speed → scan latency (7–12 Hz), mast-not-level pitch (±1.5°). Beam is a **±4° fan** (nearest hit), matching `lidar_ld19.sample()`. |
+| **Ultrasonic physics** | beam half-angle randomised **per episode** (11–18°, cast as a fan), **multipath** — no-echo → fake near reading *or* a valid return reads *long* (2–12 %), **transducer ringing / dead-zone** (3–6 cm — closer reads dropped), **CR-servo spin rate** 0.9–1.6 rev/s **+ rev-to-rev wobble** (0–15 %), **AS5600 angle-read error** (0.3–3°/step), **speed-of-sound vs room temperature** (±1.8 %). *Removed as over-pessimistic:* specular-dropout on cones (a curved cone always echoes off some facet) and the "freeze glitch" (the encoder is read fresh every loop). |
+| **Vibration** (scales with speed; a fast in-place spin counts) | speed-scaled angular jitter (~0.1° still → 0.8–2.5° moving), extra range jitter (0–10 mm), sensor-aim wobble (0–1.5°) |
+| **Drivetrain / body** | motor gain (0.93–1.08 — calibrated robot), motor lag, **residual heading veer** (±0.6°/s, after the `motors.py` trims), friction/slip, motor deadband, skid-steer turn stiction + turn scrub, the differential **wheel-duty clip** from `motors.Drive.velocity` |
+| **Timing** | control-loop latency (20–90 ms) with a 2–10 % chance of a 2–4× scheduler spike; **control rate 40–50 Hz** — and the sim integrates odometry + the virtual sweep at the *same real `dt`* as physics, exactly as `policy_runner` measures its loop time |
+| **Setup tolerances** (fixed per build) | sensor mount height 95 ± 5 mm + forward-offset band, start-heading error (±2°), residual build-to-build mass gap (±10 g) |
+| **Course / venue** | always the hero layout; the only per-episode variation is one uniform cone size (curriculum-widened) + ±3 cm cone jitter. Sealed **12×20 ft coroplast arena** — a wall on all four sides at the tape, no openings, **no clutter**. |
+| **Within-session drift** | battery sag fades motor gain up to 10 %; floor dust drifts friction up to 8 % |
 
 `run`-kind factors resample every episode; `build`-kind stay fixed for a block of
 10 (mimicking one physical assembly / session); `drift`-kind ramp 0 → full across
@@ -169,7 +169,7 @@ python3 analysis/analyze.py sim/results/sim_runs.csv
 | `/odom` | `nav_msgs/Odometry` | Gz → ROS (pose + body velocity for the obs; collision / clearance scoring) |
 
 `avoider_node.py` runs the **same trained ONNX policy** the real robot runs, on
-the 14-cone hero course, with the same 12-number obs and the same
+the 14-cone hero course, with the same 84-number obs and the same
 cone-contact / off-course / held-goal / timeout outcomes as `sim/rl/env.py`. It
 needs `onnxruntime` in the ROS 2 Python env; point it at a policy with
 `policy:=/abs/path/policy_lidar.onnx` (defaults to `sim/rl/checkpoints/`).
@@ -198,6 +198,6 @@ and a proximity sensor under `/lekiwi_bot/ultrasonic_link`, run the ONNX policy.
 ---
 
 `avoider_node.py` and the real robot run the same `policy_<sensor>.onnx` on the
-same 12-number obs, so the controller is shared between the Gazebo companion and
+same 84-number obs, so the controller is shared between the Gazebo companion and
 the robot — exactly like `sensors.py` is the only thing that differs between the
 two real conditions.

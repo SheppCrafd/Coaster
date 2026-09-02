@@ -5,7 +5,7 @@ Weeks 2–3 and skip the Gazebo companion (`docs/simulation.md`) — but keep th
 training (it's the controller, and it's only ~1 h of laptop time).
 
 ## Week 1 — design locked, everything ordered, prints started
-- [ ] Read `experiment-design.md`; write the final question + hypotheses into `LOG.md`
+- [ ] Read `experiment-design.md`; write the final question + hypotheses into your lab notebook
 - [ ] **Order the LiDAR** (longest shipping)
 - [ ] Order Raspberry Pi + microSD
 - [ ] Order chassis kit, L298N, HC-SR04, FS90R continuous servo, AS5600 encoder, 6-wire slip ring, power bank, 18650 + charger, wiring kit, standoffs

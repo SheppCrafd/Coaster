@@ -66,7 +66,7 @@ Significance level **α = 0.05**, fixed before any data is collected.
 | Controller | One recurrent **RL policy** architecture, consuming the identical 2-number `(bearing, range)` stream at 50 Hz and emitting `(v, ω)` at 50 Hz (§7, `docs/rl.md`). A separate policy is trained per sensor, then **both `.onnx` files are frozen** at the pilot tag and never retrained. Only `sensors.py` differs between conditions. A frozen hand-coded reflex (`avoidance.py`, STOP = 30 cm) is retained as an optional out-of-competition reference |
 | Sensor height & aim | LiDAR scan plane **and** HC-SR04 acoustic axis both at **95 mm** above the floor (set by the printed mounts — see `hardware/`), on the robot centerline, facing straight ahead at rest |
 | **Obstacle course** | **ONE fixed layout** — the "hero" cone course: 20 × 12 ft footprint, **14 identical traffic cones** at generated positions, a fixed 3 ft goal disc at the far end. Built once, taped down, never moved. Ported from the original `lekiwi_isaacsim` task; full spec `docs/course.md`, machine copy `src/robot/course.py` |
-| Arena | 20 × 12 ft (6.10 × 3.66 m), matte hard floor, same room, same tape marks |
+| Arena | 20 × 12 ft (6.10 × 3.66 m), matte hard floor, **walled on all four sides with 12×20 ft plastic-cardboard (coroplast)** at the tape line, same room, same tape marks |
 | Lighting | 300–500 lux, measured every session; runs paused if outside the band |
 | Battery voltage | Motor pack **7.2–8.0 V**; measured before every run; recharge/swap when low |
 | Start pose | **Randomised but recorded** — the run-order sheet assigns one spawn `(x, y, heading)` per run from ~10 marked points, matching the generator's randomised spawn the policy trained on. Not a free variable: it is logged, and alternated so neither sensor gets easier starts |
@@ -89,10 +89,12 @@ used for **every** run. Full spec + diagram: `docs/course.md`.
   **Fail** = touching any cone, or driving out of the footprint. **Timeout** 30 s.
 
 Every cone is the same object, so **cone type is not a variable** — it is a fixed
-property of the one course. All 14 are slanted hard plastic: a benign target for
-LiDAR, a specular-hostile one for sonar, which is exactly the mechanism under
-test. The only thing that changes between runs is which sensor is bolted on (and
-the recorded spawn point, alternated so it can't favour a sensor).
+property of the one course. The mechanism under test is beam **geometry**: the
+LD19's ~0.8° pencil resolves the gaps between cones and updates ~10×/s; the
+HC-SR04's ~20–30° cone reports only the nearest thing in a wide wedge and the
+turret sweeps far slower, so the same gap is much harder to see and commit to.
+The only thing that changes between runs is which sensor is bolted on (and the
+recorded spawn point, alternated so it can't favour a sensor).
 
 **Run count:** 30 runs per sensor, alternating sensor every run (§6) = **60 runs**.
 30 per group gives usable power for the large collision-rate difference H1
@@ -101,27 +103,30 @@ predicts (e.g. detecting a shift from ~15% to ~55% at power ≈ 0.8).
 ### Simulation companion (see `docs/simulation.md`)
 
 The same robot and course are rebuilt in **Gazebo Harmonic + ROS 2**. There the
-experiment is run hundreds of times per sensor while **domain-randomising 31
+experiment is run hundreds of times per sensor while **domain-randomising the
 factors** that are pinned in the physical test — sensor noise & dropout, LiDAR
-multipath misreads (falsely-close) & faint dark-surface dropout & rotor-speed
-latency & mast tilt, ultrasonic beam width / specular loss off the slanted cones /
-multipath / ringing / servo speed wobble / encoder angle error /
-speed-of-sound-vs-temperature, chassis vibration (spin folded in), gear-cogging, a
-constant veer, latency spikes, mount-height tolerance, and within-session
-battery/friction drift (`docs/simulation.md`). Things that would only happen on a
-*broken* build (Pi brown-outs, EMI from a bad ground, dead sensors) are
-deliberately left out.
+multipath misreads (falsely-close) & faint cone grazing loss & rotor-speed
+latency & mast tilt, ultrasonic beam width (min-of-cone) / multipath / ringing
+dead-zone / servo speed wobble / encoder angle error /
+speed-of-sound-vs-temperature, chassis vibration (spin folded in), motor
+gain/lag, residual veer, the differential wheel-duty clip, latency spikes,
+mount-height tolerance, and within-session battery/friction drift
+(`docs/simulation.md`). Things that would only happen on a *broken* build
+(Pi brown-outs, EMI from a bad ground, dead sensors) — and things that only exist
+as sim artifacts (an odometry clock that doesn't match the physics clock,
+specular dropout off a *curved* cone) — are deliberately left out.
 Purpose: (1) a pre-registered prediction of the physical result, and (2) a
 measured **real-to-sim gap** — how far the real 60 runs land from the simulated
 distribution, and which randomised factor most moves the sim toward reality.
 
 The RL policy is **trained** in a faster 2-D version of the same course
-(`sim/rl/world2d.py`) that rolls the identical 31 factors plus 6–16 random
-clutter boxes every episode, so the policy never sees a clean world. After
+(`sim/rl/world2d.py`) that rolls the same DR factors every episode (varying one
+uniform cone size on the frozen hero layout; a sealed coroplast arena, no
+clutter), so the policy never sees a clean world. After
 training, `sim/rl/eval.py` scores each frozen policy over ~300 randomised
 episodes and ~100 `--pinned` (all-noise-off) episodes into
 `sim/results/rl_eval.csv` — that file is the **pre-registered RL prediction**,
-recorded in `LOG.md` before the real runs.
+recorded in your lab notebook before the real runs.
 
 ## 6. Reducing bias
 
@@ -158,16 +163,19 @@ way:
 
 ### 7.1 The policy (graded controller)
 
-A recurrent neural network — MLP encoder → **GRU-128** → policy/value heads,
-~180k parameters — trained by PPO entirely on the laptop CPU (`docs/rl.md`,
-`sim/rl/`). Every 1/50 s it receives the 12-number observation — the original
-task's obs, sensor **plus wheel odometry**, nothing privileged:
+A recurrent neural network — MLP encoder → **2-layer GRU-256** → policy/value
+heads, ~2.4M parameters — trained by PPO entirely on the laptop CPU (`docs/rl.md`,
+`sim/rl/`). Every control tick (~50 Hz) it receives the **84-number** observation
+— the spinning beam, the onboard dead-reckoned pose + velocity, its last command,
+and the 24 nearest points of a per-episode obstacle map it builds from the beam.
+Nothing privileged, no goal vector:
 
 ```
-obs = [ bearing/180, range/350, valid,        # the spinning beam
-        x, y, cos θ, sin θ,                    # base_pose_2d  (odometry, course frame)
-        vx, vy, ω,                             # base_velocity_2d
-        prev_v, prev_ω ]                       # own last command
+obs = [ bearing/180, range/1200, valid,       # the current spinning-beam sample
+        x, y, cos θ, sin θ,                    # onboard dead-reckoned pose (course frame)
+        vx, vy, ω,                             # body velocity estimate
+        prev_v, prev_ω,                        # own last command
+        (x_body, y_body, present) × 24 ]       # 24 nearest points of the episode obstacle map
 ```
 
 and emits `action = [a₀, a₁] ∈ [-1,1]²`, mapped to `v = (a₀·0.5+0.5)·0.30 m/s`
@@ -207,7 +215,7 @@ independent variable acts through**, so equalising it would delete the experimen
 | Mount height | 95 mm | 95 mm | **yes (controlled)** |
 | Coverage | 360° | 360° | **yes (both spin)** |
 | Data handed to the controller | one `(bearing, range)` sample per 1/50 s | one `(bearing, range)` sample per 1/50 s | **yes (controlled)** |
-| Controller | frozen GRU-128 RL policy (per-sensor weights) | frozen GRU-128 RL policy (per-sensor weights) | **yes — same architecture** |
+| Controller | frozen 2-layer GRU-256 RL policy (per-sensor weights) | frozen 2-layer GRU-256 RL policy (per-sensor weights) | **yes — same architecture** |
 | Per-reading beam | ~0.1–0.5° pencil | ~±15° cone | no — this *is* the variable |
 | Angular resolution | ~1° (~450 pts/rev) | ~18–36° (~16 pts/rev: 20 Hz ping ÷ 1.25 rev/s) | no — this *is* the variable |
 | Full-scan time | ~0.1 s (10 Hz) | ~0.8 s (1.25 rev/s) | no — inherent to the sensor |
@@ -248,11 +256,11 @@ result is specific to **this one course**; a different obstacle mix could shift 
 | LiDAR blind zone (~2 cm) vs. HC-SR04 min range (~2 cm) | STOP threshold (30 cm) is far above both |
 | Battery voltage drives motor speed | Voltage checked every run; narrow band; speed re-verified each session |
 | Experimenter unconsciously "helps" the better sensor | Fixed release jig, same operator, blind video scoring, alternating sensor order |
-| Result is tied to one specific course | Stated as a scope limit. The policy trains on a fresh generated course every episode (`--course random`), so a `--course heldout` eval on unseen seeds shows how course-specific the result is |
+| Result is tied to one specific course | Stated as a scope limit — the real experiment is deliberately one fixed course. The policy trains on that hero layout (random spawn + cone size every episode); a `--course heldout` eval on unseen *generated* layouts shows how course-specific the learned behaviour is |
 | Odometry drift (dead-reckoned pose, no encoders) | Present in sim too (same open-loop integration); the recurrent policy is trained to tolerate it, and the 30 s course is short. A gross drift shows up as the robot missing the goal disc on video |
 | Randomised spawn could favour a sensor | Each spawn point is run once per sensor (alternated); spawn is logged as a covariate |
 | One robot, one unit of each sensor | Acknowledged; a stronger study repeats with several units |
-| RL policy overfits to the simulator | Fresh course seed + 30 randomised factors + clutter every episode; recurrent net does implicit online system-ID; weights frozen at the pilot; the `--pinned` vs. randomised sim gap is reported alongside the real result |
+| RL policy overfits to the simulator | Random spawn + cone size + the full DR roll every episode; recurrent net does implicit online system-ID; the sim-to-real gap is driven to zero (shared obs builder + odometry integrator, measured-`dt` on both sides); weights frozen at the pilot; the `--pinned` vs. randomised sim gap is reported alongside the real result |
 | A better policy for one sensor could come from luck in training | Same architecture, hyperparameters, step budget and seed protocol for both sensors; report training curves for both on the board |
 
 ## 10. Expected outcome
