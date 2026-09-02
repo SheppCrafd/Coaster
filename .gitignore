@@ -3,6 +3,10 @@ __pycache__/
 .venv/
 .venv-rl/
 sim/rl/checkpoints/
+sim/rl/viewer.html
+sim/rl/live.html
+sim/rl/live.json*
+.playwright-mcp/
 runs/
 runs/tb/
 analysis/figures/

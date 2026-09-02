@@ -15,10 +15,14 @@ Small enough for <1 ms inference on a Pi 4; big enough to be a real policy.
 
 from __future__ import annotations
 
+import math
+
 import torch
 import torch.nn as nn
 
 from env import OBS_DIM, ACT_DIM
+
+_LOG_SQRT_2PI = 0.5 * math.log(2.0 * math.pi)
 
 
 def _mlp(sizes, out_act=None):
@@ -50,9 +54,21 @@ class RecurrentActorCritic(nn.Module):
         value = self.vf(z).squeeze(-1)
         return mean, value, hn
 
+    def std(self):
+        return torch.exp(self.log_std).clamp(1e-3, 2.0)
+
     def dist(self, mean):
-        std = torch.exp(self.log_std).clamp(1e-3, 2.0)
-        return torch.distributions.Normal(mean, std)
+        return torch.distributions.Normal(mean, self.std())
+
+    # closed-form diagonal-Gaussian log-prob / entropy -- ~3x cheaper than building a
+    # torch.distributions.Normal every rollout step and every BPTT chunk, same maths.
+    def log_prob(self, mean, a):
+        std = self.std()
+        return (-0.5 * ((a - mean) / std) ** 2 - torch.log(std) - _LOG_SQRT_2PI).sum(-1)
+
+    def entropy(self):
+        # independent of the mean for a Gaussian -> one scalar for the whole batch
+        return (0.5 + _LOG_SQRT_2PI + torch.log(self.std())).sum()
 
     # -- single step (rollout / eval) -- obs: (B, OBS_DIM), h: (1, B, H) -- #
     @torch.no_grad()
@@ -61,9 +77,8 @@ class RecurrentActorCritic(nn.Module):
         mean, value = mean.squeeze(0), value.squeeze(0)
         if deterministic:
             return mean, None, value, hn
-        d = self.dist(mean)
-        a = d.sample()
-        return a.clamp(-1, 1), d.log_prob(a).sum(-1), value, hn
+        a = mean + self.std() * torch.randn_like(mean)          # == Normal(mean, std).sample()
+        return a.clamp(-1, 1), self.log_prob(mean, a), value, hn
 
     def initial_state(self, batch: int, device="cpu"):
         return torch.zeros(1, batch, self.hidden, device=device)

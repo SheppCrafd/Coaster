@@ -40,9 +40,12 @@ from gymnasium import spaces
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # sim/
 import domain_randomization as dr                              # noqa: E402
-from world2d import (World, Dynamics, SensorModel,             # noqa: E402
+from course_generator import (CourseGeneratorCfg, CourseLayout,   # noqa: E402
+                              ConeSpec, validate_layout)
+from world2d import (World, Dynamics, SensorModel, hero_layout,   # noqa: E402
                      V_MAX, W_MAX, BEAM_MAX_M, EP_LEN_S, HOLD_S,
-                     LIDAR_BEAM_HALFWIDTH_DEG)
+                     LIDAR_BEAM_HALFWIDTH_DEG, WHEEL_BASE_M,
+                     LIDAR_STREAM_SWEEP_DPS)
 
 OBS_DIM = 12
 ACT_DIM = 2                       # [v in 0..1 after remap, omega in -1..1]
@@ -76,6 +79,54 @@ class AvoidEnv(gym.Env):
         self._prev_gd = 0.0
         self._hold_req = 25
         self._success_fired = False
+        self._cur_progress = 1.0        # 1.0 == full course; train.py lowers it early (curriculum)
+
+    # -- training-only difficulty ramp --------------------------------- #
+    def set_curriculum(self, progress: float) -> None:
+        """progress in [0,1], global training progress. Only lever is cone size:
+        cones start small (easier gaps), the size range widens to full by 1.0.
+        eval never calls this."""
+        self._cur_progress = float(np.clip(progress, 0.0, 1.0))
+
+    def _hero_sized_layout(self, r: random.Random) -> CourseLayout:
+        """The course is ALWAYS the hero layout -- same 14 cone positions, same
+        footprint, same goal. The only per-episode variation is one cone SIZE,
+        uniform across all 14 cones. Spawn pose stays fully randomised (the task's
+        pre-registered given). Curriculum widens the size range with progress.
+        Re-validated for reachability; falls back to the canonical hero course."""
+        base = hero_layout()
+        base_r = base.cones[0].radius
+        base_h = base.cones[0].height
+        # 0.10 m reachability grid (vs the 0.05 m build-time default): this is the
+        # per-episode re-check that a scaled-up cone hasn't pinched the only gap,
+        # not the canonical build validation -- 0.10 m is still finer than the robot
+        # and cuts the flood-fill's cost ~4x.
+        cfg = CourseGeneratorCfg(reachability_grid_resolution_m=0.10)
+        wm = cfg.robot_radius_m + cfg.robot_clearance_margin_m
+        if self.pinned:
+            lo = hi = 1.0
+        else:
+            p = self._cur_progress
+            lo, hi = 0.62, 0.90 + 0.65 * p            # scale on the 18" hero cone
+
+        for _ in range(16):
+            scale = 1.0 if self.pinned else r.uniform(lo, hi)
+            rad, hgt = base_r * scale, base_h * scale
+            if self.pinned:
+                sx, sy, sh = base.spawn_x, base.spawn_y, base.spawn_heading_rad
+            else:
+                sx = r.uniform(wm, base.length_m - wm)
+                sy = r.uniform(wm, base.width_m - wm)
+                sh = r.uniform(-math.pi, math.pi)
+            cand = CourseLayout(
+                seed=base.seed, width_m=base.width_m, length_m=base.length_m,
+                cones=[ConeSpec(c.x, c.y, rad, hgt, "cone") for c in base.cones],
+                goal_x=base.goal_x, goal_y=base.goal_y, goal_radius_m=base.goal_radius_m,
+                spawn_x=sx, spawn_y=sy, spawn_heading_rad=sh)
+            if validate_layout(cand, cfg)[0]:
+                return cand
+            hi = max(lo, hi * 0.9)                    # cones too fat to leave a path -> shrink, retry
+        return base                                  # give up: canonical hero
 
     # -- DR config -> robot ------------------------------------------ #
     def _configure(self) -> None:
@@ -87,9 +138,9 @@ class AvoidEnv(gym.Env):
         z = self.pinned                              # pinned -> no fuzz
 
         dyn = Dynamics(
-            wheel_base=0.15 * (1.0 if z else r.uniform(0.94, 1.06)),
+            wheel_base=WHEEL_BASE_M * (1.0 if z else r.uniform(0.94, 1.06)),
             motor_gain=cfg.motor_gain,
-            motor_tau=0.10 if z else 0.08 + 0.08 * r.random(),
+            motor_tau=0.12 if z else 0.08 + 0.08 * r.random(),   # z: nominal, == MOTOR_TAU_ODO
             heading_bias=np.deg2rad(cfg.heading_bias_deg_per_s),
             friction_slip=0.0 if z else max(0.0, (1.0 - cfg.floor_friction) * 0.35),
             ctrl_hz=50.0 if z else (r.uniform(40.0, 50.0) if son else r.uniform(47.0, 50.0)),
@@ -101,9 +152,7 @@ class AvoidEnv(gym.Env):
         common = dict(
             bearing_bias_deg=0.0 if z else r.gauss(0, 1.2),          # mount tolerance
             range_bias_m=0.0 if z else r.gauss(0, 0.008),
-            freeze_prob=0.0 if z else r.uniform(0.0, 0.03),
             jitter_still_deg=0.1 if z else r.uniform(0.1, 0.5),
-            jitter_moving_deg=0.1 if z else r.uniform(0.8, 2.5),
         )
         if son:
             sen = SensorModel(kind="sonar",
@@ -115,28 +164,53 @@ class AvoidEnv(gym.Env):
                               range_noise_m=0.0 if z else 0.010,
                               range_quant_m=0.0 if z else 0.003,
                               dropout=0.0 if z else 0.02,
+                              # one live ping per step, no rolling buffer -> misses more
+                              freeze_prob=0.0 if z else r.uniform(0.0, 0.03),
+                              jitter_moving_deg=0.1 if z else r.uniform(0.8, 2.5),
                               ring_min_cm=0.0 if z else cfg.sonar_ring_min_cm,
                               phantom_prob=0.0 if z else cfg.sonar_multipath_prob,
                               specular_dropout=cfg.sonar_specular_dropout,
                               jitter_v_ref=0.2, **common)
         else:
             sen = SensorModel(kind="lidar",
-                              sweep_dps=450.0,
+                              sweep_dps=LIDAR_STREAM_SWEEP_DPS,
                               beam_half_deg=LIDAR_BEAM_HALFWIDTH_DEG,
                               range_noise_m=cfg.lidar_range_noise_m,
                               range_quant_m=0.0 if z else 0.015,      # LD19 ~15 mm resolution
-                              dropout=cfg.lidar_dropout_frac,
-                              misread_prob=0.0 if z else cfg.lidar_misread_prob,
-                              dark_dropout=cfg.lidar_dark_dropout,
+                              dropout=cfg.lidar_dropout_frac,          # LD19 baseline no-return rate (~2%)
+                              # matte plastic cones aren't glossy -> multipath-short is rare
+                              misread_prob=0.0 if z else r.uniform(0.0, 0.012),
+                              # ...and they aren't a *dark* target: only a little grazing loss off
+                              # the curved face. cfg.lidar_dark_dropout (0.10-0.55) is for genuine
+                              # low-reflectivity obstacles -- the 14-cone course has none.
+                              dark_dropout=0.0 if z else r.uniform(0.0, 0.06),
+                              # LD19 sample() keeps a 0.3 s rolling cloud -> the virtual beam
+                              # rarely goes fully stale
+                              freeze_prob=0.0 if z else r.uniform(0.0, 0.012),
+                              jitter_moving_deg=0.1 if z else r.uniform(0.3, 1.3),
                               jitter_v_ref=0.2, **common)
+
+        # physical walls behind the taped footprint: unknown venue, so each side
+        # independently has a wall (set back 0..setback m) or is open. Open venue
+        # (no walls anywhere) is a common draw. PINNED = fully open.
+        wp = 0.0 if z else getattr(cfg, "venue_wall_prob", 0.0)
+        sb = 0.0 if z else getattr(cfg, "venue_wall_setback_m", 0.0)
+        wall_setback = {k: (r.uniform(0.0, sb) if r.random() < wp else None)
+                        for k in ("xmin", "xmax", "ymin", "ymax")}
+
+        # training ("random" mode) -> ALWAYS the hero layout, only per-episode cone
+        # size varies. "hero"/"heldout" eval modes keep their own course source.
+        fixed_layout = self._hero_sized_layout(r) if self.course_mode == "random" else None
 
         self.world = World(
             dyn=dyn, sen=sen, rng=random.Random(ep ^ 0x9E3779B9),
             course_mode=self.course_mode,
+            fixed_layout=fixed_layout,
             spawn_pos_jitter_m=0.0 if z else 0.03,
             spawn_yaw_jitter_deg=0.0 if z else 3.0,
             cone_pos_jitter_m=0.0 if z else cfg.obstacle_pos_noise_m,
             n_clutter=0 if z else r.randint(6, 16),      # == lekiwi randomize_surroundings_clutter
+            wall_setback=wall_setback,
             ep_len_s=EP_LEN_S,
         )
         self._hold_req = max(1, round(HOLD_S * dyn.ctrl_hz))
@@ -153,8 +227,10 @@ class AvoidEnv(gym.Env):
             b_deg / 180.0,
             min(r_m, BEAM_MAX_M) / BEAM_MAX_M,
             valid,
-            w.x, w.y, math.cos(w.yaw), math.sin(w.yaw),
-            w.v, 0.0, w.w,                              # vx, vy(=0 unicycle), omega
+            # pose + velocity are the ONBOARD ODOMETRY estimate (drifts from truth),
+            # exactly what src/robot/policy_runner feeds the net -- not the true pose
+            w.ox, w.oy, math.cos(w.oyaw), math.sin(w.oyaw),
+            w.ov, 0.0, w.ow,                            # vx, vy(=0 unicycle), omega
             self._prev[0], self._prev[1],
         ], np.float32)
 

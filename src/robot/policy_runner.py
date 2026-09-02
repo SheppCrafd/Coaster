@@ -106,7 +106,13 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
                 outcome = "out_of_bounds"; break
 
             nxt += dt
-            slack = nxt - time.perf_counter()
+            now = time.perf_counter()
+            # a scheduler hiccup can leave nxt far in the past; catching that backlog
+            # up would fire a burst of near-zero-dt commands at the motors. Cap the
+            # slip at a few periods and resync instead.
+            if nxt < now - 5 * dt:
+                nxt = now
+            slack = nxt - now
             if slack > 0:
                 time.sleep(slack)
     except KeyboardInterrupt:

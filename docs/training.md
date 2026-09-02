@@ -3,6 +3,16 @@
 Do this on the laptop (Miryam), CPU only, one policy at a time. Background:
 `docs/rl.md` (what the policy is) and `docs/course.md` (what it's trained on).
 
+> **2026-09-02 — sim↔robot fidelity pass. Any policy trained before this is stale; retrain both.**
+> The observation the net sees is now the **onboard dead-reckoned pose**, not ground
+> truth — it drifts run-to-run exactly like `src/robot/policy_runner` (no encoders).
+> The drivetrain now applies the real **differential wheel-duty clip** from
+> `src/robot/motors` (`V_REF` 0.25 m/s, so `v` above ~0.25 is a dead zone that also
+> kills turn authority — consider `V_MAX = V_REF` or a faster `V_REF` calibration).
+> The taped footprint is **no longer a wall** — physical walls are a per-venue DR
+> draw (`venue_wall_prob`), often absent. LiDAR miss/ghost rates retuned to a real
+> LD19 (~4% miss on a cone, was ~35%). See `docs/experiment-design.md` if present.
+
 ---
 
 ## 0. One-time setup
@@ -43,13 +53,37 @@ Why these numbers:
 | `--seed 0` | fixed | so the two sensors get the same start. |
 
 - Run the two **sequentially** — the CPU is already saturated.
-- The script saves **only at the end** (no mid-run checkpoint). If it dies,
-  restart — or run smaller first (`--steps 1000000`) to get *a* policy in the
-  bank, then the long run.
+- **The course is always the hero course.** Every training episode uses the exact
+  14 hero cone positions, the hero footprint (6.096 × 3.658 m) and the hero goal.
+  The *only* per-episode course variation is one **cone size**, uniform across all
+  14 cones (the real build is 14 identical cones — this is robustness to which
+  cones you actually buy). Spawn pose stays fully randomised. Each draw is
+  re-validated for a clear path; unsolvable ones fall back to canonical hero.
+- **Difficulty curriculum** rides on that one lever: cones start small (radius
+  ~0.62–0.90× the 18″ hero cone → wider gaps), the size range widens to
+  ~0.62–1.55× by `curriculum_steps` (500k). Deterministic in step count, identical
+  for both sensors. Console prints `cur 0.00 -> 1.00`. Eval (`--course hero`) is
+  always the canonical 0.127 m cones; `--course random`/`heldout` still use the
+  generator and are now a pure generalisation probe the policy never trained on.
+- **Checkpointing:** once `cur` hits 1.0 the script writes `policy_<sensor>.pt`
+  every time the 200-episode success rate hits a new high, so a run that dies
+  late still leaves the strongest policy on disk. The final weights are also
+  saved next to it as `policy_<sensor>_final.pt` (for comparison only — `.onnx`
+  is exported from the best `.pt`). Running smaller first (`--steps 1000000`) to
+  bank *a* policy is still fine.
+- **LR and entropy bonus anneal** linearly to 10% of their start value by the end
+  (`lr_final_frac` / `ent_final_frac`) — damps the late-training oscillation the
+  first run showed.
 - Rough timing: `steps/s × wall-seconds = --steps`. Console prints `steps/s`
   every rollout; at `--hidden 256` expect ~150-350, so 4M ≈ 3-7 h.
 
 ### Watch it
+
+Add `--view` to `train.py` for a live pygame window on env 0 (the current policy,
+mid-training — stochastic, so you see exploration). Costs ~10% throughput; close
+the window any time and training continues. Offline: `python sim/rl/view2d.py`
+(desktop, `--follow` reloads the .pt as it's rewritten) or
+`python sim/rl/view_web.py` (bakes a few episodes into a shareable `viewer.html`).
 
 ```bash
 tensorboard --logdir runs/tb        # -> http://localhost:6006
@@ -61,17 +95,26 @@ tensorboard --logdir runs/tb        # -> http://localhost:6006
   "really good"; the last few percent is diminishing returns and partly just the
   course being genuinely hard.
 
+### History — why the curriculum exists
+
+The first real attempt (`--sensor lidar --steps 4000000 --hidden 256 --envs 16
+--seed 0`, no curriculum) never converged: success climbed to a ~9% ceiling by
+~1.7M steps then sat in a limit cycle between ~1% and ~9% for the rest of the run,
+finishing at ~5%, and the old "save only at the end" logic kept that final
+downswing. Root cause: on a fresh random 14-cone course a fresh policy almost
+never lands an early success, so the reward signal is too sparse to climb out of.
+The curriculum, the anneals and best-so-far checkpointing above are the fix.
+
 ### Want it even stronger (only if success plateaus below ~0.8 after 4M steps)
 
-Best-of-3 seeds — train `--seed 0/1/2` for **each** sensor, then pick the one
-with the highest `--course heldout` success (below). Reliable, but 3× the time.
-
-Or add a **difficulty curriculum** (code change, mirrors the original task's
-`anneal_course_difficulty`): in `sim/rl/env.py._configure`, start episodes with
-~5 cones / a shorter footprint and ramp to the full 14 / full size over the first
-~1M steps. This attacks the real blocker — early on, a fresh random 14-cone
-course almost never yields a success for the policy to learn from. Do this for
-both sensors identically or the comparison breaks.
+- **Longer / slower curriculum:** `curriculum_steps` (500k) was never tuned against
+  a real curve — bump it toward 1–1.5M, and/or push `--steps` to 6–8M.
+- **Bias the spawn heading early** — `_hero_sized_layout` draws a fully random
+  spawn heading, so the robot often starts facing away from the goal; narrowing
+  that range at `cur≈0` and opening it to full by `cur==1` is the next big lever.
+  Keep it identical for both sensors.
+- **Best-of-3 seeds** — train `--seed 0/1/2` for **each** sensor, then pick the
+  one with the highest `--course heldout` success (below). Reliable, 3× the time.
 
 ## 2. Evaluate — writes `sim/results/rl_eval.csv` (runs.csv schema)
 

@@ -8,3 +8,4 @@ onnx>=1.16            # export the trained actor
 onnxruntime>=1.17     # replay/eval the .onnx on the laptop AND on the Pi
 tqdm>=4.66
 tensorboard>=2.14     # optional: training curves
+pygame>=2.5           # optional: view2d.py live rollout window  (view_web.py needs nothing extra)

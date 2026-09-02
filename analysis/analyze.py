@@ -34,8 +34,9 @@ def md_table(df: pd.DataFrame, index: bool = True) -> str:
     cols = [str(c) for c in d.columns]
     rows = [" | ".join(cols), " | ".join("---" for _ in cols)]
     for _, r in d.iterrows():
-        rows.append(" | ".join(f"{v:.4g}" if isinstance(v, float) else str(v)
-                               for v in r))
+        rows.append(" | ".join(
+            f"{v:.4g}" if isinstance(v, (float, np.floating)) else str(v)
+            for v in r))
     return "\n".join(f"| {r} |" for r in rows)
 
 

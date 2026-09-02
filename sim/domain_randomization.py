@@ -102,6 +102,11 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "obstacle_pos_noise_m":    (0.00,  0.03,  "run",   "per-obstacle position jitter, each axis (m)"),
     "obstacle_yaw_noise_deg":  (0.0,   5.0,   "run",   "per-obstacle heading jitter (deg)"),
 
+    # ---- venue (the taped footprint is NOT a wall -- the real LiDAR sees straight
+    #      through the tape line to whatever the room actually has, or nothing) ----
+    "venue_wall_prob":         (0.0,   0.85,  "build", "P each footprint side has a real wall/barrier behind it (0 = open venue)"),
+    "venue_wall_setback_m":    (0.0,   1.20,  "build", "gap from the taped edge to that wall (m)"),
+
     # ---- within-session drift (trend, scaled by run fraction 0..1) ----
     "drift_battery":           (0.00,  0.10,  "drift", "motor_gain fades by up to this fraction across a session"),
     "drift_friction":          (0.00,  0.08,  "drift", "floor friction drifts by up to this fraction across a session (dust)"),
@@ -121,6 +126,7 @@ _PINNED = {
     "control_latency_ms": 20.0, "latency_tail_prob": 0.0,
     "sensor_mount_height_m": 0.095, "start_yaw_noise_deg": 0.0, "mass_delta_g": 0.0,
     "obstacle_pos_noise_m": 0.0, "obstacle_yaw_noise_deg": 0.0,
+    "venue_wall_prob": 0.0, "venue_wall_setback_m": 0.0,
     "drift_battery": 0.0, "drift_friction": 0.0,
 }
 PINNED = SimpleNamespace(**_PINNED)

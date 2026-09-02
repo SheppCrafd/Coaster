@@ -42,7 +42,8 @@ SONAR_SPIN_VALUE = 0.35
 SONAR_SPIN_SIGN = +1
 
 BIG_CM = 400.0
-STREAM_SWEEP_DPS = 450.0     # virtual single-beam sweep rate (deg/s); 9 deg/step at 50 Hz
+STREAM_SWEEP_DPS = 450.0     # virtual single-beam sweep rate (deg/s); 9 deg/step at 50 Hz.
+                            # MUST match sim/rl/world2d.LIDAR_STREAM_SWEEP_DPS
 
 
 # --------------------------------------------------------------------------- #

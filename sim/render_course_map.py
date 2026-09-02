@@ -20,8 +20,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))   # course_generator.py sits next to this file
 
-import matplotlib.patches as mpatches
-import matplotlib.pyplot as plt
+# matplotlib is imported lazily inside render_course_png() -- build_hero_course() is
+# pure course_generator, and the RL training env pulls it in without matplotlib installed.
 from course_generator import (
     CourseGeneratorCfg,
     CourseLayout,
@@ -160,6 +160,9 @@ def print_build_spec(layout: CourseLayout) -> None:
 
 
 def render_course_png(layout: CourseLayout, out_path: str, title: str, clearance_m: float = 0.2) -> None:
+    import matplotlib.patches as mpatches
+    import matplotlib.pyplot as plt
+
     fig, ax = plt.subplots(figsize=(12, 9 * layout.width_m / layout.length_m + 1.5))
 
     # Whole floor washed pale green = "safe to start the robot anywhere in here" (spawn

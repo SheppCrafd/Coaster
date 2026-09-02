@@ -45,16 +45,23 @@ from course_generator import (                                   # noqa: E402
 )
 from render_course_map import build_hero_course                  # noqa: E402
 
-V_MAX = 0.30
-W_MAX = 2.2
-BEAM_MAX_M = 3.5
+V_MAX = 0.30                 # action denorm ceiling -- MUST match src/robot/policy_runner.V_MAX
+W_MAX = 2.2                  #                        -- MUST match src/robot/policy_runner.W_MAX
+BEAM_MAX_M = 3.5             # == src/robot/policy_runner.BEAM_MAX_CM / 100
 LIDAR_BEAM_HALFWIDTH_DEG = 0.5
 SONAR_BEAM_HALFWIDTH_DEG = 15.0
 
-ROBOT_RADIUS = 0.16          # == course_generator.CourseGeneratorCfg.robot_radius_m
+# -- values lifted straight from the real robot code so sim == robot -------- #
+V_REF = 0.25                 # m/s the robot actually reaches at full wheel duty -- src/robot/motors.V_REF
+WHEEL_BASE_M = 0.15          # left<->right wheel centres (m)        -- src/robot/motors.WHEEL_BASE
+MOTOR_TAU_ODO = 0.12         # fixed lag the onboard odometry assumes -- src/robot/policy_runner.MOTOR_TAU
+DT_ODO = 1.0 / 50.0         # fixed dt the onboard odometry integrates at -- src/robot/policy_runner.HZ
+LIDAR_STREAM_SWEEP_DPS = 450.0   # virtual single-beam sweep rate -- MUST match src/robot/sensors.STREAM_SWEEP_DPS
+
+ROBOT_RADIUS = 0.16          # == course_generator.CourseGeneratorCfg.robot_radius_m; src/robot/course.ROBOT_RADIUS_M
 EP_LEN_S = 30.0              # == original env_cfg_base.episode_length_s
-HOLD_S = 0.5                # == original 15 steps @ 30 Hz  (success must be *held*)
-OOB_MARGIN_M = 0.10          # == original terminations.out_of_bounds default
+HOLD_S = 0.5                # == original 15 steps @ 30 Hz  (success must be *held*); src/robot/course.HOLD_S
+OOB_MARGIN_M = 0.10          # == original terminations.out_of_bounds default; src/robot/course.OOB_MARGIN_M
 
 
 # ---- DR-facing config (unchanged shape -- env.py maps DR onto these) --------- #
@@ -128,19 +135,33 @@ class World:
     # course selection
     course_mode: str = "random"                 # "random" | "heldout" | "hero"
     course_seed: int | None = None              # explicit seed overrides course_mode
+    course_cfg: CourseGeneratorCfg | None = None  # generator override; None => generator defaults
+    fixed_layout: "CourseLayout | None" = None   # if set, use THIS layout verbatim (skip the generator)
     # setup tolerance + clutter (per episode, from DR)
     spawn_pos_jitter_m: float = 0.03
     spawn_yaw_jitter_deg: float = 3.0
     cone_pos_jitter_m: float = 0.0             # "didn't put the cone back in exactly the same spot"
     n_clutter: int = 0
+    # physical walls/barriers BEHIND the taped footprint (the tape is not an obstacle).
+    # {"xmin"|"xmax"|"ymin"|"ymax": setback_m or None}. None on a side => open, sensor
+    # sees straight through the tape line there (unknown venue). None dict => all open.
+    wall_setback: dict | None = None
     ep_len_s: float = EP_LEN_S
 
-    # runtime state
+    # runtime state -- TRUE pose (sensor origin, reward, collision, out-of-bounds)
     x: float = 0.0
     y: float = 0.0
     yaw: float = 0.0
     v: float = 0.0
     w: float = 0.0
+    # ODOMETRY estimate -- what the policy sees in the obs. Open-loop dead-reckon of
+    # the raw command, fixed lag, no gain/veer/slip/wheel-clip -- mirrors
+    # src/robot/policy_runner (the robot has no wheel encoders). Drifts from truth.
+    ox: float = 0.0
+    oy: float = 0.0
+    oyaw: float = 0.0
+    ov: float = 0.0
+    ow: float = 0.0
     bearing_deg: float = 0.0
     t: float = 0.0
     hold_steps: int = 0
@@ -155,6 +176,11 @@ class World:
     _ccx: object = None
     _ccy: object = None
     _cr: object = None
+    _cr2: object = None
+    _cones_s: object = None       # [(x, y, r, r*r)]  -- scalar hot-path mirror
+    _boxes_s: object = None       # [(x, y, cos(-yaw), sin(-yaw), hx, hy)]
+    _min_dc: float = BEAM_MAX_M   # nearest cone footprint clearance this step
+    _min_db: float = BEAM_MAX_M   # nearest clutter footprint clearance this step
     # box obstacles (clutter, not scored): centre, cos/sin(-yaw), half-extents
     _bcx: object = None
     _bcy: object = None
@@ -162,18 +188,19 @@ class World:
     _bs: object = None
     _bhx: object = None
     _bhy: object = None
-    _dc: object = None
-    _db: object = None
 
     # -- setup ---------------------------------------------------------- #
     def reset(self) -> None:
         r = self.rng
-        if self.course_seed is not None:
-            self.layout = generate_course(self.course_seed, CourseGeneratorCfg())
+        gen_cfg = self.course_cfg or CourseGeneratorCfg()
+        if self.fixed_layout is not None:
+            self.layout = self.fixed_layout          # caller built it (env: hero + per-episode cone size)
+        elif self.course_seed is not None:
+            self.layout = generate_course(self.course_seed, gen_cfg)
         elif self.course_mode == "hero":
             self.layout = hero_layout()
         else:
-            self.layout = generate_course(pick_seed(r, self.course_mode), CourseGeneratorCfg())
+            self.layout = generate_course(pick_seed(r, self.course_mode), gen_cfg)
         L = self.layout
 
         self.goal_x, self.goal_y, self.goal_r = L.goal_x, L.goal_y, L.goal_radius_m
@@ -184,6 +211,10 @@ class World:
         self.y = L.spawn_y + r.uniform(-pj, pj)
         self.yaw = _wrap(L.spawn_heading_rad + math.radians(r.uniform(-yj, yj)))
         self.v = self.w = 0.0
+        # odometry starts pinned to the true spawn (robot placed on the marked point),
+        # then dead-reckons open-loop and drifts from here
+        self.ox, self.oy, self.oyaw = self.x, self.y, self.yaw
+        self.ov = self.ow = 0.0
         self.bearing_deg = r.uniform(-180.0, 180.0)
         self.t = 0.0
         self.hold_steps = 0
@@ -193,6 +224,7 @@ class World:
         self._ccx = np.array([c.x + _g(r, cj) for c in L.cones], float)
         self._ccy = np.array([c.y + _g(r, cj) for c in L.cones], float)
         self._cr = np.array([c.radius for c in L.cones], float)
+        self._cr2 = self._cr * self._cr           # ray-vs-circle, recomputed every beam otherwise
 
         bcx, bcy, byaw, bhx, bhy = [], [], [], [], []
         xmin, xmax, ymin, ymax = self.bounds
@@ -213,7 +245,17 @@ class World:
         self._bc = np.cos(by); self._bs = np.sin(by)
         self._bhx = np.array(bhx); self._bhy = np.array(bhy)
 
-        self._dc, self._db = self._dists()
+        # scalar mirrors of the geometry for the per-step hot path -- ray casts and
+        # footprint clearance run a plain Python loop over these tuples, which beats
+        # numpy dispatch on 14-cone / ~10-box arrays by ~4x (see _cast_cone/_dists).
+        # The numpy arrays above stay for the viewers / scene() readers.
+        self._cones_s = [(float(cx), float(cy), float(cr), float(cr2))
+                         for cx, cy, cr, cr2 in zip(self._ccx, self._ccy, self._cr, self._cr2)]
+        self._boxes_s = [(float(cx), float(cy), float(bc), float(bs), float(hx), float(hy))
+                         for cx, cy, bc, bs, hx, hy in
+                         zip(self._bcx, self._bcy, self._bc, self._bs, self._bhx, self._bhy)]
+
+        self._min_dc, self._min_db = self._dists()
 
     # -- step --------------------------------------------------------- #
     def step(self, v_cmd: float, w_cmd: float) -> None:
@@ -224,8 +266,20 @@ class World:
         if self.rng.random() < d.latency_spike_prob:
             dt *= self.rng.uniform(2.0, 4.0)
         gain = d.motor_gain * (1.0 - d.gain_sag * min(self.t / self.ep_len_s, 1.0))
-        v_tgt = max(0.0, min(V_MAX, v_cmd)) * gain
-        w_tgt = max(-W_MAX, min(W_MAX, w_cmd)) * gain * (1.0 - d.friction_slip)
+
+        # --- actuation limit: differential wheel mix + per-wheel duty clip, exactly
+        #     as src/robot/motors.Drive.velocity does it, then back out the effective
+        #     (v, w). A hard forward+turn command loses speed OR turn rate here, the
+        #     same way it does on the robot -- independent v/w clipping never did.
+        vn = max(0.0, min(V_MAX, v_cmd)) / V_REF
+        wn = max(-W_MAX, min(W_MAX, w_cmd)) * (d.wheel_base / 2.0) / V_REF
+        lw = max(-1.0, min(1.0, vn - wn))
+        rw = max(-1.0, min(1.0, vn + wn))
+        v_eff = (lw + rw) / 2.0 * V_REF
+        w_eff = (rw - lw) / max(d.wheel_base, 1e-3) * V_REF
+
+        v_tgt = v_eff * gain
+        w_tgt = w_eff * gain * (1.0 - d.friction_slip)
         a = dt / max(d.motor_tau, 1e-3)
         self.v += a * (v_tgt - self.v)
         self.w += a * (w_tgt - self.w)
@@ -233,12 +287,22 @@ class World:
         self.x += self.v * math.cos(yaw) * dt
         self.y += self.v * math.sin(yaw) * dt
         self.yaw = _wrap(yaw)
+
+        # --- onboard odometry: raw command, fixed lag, fixed 50 Hz, no gain / veer /
+        #     slip / wheel-clip -- byte-for-byte the integrator in policy_runner.
+        ao = DT_ODO / MOTOR_TAU_ODO
+        self.ov += ao * (max(0.0, min(V_MAX, v_cmd)) - self.ov)
+        self.ow += ao * (max(-W_MAX, min(W_MAX, w_cmd)) - self.ow)
+        self.oyaw = _wrap(self.oyaw + self.ow * DT_ODO)
+        self.ox += self.ov * math.cos(self.oyaw) * DT_ODO
+        self.oy += self.ov * math.sin(self.oyaw) * DT_ODO
+
         self.t += dt
         adv = self.sen.sweep_dps * dt
         if self.sen.sweep_wobble:
             adv *= 1.0 + self.rng.uniform(-self.sen.sweep_wobble, self.sen.sweep_wobble)
         self.bearing_deg = (self.bearing_deg + adv + 180.0) % 360.0 - 180.0
-        self._dc, self._db = self._dists()
+        self._min_dc, self._min_db = self._dists()
         self.hold_steps = self.hold_steps + 1 if self.in_goal() else 0
 
     # -- range beam ------------------------------------------------- #
@@ -280,71 +344,93 @@ class World:
         return out
 
     def _cast_cone(self, bearing_deg: float, half_deg: float) -> float:
+        # scalar transcription of the old vectorised cast -- same closed-form
+        # ray/circle and ray/AABB math, term for term, just without the numpy
+        # temporaries. Cones (14) and clutter boxes (~10) are far too few for
+        # numpy to pay off; a plain loop with `math.*` locals is ~4x quicker.
         offs = (0.0,) if half_deg <= 1.0 else (-half_deg, 0.0, half_deg)
         best = BEAM_MAX_M
         self._last_hit_name = ""
+        x0, y0, yaw = self.x, self.y, self.yaw
+        cones, boxes, wall_sb = self._cones_s, self._boxes_s, self.wall_setback
+        rad, cos, sin, sqrt = math.radians, math.cos, math.sin, math.sqrt
+        INF = math.inf
         for off in offs:
-            ang = self.yaw + math.radians(bearing_deg + off)
-            dx, dy = math.cos(ang), math.sin(ang)
+            ang = yaw + rad(bearing_deg + off)
+            dx, dy = cos(ang), sin(ang)
 
-            # ray vs all cone circles (vectorised)
-            if self._cr.size:
-                ox, oy = self.x - self._ccx, self.y - self._ccy
+            for cx, cy, _cr, cr2 in cones:                       # ray vs cone circles
+                ox = x0 - cx; oy = y0 - cy
                 b = ox * dx + oy * dy
-                c = ox * ox + oy * oy - self._cr * self._cr
-                disc = b * b - c
-                with np.errstate(invalid="ignore"):
-                    sq = np.sqrt(np.where(disc >= 0.0, disc, np.nan))
-                    t0, t1 = -b - sq, -b + sq
-                tcirc = np.where(t0 > 1e-6, t0, np.where(t1 > 1e-6, t1, np.inf))
-                tcirc = np.where(disc >= 0.0, tcirc, np.inf)
-                j = int(np.argmin(tcirc))
-                if tcirc[j] < best:
-                    best, self._last_hit_name = float(tcirc[j]), "cone"
+                disc = b * b - (ox * ox + oy * oy - cr2)
+                if disc < 0.0:
+                    continue
+                sq = sqrt(disc)
+                t = -b - sq
+                if t <= 1e-6:
+                    t = -b + sq
+                    if t <= 1e-6:
+                        continue
+                if t < best:
+                    best, self._last_hit_name = t, "cone"
 
-            # ray vs all clutter boxes (vectorised, box frame)
-            if self._bhx.size:
-                lx, ly = self.x - self._bcx, self.y - self._bcy
-                rx = lx * self._bc - ly * self._bs
-                ry = lx * self._bs + ly * self._bc
-                rdx = dx * self._bc - dy * self._bs
-                rdy = dx * self._bs + dy * self._bc
-                with np.errstate(divide="ignore", invalid="ignore"):
-                    tx1 = (-self._bhx - rx) / rdx
-                    tx2 = (self._bhx - rx) / rdx
-                    ty1 = (-self._bhy - ry) / rdy
-                    ty2 = (self._bhy - ry) / rdy
-                tmin = np.maximum(np.minimum(tx1, tx2), np.minimum(ty1, ty2))
-                tmax = np.minimum(np.maximum(tx1, tx2), np.maximum(ty1, ty2))
-                hitb = np.where((tmax >= np.maximum(tmin, 0.0)) & (tmin < BEAM_MAX_M),
-                                np.where(tmin > 0, tmin, tmax), np.inf)
-                k = int(np.argmin(hitb))
-                if hitb[k] < best:
-                    best, self._last_hit_name = float(hitb[k]), "clutter"
+            for bx, by, bc, bs, bhx, bhy in boxes:               # ray vs clutter AABBs (box frame)
+                lx = x0 - bx; ly = y0 - by
+                rx = lx * bc - ly * bs
+                ry = lx * bs + ly * bc
+                rdx = dx * bc - dy * bs
+                rdy = dx * bs + dy * bc
+                if rdx != 0.0:
+                    a1 = (-bhx - rx) / rdx; a2 = (bhx - rx) / rdx
+                    lox = a1 if a1 < a2 else a2
+                    hix = a1 if a1 > a2 else a2
+                else:                                            # ray parallel to the x-slab
+                    lox, hix = (-INF, INF) if -bhx <= rx <= bhx else (INF, -INF)
+                if rdy != 0.0:
+                    a1 = (-bhy - ry) / rdy; a2 = (bhy - ry) / rdy
+                    loy = a1 if a1 < a2 else a2
+                    hiy = a1 if a1 > a2 else a2
+                else:
+                    loy, hiy = (-INF, INF) if -bhy <= ry <= bhy else (INF, -INF)
+                tmin = lox if lox > loy else loy
+                tmax = hix if hix < hiy else hiy
+                thr = tmin if tmin > 0.0 else 0.0
+                if tmax >= thr and tmin < BEAM_MAX_M:
+                    hb = tmin if tmin > 0.0 else tmax
+                    if hb < best:
+                        best, self._last_hit_name = hb, "clutter"
 
-            wall = _ray_walls(self.x, self.y, dx, dy, self.bounds)
-            if wall is not None and wall < best:
-                best, self._last_hit_name = wall, "wall"
+            if wall_sb:
+                wall = _ray_walls(x0, y0, dx, dy, self.bounds, wall_sb)
+                if wall is not None and wall < best:
+                    best, self._last_hit_name = wall, "wall"
         return best
 
     # -- outcomes ------------------------------------------------- #
-    def _dists(self):
-        """signed footprint clearance to (cones, clutter): <=0 means contact."""
-        if self._cr.size:
-            dc = np.hypot(self.x - self._ccx, self.y - self._ccy) - self._cr - ROBOT_RADIUS
-        else:
-            dc = np.array([BEAM_MAX_M])
-        if self._bhx.size:
-            lx, ly = self.x - self._bcx, self.y - self._bcy
-            rx = np.abs(lx * self._bc - ly * self._bs)
-            ry = np.abs(lx * self._bs + ly * self._bc)
-            qx = np.maximum(rx - self._bhx, 0.0)
-            qy = np.maximum(ry - self._bhy, 0.0)
-            inside = np.minimum(np.maximum(rx - self._bhx, ry - self._bhy), 0.0)
-            db = np.hypot(qx, qy) + inside - ROBOT_RADIUS
-        else:
-            db = np.array([BEAM_MAX_M])
-        return dc, db
+    def _dists(self) -> tuple[float, float]:
+        """Nearest signed footprint clearance to (cones, clutter): <=0 means contact.
+        Scalar loop -- same math as the old vectorised form, returns the two minima
+        directly so collided()/min_clearance_m() don't re-reduce an array each call."""
+        RR = ROBOT_RADIUS
+        x0, y0 = self.x, self.y
+        hyp = math.hypot
+        md = BEAM_MAX_M
+        for cx, cy, cr, _cr2 in self._cones_s:
+            d = hyp(x0 - cx, y0 - cy) - cr - RR
+            if d < md:
+                md = d
+        mdb = BEAM_MAX_M
+        for bx, by, bc, bs, bhx, bhy in self._boxes_s:
+            lx = x0 - bx; ly = y0 - by
+            rx = abs(lx * bc - ly * bs); ry = abs(lx * bs + ly * bc)
+            qx = rx - bhx; qy = ry - bhy
+            inside = qx if qx > qy else qy
+            if inside > 0.0:
+                inside = 0.0
+            d = hyp(qx if qx > 0.0 else 0.0, qy if qy > 0.0 else 0.0) + inside - RR
+            if d < mdb:
+                mdb = d
+        return md, mdb
 
     def goal_dist(self) -> float:
         return math.hypot(self.x - self.goal_x, self.y - self.goal_y)
@@ -353,10 +439,10 @@ class World:
         return self.goal_dist() + ROBOT_RADIUS <= self.goal_r
 
     def min_clearance_m(self) -> float:
-        return float(max(self._dc.min(), 0.0))
+        return self._min_dc if self._min_dc > 0.0 else 0.0
 
     def collided(self) -> bool:
-        return float(self._dc.min()) <= 0.0 or float(self._db.min()) <= 0.0
+        return self._min_dc <= 0.0 or self._min_db <= 0.0
 
     def out_of_bounds(self) -> bool:
         xmin, xmax, ymin, ymax = self.bounds
@@ -376,14 +462,21 @@ def _g(rng: random.Random, sigma: float) -> float:
     return rng.gauss(0.0, sigma) if sigma and sigma > 0 else 0.0
 
 
-def _ray_walls(px, py, dx, dy, bounds):
+def _ray_walls(px, py, dx, dy, bounds, setback):
+    """Nearest hit on whichever footprint sides actually have a physical wall
+    behind them (setback[side] is a metre gap, or None for an open side)."""
     xmin, xmax, ymin, ymax = bounds
+    planes = (
+        ("xmin", dx, px, xmin - (setback.get("xmin") or 0.0)),
+        ("xmax", dx, px, xmax + (setback.get("xmax") or 0.0)),
+        ("ymin", dy, py, ymin - (setback.get("ymin") or 0.0)),
+        ("ymax", dy, py, ymax + (setback.get("ymax") or 0.0)),
+    )
     best = None
-    for o, dd, lo, hi in ((px, dx, xmin, xmax), (py, dy, ymin, ymax)):
-        for lim in (lo, hi):
-            if abs(dd) < 1e-9:
-                continue
-            t = (lim - o) / dd
-            if t > 1e-6 and (best is None or t < best):
-                best = t
+    for side, dd, o, lim in planes:
+        if setback.get(side) is None or abs(dd) < 1e-9:
+            continue
+        t = (lim - o) / dd
+        if t > 1e-6 and (best is None or t < best):
+            best = t
     return best

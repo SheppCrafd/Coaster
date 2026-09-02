@@ -25,7 +25,10 @@ def export(pt_path: str, onnx_path: str) -> None:
         input_names=["obs", "h_in"], output_names=["action", "h_out"],
         opset_version=17,
     )
-    print(f"exported {onnx_path}  (hidden={ck['hidden']}, sensor={ck.get('sensor')})")
+    import datetime as _dt
+    print(f"{_dt.datetime.now():%H:%M:%S} exported {onnx_path}  "
+          f"(hidden={ck['hidden']}, sensor={ck.get('sensor')}, "
+          f"from step {ck.get('step', '?')})")
 
 
 if __name__ == "__main__":
