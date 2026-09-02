@@ -31,7 +31,18 @@ def main() -> None:
     ap.add_argument("--timeout", type=float, default=30.0)
     ap.add_argument("--controller", choices=["reflex", "policy"], default="reflex")
     ap.add_argument("--policy", default=None, help="path to policy_<sensor>.onnx (for --controller policy)")
+    ap.add_argument("--spawn", default=None,
+                    help="X,Y,HEADING_DEG in the course frame for this run (policy). "
+                         "From the run-order sheet; defaults to course.EXAMPLE_SPAWN.")
     args = ap.parse_args()
+
+    spawn = None
+    if args.spawn:
+        try:
+            sx, sy, sh = (float(v) for v in args.spawn.split(","))
+            spawn = (sx, sy, sh)
+        except ValueError:
+            print("  !! --spawn must be X,Y,HEADING_DEG  e.g. --spawn 1.35,3.28,0"); return
 
     batt = input("motor-pack voltage now (must be 7.2-8.0): ").strip()
     try:
@@ -62,8 +73,9 @@ def main() -> None:
         if not args.policy:
             print("  !! --controller policy needs --policy <path to .onnx>"); return
         from src.robot.policy_runner import run_policy
-        tele = run_policy(args.policy, args.sensor, timeout_s=args.timeout)
-        print(f"  policy ran at {tele.get('hz', '?')} Hz")
+        tele = run_policy(args.policy, args.sensor, spawn=spawn, timeout_s=args.timeout)
+        print(f"  policy ran at {tele.get('hz', '?')} Hz  ->  {tele.get('outcome', '?')}  "
+              f"(odometry pose {tele.get('pose_est')}, goal dist {tele.get('goal_dist_m')} m)")
     else:
         from src.robot.motors import Drive
         from src.robot.avoidance import run

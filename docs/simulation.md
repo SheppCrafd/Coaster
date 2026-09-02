@@ -4,7 +4,7 @@
 
 | Sim | File | Job |
 |---|---|---|
-| **2-D kinematic trainer** | `sim/rl/world2d.py` (+ `env.py`) | Fast (~1–3k steps/s/env, pure numpy). Where the **RL policy is trained** — millions of randomised steps on the laptop CPU. See `docs/rl.md`. |
+| **2-D kinematic trainer** | `sim/rl/world2d.py` (+ `env.py`) | Fast (~2k steps/s/env, pure numpy). Where the **RL policy is trained** — the hero cone course (a fresh generated seed every episode), the original's reward + success/fail, millions of randomised steps on the laptop CPU. See `docs/rl.md` / `docs/course.md`. |
 | **Gazebo Harmonic + ROS 2** | `sim/ros2_ws/src/lekiwi_sim` | Slow, 3-D, real rigid-body physics + rendered `gpu_lidar`. An **independent transfer check** and the pre-registered *prediction* of the real result. |
 
 Both roll the **same 30 domain-randomisation factors** from
@@ -38,9 +38,10 @@ Gazebo node runs whichever controller the real robot runs — the frozen reflex
 
 ## What the simulation is *for*
 
-The physical experiment (60 runs, one fixed course) has **one independent
-variable: sensor type**. The simulation does **not** add variables to that — it is
-a companion study with two jobs:
+The physical experiment (60 runs, the one fixed hero cone course) has **one
+independent variable: sensor type**. The simulation does **not** add variables to
+that — it is a companion study with two jobs (eval on `--course hero` for the
+prediction, `--course heldout` to show how course-specific the result is):
 
 1. **Prediction.** Run the sim many times per sensor *before* collecting real
    data, and pre-register the predicted collision rate and clearance. This is a
@@ -64,7 +65,7 @@ the live table). The **30 factors**, by group:
 | **Drivetrain / body** | motor gain (0.85–1.12), **gear-cogging speed/heading micro-noise** (0–6 %), **constant veer** from wheel-diameter mismatch (±2°/s), floor friction (0.55–1.0) |
 | **Timing** | control-loop latency (20–90 ms) **with a 2–10 % chance of a 2–4× scheduler spike** |
 | **Setup tolerances** (fixed per build) | sensor mount height 95 ± 5 mm, start-heading error (±2°), residual build-to-build mass gap (±10 g) |
-| **Course** | obstacle position ±3 cm, heading ±5° |
+| **Course** | fresh generated cone layout + spawn every episode (`--course random`); per-episode cone-position jitter ±3 cm; 4–14 clutter boxes around the footprint |
 | **Within-session drift** | battery sag fades motor gain up to 10 % across a session; floor dust drifts friction up to 8 % |
 
 `run`-kind factors resample every episode; `build`-kind stay fixed for a block of

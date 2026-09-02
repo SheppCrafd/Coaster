@@ -65,31 +65,34 @@ Significance level **α = 0.05**, fixed before any data is collected.
 | Drive speed | Fixed PWM duty → target **0.25 m/s**; re-verified over a 1 m taped run at the start of every session |
 | Controller | One recurrent **RL policy** architecture, consuming the identical 2-number `(bearing, range)` stream at 50 Hz and emitting `(v, ω)` at 50 Hz (§7, `docs/rl.md`). A separate policy is trained per sensor, then **both `.onnx` files are frozen** at the pilot tag and never retrained. Only `sensors.py` differs between conditions. A frozen hand-coded reflex (`avoidance.py`, STOP = 30 cm) is retained as an optional out-of-competition reference |
 | Sensor height & aim | LiDAR scan plane **and** HC-SR04 acoustic axis both at **95 mm** above the floor (set by the printed mounts — see `hardware/`), on the robot centerline, facing straight ahead at rest |
-| **Obstacle course** | **ONE fixed layout.** Same objects, same taped floor positions, same orientations, every single run. Defined in `docs/procedure.md` |
-| Arena | 2.0 m × 2.0 m, matte hard floor, same room, same tape marks |
+| **Obstacle course** | **ONE fixed layout** — the "hero" cone course: 20 × 12 ft footprint, **14 identical traffic cones** at generated positions, a fixed 3 ft goal disc at the far end. Built once, taped down, never moved. Ported from the original `lekiwi_isaacsim` task; full spec `docs/course.md`, machine copy `src/robot/course.py` |
+| Arena | 20 × 12 ft (6.10 × 3.66 m), matte hard floor, same room, same tape marks |
 | Lighting | 300–500 lux, measured every session; runs paused if outside the band |
 | Battery voltage | Motor pack **7.2–8.0 V**; measured before every run; recharge/swap when low |
-| Start pose | Taped start mark + printed alignment jig |
+| Start pose | **Randomised but recorded** — the run-order sheet assigns one spawn `(x, y, heading)` per run from ~10 marked points, matching the generator's randomised spawn the policy trained on. Not a free variable: it is logged, and alternated so neither sensor gets easier starts |
 | Operator | Same person releases the robot and starts recording every run |
 | Trials | 30 per sensor = **60 runs** (see §5) |
 
 ## 5. The fixed course & run count
 
-A single obstacle course, built once and taped down, used for **every** run:
+The **hero cone course** — the same generator, geometry, reward and success/fail
+rules as the original `lekiwi_isaacsim` cone-nav task, built once and taped down,
+used for **every** run. Full spec + diagram: `docs/course.md`.
 
-- **Obstacle A** — cardboard box (~20 cm cube), face square to the robot's path,
-  60 cm ahead of the start, on the centerline.
-- **Obstacle B** — foam block / firm pillow (~25 cm), 120 cm ahead, offset 30 cm
-  to the left.
-- **Obstacle C** — rigid board (~25 cm) tilted 35° to the path, 160 cm ahead,
-  offset 25 cm to the right.
+- **Footprint** 20 ft × 12 ft (6.096 × 3.6576 m). Origin at the spawn-end corner,
+  +X down the length toward the goal.
+- **14 identical traffic cones** (10 in base dia, 18 in tall) at fixed generated
+  positions — every cone base drawn around on tape so it returns exactly.
+- **Goal disc** — fixed, far end, centred: X = 5.84 m, Y = 1.83 m, 3 ft diameter.
+  Never moves.
+- **Success** = the whole robot footprint inside the goal disc, **held 0.5 s**.
+  **Fail** = touching any cone, or driving out of the footprint. **Timeout** 30 s.
 
-The robot must get from the start line to the far edge. A, B, and C sit on its
-natural route so it has to detect and steer around each. This mix deliberately
-includes one easy target (flat box) and two that are hard for ultrasonic (soft,
-angled) — but because the course is identical every run, **obstacle type is not a
-variable**; it is a fixed property of the one course. The only thing that ever
-changes between runs is which sensor is bolted on.
+Every cone is the same object, so **cone type is not a variable** — it is a fixed
+property of the one course. All 14 are slanted hard plastic: a benign target for
+LiDAR, a specular-hostile one for sonar, which is exactly the mechanism under
+test. The only thing that changes between runs is which sensor is bolted on (and
+the recorded spawn point, alternated so it can't favour a sensor).
 
 **Run count:** 30 runs per sensor, alternating sensor every run (§6) = **60 runs**.
 30 per group gives usable power for the large collision-rate difference H1
@@ -155,19 +158,25 @@ way:
 
 A recurrent neural network — MLP encoder → **GRU-128** → policy/value heads,
 ~180k parameters — trained by PPO entirely on the laptop CPU (`docs/rl.md`,
-`sim/rl/`). Every 1/50 s it receives the 5-number observation
+`sim/rl/`). Every 1/50 s it receives the 12-number observation — the original
+task's obs, sensor **plus wheel odometry**, nothing privileged:
 
 ```
-obs = [ bearing/180 , range/350 , prev_v , prev_ω , valid ]
+obs = [ bearing/180, range/350, valid,        # the spinning beam
+        x, y, cos θ, sin θ,                    # base_pose_2d  (odometry, course frame)
+        vx, vy, ω,                             # base_velocity_2d
+        prev_v, prev_ω ]                       # own last command
 ```
 
 and emits `action = [a₀, a₁] ∈ [-1,1]²`, mapped to `v = (a₀·0.5+0.5)·0.30 m/s`
-and `ω = a₁·2.2 rad/s`. The GRU is the memory that fuses the sweeping single beam
-into a scene estimate. **The network architecture, the observation layout, the
-action mapping, and the 50 Hz rate are byte-identical for both sensors** — a
-separate copy of the *weights* is trained per sensor and then frozen. This is the
-core of the controlled-variables argument, and the board diagram: *same brain,
-different eyes.*
+and `ω = a₁·2.2 rad/s`. The odometry is what lets a randomly-placed,
+randomly-facing robot find the fixed far-end goal; on the real robot it is
+dead-reckoned from the commanded `(v, ω)` (no wheel encoders — same as the sim).
+The GRU fuses the sweeping single beam into a scene estimate. **The architecture,
+the observation layout, the action mapping and the 50 Hz rate are byte-identical
+for both sensors** — a separate copy of the *weights* is trained per sensor and
+then frozen. This is the core of the controlled-variables argument, and the board
+diagram: *same brain, different eyes.*
 
 ### 7.2 The reflex (optional reference only)
 
@@ -237,19 +246,22 @@ result is specific to **this one course**; a different obstacle mix could shift 
 | LiDAR blind zone (~2 cm) vs. HC-SR04 min range (~2 cm) | STOP threshold (30 cm) is far above both |
 | Battery voltage drives motor speed | Voltage checked every run; narrow band; speed re-verified each session |
 | Experimenter unconsciously "helps" the better sensor | Fixed release jig, same operator, blind video scoring, alternating sensor order |
-| Result is tied to one specific course | Stated as a scope limit; the Gazebo companion (§5) varies the course to test robustness |
+| Result is tied to one specific course | Stated as a scope limit. The policy trains on a fresh generated course every episode (`--course random`), so a `--course heldout` eval on unseen seeds shows how course-specific the result is |
+| Odometry drift (dead-reckoned pose, no encoders) | Present in sim too (same open-loop integration); the recurrent policy is trained to tolerate it, and the 30 s course is short. A gross drift shows up as the robot missing the goal disc on video |
+| Randomised spawn could favour a sensor | Each spawn point is run once per sensor (alternated); spawn is logged as a covariate |
 | One robot, one unit of each sensor | Acknowledged; a stronger study repeats with several units |
-| RL policy overfits to the simulator | Trained across 30 randomised factors + random clutter, resampled every episode; recurrent net does implicit online system-ID; weights frozen at the pilot; the `--pinned` vs. randomised sim gap is reported alongside the real result |
+| RL policy overfits to the simulator | Fresh course seed + 30 randomised factors + clutter every episode; recurrent net does implicit online system-ID; weights frozen at the pilot; the `--pinned` vs. randomised sim gap is reported alongside the real result |
 | A better policy for one sensor could come from luck in training | Same architecture, hyperparameters, step budget and seed protocol for both sensors; report training curves for both on the board |
 
 ## 10. Expected outcome
 
-If the hypotheses hold: the LiDAR configuration clears the course with few or no
-contacts and a comfortable clearance at every obstacle; the ultrasonic
-configuration handles the flat box but frequently clips the foam block and the
-angled board, giving a significantly higher collision rate and smaller mean
+If the hypotheses hold: the LiDAR configuration threads the 14 cones with few or
+no contacts and reaches the goal disc most runs; the ultrasonic configuration
+loses echoes off the slanted cone faces (specular reflection) and off the wide
+beam catching two cones at once, so it clips cones more often and reaches the
+goal less reliably — a significantly higher collision rate and smaller mean
 clearance. A balanced conclusion also credits the ultrasonic sensor: ~15× cheaper,
-lower power, no moving parts, and unaffected by lighting for this task. The Gazebo
-companion is expected to over-predict the LiDAR's advantage (a clean sim has no
-mud on the optical window, no wheel slip) — quantifying that gap is part of the
-result.
+lower power, unaffected by lighting for this task. The `--pinned` sim is expected
+to over-predict the LiDAR's advantage (a clean sim has no smudged window, no
+wheel slip, no odometry drift) — quantifying that gap against the randomised sim
+and the real runs is part of the result.

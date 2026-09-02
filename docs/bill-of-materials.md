@@ -1,10 +1,15 @@
 # Bill of Materials
 
-**Goal: everything (robot + sensors + supplies) under $300 delivered.**
+**Goal: the robot (chassis + sensors + brain + power) under $300 delivered.**
 
 Prices are US, mid-2026, and *will* drift — treat them as estimates and re-check
 before ordering. Add ~8–10% sales tax on US orders and check each store's
 shipping.
+
+> **Course cost is separate.** The hero course needs 14 identical traffic cones
+> (~$55–100 for real 18 in cones) and ~240 sq ft of floor. Borrow the cones, or
+> use 14 matched weighted cups, to keep the *total* near $300 — the $300 target
+> is the robot itself. See `docs/course.md` and the course section below.
 
 ---
 
@@ -139,12 +144,19 @@ on the printer you already have. STLs: `deck`, `lidar_mast`, `sonar_turret_base`
   `analysis/analyze.py`, **and trains the RL policy** (`sim/rl/`, PyTorch CPU,
   ~25–50 min per sensor). **No GPU, no cloud, no extra spend** — the RL work adds
   nothing to the BoM; the robot is unchanged.
-- A **phone + any tripod / stack of books** for the overhead run video.
+- A **phone + tripod / high shelf** overlooking the whole course for the run video.
 - A **ruler or tape measure** placed in the camera frame as a scale reference.
-- **Painter's tape** for the arena and obstacle marks.
-- **Obstacles** (see `docs/procedure.md`): cardboard box, empty plastic bottle,
-  foam block or firm pillow, a rigid board (clipboard / cutting board), a 15 mm
-  dowel or a chair leg.
+- **Painter's tape** (a lot — the course outline is 20 × 12 ft) + a permanent marker.
+
+### The course — buy or borrow (see `docs/course.md`)
+
+- **~240 sq ft of flat indoor floor**, 20 × 12 ft clear (gym, hallway, garage,
+  cleared room). This is the biggest logistical ask of the project — line it up
+  before ordering parts.
+- **14 identical traffic cones**, 18 in tall / ~10 in base. Real 18 in PVC cones
+  run **$4–7 each** ($55–100 for 14); 9 in cones or even 14 matched plastic cups
+  weighted with a coin also work if the floor space is tight — keep them
+  **identical**. Log the spend either way.
 - A **lux meter** — a free phone light-meter app is acceptable; note which one.
 - A **multimeter** or the batteries' own voltage readout to check the 7.2–8.0 V
   band.

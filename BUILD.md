@@ -76,7 +76,7 @@ Tick boxes as you go, then run **`python progress.py`** to refresh this table.
 
 ### 1.1 Lock the design
 - [ ] Open `LOG.md`, fill in the first entry: final question, hypothesis (H1/H2), H0.
-- [ ] Confirm you're doing the **single fixed course** (3 obstacles, never moved).
+- [ ] Confirm the **single fixed cone course** (`docs/course.md` — 14 cones, fixed goal disc, never moved).
 
 ### 1.2 Order parts — **LiDAR FIRST** (longest shipping)
 Use the buy links in `docs/bill-of-materials.md`.
@@ -119,11 +119,10 @@ Follow `docs/simulation.md` "Step 1". In short:
 - [ ] `gz sim --version` and `ros2 --help` both work
 
 ### 1.7 🔩 Collect the course + arena supplies
-Per `docs/procedure.md`.
-- [ ] Obstacle **A**: ~20 cm cardboard box, taped shut
-- [ ] Obstacle **B**: ~25 cm foam block or firm pillow (no hard backing)
-- [ ] Obstacle **C**: rigid board (clipboard / cutting board) + a bookend to stand it at 35°
-- [ ] Painter's tape, 30 cm ruler, find a ~2×2 m matte-floor spot (not carpet)
+Per `docs/course.md` (`python sim/render_course_map.py --hero` prints the tape-measure spec).
+- [ ] **~240 sq ft** of flat matte indoor floor, 20 × 12 ft clear (not carpet)
+- [ ] **14 identical traffic cones** (18 in / ~10 in base — or 14 matched weighted cups)
+- [ ] Lots of painter's tape, a permanent marker, a 30 cm ruler, a long tape measure
 
 **Phase 1 done when:** all parts ordered, 6 parts printed, `verify_fit.py` passes,
 Pi answers SSH, `gz sim --version` works on Ubuntu.
@@ -139,9 +138,9 @@ Pi answers SSH, `gz sim --version` works on Ubuntu.
 - [ ] 🔩 Mount the L298N under the chassis next to the battery (its 4 holes, M3 or hot glue)
 - [ ] 🔩 Fit the Pi onto the `deck`'s printed standoffs (4× M2.5)
 - [ ] 🔩 Add the kill switch in the 18650 pack's **+** lead
-- [ ] 🔩 Build the arena: tape the 2×2 m outline, the start "T", tape a ruler flat in one corner for the camera
-- [ ] 🔩 Set the overhead camera position; mark the tripod feet with tape
-- [ ] 🔩 Build the fixed course: place A/B/C at the `procedure.md` positions, **draw around each base** on tape so it always goes back exactly
+- [ ] 🔩 Build the arena: tape the 20 × 12 ft outline, tape a ruler flat in one corner for the camera
+- [ ] 🔩 Set the overhead camera so the whole course is in frame; mark the tripod feet
+- [ ] 🔩 Build the cone course from `docs/course.md`: place all **14 cones**, **draw around each base** on tape, tape the **goal disc** at the far end, mark **~10 spawn points**
 
 **Phase 2 done when:** the robot rolls (push it by hand), nothing rattles loose,
 the arena + course are taped down and photographed (`docs/photos/`).
@@ -242,7 +241,7 @@ Follow the **per-run checklist** in `docs/procedure.md` exactly, every run.
 - [ ] Session 4 — 10 runs
 - [ ] Session 5 — 10 runs
 - [ ] Session 6 — 10 runs
-- Each run: course check → battery 7.2–8.0 V → correct sensor for this slot → mass check → speed check (1st of session) → start jig → **start video, say run ID** → `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --session N --run NN` → stop at edge/collision/30 s → answer the prompts → reset
+- Each run: cone check → battery 7.2–8.0 V → correct sensor for this slot → mass check → speed check (1st of session) → set robot on this run's **spawn point + heading** → **start video, say run ID + spawn #** → `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy --policy sim/rl/checkpoints/policy_<sensor>.onnx --spawn X,Y,DEG --session N --run NN` → stop at goal-hold / cone / off-course / 30 s → answer the prompts → reset
 - [ ] After every session: copy `data/runs.csv` + the videos off the Pi, **back up twice**
 - [ ] Rename the videos to `run_<id>.mp4` (no sensor in the name); keep the sensor↔id key in a file you don't open yet
 

@@ -1,9 +1,11 @@
 """
 net.py  --  the recurrent actor-critic policy.
 
-  obs (2 sensor numbers + last command + valid flag)
+  obs (12): spinning beam (bearing, range, valid) + wheel-odometry pose
+            (x, y, cos yaw, sin yaw) + body velocity (vx, vy, omega) + own last
+            command (prev_v, prev_omega)   -- see env.py
     -> MLP encoder (2 layers, LayerNorm + GELU)
-    -> GRU (the memory that integrates the sweeping beam)
+    -> GRU (the memory that integrates the sweeping beam over time)
     -> policy head (2 layers) -> action mean   (+ learned log-std)
     -> value head  (2 layers) -> state value
 

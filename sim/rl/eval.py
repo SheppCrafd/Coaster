@@ -4,7 +4,12 @@ eval.py  --  run a trained policy for N episodes in the 2-D sim, deterministic,
              analysis/analyze.py works on them.
 
     python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar.pt --episodes 200
-    python sim/rl/eval.py --policy ...policy_lidar.pt --pinned --episodes 50   # perfect-sim baseline
+    python sim/rl/eval.py --policy ...policy_lidar.pt --pinned --episodes 50     # perfect-sim baseline
+    python sim/rl/eval.py --policy ...policy_lidar.pt --course heldout           # unseen course seeds
+
+Default course is the HERO course (the 12x20 ft physical build) -- so the file is
+a pre-registered prediction of the real 60 runs.  --course random / heldout
+spread over the generator's seed space instead.
 
 Output: sim/results/rl_eval.csv  (append; sensor column = lidar | ultrasonic)
 """
@@ -36,6 +41,7 @@ def main() -> None:
     ap.add_argument("--policy", required=True)
     ap.add_argument("--episodes", type=int, default=200)
     ap.add_argument("--pinned", action="store_true")
+    ap.add_argument("--course", choices=["hero", "random", "heldout"], default="hero")
     ap.add_argument("--out", default=str(OUT))
     args = ap.parse_args()
 
@@ -51,7 +57,7 @@ def main() -> None:
     rows = []
     for ep in range(args.episodes):
         env = AvoidEnv("sonar" if sensor in ("sonar", "ultrasonic") else "lidar",
-                       pinned=args.pinned, seed=10_000 + ep)
+                       pinned=args.pinned, seed=10_000 + ep, course_mode=args.course)
         o, _ = env.reset()
         h = ac.initial_state(1)
         done = False
@@ -67,10 +73,11 @@ def main() -> None:
             min_clear = min(min_clear, info["min_clearance_cm"])
             if reaction == "" and env.world.v > 0.02 and info["min_clearance_cm"] < 60:
                 reaction = round(info["min_clearance_cm"], 1)
-        coll = 1 if info.get("outcome") == "collision" else 0
+        outcome = info.get("outcome", "?")
+        coll = 1 if outcome == "collision" else 0          # cone contact only
         rows.append({
             "run_id": f"RL{ep:04d}", "date": dt.date.today().isoformat(),
-            "session": "rl_pinned" if args.pinned else "rl_sim",
+            "session": f"rl_{args.course}" + ("_pinned" if args.pinned else ""),
             "sensor": "ultrasonic" if sensor in ("sonar", "ultrasonic") else "lidar",
             "lighting_lux": 400, "battery_v_start": 7.6, "robot_mass_g": 1180,
             "collision": coll,
@@ -78,7 +85,7 @@ def main() -> None:
             "reaction_dist_cm": reaction,
             "time_s": round(info.get("t_s", 0.0), 2),
             "scan_latency_ms": round(1000.0 / env.world.dyn.ctrl_hz, 1),
-            "notes": f"rl {info.get('outcome', '?')}",
+            "notes": f"rl {outcome}",
         })
 
     with outp.open("a", newline="", encoding="utf-8") as f:
@@ -86,9 +93,15 @@ def main() -> None:
         if new:
             w.writeheader()
         w.writerows(rows)
-    succ = 1.0 - np.mean([r["collision"] for r in rows])
-    print(f"{args.episodes} eps  sensor={rows[0]['sensor']}  pinned={args.pinned}  "
-          f"success {succ:.1%}  -> {outp}")
+
+    n = len(rows)
+    cleared = sum(1 for r in rows if r["notes"] == "rl cleared")
+    coll = sum(r["collision"] for r in rows)
+    oob = sum(1 for r in rows if r["notes"] == "rl out_of_bounds")
+    to = sum(1 for r in rows if r["notes"] == "rl timeout")
+    print(f"{n} eps  sensor={rows[0]['sensor']}  course={args.course}  pinned={args.pinned}\n"
+          f"  cleared {cleared/n:.1%}  collision {coll/n:.1%}  "
+          f"out-of-bounds {oob/n:.1%}  timeout {to/n:.1%}  -> {outp}")
 
 
 if __name__ == "__main__":

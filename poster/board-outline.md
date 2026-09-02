@@ -21,8 +21,9 @@ Your name · category · year
 - H0: sensor type has no effect on collision rate or clearance.
 
 ### 2. How the two sensors work
-- Small labelled diagram: LiDAR laser + a wall, a tilted board, a foam block →
-  where each sensor is *predicted* to fail.
+- Small labelled diagram: a narrow LiDAR beam vs. a wide sonar cone hitting a
+  slanted traffic cone → where the sonar echo goes (glances away / straddles two
+  cones) and where each sensor is *predicted* to fail.
 - Key specs: LD19 — 360°, ~1° resolution, ±45 mm, Class 1 laser, 30 klux.
   HC-SR04 — 40 kHz, ~15° half-beam, specular echo.
 
@@ -58,10 +59,12 @@ Your name · category · year
 - Training-curve thumbnail: success rate vs. steps, both sensors on one axis.
 
 ### 5. The fixed course
-- Overhead photo of the 2×2 m arena with the three obstacles on their taped
-  marks + the reference ruler: box (flat), foam block (soft), angled board.
-- "Built once, never moved. Same objects, same spots, every run — so obstacle
-  type is a fixed property of the course, not a variable."
+- `docs/course_map.png` + an overhead photo of the real 20 × 12 ft course: 14
+  identical traffic cones on their taped marks, the 3 ft goal disc at the far
+  end, the reference ruler.
+- "The exact cone course, reward and success rules from a published Isaac Sim
+  training task. Built once, never moved — cone type is a fixed property of the
+  course, not a variable. Success = whole robot inside the goal disc, held 0.5 s."
 
 ### 6. Procedure
 - 30 runs LiDAR + 30 runs ultrasonic, sensor alternated every run, filmed from
@@ -83,7 +86,7 @@ Your name · category · year
 
 ### 8. Results
 - **Chart 1** — collision rate, LiDAR vs. ultrasonic (`analysis/figures/collision_rate.png`).
-- **Chart 2** — minimum clearance, box + points (`clearance.png`).
+- **Chart 2** — minimum clearance to the nearest cone, box + points (`clearance.png`).
 - Stats box: χ² (Yates) *p* and rate difference with 95% CI; Welch *t* /
   Mann–Whitney on clearance with Cohen's *d*; scan-latency table.
 - Real result vs. the Gazebo distribution (with and without randomisation).

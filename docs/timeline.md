@@ -15,14 +15,14 @@ training (it's the controller, and it's only ~1 h of laptop time).
 - [ ] **Print** `deck`, `lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_encoder_gantry`, `battery_clip`
       (PLA/PETG, 0.2 mm, 3+ walls, 25%+ infill). ~8–10 h total print time
 - [ ] Flash Raspberry Pi OS Lite; SSH in; install packages (`build-guide.md` §1)
-- [ ] Collect the 3 course obstacles; buy painter's tape; pick a phone light-meter app
+- [ ] Line up ~240 sq ft of floor; get 14 identical cones; lots of painter's tape; pick a light-meter app
 
 ## Week 2 — mechanical build
 - [ ] Assemble chassis, mount motors and wheels
 - [ ] Fit the printed `deck`; re-run `verify_fit.py` mental checklist against the real parts
 - [ ] Wire L298N ↔ Pi ↔ 18650 pack; **common ground**; add kill switch
 - [ ] Motor drive test; straight-line trim; speed calibration to ~0.25 m/s
-- [ ] Build the arena + the ONE fixed course (tape 2×2 m, mark every obstacle base)
+- [ ] Build the arena + the ONE fixed cone course from `docs/course.md` (tape 20×12 ft, place + outline all 14 cones, tape the goal disc, mark ~10 spawn points)
 - [ ] Set up the overhead camera position; mark tripod feet
 
 ## Week 3 — sensors integrated + sim built
@@ -64,5 +64,5 @@ training (it's the controller, and it's only ~1 h of laptop time).
 2. Drop to 20 runs per sensor (40 total); note the reduced power in the write-up
 3. Drop to 15 runs per sensor (30 total) — the floor for a believable result
 
-Do **not** cut: the single fixed course, the pilot gate, blind scoring,
+Do **not** cut: the single fixed cone course, the pilot gate, blind scoring,
 battery-voltage + mass control, or the code freeze. Those are what make it legit.

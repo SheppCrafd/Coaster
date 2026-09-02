@@ -1,0 +1,60 @@
+"""
+course.py  --  the HERO course, frozen numbers for the real robot.
+
+Generated once by  sim/render_course_map.py --hero  (seed 0), the same generator
+the RL policy trained against.  Regenerate the tape-measure build spec + the
+diagram with:
+
+    python sim/render_course_map.py --hero --out docs/course_map.png
+
+Frame: origin (0,0) at the SPAWN-end / lateral-min corner. +X down the course
+length (the nav axis, toward the goal), +Y across the width. Metres.
+
+The policy needs the robot's pose in THIS frame -- put the robot on a marked
+spawn point and pass --spawn X,Y,HEADING_DEG to run_trial; policy_runner then
+dead-reckons from there by integrating the (v, omega) it commands (the robot has
+no wheel encoders -- this is the same open-loop odometry the sim trains on).
+"""
+
+from __future__ import annotations
+
+import math
+
+COURSE_LEN_X = 6.096        # 20 ft, nav axis
+COURSE_WID_Y = 3.6576       # 12 ft
+OOB_MARGIN_M = 0.10
+
+GOAL_XY = (5.842, 1.8288)   # fixed: far end, centred laterally  (== length - 0.25, width / 2)
+GOAL_RADIUS_M = 0.4572      # 3 ft diameter
+ROBOT_RADIUS_M = 0.16
+HOLD_S = 0.5                # footprint fully inside the goal disc, held this long = success
+
+# 14 identical traffic cones -- 10 in (0.254 m) base diameter, 18 in (0.4572 m) tall.
+# (x, y) centres, metres. Diagram + feet-inches spec: docs/course_map.png / docs/course.md
+CONES_XY = [
+    (4.699, 2.997), (3.277, 3.048), (4.928, 0.533), (4.953, 1.956),
+    (0.584, 0.787), (3.658, 1.499), (4.013, 2.261), (1.143, 2.438),
+    (5.334, 1.422), (2.489, 2.921), (4.547, 1.092), (2.184, 0.838),
+    (1.626, 0.584), (1.981, 2.311),
+]
+CONE_RADIUS_M = 0.127
+CONE_HEIGHT_M = 0.4572
+
+# Example spawn from the build spec -- NOT the only legal one. Any point in the
+# open area >= 0.2 m clear of a cone or the goal works; the run-order sheet
+# assigns one per run so the start pose is a controlled, recorded quantity.
+EXAMPLE_SPAWN = (1.35, 3.28, 0.0)    # x, y, heading_deg
+
+
+def goal_dist(x: float, y: float) -> float:
+    return math.hypot(x - GOAL_XY[0], y - GOAL_XY[1])
+
+
+def in_goal(x: float, y: float) -> bool:
+    """Whole robot footprint inside the goal disc (matches the sim's success_mask)."""
+    return goal_dist(x, y) + ROBOT_RADIUS_M <= GOAL_RADIUS_M
+
+
+def out_of_bounds(x: float, y: float) -> bool:
+    return (x < -OOB_MARGIN_M or x > COURSE_LEN_X + OOB_MARGIN_M
+            or y < -OOB_MARGIN_M or y > COURSE_WID_Y + OOB_MARGIN_M)

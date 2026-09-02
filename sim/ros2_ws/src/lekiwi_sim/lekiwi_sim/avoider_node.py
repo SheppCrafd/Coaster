@@ -15,6 +15,20 @@ Params:
 This node is structurally complete but has NOT been run in a live ROS 2 + Gazebo
 session. Spots that depend on your exact Gazebo/ros_gz version are tagged
     # VERIFY ON UBUNTU
+
+PORT IN PROGRESS (2026-09-01): the world (worlds/arena.sdf) is now the 14-cone
+HERO course (sim/gen_arena_sdf.py), and the graded controller is the trained RL
+policy, not this reflex.  Still to do before this node matches the RL sim
+(sim/rl/env.py):
+  * course model: replace the 3-obstacle dr.randomized_course / FOOT / GZ_NAME
+    with the cone list from src/robot/course.CONES_XY (circles, r = 0.127)
+  * spawn: a validated random point from course_generator, any heading
+  * outcomes: cone contact = fail, leaving the 6.096 x 3.658 m footprint = fail,
+    whole footprint inside the goal disc HELD 0.5 s = success, 30 s timeout
+  * controller: run the ONNX policy on the 12-number obs (2 beam + odometry pose
+    + body velocity + prev action), not decide()/sectors()
+The constants below are updated to the hero course; the body still drives the
+old 3-obstacle model until the above lands.
 """
 
 from __future__ import annotations
@@ -64,10 +78,18 @@ ANGLES = [-90, -75, -60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60, 75, 90]
 
 CRUISE = 0.25              # m/s, matches the real robot
 TURN_RATE = 1.4           # rad/s pivot
-TIMEOUT_S = 45.0
+TIMEOUT_S = 30.0          # == sim/rl/env.EP_LEN_S
+
+# HERO course (src/robot/course.py), corner frame: origin at spawn-end/lateral-min.
+COURSE_LEN_X = 6.096
+COURSE_WID_Y = 3.6576
+GOAL_XY = (5.842, 1.8288)
+GOAL_RADIUS_M = 0.4572
+ROBOT_RADIUS = 0.16
+HOLD_S = 0.5
+# legacy 3-obstacle start line -- still used by the un-ported body below
 START = (-0.90, 0.0)
 FINISH_X = 0.95
-ROBOT_RADIUS = 0.12
 
 # fixed-course footprints (half-x, half-y) keyed to dr.COURSE names
 FOOT = {"obstacle_A_box": (0.10, 0.10),

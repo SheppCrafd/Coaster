@@ -1,19 +1,34 @@
 """
 env.py  --  Gymnasium environment for the streaming obstacle-avoidance policy.
 
-One step = 1 / ctrl_hz seconds (~50 Hz). Every step the policy gets TWO sensor
-numbers -- the current beam bearing and its range -- plus its own last command
-(autoregressive; identical in sim and on the robot, so it adds no sim-to-real
-gap). It outputs (v, omega). The recurrent policy has to integrate the sweeping
-beam over time into a sense of what's around it.
+One step = 1 / ctrl_hz seconds (~50 Hz). The observation is a straight port of
+the original lekiwi_isaacsim cone-nav policy obs -- sensor + proprioception, no
+privileged goal/cone state:
+
+    [ bearing/180 , range/BEAM_MAX , valid ,          # the spinning beam (2 numbers + a flag)
+      x , y , cos(yaw) , sin(yaw) ,                    # base_pose_2d  (wheel odometry)
+      vx , vy , omega ,                                # base_velocity_2d
+      prev_v , prev_omega ]                            # own last command (autoregressive)
+
+Action is (v, omega). The goal is ALWAYS the fixed disc at the far +x end of the
+course, so with its own pose the policy can learn "head down-course, around the
+cones" without ever being told where the goal is.
+
+Reward + terminations are the original's, term for term (weights 1.0 / 100 / 5 /
+0.01): potential-based approach shaping, a one-shot success bonus once the whole
+footprint is inside the goal disc and HELD 0.5 s, a per-step cone-contact
+penalty, an action-smoothness penalty; fail on cone contact or leaving the
+footprint, succeed on the held goal, else time out at 30 s.
 
 Per episode a fresh domain-randomisation config (sim/domain_randomization.py) is
-sampled and mapped onto the robot dynamics + sensor model, so the policy trains
-across the whole spread of real-robot behaviour.
+sampled onto the robot dynamics + sensor model, and a fresh course seed is drawn,
+so the policy trains across the whole spread of real-robot behaviour and the
+whole course seed space.
 """
 
 from __future__ import annotations
 
+import math
 import random
 import sys
 from collections import deque
@@ -25,34 +40,43 @@ from gymnasium import spaces
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # sim/
 import domain_randomization as dr                              # noqa: E402
-from world2d import World, Dynamics, SensorModel, V_MAX, W_MAX, BEAM_MAX_M, \
-    FINISH_X, START_XY                                          # noqa: E402
+from world2d import (World, Dynamics, SensorModel,             # noqa: E402
+                     V_MAX, W_MAX, BEAM_MAX_M, EP_LEN_S, HOLD_S)
 
-OBS_DIM = 5           # [bearing_norm, range_norm, prev_v, prev_w, range_valid]
-ACT_DIM = 2           # [v in 0..1, omega in -1..1]
-MAX_STEPS = 2000      # 40 s at 50 Hz
-GOAL_X = FINISH_X
+OBS_DIM = 12
+ACT_DIM = 2                       # [v in 0..1 after remap, omega in -1..1]
+HARD_STEP_CAP = int(EP_LEN_S * 50 * 1.5)   # safety only; real end is world.t >= EP_LEN_S
+
+# reward weights -- identical to the original env_cfg_base.RewardsCfg
+W_APPROACH = 1.0
+W_SUCCESS = 100.0
+W_COLLISION = 5.0
+W_SMOOTH = 0.01
 
 
 class AvoidEnv(gym.Env):
     metadata = {"render_modes": []}
 
-    def __init__(self, sensor: str = "lidar", pinned: bool = False, seed: int | None = None):
+    def __init__(self, sensor: str = "lidar", pinned: bool = False,
+                 seed: int | None = None, course_mode: str = "random"):
         super().__init__()
         assert sensor in ("lidar", "sonar")
+        assert course_mode in ("random", "heldout", "hero")
         self.sensor = sensor
         self.pinned = pinned
+        self.course_mode = course_mode
         self.rng = random.Random(seed)
-        self.np_random_seed = seed
-        self.observation_space = spaces.Box(-5.0, 5.0, (OBS_DIM,), np.float32)
+        self.observation_space = spaces.Box(-10.0, 10.0, (OBS_DIM,), np.float32)
         self.action_space = spaces.Box(-1.0, 1.0, (ACT_DIM,), np.float32)
         self.world: World | None = None
         self._n = 0
         self._act_buf: deque = deque()
         self._prev = np.zeros(ACT_DIM, np.float32)
-        self._start_dist = 1.0
+        self._prev_gd = 0.0
+        self._hold_req = 25
+        self._success_fired = False
 
-    # -- DR config -> robot -------------------------------------------- #
+    # -- DR config -> robot ------------------------------------------ #
     def _configure(self) -> None:
         ep = self.rng.randrange(1 << 30)
         r = self.rng
@@ -88,7 +112,6 @@ class AvoidEnv(gym.Env):
                               dropout=0.0 if z else 0.02,
                               phantom_prob=0.0 if z else cfg.sonar_multipath_prob,
                               specular_dropout=cfg.sonar_specular_dropout,
-                              absorb_dropout=cfg.sonar_absorb_dropout,
                               jitter_v_ref=0.2, **common)
         else:
             sen = SensorModel(kind="lidar",
@@ -101,29 +124,33 @@ class AvoidEnv(gym.Env):
 
         self.world = World(
             dyn=dyn, sen=sen, rng=random.Random(ep ^ 0x9E3779B9),
-            course_jitter_m=cfg.obstacle_pos_noise_m,
-            course_yaw_jitter_deg=cfg.obstacle_yaw_noise_deg,
-            course_size_jitter=0.0 if z else 0.20,
+            course_mode=self.course_mode,
+            spawn_pos_jitter_m=0.0 if z else 0.03,
+            spawn_yaw_jitter_deg=0.0 if z else 3.0,
+            cone_pos_jitter_m=0.0 if z else cfg.obstacle_pos_noise_m,
             n_clutter=0 if z else r.randint(4, 14),
-            ep_len_s=MAX_STEPS / dyn.ctrl_hz,
+            ep_len_s=EP_LEN_S,
         )
+        self._hold_req = max(1, round(HOLD_S * dyn.ctrl_hz))
         self._act_buf = deque([np.zeros(ACT_DIM, np.float32)] * dyn.act_delay_steps,
                               maxlen=max(1, dyn.act_delay_steps))
 
-    # -- observation ------------------------------------------------- #
+    # -- observation ---------------------------------------------- #
     def _obs(self) -> np.ndarray:
-        b_deg, r_cm = self.world.beam_reading()
+        w = self.world
+        b_deg, r_cm = w.beam_reading()
         r_m = r_cm / 100.0
         valid = 0.0 if r_m >= BEAM_MAX_M - 1e-3 else 1.0
         return np.array([
             b_deg / 180.0,
             min(r_m, BEAM_MAX_M) / BEAM_MAX_M,
-            self._prev[0],
-            self._prev[1],
             valid,
+            w.x, w.y, math.cos(w.yaw), math.sin(w.yaw),
+            w.v, 0.0, w.w,                              # vx, vy(=0 unicycle), omega
+            self._prev[0], self._prev[1],
         ], np.float32)
 
-    # -- gym API --------------------------------------------------- #
+    # -- gym API ------------------------------------------------ #
     def reset(self, *, seed=None, options=None):
         if seed is not None:
             self.rng.seed(seed)
@@ -131,7 +158,8 @@ class AvoidEnv(gym.Env):
         self.world.reset()
         self._n = 0
         self._prev[:] = 0.0
-        self._dist_to_goal = GOAL_X - self.world.x
+        self._prev_gd = self.world.goal_dist()
+        self._success_fired = False
         return self._obs(), {}
 
     def step(self, action):
@@ -141,36 +169,42 @@ class AvoidEnv(gym.Env):
         v_cmd = (da[0] * 0.5 + 0.5) * V_MAX
         w_cmd = da[1] * W_MAX
         self.world.step(v_cmd, w_cmd)
-        self._prev[:] = a
         self._n += 1
 
-        clear = self.world.min_clearance_m()
-        dist = GOAL_X - self.world.x
-        r = 3.0 * (self._dist_to_goal - dist)             # + for progress toward the far edge
-        self._dist_to_goal = dist
-        if clear < 0.15:
-            r -= 2.0 * (0.15 - clear)                     # get-away-from-obstacles shaping
-        r -= 0.01                                         # time cost
-        r -= 0.02 * abs(a[1])                             # discourage thrashing the yaw
+        # ---- reward: the original's four terms, weights 1.0 / 100 / 5 / 0.01 ----
+        gd = self.world.goal_dist()
+        r = W_APPROACH * (self._prev_gd - gd)                       # potential-based approach shaping
+        self._prev_gd = gd
+        r -= W_SMOOTH * float(np.sum((a - self._prev) ** 2))        # action smoothness
+        if self.world.collided():
+            r -= W_COLLISION                                        # per-step cone-contact penalty
+        if not self._success_fired and self.world.hold_steps == self._hold_req:
+            r += W_SUCCESS                                          # one-shot success bonus
+            self._success_fired = True
+        self._prev[:] = a
 
-        terminated = False
-        truncated = False
+        # ---- terminations: cone contact / out of bounds / held goal / timeout ----
+        terminated = truncated = False
         info = {}
         if self.world.collided():
-            r -= 12.0
             terminated = True
             info["outcome"] = "collision"
-        elif self.world.finished():
-            r += 12.0
+        elif self.world.out_of_bounds():
+            terminated = True
+            info["outcome"] = "out_of_bounds"
+        elif self.world.succeeded(self._hold_req):
             terminated = True
             info["outcome"] = "cleared"
-        elif self._n >= MAX_STEPS:
+        elif self.world.t >= EP_LEN_S or self._n >= HARD_STEP_CAP:
             truncated = True
             info["outcome"] = "timeout"
-        info["min_clearance_cm"] = clear * 100.0
+
+        info["min_clearance_cm"] = self.world.min_clearance_m() * 100.0
+        info["goal_dist_m"] = gd
         info["t_s"] = self.world.t
         return self._obs(), float(r), terminated, truncated, info
 
 
-def make_env(sensor: str, pinned: bool = False, seed: int | None = None):
-    return AvoidEnv(sensor=sensor, pinned=pinned, seed=seed)
+def make_env(sensor: str, pinned: bool = False, seed: int | None = None,
+             course_mode: str = "random"):
+    return AvoidEnv(sensor=sensor, pinned=pinned, seed=seed, course_mode=course_mode)

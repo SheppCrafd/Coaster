@@ -1,44 +1,49 @@
 # Reinforcement-learning policy
 
-A recurrent neural-net policy is trained by RL to drive the robot through the
-fixed course, on **two numbers per step** from whichever sensor is fitted. The
-hand-coded reflex (`src/robot/avoidance.py`) stays as the **baseline** it's
-measured against.
+A recurrent neural-net policy is trained by RL to drive the robot down the
+**hero cone course** (`docs/course.md`) — the *same* course, reward, success/fail
+rules and randomised spawn as the original `lekiwi_isaacsim` cone-nav task, with
+whichever sensor is fitted feeding a 2-number beam stream. The hand-coded reflex
+(`src/robot/avoidance.py`) stays as an out-of-competition sanity reference.
 
 Everything trains on the laptop CPU — no GPU, no cloud. `sim/rl/`.
 
 ---
 
-## The interface (identical for both sensors)
+## The interface
 
-Every **1/50 s** the policy gets, and every **1/50 s** it emits:
+Every **1/50 s** the policy gets `obs` (12 numbers) and emits `action` (2). It's
+the original's obs — sensor **plus wheel odometry** — nothing privileged:
 
-| in  (`obs`, 5 numbers) | what |
+| in  (`obs`) | what |
 |---|---|
-| `bearing / 180` | current beam bearing, deg → [-1, 1] |
-| `range / 350`   | its range, cm → [0, 1]  (1.0 = no echo) |
-| `prev_v`, `prev_ω` | the policy's own last command (autoregressive; identical in sim & real, so it adds **no** sim-to-real gap) |
+| `bearing / 180`, `range / 350` | the spinning beam: current bearing (deg) and range (cm); range 1.0 = no echo |
 | `valid` | 1 if the beam returned something this step, else 0 |
+| `x`, `y` | robot position in the course frame, m — wheel odometry (integrated `(v,ω)`; the robot has no encoders, same as the sim) |
+| `cos θ`, `sin θ` | robot heading |
+| `vx`, `vy`, `ω` | body velocity (`vy ≡ 0`, unicycle) |
+| `prev_v`, `prev_ω` | the policy's own last command (autoregressive) |
 
 | out (`action`, 2 numbers) | mapped to |
 |---|---|
 | `a₀ ∈ [-1, 1]` | forward speed `v = (a₀·0.5+0.5)·0.30 m/s` |
 | `a₁ ∈ [-1, 1]` | turn rate `ω = a₁·2.2 rad/s` |
 
-**Both sensors are single spinning beams:** the sonar's bearing is the real
-AS5600 angle; the LiDAR is sampled at a *virtual* sweep bearing that advances
-9°/step (`STREAM_SWEEP_DPS`), range = nearest LD19 point near that bearing. So the
-two sensors are the same 2-number stream — the recurrent net has to integrate the
-sweep over time into a sense of the scene. What still differs is pure transduction
-physics (light vs. sound), which is the whole point.
+The goal disc is **always** at the fixed far `+x` end of the course, so with its
+own pose the policy learns "head down-course, around the cones" without ever
+being told where the goal is. **Both sensors are single spinning beams:** the
+sonar's bearing is the real AS5600 angle; the LiDAR is sampled at a *virtual*
+sweep bearing (`STREAM_SWEEP_DPS ≈ 450°/s`) from a rolling LD19 cloud. Same
+2-number stream — the recurrent net integrates the sweep over time; what differs
+is transduction physics (light vs. sound), which is the whole point.
 
 ---
 
 ## The network  (`sim/rl/net.py`)
 
 ```
-obs(5) → MLP encoder [128,128] (LayerNorm+GELU) → GRU(128) → ┬─ policy head [128,128] → tanh → mean(2)  (+ learned log-std)
-                                                             └─ value  head [128,128] → value(1)
+obs(12) → MLP encoder [128,128] (LayerNorm+GELU) → GRU(128) → ┬─ policy head [128,128] → tanh → mean(2)  (+ learned log-std)
+                                                              └─ value  head [128,128] → value(1)
 ```
 
 ~180k params at `--hidden 128` (bump to 256 → ~600k). The **GRU is the memory**
@@ -53,11 +58,19 @@ Recurrent **PPO** with truncated BPTT: 8 sequential 2-D sims, 256-step rollouts,
 torch, no SB3. ~300 wall-steps/s on an i7-1355U → **500k steps ≈ 25 min**, 1M ≈
 50 min, per policy.
 
-## Reward  (`sim/rl/env.py`)
+## Reward + success/fail  (`sim/rl/env.py`) — the original's, term for term
 
-`+3·(progress toward the far edge)  −2·(0.15 − clearance)⁺  −0.01·(time)  −0.02·|ω|`,
-then **−12 collision** (terminal) / **+12 cleared** (terminal). No wall-hugging
-bonus, and `|ω|` is penalised, so the policy can't farm a sim-exploitable spin.
+| term | value | weight |
+|---|---|--:|
+| approach | `prev_dist_to_goal − dist_to_goal` (potential shaping, telescopes — no camping magnet) | 1.0 |
+| success | one-shot, the step the whole footprint has been inside the goal disc **0.5 s** | 100.0 |
+| cone contact | −1 per step in contact | 5.0 |
+| action smoothness | `−Σ(Δaction)²` | 0.01 |
+
+**Terminations:** cone contact = fail · robot centre leaves the 6.10 × 3.66 m
+footprint (+0.1 m) = fail · footprint inside the 0.457 m goal disc held 0.5 s =
+success · 30 s = timeout. No time cost, no clearance shaping, no yaw penalty —
+exactly the four terms above.
 
 ---
 
@@ -74,18 +87,20 @@ heading veer (wheel-Ø mismatch), wheel-ground slip, control-rate 40–50 Hz wit
 ±10 % per-step jitter, occasional 2–4× latency spike, battery sag drifting the
 motor gain down over the episode.
 
-**Course** — every obstacle: position jitter, yaw jitter, ±20 % size; **plus
-4–14 random clutter boxes** scattered in the arena margins (sometimes one mean
-one on the route) with random pose/size — so the policy must navigate off the
-course geometry, not a memorised clean room.
+**Course** — a **fresh course seed every episode** over the training space
+`[0, 900k)` (`--course heldout` = `[900k, 1M)`, `--course hero` = the built
+layout): footprint, 14 cone positions, spawn and heading all re-rolled and
+flood-fill-validated as solvable. Plus a per-episode cone-position jitter
+("didn't put it back exactly") and **4–14 clutter boxes** around the footprint.
+So the policy navigates off geometry it has never seen, not a memorised room.
 
 **Sensor** — per-episode mount bias (bearing + range offset = assembly
 tolerance); per-step: range noise, dropout, **speed-scaled angular jitter**
 (vibration: small when still, large when moving), range quantisation (LD19
 15 mm), a **"freeze" glitch** (repeat the last reading), a **phantom near
-reading** (ringing/multipath); and by what the beam hits — extra dropout off a
-dark board (LiDAR), specular loss off the tilted board and absorption in the foam
-(sonar).
+reading** (ringing/multipath); and by what the beam hits — the cones are slanted
+hard plastic, so **sonar specular dropout** fires on every cone hit (the whole
+course is specular-hostile for sonar) and a faint LiDAR dropout too.
 
 **Setup** — start pose ±3 cm / ±3°, residual build-to-build mass gap.
 
@@ -112,17 +127,20 @@ python sim/rl/train.py --sensor ultrasonic --steps 1000000 --tb runs/tb
 #   -> sim/rl/checkpoints/policy_lidar.pt + .onnx  (and ultrasonic)
 #   watch:  tensorboard --logdir runs/tb
 
-# 2. evaluate in sim  (writes sim/results/rl_eval.csv in the runs.csv schema)
+# 2. evaluate in sim  (default --course hero = the built layout; writes rl_eval.csv)
 python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar.pt      --episodes 300
 python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic.pt --episodes 300
-python sim/rl/eval.py --policy ...policy_lidar.pt --pinned --episodes 100   # perfect-sim baseline
+python sim/rl/eval.py --policy ...policy_lidar.pt --pinned --episodes 100        # perfect-sim baseline
+python sim/rl/eval.py --policy ...policy_lidar.pt --course heldout --episodes 300 # generalisation
 python analysis/analyze.py sim/results/rl_eval.csv
 
-# 3. (optional) cross-check in Gazebo -- port the 50 Hz loop into avoider_node.py
+# 3. (optional) cross-check in Gazebo -- world is the 14-cone hero course
+#    (python sim/gen_arena_sdf.py); avoider_node.py still needs the policy + cone
+#    port -- see its header.
 
-# 4. deploy: copy policy_<sensor>.onnx to the Pi, then
+# 4. deploy: copy policy_<sensor>.onnx to the Pi, then (spawn from the run sheet)
 python -m src.robot.run_trial --sensor lidar --controller policy \
-    --policy sim/rl/checkpoints/policy_lidar.onnx --session 1 --run 01
+    --policy sim/rl/checkpoints/policy_lidar.onnx --spawn 1.35,3.28,0 --session 1 --run 01
 ```
 
 ## The experiment with RL

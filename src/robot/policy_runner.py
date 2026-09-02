@@ -1,36 +1,48 @@
 """
 policy_runner.py  --  run a trained RL policy on the real robot at 50 Hz.
 
-Loads the exported ONNX actor (sim/rl/checkpoints/policy_<sensor>.onnx), and every
-20 ms: read ONE (bearing, range) from the sensor stream -> build the 5-number obs
-(2 sensor + last command + valid flag, exactly as in training) -> ONNX forward
-(carrying the GRU hidden state) -> (v, omega) -> motors.
+Loads the exported ONNX actor (sim/rl/checkpoints/policy_<sensor>.onnx). Every
+20 ms:
+
+  1. read ONE (bearing, range) from the sensor stream
+  2. dead-reckon the robot's pose: first-order-lag the commanded (v, omega) the
+     same way world2d does (motor_tau), integrate a unicycle model from the
+     given spawn.  The robot has no wheel encoders -- this open-loop odometry is
+     exactly what the sim trained against (world2d.World.step + base_pose_2d).
+  3. build the 12-number obs  (identical layout to sim/rl/env.py:_obs)
+  4. ONNX forward, carrying the GRU hidden state
+  5. (v, omega) -> motors
 
     from src.robot.policy_runner import run_policy
-    run_policy("sim/rl/checkpoints/policy_lidar.onnx", "lidar", timeout_s=30)
+    run_policy("sim/rl/checkpoints/policy_lidar.onnx", "lidar",
+               spawn=(1.35, 3.28, 0.0), timeout_s=45)
 
-Needs onnxruntime (`pip install -r src/robot/requirements-pi.txt`). ~0.3 ms/step
-on a Pi 4 -> 50 Hz with margin.
+Needs onnxruntime + numpy (`pip install -r src/robot/requirements-pi.txt`).
 """
 
 from __future__ import annotations
 
+import math
 import time
 
 import numpy as np
 
-from .motors import Drive, V_REF
+from . import course
+from .motors import Drive
 
 HZ = 50.0
 V_MAX = 0.30
 W_MAX = 2.2
 BEAM_MAX_CM = 350.0        # must match sim/rl/world2d.BEAM_MAX_M * 100
+MOTOR_TAU = 0.12           # must match world2d.Dynamics.motor_tau nominal
 
 
-def run_policy(onnx_path: str, sensor_name: str, *, timeout_s: float = 30.0,
+def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float = 45.0,
                on_step=None) -> dict:
     import onnxruntime as ort
-    from .sensors import make_sensor, BIG_CM
+    from .sensors import make_sensor
+
+    sx, sy, sh_deg = spawn if spawn is not None else course.EXAMPLE_SPAWN
 
     sess = ort.InferenceSession(onnx_path, providers=["CPUExecutionProvider"])
     hidden = int(sess.get_inputs()[1].shape[-1])
@@ -39,41 +51,77 @@ def run_policy(onnx_path: str, sensor_name: str, *, timeout_s: float = 30.0,
 
     sensor = make_sensor(sensor_name)
     drive = Drive(simulate=(sensor_name == "fake"))
+
+    # dead-reckoned pose + lagged velocity estimate (mirrors world2d.World.step)
+    x, y, yaw = float(sx), float(sy), math.radians(sh_deg)
+    v_est = w_est = 0.0
+
     dt = 1.0 / HZ
     t0 = time.perf_counter()
     nxt = t0
     steps = 0
     lat = []
+    hold = 0
+    hold_req = max(1, round(course.HOLD_S * HZ))
+    outcome = "timeout"
     try:
         while time.perf_counter() - t0 < timeout_s:
             b_deg, r_cm = sensor.read_stream(dt)
             lat.append(sensor.last_scan_latency_ms)
-            valid = 0.0 if r_cm >= BIG_CM else 1.0
-            obs = np.array([[b_deg / 180.0,
-                             min(r_cm, BEAM_MAX_CM) / BEAM_MAX_CM,
-                             prev[0], prev[1], valid]], np.float32)
+            r_cm = min(r_cm, BEAM_MAX_CM)
+            valid = 0.0 if r_cm >= BEAM_MAX_CM - 0.1 else 1.0
+
+            obs = np.array([[
+                b_deg / 180.0,
+                r_cm / BEAM_MAX_CM,
+                valid,
+                x, y, math.cos(yaw), math.sin(yaw),
+                v_est, 0.0, w_est,
+                prev[0], prev[1],
+            ]], np.float32)
+
             action, h = sess.run(["action", "h_out"], {"obs": obs, "h_in": h})
             a = np.clip(action[0], -1.0, 1.0)
             prev = a
-            v = (a[0] * 0.5 + 0.5) * V_MAX
-            w = a[1] * W_MAX
-            drive.velocity(float(v), float(w))
+            v_cmd = (a[0] * 0.5 + 0.5) * V_MAX
+            w_cmd = a[1] * W_MAX
+            drive.velocity(float(v_cmd), float(w_cmd))
+
+            # integrate the same lagged unicycle the sim uses
+            k = dt / MOTOR_TAU
+            v_est += k * (v_cmd - v_est)
+            w_est += k * (w_cmd - w_est)
+            yaw = (yaw + w_est * dt + math.pi) % (2 * math.pi) - math.pi
+            x += v_est * math.cos(yaw) * dt
+            y += v_est * math.sin(yaw) * dt
+
+            hold = hold + 1 if course.in_goal(x, y) else 0
             if on_step:
-                on_step((b_deg, r_cm), (v, w))
+                on_step((b_deg, r_cm), (v_cmd, w_cmd), (x, y, yaw))
             steps += 1
+
+            if hold >= hold_req:
+                outcome = "cleared"; break
+            if course.out_of_bounds(x, y):
+                outcome = "out_of_bounds"; break
+
             nxt += dt
             slack = nxt - time.perf_counter()
             if slack > 0:
                 time.sleep(slack)
     except KeyboardInterrupt:
-        pass
+        outcome = "interrupted"
     finally:
         drive.stop()
         sensor.close()
+
     elapsed = time.perf_counter() - t0
     return {
         "elapsed_s": round(elapsed, 2),
         "scan_latency_ms": round(sum(lat) / len(lat), 1) if lat else 0.0,
         "turns": 0,
         "hz": round(steps / elapsed, 1) if elapsed else 0.0,
+        "outcome": outcome,
+        "pose_est": (round(x, 3), round(y, 3), round(math.degrees(yaw), 1)),
+        "goal_dist_m": round(course.goal_dist(x, y), 3),
     }
