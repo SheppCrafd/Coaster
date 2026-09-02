@@ -34,19 +34,16 @@ import numpy as np
 
 from . import course
 from .motors import Drive
+from .obs_spec import (build_obs, new_cloud, BEAM_MAX_M,
+                       LIDAR_FWD_M, SONAR_FWD_M, SONAR_ARM_M)
 
 HZ = 50.0
 V_MAX = 0.30
 W_MAX = 2.2
-BEAM_MAX_CM = 1200.0       # LD19 rated range; must match sim/rl/world2d.BEAM_MAX_M * 100
+BEAM_MAX_CM = BEAM_MAX_M * 100.0
 MOTOR_TAU = 0.12           # must match world2d.Dynamics.motor_tau nominal
-CLOUD_PTS = 24             # must match sim/rl/env.CLOUD_PTS -- rolling local obstacle cloud
-# Scan origin ahead of robot centre -- MEASURE on the built robot (tape from the
-# wheel-axle centreline to the LiDAR window / to the sonar turret spin axis).
-# Nominal values are from hardware/FIT_REPORT.md; the sim spans a DR band around them.
-LIDAR_FWD_M = 0.055
-SONAR_FWD_M = 0.034
-SONAR_ARM_M = 0.055       # HC-SR04 head radius from the turret spin axis
+# scan origin: MEASURE on the built robot (tape from the wheel-axle centreline to
+# the LiDAR window / to the sonar turret spin axis) and set it in obs_spec.py.
 
 
 def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float = 45.0,
@@ -61,8 +58,7 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
     n_layers, hidden = int(h_shape[0]), int(h_shape[-1])
     h = np.zeros((n_layers, 1, hidden), np.float32)
     prev = np.zeros(2, np.float32)
-    cloud: deque = deque(maxlen=CLOUD_PTS)          # rolling local obstacle point cloud (odom frame)
-    BEAM_MAX_M = BEAM_MAX_CM / 100.0
+    cloud = new_cloud()                             # rolling local obstacle point cloud (odom frame)
     _sonar = sensor_name == "ultrasonic"
     S_FWD = SONAR_FWD_M if _sonar else LIDAR_FWD_M
     S_ARM = SONAR_ARM_M if _sonar else 0.0
@@ -86,35 +82,10 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
         while time.perf_counter() - t0 < timeout_s:
             b_deg, r_cm = sensor.read_stream(dt)
             lat.append(sensor.last_scan_latency_ms)
-            r_cm = min(r_cm, BEAM_MAX_CM)
-            r_m = r_cm / 100.0
-            b_n = b_deg / 180.0
-            r_n = r_cm / BEAM_MAX_CM
-            valid = 0.0 if r_cm >= BEAM_MAX_CM - 0.1 else 1.0
 
-            # a valid hit -> its point in the odometry frame, from the SCAN origin
-            # (mast/turret fwd offset + sonar head arm); then project every stored
-            # point into the CURRENT odometry-body frame
-            if valid:
-                wa = yaw + math.radians(b_deg)
-                sox = x + S_FWD * math.cos(yaw) + S_ARM * math.cos(wa)
-                soy = y + S_FWD * math.sin(yaw) + S_ARM * math.sin(wa)
-                cloud.append((sox + r_m * math.cos(wa), soy + r_m * math.sin(wa)))
-            cy_, sy_ = math.cos(yaw), math.sin(yaw)
-            pts = []
-            for hx, hy in cloud:
-                dx, dy = hx - x, hy - y
-                pts.append((( dx * cy_ + dy * sy_) / BEAM_MAX_M,
-                            (-dx * sy_ + dy * cy_) / BEAM_MAX_M, 1.0))
-            pts += [(0.0, 0.0, 0.0)] * (CLOUD_PTS - len(pts))
-
-            obs = np.array([[
-                b_n, r_n, valid,
-                x, y, cy_, sy_,
-                v_est, 0.0, w_est,
-                prev[0], prev[1],
-                *[u for p in pts for u in p],
-            ]], np.float32)
+            # exactly the same builder the training env runs (src/robot/obs_spec)
+            obs = np.asarray([build_obs(b_deg, r_cm, x, y, yaw, v_est, w_est,
+                                        prev, cloud, S_FWD, S_ARM)], np.float32)
 
             action, h = sess.run(["action", "h_out"], {"obs": obs, "h_in": h})
             a = np.clip(action[0], -1.0, 1.0)

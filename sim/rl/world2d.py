@@ -504,6 +504,21 @@ class World:
                 return False
         return True
 
+    def cloud_world(self, cloud) -> list[tuple[float, float]]:
+        """Re-express the policy's odometry-frame obstacle cloud in the TRUE
+        world frame. The cloud is accumulated from the dead-reckoned pose, so it
+        drifts with odometry; the viewers draw the real walls/cones, so they need
+        the points corrected by the current odom->true pose offset. Rigid only --
+        cosmetic, never fed to the net."""
+        da = self.yaw - self.oyaw
+        c, s = math.cos(da), math.sin(da)
+        ox, oy, x, y = self.ox, self.oy, self.x, self.y
+        out = []
+        for px, py in cloud:
+            dx, dy = px - ox, py - oy
+            out.append((x + dx * c - dy * s, y + dx * s + dy * c))
+        return out
+
     def min_clearance_m(self) -> float:
         return self._min_dc if self._min_dc > 0.0 else 0.0
 

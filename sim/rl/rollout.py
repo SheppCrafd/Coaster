@@ -62,6 +62,10 @@ def scene(env: AvoidEnv) -> dict:
         # everything float()-coerced: course_generator draws from numpy's default_rng,
         # so layout.length_m / width_m are np.float64 -- pygame.draw rejects those as coords
         "bounds": [float(xmin), float(xmax), float(ymin), float(ymax)],
+        # physical walls sit a setback gap OUTSIDE the taped rectangle -> beams
+        # legitimately read past the tape line to the real wall
+        "walls": {k: (None if v is None else round(float(v), 3))
+                  for k, v in (w.wall_setback or {}).items()},
         "goal": [float(w.goal_x), float(w.goal_y), float(w.goal_r)],
         "cones": [[float(x), float(y), float(r)]
                   for x, y, r in zip(w._ccx, w._ccy, w._cr)],
@@ -146,8 +150,9 @@ def step_frame(env, ac, h, obs, ret: float):
         "scan": [round(float(_sx), 4), round(float(_sy), 4)],
         "beam_ang": round(b_ang, 4), "beam_rng": round(b_rng, 3), "beam_valid": b_valid,
         "truth_rng": round(truth_rng, 3),
-        # the policy's rolling obstacle cloud, in the ODOMETRY frame (drifts with odom)
-        "cloud": [[round(float(px), 3), round(float(py), 3)] for px, py in env._cloud],
+        # the policy's rolling obstacle cloud, corrected into the TRUE frame so the
+        # dots sit on the real walls/cones (net still sees the odom-frame version)
+        "cloud": [[round(float(px), 3), round(float(py), 3)] for px, py in w.cloud_world(env._cloud)],
         "hit": [round(float(_sx) + b_rng * math.cos(b_ang), 4),
                 round(float(_sy) + b_rng * math.sin(b_ang), 4)],
         "cmd_v": round(float(act[0]), 4), "cmd_w": round(float(act[1]), 4),

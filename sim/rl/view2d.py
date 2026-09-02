@@ -155,12 +155,17 @@ def main() -> None:
     def xform(sc):
         # bounds + window size fully determine the transform; every hero episode
         # shares the same footprint, so this is really computed once, not per frame.
-        key = (SW, H, tuple(sc["bounds"]))
+        # walls stand a setback gap outside the tape -- fit them in too
+        w = sc.get("walls") or {}
+        gp = lambda k: (w.get(k) or 0.0)
+        b = sc["bounds"]
+        vb = (b[0] - gp("xmin"), b[1] + gp("xmax"), b[2] - gp("ymin"), b[3] + gp("ymax"))
+        key = (SW, H, vb)
         cached = _xf_cache.get(key)
         if cached is not None:
             return cached
-        xmin, xmax, ymin, ymax = sc["bounds"]
-        pad = 46
+        xmin, xmax, ymin, ymax = vb
+        pad = 34
         s = min((SW - 2 * pad) / (xmax - xmin), (H - 2 * pad) / (ymax - ymin))
         ox = (SW - s * (xmax - xmin)) / 2
         oy = (H - s * (ymax - ymin)) / 2
@@ -184,6 +189,19 @@ def main() -> None:
             pygame.draw.line(grid, (255, 255, 255, 9), (X(xmin), Y(gy)), (X(xmax), Y(gy)))
         pygame.draw.rect(grid, (255, 255, 255, 34),
                          pygame.Rect(X(xmin), Y(ymax), (xmax - xmin) * s, (ymax - ymin) * s), 1)
+        # physical walls a setback gap beyond the tape; a null side is an opening
+        wl = sc.get("walls") or {}
+        wx0, wx1 = xmin - (wl.get("xmin") or 0.0), xmax + (wl.get("xmax") or 0.0)
+        wy0, wy1 = ymin - (wl.get("ymin") or 0.0), ymax + (wl.get("ymax") or 0.0)
+        WC = (180, 210, 225, 90)
+        if wl.get("xmin") is not None:
+            pygame.draw.line(grid, WC, (X(wx0), Y(wy0)), (X(wx0), Y(wy1)), 2)
+        if wl.get("xmax") is not None:
+            pygame.draw.line(grid, WC, (X(wx1), Y(wy0)), (X(wx1), Y(wy1)), 2)
+        if wl.get("ymin") is not None:
+            pygame.draw.line(grid, WC, (X(wx0), Y(wy0)), (X(wx1), Y(wy0)), 2)
+        if wl.get("ymax") is not None:
+            pygame.draw.line(grid, WC, (X(wx0), Y(wy1)), (X(wx1), Y(wy1)), 2)
         for poly in sc["clutter"]:
             pts = [(X(px), Y(py)) for px, py in poly]
             pygame.draw.polygon(grid, (255, 255, 255, 12), pts)
@@ -279,19 +297,26 @@ def main() -> None:
             pygame.draw.line(ov, (201, 213, 225, a), (X(h[i - 1][0]), Y(h[i - 1][1])),
                              (X(h[i][0]), Y(h[i][1])))
 
-        # the policy's rolling obstacle cloud (odometry frame -- drifts off the real cones)
+        # the policy's rolling obstacle cloud, corrected into the true frame so it
+        # sits on the real cones/walls. Cull only points well past the walls (sprawl).
+        _wl = sc.get("walls") or {}
+        _b = sc["bounds"]
+        _xmn = _b[0] - (_wl.get("xmin") or 0.0); _xmx = _b[1] + (_wl.get("xmax") or 0.0)
+        _ymn = _b[2] - (_wl.get("ymin") or 0.0); _ymx = _b[3] + (_wl.get("ymax") or 0.0)
+        _m = 0.4
         for px, py in f.get("cloud", ()):
-            pygame.draw.circle(ov, (*accent, 130), (X(px), Y(py)), 2)
+            if _xmn - _m < px < _xmx + _m and _ymn - _m < py < _ymx + _m:
+                pygame.draw.circle(ov, (*accent, 150), (X(px), Y(py)), 2)
 
-        # sweep: short bright leading beam, fast-fading tail; no-echo = short stub
-        sweep = roll.sweep[-26:]
+        # sweep: short bright leading beam, fast-fading wedge; no-echo = short stub
+        sweep = roll.sweep[-14:]
         nsw = len(sweep)
         half = sc["dr"]["beam_half_deg"]
         for i, (sx, sy, ang, rng, valid) in enumerate(sweep):
             last = i == nsw - 1
             frac = (i + 1) / nsw
             a = 240 if last else int(4 + (110 if valid else 26) * frac ** 4)
-            rr = rng if valid else 0.45
+            rr = min(rng, min(sc.get("max_range_m", BEAM_MAX_M), 6.0)) if valid else 0.45
             if last and half > 1 and valid:
                 wedge = [(X(sx), Y(sy))]
                 for k in range(-4, 5):

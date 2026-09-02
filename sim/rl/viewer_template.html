@@ -282,8 +282,12 @@
     VW = r.width; VH = r.height;
     cv.width = VW * dpr; cv.height = VH * dpr;
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    const [xmin,xmax,ymin,ymax] = sc.bounds;
-    const pad = 46;
+    // the physical walls stand a setback gap OUTSIDE the tape -- fit them in too
+    const w = sc.walls || {}, gp = k => (w[k] == null ? 0 : w[k]);
+    const vxmin = sc.bounds[0]-gp("xmin"), vxmax = sc.bounds[1]+gp("xmax");
+    const vymin = sc.bounds[2]-gp("ymin"), vymax = sc.bounds[3]+gp("ymax");
+    const [xmin,xmax,ymin,ymax] = [vxmin,vxmax,vymin,vymax];
+    const pad = 34;
     const s = Math.min((VW-2*pad)/(xmax-xmin), (VH-2*pad)/(ymax-ymin));
     const ox = (VW - s*(xmax-xmin))/2, oy = (VH - s*(ymax-ymin))/2;
     tx = {
@@ -298,8 +302,9 @@
     if (!tx) fitTransform(sc);
     ctx.clearRect(0,0,VW,VH);
 
-    // footprint grid
+    // footprint grid (over the taped rectangle)
     const [xmin,xmax,ymin,ymax] = sc.bounds;
+    const wl = sc.walls || {};
     ctx.strokeStyle = "rgba(255,255,255,.045)"; ctx.lineWidth = 1;
     for (let gx=Math.ceil(xmin*2)/2; gx<=xmax; gx+=0.5){
       ctx.beginPath(); ctx.moveTo(tx.X(gx),tx.Y(ymin)); ctx.lineTo(tx.X(gx),tx.Y(ymax)); ctx.stroke();
@@ -307,9 +312,16 @@
     for (let gy=Math.ceil(ymin*2)/2; gy<=ymax; gy+=0.5){
       ctx.beginPath(); ctx.moveTo(tx.X(xmin),tx.Y(gy)); ctx.lineTo(tx.X(xmax),tx.Y(gy)); ctx.stroke();
     }
-    // footprint edge
+    // taped boundary (thin) + physical walls (bright) a setback gap beyond it. A
+    // side whose setback is null is an opening -> no wall line there.
     ctx.strokeStyle = "rgba(255,255,255,.14)"; ctx.lineWidth = 1;
     ctx.strokeRect(tx.X(xmin),tx.Y(ymax), (xmax-xmin)*tx.s, (ymax-ymin)*tx.s);
+    ctx.strokeStyle = "rgba(180,210,225,.34)"; ctx.lineWidth = 2;
+    if (wl.xmin != null){ const X=tx.X(xmin-wl.xmin); ctx.beginPath();ctx.moveTo(X,tx.Y(ymax+ (wl.ymax||0)));ctx.lineTo(X,tx.Y(ymin-(wl.ymin||0)));ctx.stroke(); }
+    if (wl.xmax != null){ const X=tx.X(xmax+wl.xmax); ctx.beginPath();ctx.moveTo(X,tx.Y(ymax+ (wl.ymax||0)));ctx.lineTo(X,tx.Y(ymin-(wl.ymin||0)));ctx.stroke(); }
+    if (wl.ymin != null){ const Y=tx.Y(ymin-wl.ymin); ctx.beginPath();ctx.moveTo(tx.X(xmin-(wl.xmin||0)),Y);ctx.lineTo(tx.X(xmax+(wl.xmax||0)),Y);ctx.stroke(); }
+    if (wl.ymax != null){ const Y=tx.Y(ymax+wl.ymax); ctx.beginPath();ctx.moveTo(tx.X(xmin-(wl.xmin||0)),Y);ctx.lineTo(tx.X(xmax+(wl.xmax||0)),Y);ctx.stroke(); }
+    ctx.lineWidth = 1;
 
     // goal disc
     const [gx0,gy0,gr] = sc.goal;
@@ -360,12 +372,17 @@
 
     const acc = ACCENT;
     const so = fr.scan || [fr.x, fr.y];       // beam leaves the scan origin, not the body centre
+    // cull only points well past the WALLS (odom sprawl); real hits sit at a wall
+    const M = 0.4;
+    const near = (px,py) => px>xmin-(wl.xmin||0)-M && px<xmax+(wl.xmax||0)+M
+                          && py>ymin-(wl.ymin||0)-M && py<ymax+(wl.ymax||0)+M;
 
-    // the policy's rolling obstacle cloud (odometry frame — drifts off the real
-    // cones exactly as much as the dead-reckoning does). This IS its world model.
+    // the policy's rolling obstacle cloud, corrected into the true frame so the
+    // dots sit on the real cones/walls. Its residual offset from the red cones is
+    // exactly the dead-reckoning error the policy is coping with.
     if (fr.cloud){
       ctx.fillStyle = hexA(acc, 0.75);
-      for (const [px,py] of fr.cloud){
+      for (const [px,py] of fr.cloud){ if (!near(px,py)) continue;
         ctx.beginPath(); ctx.arc(tx.X(px),tx.Y(py), 2.5, 0, 7); ctx.fill();
       }
     }
@@ -373,14 +390,15 @@
     // phosphor sweep — a short bright leading beam with a fast-fading tail (~1/4
     // turn). "No echo" is a faint short stub, not a full-length ray, so nothing-
     // there doesn't read as a fault.
-    const K = 9, k0 = Math.max(0, fi-K);
+    const K = 6, k0 = Math.max(0, fi-K);
+    const reach = Math.min((sc.max_range_m || sc.beam_max_m), 6);
     const wedge = sc.dr.beam_half_deg > 1 ? sc.dr.beam_half_deg*Math.PI/180 : 0;
     for (let k=k0;k<=fi;k++){
       const f = ep.frames[k], last = k===fi;
       const fs = f.scan || [f.x, f.y];
       const age = (k-k0)/(K+1);
-      const rng = f.beam_valid ? f.beam_rng : 0.45;   // no echo -> short stub
-      const al = last ? 0.95 : (reduce ? 0.04 : 0.05 * age);   // one bright beam, whisper of tail
+      const rng = f.beam_valid ? Math.min(f.beam_rng, reach) : 0.45;   // clip wall hits; no echo -> stub
+      const al = last ? 0.95 : (reduce ? 0.04 : 0.03 + 0.13*Math.pow(age,3));  // leading beam + faint ghosts
       ctx.strokeStyle = hexA(acc, al);
       ctx.lineWidth = last ? 1.6 : 1;
       if (wedge && last && f.beam_valid){
@@ -398,7 +416,6 @@
       }
     }
     // sensor reach ring — capped (a 12 m LiDAR range would fill the whole void)
-    const reach = Math.min((sc.max_range_m || sc.beam_max_m), 6);
     ctx.strokeStyle = hexA(acc,0.08); ctx.lineWidth = 1; ctx.setLineDash([2,5]);
     ctx.beginPath(); ctx.arc(tx.X(so[0]),tx.Y(so[1]), reach*tx.s,0,7); ctx.stroke();
     ctx.setLineDash([]);

@@ -38,7 +38,9 @@ import numpy as np
 import gymnasium as gym
 from gymnasium import spaces
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # sim/
+_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(_ROOT / "sim"))
+sys.path.insert(0, str(_ROOT / "src" / "robot"))              # shared obs_spec
 import domain_randomization as dr                              # noqa: E402
 from course_generator import (CourseGeneratorCfg, CourseLayout,   # noqa: E402
                               ConeSpec, validate_layout)
@@ -46,14 +48,14 @@ from world2d import (World, Dynamics, SensorModel, hero_layout,   # noqa: E402
                      V_MAX, W_MAX, BEAM_MAX_M, EP_LEN_S, HOLD_S,
                      LIDAR_BEAM_HALFWIDTH_DEG, WHEEL_BASE_M,
                      LIDAR_STREAM_SWEEP_DPS)
+# the observation vector is defined ONCE, in the on-robot code, and imported here
+# so sim and hardware build it with literally the same function.
+import obs_spec                                                # noqa: E402
+from obs_spec import build_obs, new_cloud, OBS_DIM, CLOUD_PTS   # noqa: E402
+
+assert obs_spec.BEAM_MAX_M == BEAM_MAX_M, "obs_spec vs world2d BEAM_MAX_M mismatch"
 
 ACT_DIM = 2                       # [v in 0..1 after remap, omega in -1..1]
-CLOUD_PTS = 24                    # rolling local point-cloud: the last N valid beam hits,
-                                 # each projected into the robot's CURRENT odometry frame
-                                 # (scan accumulation -- both real sensors stream bearing/range
-                                 # samples and policy_runner has the odom pose to project).
-                                 # MUST match src/robot/policy_runner.CLOUD_PTS
-OBS_DIM = 12 + 3 * CLOUD_PTS      # 12 base + (x_body, y_body, present) x CLOUD_PTS = 84
 HARD_STEP_CAP = int(EP_LEN_S * 50 * 1.5)   # safety only; real end is world.t >= EP_LEN_S
 
 # Reward -- three rules, nothing else (the policy never sees reward, sim or robot;
@@ -252,43 +254,12 @@ class AvoidEnv(gym.Env):
     def _obs(self) -> np.ndarray:
         w = self.world
         b_deg, r_cm = w.beam_reading()          # one live sweep sample (has RNG side effects)
-        r_m = r_cm / 100.0
-        valid = 0.0 if r_m >= BEAM_MAX_M - 1e-3 else 1.0
-        b_n = b_deg / 180.0
-        r_n = min(r_m, BEAM_MAX_M) / BEAM_MAX_M
-        ox, oy, oyaw = w.ox, w.oy, w.oyaw
-
-        # a valid hit -> its point in the ODOMETRY frame, from the SCAN origin
-        # (mast/turret fwd offset, + sonar head arm), into the rolling cloud
-        if valid:
-            wa = oyaw + math.radians(b_deg)
-            se = w.sen
-            sx = ox + se.fwd_offset_m * math.cos(oyaw)
-            sy = oy + se.fwd_offset_m * math.sin(oyaw)
-            if se.arm_m:
-                sx += se.arm_m * math.cos(wa)
-                sy += se.arm_m * math.sin(wa)
-            self._cloud.append((sx + r_m * math.cos(wa), sy + r_m * math.sin(wa)))
-
-        # project every stored point into the CURRENT odometry-body frame (scan deskew)
-        c, s = math.cos(oyaw), math.sin(oyaw)
-        pts = []
-        for hx, hy in self._cloud:
-            dx, dy = hx - ox, hy - oy
-            pts.append((( dx * c + dy * s) / BEAM_MAX_M,      # forward (body +x)
-                        (-dx * s + dy * c) / BEAM_MAX_M,      # left    (body +y)
-                        1.0))
-        pts += [(0.0, 0.0, 0.0)] * (CLOUD_PTS - len(pts))     # pad empty slots
-
-        return np.array([
-            b_n, r_n, valid,
-            # pose + velocity are the ONBOARD ODOMETRY estimate (drifts from truth),
-            # exactly what src/robot/policy_runner feeds the net -- not the true pose
-            ox, oy, c, s,
-            w.ov, 0.0, w.ow,                            # vx, vy(=0 unicycle), omega
-            self._prev[0], self._prev[1],
-            *[u for p in pts for u in p],               # CLOUD_PTS body-frame obstacle points
-        ], np.float32)
+        # SAME builder the robot runs -- src/robot/obs_spec.build_obs. Pose/vel are
+        # the ONBOARD dead-reckoned estimate (w.ox/oy/oyaw), never the true pose.
+        return np.asarray(
+            build_obs(b_deg, r_cm, w.ox, w.oy, w.oyaw, w.ov, w.ow, self._prev,
+                      self._cloud, w.sen.fwd_offset_m, w.sen.arm_m),
+            dtype=np.float32)
 
     # -- gym API ------------------------------------------------ #
     def reset(self, *, seed=None, options=None):

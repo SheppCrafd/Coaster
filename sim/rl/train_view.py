@@ -37,7 +37,8 @@ def _jsonable(o):
 
 HERE = Path(__file__).parent
 TEMPLATE = HERE / "live_template.html"
-WRITE_HZ = 2.5
+WRITE_HZ = 8.0           # snapshot rate. Lower and the 450 deg/s beam jumps ~180 deg
+                         #   between frames -> looks like the whole scope spins.
 TRAIL_MAX = 48
 DISPLAY_ENVS = 12        # how many env thumbnails the dashboard renders (training uses all of them)
 
@@ -88,7 +89,7 @@ class TrainView:
         self._page = HERE / f"live-{self.sid}.html"
         self.trails: list[list] = []
         self.beams: list[list] = []
-        self._world_ids: list[int] = []
+        self._prev_n: list[int] = []          # per-env step counter, to spot a reset
         self._eps: list[int] = []
         self._last_write = 0.0
         self._t0 = time.time()
@@ -126,20 +127,28 @@ class TrainView:
         if len(self.trails) != n:
             self.trails = [[] for _ in range(n)]
             self.beams = [[] for _ in range(n)]
-            self._world_ids = [0] * n
+            self._prev_n = [-1] * n
             self._eps = [0] * n
 
         for i, e in enumerate(envs):                 # trail + beam history, fresh every step
             w = e.world
-            wid = id(w)
-            if wid != self._world_ids[i]:
+            # detect a reset by the env's step counter going back to ~0 -- id(world)
+            # was unreliable (a freed World's address gets reused -> trail never cleared
+            # -> last run's out-of-bounds points streak across the new run)
+            if e._n <= self._prev_n[i]:
                 self.trails[i] = []
                 self.beams[i] = []
-                self._world_ids[i] = wid
-                self._eps[i] += 1                    # bumps on reset -> page rebuilds that scope's bg
+                self._eps[i] += 1
+            self._prev_n[i] = e._n
             o = obs_batch[i]
+            b_deg = float(o[0]) * 180.0
+            sox, soy = w._scan_origin(b_deg)          # true-frame scan origin THIS step
             self.trails[i].append((round(float(w.x), 3), round(float(w.y), 3)))
-            self.beams[i].append((round(float(w.yaw) + math.radians(float(o[0]) * 180.0), 3),
+            # store the origin with each sample so the sweep replays from where the
+            # robot actually was -- drawing every ray from the current pose smears
+            # old bearings through walls
+            self.beams[i].append((round(float(sox), 3), round(float(soy), 3),
+                                  round(float(w.yaw) + math.radians(b_deg), 3),
                                   round(float(o[1]) * BEAM_MAX_M, 2), bool(o[2] > 0.5)))
             del self.trails[i][:-TRAIL_MAX]
             del self.beams[i][:-40]
@@ -156,6 +165,11 @@ class TrainView:
             snap.append({
                 "ep": self._eps[i],                    # episode counter -> page caches static bg per ep
                 "bounds": [0.0, float(xmax), 0.0, float(ymax)],
+                # physical walls sit a setback gap OUTSIDE the taped rectangle (like
+                # floor tape that isn't flush to a garage wall) -> beams read past the
+                # tape line to the real wall. Draw them so those hits land on something.
+                "walls": {k: (None if v is None else round(float(v), 3))
+                          for k, v in (w.wall_setback or {}).items()},
                 "goal": [round(float(w.goal_x), 3), round(float(w.goal_y), 3), round(float(w.goal_r), 3)],
                 "cones": [[round(float(x), 3), round(float(y), 3), round(float(r), 3)]
                           for x, y, r in zip(w._ccx, w._ccy, w._cr)],
@@ -163,8 +177,10 @@ class TrainView:
                 "odom": [round(float(w.ox), 3), round(float(w.oy), 3), round(float(w.oyaw), 3)],
                 "beams": list(self.beams[i]),
                 "trail": list(self.trails[i]),
-                # the policy's rolling obstacle cloud (odometry frame)
-                "cloud": [[round(float(px), 2), round(float(py), 2)] for px, py in e._cloud],
+                # the policy's rolling obstacle cloud, corrected into the TRUE
+                # frame so the dots sit on the walls/cones the page draws
+                "cloud": [[round(float(px), 2), round(float(py), 2)]
+                          for px, py in w.cloud_world(e._cloud)],
                 "hold": int(w.hold_steps),
                 "hold_req": int(e._hold_req),
                 "t": round(float(w.t), 1),

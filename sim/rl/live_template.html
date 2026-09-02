@@ -247,15 +247,31 @@
     const ch = CH[D.sensor] || CH.lidar;
     const [W,H] = fit(sc, g);
     g.clearRect(0,0,W,H);
-    if(!e){ return; }
-    const t = tf(e.bounds, W, H, 46);
+    if(!e || !e.robot || !e.bounds){ return; }
     const [x0,x1,y0,y1] = e.bounds;
+    // the physical walls stand a setback gap OUTSIDE the tape; widen the view so
+    // they (and the beam hits that land on them) are actually on screen.
+    const wsb = e.walls || {}, gp = k => (wsb[k] == null ? 0 : wsb[k]);
+    const vb = [x0-gp("xmin"), x1+gp("xmax"), y0-gp("ymin"), y1+gp("ymax")];
+    const t = tf(vb, W, H, 30);
+    // a cloud/trail point well past the WALLS is odom sprawl, not the robot's
+    // neighbourhood; don't draw it (that sprawl made the scope look like it was
+    // flying apart). Real wall hits sit at the wall, which is inside this margin.
+    const M = 0.4, near = (px,py) => px>vb[0]-M && px<vb[1]+M && py>vb[2]-M && py<vb[3]+M;
 
     // graticule — etched scope glass
     g.strokeStyle = "#1c2b3355"; g.lineWidth = 1;
     for(let gx=Math.ceil(x0*2)/2; gx<=x1+1e-6; gx+=0.5){ g.beginPath();g.moveTo(t.X(gx),t.Y(y0));g.lineTo(t.X(gx),t.Y(y1));g.stroke(); }
     for(let gy=Math.ceil(y0*2)/2; gy<=y1+1e-6; gy+=0.5){ g.beginPath();g.moveTo(t.X(x0),t.Y(gy));g.lineTo(t.X(x1),t.Y(gy));g.stroke(); }
     g.strokeStyle = "#28404b"; g.strokeRect(t.X(x0),t.Y(y1),(x1-x0)*t.s,(y1-y0)*t.s);
+
+    // physical walls (solid) -- a side with an opening (null) is left bare
+    g.strokeStyle = "#3d5a68"; g.lineWidth = 2;
+    if(wsb.xmin != null){ const X=t.X(x0-wsb.xmin); g.beginPath();g.moveTo(X,t.Y(vb[3]));g.lineTo(X,t.Y(vb[2]));g.stroke(); }
+    if(wsb.xmax != null){ const X=t.X(x1+wsb.xmax); g.beginPath();g.moveTo(X,t.Y(vb[3]));g.lineTo(X,t.Y(vb[2]));g.stroke(); }
+    if(wsb.ymin != null){ const Y=t.Y(y0-wsb.ymin); g.beginPath();g.moveTo(t.X(vb[0]),Y);g.lineTo(t.X(vb[1]),Y);g.stroke(); }
+    if(wsb.ymax != null){ const Y=t.Y(y1+wsb.ymax); g.beginPath();g.moveTo(t.X(vb[0]),Y);g.lineTo(t.X(vb[1]),Y);g.stroke(); }
+    g.lineWidth = 1;
 
     // goal — taped end zone
     const [gx,gy,gr] = e.goal, held = e.hold>0;
@@ -280,9 +296,10 @@
     // path so far
     if(e.trail && e.trail.length>1){
       for(let k=1;k<e.trail.length;k++){
+        const a=e.trail[k-1], b=e.trail[k];
+        if(!near(a[0],a[1]) || !near(b[0],b[1])) continue;   // skip streaks to a stale spawn
         g.strokeStyle = hx("#8fa3ad", 0.04 + 0.22*k/e.trail.length); g.lineWidth = 1.4;
-        g.beginPath(); g.moveTo(t.X(e.trail[k-1][0]),t.Y(e.trail[k-1][1]));
-        g.lineTo(t.X(e.trail[k][0]),t.Y(e.trail[k][1])); g.stroke();
+        g.beginPath(); g.moveTo(t.X(a[0]),t.Y(a[1])); g.lineTo(t.X(b[0]),t.Y(b[1])); g.stroke();
       }
     }
 
@@ -297,26 +314,27 @@
     // IS the dead-reckoning error the policy is coping with.
     if(e.cloud && e.cloud.length){
       g.fillStyle = hx(ch, 0.7);
-      for(const [px,py] of e.cloud){ g.beginPath(); g.arc(t.X(px),t.Y(py),2.4,0,7); g.fill(); }
+      for(const [px,py] of e.cloud){ if(!near(px,py)) continue;
+        g.beginPath(); g.arc(t.X(px),t.Y(py),2.4,0,7); g.fill(); }
     }
 
     // ---- SIGNATURE: persistence sweep ----  a short bright leading beam with a
     // fast-fading tail (~1/4 turn). No-echo samples read as a faint stub, not a
     // full-length ray, so "nothing there" doesn't look like a fault.
-    const bs = e.beams || [], K = bs.length, SHOW = Math.min(K, 9);
+    const bs = e.beams || [], K = bs.length, SHOW = Math.min(K, 7);
     for(let i=0;i<SHOW;i++){
       const k = K - SHOW + i, last = k === K-1;
       const age = SHOW<2 ? 1 : i/(SHOW-1);           // 0 oldest shown -> 1 newest
-      const [a,r,v] = bs[k];
-      const rr = v ? r : 0.45;                        // no echo -> short stub
-      const [hxp,hyp] = ep(e, a, rr);
-      g.strokeStyle = hx(ch, last ? 0.95 : 0.05 * age);   // one bright beam, whisper of tail
+      const [sx,sy,a,r,v] = bs[k];                   // each ray leaves its OWN recorded scan origin
+      const rr = v ? Math.min(r, maxr) : 0.45;        // true measured range already stops at the wall
+      g.strokeStyle = hx(ch, last ? 0.95 : 0.03 + 0.13*Math.pow(age,3));  // leading beam + faint ghosts
       g.lineWidth = last ? 1.8 : 1;
-      g.beginPath(); g.moveTo(rob[0],rob[1]); g.lineTo(t.X(hxp),t.Y(hyp)); g.stroke();
+      g.beginPath(); g.moveTo(t.X(sx),t.Y(sy));
+      g.lineTo(t.X(sx+rr*Math.cos(a)), t.Y(sy+rr*Math.sin(a))); g.stroke();
     }
     if(K){                                            // bloom + dot on the leading contact
-      const [a,r,v] = bs[K-1];
-      if(v){ const [hxp,hyp] = ep(e,a,r), X=t.X(hxp), Y=t.Y(hyp);
+      const [sx,sy,a,r,v] = bs[K-1];
+      if(v){ const hxp = sx+r*Math.cos(a), hyp = sy+r*Math.sin(a), X=t.X(hxp), Y=t.Y(hyp);
         const grd = g.createRadialGradient(X,Y,0, X,Y,9);
         grd.addColorStop(0, hx(ch,0.5)); grd.addColorStop(1, hx(ch,0));
         g.fillStyle = grd; g.beginPath(); g.arc(X,Y,9,0,7); g.fill();
@@ -346,28 +364,40 @@
 
   function drawFrame(cv, e){
     const ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
-    ctx.clearRect(0,0,W,H);
-    if(!e) return;
+    ctx.setTransform(1,0,0,1,0,0);        // hard reset -- one skipped restore() must not
+    ctx.clearRect(0,0,W,H);               // leave this scope translated/rotated forever
+    if(!e || !e.robot || !e.bounds) return;
     const ch = CH[D.sensor] || CH.lidar;
-    const t = tf(e.bounds, W, H, 7);
     const [x0,x1,y0,y1] = e.bounds;
+    const wsb = e.walls || {}, gp = k => (wsb[k] == null ? 0 : wsb[k]);
+    const vb = [x0-gp("xmin"), x1+gp("xmax"), y0-gp("ymin"), y1+gp("ymax")];
+    const t = tf(vb, W, H, 7);
+    const M = 0.4, near = (px,py) => px>vb[0]-M && px<vb[1]+M && py>vb[2]-M && py<vb[3]+M;
     ctx.strokeStyle = "#233542"; ctx.strokeRect(t.X(x0),t.Y(y1),(x1-x0)*t.s,(y1-y0)*t.s);
+    ctx.strokeStyle = "#37525f";
+    if(wsb.xmin != null){ const X=t.X(x0-wsb.xmin); ctx.beginPath();ctx.moveTo(X,t.Y(vb[3]));ctx.lineTo(X,t.Y(vb[2]));ctx.stroke(); }
+    if(wsb.xmax != null){ const X=t.X(x1+wsb.xmax); ctx.beginPath();ctx.moveTo(X,t.Y(vb[3]));ctx.lineTo(X,t.Y(vb[2]));ctx.stroke(); }
+    if(wsb.ymin != null){ const Y=t.Y(y0-wsb.ymin); ctx.beginPath();ctx.moveTo(t.X(vb[0]),Y);ctx.lineTo(t.X(vb[1]),Y);ctx.stroke(); }
+    if(wsb.ymax != null){ const Y=t.Y(y1+wsb.ymax); ctx.beginPath();ctx.moveTo(t.X(vb[0]),Y);ctx.lineTo(t.X(vb[1]),Y);ctx.stroke(); }
     const [gx,gy,gr] = e.goal;
     ctx.strokeStyle = "rgba(70,209,127,.5)"; ctx.beginPath(); ctx.arc(t.X(gx),t.Y(gy),gr*t.s,0,7); ctx.stroke();
     ctx.fillStyle = "#ff5470";
     for(const [cx,cy,cr] of e.cones){ ctx.beginPath(); ctx.arc(t.X(cx),t.Y(cy),Math.max(1,cr*t.s),0,7); ctx.fill(); }
     if(e.trail && e.trail.length>1){
-      ctx.strokeStyle = "rgba(143,163,173,.32)"; ctx.beginPath();
-      e.trail.forEach((p,k)=> k?ctx.lineTo(t.X(p[0]),t.Y(p[1])):ctx.moveTo(t.X(p[0]),t.Y(p[1]))); ctx.stroke();
+      ctx.strokeStyle = "rgba(143,163,173,.32)"; ctx.beginPath(); let pen=false;
+      for(const p of e.trail){ if(!near(p[0],p[1])){ pen=false; continue; }
+        pen ? ctx.lineTo(t.X(p[0]),t.Y(p[1])) : ctx.moveTo(t.X(p[0]),t.Y(p[1])); pen=true; }
+      ctx.stroke();
     }
     if(e.cloud){ ctx.fillStyle = hx(ch,0.6);
-      for(const [px,py] of e.cloud){ ctx.beginPath(); ctx.arc(t.X(px),t.Y(py),1.1,0,7); ctx.fill(); } }
+      for(const [px,py] of e.cloud){ if(!near(px,py)) continue;
+        ctx.beginPath(); ctx.arc(t.X(px),t.Y(py),1.1,0,7); ctx.fill(); } }
     const bs = e.beams || [];
     if(bs.length){
-      const [a,r,v] = bs[bs.length-1], rr = v ? r : 0.4;   // no echo -> stub, not a full ray
+      const [sx,sy,a,r,v] = bs[bs.length-1], rr = v ? Math.min(r,6) : 0.4;   // no echo -> stub, not a full ray
       ctx.strokeStyle = hx(ch, v?0.9:0.35); ctx.beginPath();
-      ctx.moveTo(t.X(e.robot[0]),t.Y(e.robot[1]));
-      ctx.lineTo(t.X(e.robot[0]+rr*Math.cos(a)),t.Y(e.robot[1]+rr*Math.sin(a))); ctx.stroke();
+      ctx.moveTo(t.X(sx),t.Y(sy));
+      ctx.lineTo(t.X(sx+rr*Math.cos(a)),t.Y(sy+rr*Math.sin(a))); ctx.stroke();
     }
     const mhl=(D.rhl||0.10)*t.s, mhw=(D.rhw||0.118)*t.s;
     ctx.save(); ctx.translate(t.X(e.robot[0]),t.Y(e.robot[1])); ctx.rotate(-e.robot[2]);
@@ -423,7 +453,7 @@
     if(!e) return;
     const bs = e.beams || [];
     if(bs.length){
-      const [a,r,v] = bs[bs.length-1];
+      const [sx,sy,a,r,v] = bs[bs.length-1];
       let bd = ((a - e.robot[2])*180/Math.PI + 540) % 360 - 180;
       $("rBear").textContent = sgn(bd,1) + "°";
       $("rRng").innerHTML = v ? `${r.toFixed(2)}<u> m</u>` : "—";
@@ -503,7 +533,7 @@
 
   addEventListener("resize", () => { dirty = true; });
   poll();
-  setInterval(poll, 400);
+  setInterval(poll, 130);   // ~match train_view WRITE_HZ so the sweep advances smoothly
   requestAnimationFrame(frame);
 })();
 </script>
