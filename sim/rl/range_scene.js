@@ -50,7 +50,7 @@
     return { s, X: x => ox + (x - x0) * s, Y: y => H - (oy + (y - y0) * s) };
   }
 
-  const GOAL = "#46d17f", CONE = "#ff5b5b", GHOST = "rgba(200,212,224,";
+  const GOAL = "#46d17f", CONE = "#ff5470", GHOST = "rgba(143,163,173,";
 
   function draw(ctx, tx, sc, fr, opts) {
     opts = opts || {};
@@ -106,7 +106,7 @@
     const RR = 0.16;
     for (const [ccx, ccy, ccr] of sc.cones) {
       ctx.beginPath(); ctx.arc(tx.X(ccx), tx.Y(ccy), (ccr + RR) * tx.s, 0, 7);
-      ctx.strokeStyle = "rgba(255,91,91,.15)"; ctx.lineWidth = 1; ctx.stroke();
+      ctx.strokeStyle = "rgba(255,84,112,.15)"; ctx.lineWidth = 1; ctx.stroke();
       ctx.beginPath(); ctx.arc(tx.X(ccx), tx.Y(ccy), Math.max(mini ? 1 : 2.5, ccr * tx.s), 0, 7);
       ctx.fillStyle = CONE; ctx.fill();
     }

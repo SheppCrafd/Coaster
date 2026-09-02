@@ -7,17 +7,20 @@
 <title>Range · policy rollout</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
+  /* ---------- Range · same phosphor-scope instrument as the live dashboard.
+     The trace player just replays one run at a time; the tokens, the type and
+     the sweep afterglow are shared. ---------- */
   :root{
-    --ground:#0a0e14; --panel:#10161f; --panel-2:#0d131b;
-    --grid:#1b2734; --hair:#243343;
-    --ink:#c9d5e1; --ink-dim:#68798c; --ink-faint:#3f4d5d;
-    --lidar:#34e0d0; --sonar:#f2b134;
+    --ground:#070b10; --panel:#0d141c; --panel-2:#132029;
+    --grid:#1c2b33; --hair:#1c2b33;
+    --ink:#8fa3ad; --ink-dim:#4a5c65; --ink-faint:#33424b;
+    --lidar:#38f0cc; --sonar:#ffb648;
     --accent:var(--lidar);            /* overridden per-trace */
-    --cleared:#46d17f; --collision:#ff5b5b; --oob:#f2b134; --timeout:#6b7c8f;
-    --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-    --disp:"Space Grotesk",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    --cleared:#46d17f; --collision:#ff5470; --oob:#ffb648; --timeout:#4a5c65;
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+    --disp:"Saira Semi Condensed",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
@@ -44,16 +47,14 @@
     padding:14px 20px 12px;
   }
   .brand{
-    font-weight:700; font-size:15px; letter-spacing:.34em;
-    text-transform:uppercase;
+    font-family:var(--disp); font-weight:700; font-size:15px; letter-spacing:.34em;
+    text-transform:uppercase; color:var(--ink);
   }
   .brand::before{
-    content:""; display:inline-block;
-    width:7px; height:7px; margin-right:11px; vertical-align:middle;
-    border-radius:50%; background:var(--accent);
-    box-shadow:0 0 10px var(--accent);
+    content:"⌖"; margin-right:11px; color:var(--accent);
+    text-shadow:0 0 8px var(--accent); font-size:13px; letter-spacing:0;
   }
-  .subtitle{ color:var(--ink-dim); font-size:12px; letter-spacing:.14em; text-transform:uppercase }
+  .subtitle{ font-family:var(--disp); color:var(--ink-dim); font-size:12px; letter-spacing:.14em; text-transform:uppercase }
   .head-meta{
     margin-left:auto; font-family:var(--mono); font-size:11px;
     color:var(--ink-faint); letter-spacing:.08em; text-align:right;
@@ -66,6 +67,11 @@
   .vignette{
     position:absolute; inset:0; pointer-events:none;
     box-shadow:inset 0 0 120px 8px #000a, inset 0 0 0 1px #ffffff05;
+  }
+  /* the device IS a persistence scope: faint horizontal scanlines over the tube */
+  .scope::after{
+    content:""; position:absolute; inset:0; pointer-events:none; opacity:.35;
+    background:repeating-linear-gradient(0deg, #0000 0 2px, #00000026 2px 3px);
   }
   .flash{
     position:absolute; inset:0; pointer-events:none; opacity:0;
@@ -90,10 +96,11 @@
   .panel{ padding:18px 20px; overflow-y:auto; font-family:var(--mono) }
   .grp{ margin-bottom:20px }
   .grp-h{
-    font-family:var(--disp); font-size:10px; font-weight:600;
-    letter-spacing:.24em; text-transform:uppercase; color:var(--ink-dim);
-    padding-bottom:8px; margin-bottom:10px; border-bottom:1px solid var(--hair);
+    font-family:var(--disp); font-size:10px; font-weight:700;
+    letter-spacing:.28em; text-transform:uppercase; color:var(--ink-dim);
+    display:flex; align-items:center; gap:8px; margin-bottom:10px;
   }
+  .grp-h::after{ content:""; flex:1; height:1px; background:var(--grid); }
   .row{ display:flex; justify-content:space-between; align-items:baseline; padding:3px 0 }
   .row .k{ color:var(--ink-dim); font-size:12px; letter-spacing:.04em }
   .row .val{ font-size:13px; font-weight:500; font-variant-numeric:tabular-nums }
@@ -258,13 +265,13 @@
 
   const OUTCOME = {
     cleared:{c:"#46d17f",label:"cleared"},
-    collision:{c:"#ff5b5b",label:"collision"},
-    out_of_bounds:{c:"#f2b134",label:"out of bounds"},
-    timeout:{c:"#6b7c8f",label:"timeout"},
+    collision:{c:"#ff5470",label:"collision"},
+    out_of_bounds:{c:"#ffb648",label:"out of bounds"},
+    timeout:{c:"#4a5c65",label:"timeout"},
   };
-  const oc = k => OUTCOME[k] || {c:"#68798c",label:k};
+  const oc = k => OUTCOME[k] || {c:"#4a5c65",label:k};
 
-  const ACCENT = M.sensor === "ultrasonic" ? "#f2b134" : "#34e0d0";
+  const ACCENT = M.sensor === "ultrasonic" ? "#ffb648" : "#38f0cc";
   document.documentElement.style.setProperty("--accent", ACCENT);
   document.getElementById("sensorName").textContent = M.sensor;
   document.getElementById("headMeta").innerHTML =
