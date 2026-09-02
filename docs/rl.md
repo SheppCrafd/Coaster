@@ -116,6 +116,9 @@ against.
 
 ## Run it
 
+Full step-by-step (train → evaluate → run on the robot → freeze) is in
+**[`docs/training.md`](training.md)**. Short version:
+
 ```bash
 # 0. deps (laptop, once)
 python -m venv .venv-rl && .venv-rl\Scripts\activate           # Windows
