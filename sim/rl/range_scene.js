@@ -124,12 +124,15 @@
       }
     }
 
-    // ---- the policy's rolling obstacle cloud (TRUE world frame) ----
+    // ---- the episode obstacle map (TRUE world frame): every point the beam has
+    //      measured this run. Settled contacts -- kept quiet so the live sweep,
+    //      not the map, is the thing your eye tracks. ----
     if (fr && fr.cloud) {
-      ctx.fillStyle = hexA(acc, mini ? 0.6 : 0.75);
+      ctx.fillStyle = hexA(acc, mini ? 0.5 : 0.6);
+      const rad = mini ? 1 : 1.9;
       for (const [px, py] of fr.cloud) {
         if (!near(px, py)) continue;
-        ctx.beginPath(); ctx.arc(tx.X(px), tx.Y(py), mini ? 1.1 : 2.4, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(tx.X(px), tx.Y(py), rad, 0, 7); ctx.fill();
       }
     }
 

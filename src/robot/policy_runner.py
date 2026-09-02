@@ -9,11 +9,12 @@ Loads the exported ONNX actor (sim/rl/checkpoints/policy_<sensor>.onnx). Every
      same way world2d does (motor_tau), integrate a unicycle model from the
      given spawn.  The robot has no wheel encoders -- this open-loop odometry is
      exactly what the sim trained against (world2d.World.step).
-  3. project the hit into a rolling 24-point local obstacle cloud (odometry
-     frame, from the scan origin), then re-express every point in the current
-     body frame -- scan accumulation / deskew
-  4. build the 84-number obs  (identical layout to sim/rl/env.py:_obs:
-     current beam(3) + odom pose(4) + body vel(3) + last cmd(2) + cloud(24x3))
+  3. record the hit in a PERSISTENT episode obstacle map (odometry frame, from
+     the scan origin) -- every point measured this run is kept until the run
+     ends; a re-measured point updates in place
+  4. build the 84-number obs via the shared src/robot/obs_spec.build_obs:
+     current beam(3) + odom pose(4) + body vel(3) + last cmd(2) + the 24 map
+     points nearest the robot, in the body frame (24x3)
   5. ONNX forward, carrying the 2-layer GRU hidden state
   6. (v, omega) -> motors
 
@@ -34,7 +35,7 @@ import numpy as np
 
 from . import course
 from .motors import Drive
-from .obs_spec import (build_obs, new_cloud, BEAM_MAX_M,
+from .obs_spec import (build_obs, new_map, BEAM_MAX_M,
                        LIDAR_FWD_M, SONAR_FWD_M, SONAR_ARM_M)
 
 HZ = 50.0                  # loop-rate TARGET (pacing only)
@@ -60,7 +61,7 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
     n_layers, hidden = int(h_shape[0]), int(h_shape[-1])
     h = np.zeros((n_layers, 1, hidden), np.float32)
     prev = np.zeros(2, np.float32)
-    cloud = new_cloud()                             # rolling local obstacle point cloud (odom frame)
+    omap = new_map()                                # every point measured this run (odom frame)
     _sonar = sensor_name == "ultrasonic"
     S_FWD = SONAR_FWD_M if _sonar else LIDAR_FWD_M
     S_ARM = SONAR_ARM_M if _sonar else 0.0
@@ -94,7 +95,7 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
 
             # exactly the same builder the training env runs (src/robot/obs_spec)
             obs = np.asarray([build_obs(b_deg, r_cm, x, y, yaw, v_est, w_est,
-                                        prev, cloud, S_FWD, S_ARM)], np.float32)
+                                        prev, omap, S_FWD, S_ARM)], np.float32)
 
             action, h = sess.run(["action", "h_out"], {"obs": obs, "h_in": h})
             a = np.clip(action[0], -1.0, 1.0)

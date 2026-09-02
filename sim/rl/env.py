@@ -53,7 +53,7 @@ from world2d import (World, Dynamics, SensorModel, hero_layout,   # noqa: E402
 # the observation vector is defined ONCE, in the on-robot code, and imported here
 # so sim and hardware build it with literally the same function.
 import obs_spec                                                # noqa: E402
-from obs_spec import build_obs, new_cloud, OBS_DIM, CLOUD_PTS   # noqa: E402
+from obs_spec import build_obs, new_map, OBS_DIM, CLOUD_PTS   # noqa: E402
 
 assert obs_spec.BEAM_MAX_M == BEAM_MAX_M, "obs_spec vs world2d BEAM_MAX_M mismatch"
 
@@ -93,8 +93,8 @@ class AvoidEnv(gym.Env):
         self.world: World | None = None
         self._n = 0
         self._act_buf: deque = deque()
-        self._cloud: deque = deque(maxlen=CLOUD_PTS)          # odometry frame -- goes in the obs
-        self._cloud_true: deque = deque(maxlen=CLOUD_PTS)     # true world frame -- viewers only
+        self._omap = new_map()          # every point measured this episode, odom frame (obs)
+        self._omap_true = new_map()     # same points, true world frame (viewers only)
         self._prev = np.zeros(ACT_DIM, np.float32)
         self._prev_gd = 0.0
         self._hold_req = 25
@@ -258,16 +258,16 @@ class AvoidEnv(gym.Env):
         else:
             fwd_off, arm = obs_spec.LIDAR_FWD_M, 0.0
         obs = build_obs(b_deg, r_cm, w.ox, w.oy, w.oyaw, w.ov, w.ow, self._prev,
-                        self._cloud, fwd_off, arm)
-        # parallel TRUE-world-frame cloud, for the viewers only (never in the obs):
-        # the hit re-derived from the true scan origin + true heading, appended on
-        # exactly the condition build_obs uses so the two deques stay index-aligned.
+                        self._omap, fwd_off, arm)
+        # parallel TRUE-world-frame map, for the viewers only (never in the obs):
+        # the hit re-derived from the true scan origin + true heading, recorded on
+        # exactly the condition build_obs uses so the two maps stay in step.
         r_cm_c = min(r_cm, BEAM_MAX_M * 100.0)
         if r_cm_c < BEAM_MAX_M * 100.0 - 0.1:
             r_m = r_cm_c / 100.0
             wa = w.yaw + math.radians(b_deg)
             sox, soy = w._scan_origin(b_deg)
-            self._cloud_true.append((sox + r_m * math.cos(wa), soy + r_m * math.sin(wa)))
+            self._omap_true.add(sox + r_m * math.cos(wa), soy + r_m * math.sin(wa))
         return np.asarray(obs, dtype=np.float32)
 
     # -- gym API ------------------------------------------------ #
@@ -280,8 +280,8 @@ class AvoidEnv(gym.Env):
         self._prev[:] = 0.0
         self._prev_gd = self.world.goal_dist()
         self._success_fired = False
-        self._cloud = deque(maxlen=CLOUD_PTS)      # rolling obstacle cloud, odometry frame (obs)
-        self._cloud_true = deque(maxlen=CLOUD_PTS)  # same hits, true world frame (viewers)
+        self._omap = new_map()          # fresh episode map (odom frame -> obs)
+        self._omap_true = new_map()     # fresh episode map (true frame -> viewers)
         return self._obs(), {}
 
     def step(self, action):

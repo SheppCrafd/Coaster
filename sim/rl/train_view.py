@@ -188,7 +188,7 @@ class TrainView:
                     "scan": [round(float(sx), 4), round(float(sy), 4)],
                     "beam_ang": round(b_ang, 4), "beam_rng": round(b_rng, 3), "beam_valid": b_val,
                     "truth_rng": round(truth, 3),
-                    "cloud": [[round(float(px), 3), round(float(py), 3)] for px, py in e._cloud_true],
+                    "cloud": [[round(float(px), 3), round(float(py), 3)] for px, py in e._omap_true.points()],
                     "hit": [round(float(sx) + b_rng * math.cos(b_ang), 4),
                             round(float(sy) + b_rng * math.sin(b_ang), 4)],
                     "hold": int(w.hold_steps),

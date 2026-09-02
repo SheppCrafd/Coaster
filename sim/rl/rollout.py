@@ -131,10 +131,10 @@ def step_frame(env, ac, h, obs, ret: float):
         "scan": [round(float(_sx), 4), round(float(_sy), 4)],
         "beam_ang": round(b_ang, 4), "beam_rng": round(b_rng, 3), "beam_valid": b_valid,
         "truth_rng": round(truth_rng, 3),
-        # the policy's rolling obstacle cloud, in the TRUE world frame (recorded at
-        # capture time in env._obs). The net sees the odom-frame version; this one
-        # sits on the real cones/walls so the viewer reads right.
-        "cloud": [[round(float(px), 3), round(float(py), 3)] for px, py in env._cloud_true],
+        # the policy's episode obstacle map, TRUE world frame (recorded at capture
+        # time in env._obs -- every point measured this episode, deduped). The net
+        # sees the odom-frame version and only its 24 nearest points.
+        "cloud": [[round(float(px), 3), round(float(py), 3)] for px, py in env._omap_true.points()],
         "hit": [round(float(_sx) + b_rng * math.cos(b_ang), 4),
                 round(float(_sy) + b_rng * math.sin(b_ang), 4)],
         "cmd_v": round(float(act[0]), 4), "cmd_w": round(float(act[1]), 4),

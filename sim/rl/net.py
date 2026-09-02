@@ -50,20 +50,28 @@ class RecurrentActorCritic(nn.Module):
         self.log_std = nn.Parameter(torch.full((ACT_DIM,), -0.5))
 
     # -- sequence forward (training) -- obs: (T, B, OBS_DIM), h0: (L, B, H) -- #
-    #    dones: (T, B) optional -- if given, the GRU hidden state is zeroed after
-    #    any timestep where done==1, so a BPTT chunk that straddles an episode
-    #    boundary doesn't carry the previous episode's memory across it.
+    #    dones: (T, B) optional. The GRU runs UNBROKEN across the whole window so
+    #    the policy can learn to carry information for as long as an episode lasts;
+    #    the ONLY reset is at a real episode boundary, where the finishing env's
+    #    hidden column is zeroed (the next episode starts blank, same as at
+    #    inference). Runs the GRU natively on the segments between episode
+    #    boundaries -- no Python per-timestep loop.
     def forward(self, obs, h0, dones=None):
         z = self.enc(obs)
         if dones is None or not bool(torch.any(dones)):
             z, hn = self.gru(z, h0)
         else:
-            outs = []
-            h = h0
-            for t in range(z.shape[0]):
-                zt, h = self.gru(z[t:t + 1], h)
-                outs.append(zt)
-                h = h * (1.0 - dones[t]).view(1, -1, 1)
+            T = z.shape[0]
+            cuts = torch.nonzero(dones.any(dim=1), as_tuple=False).flatten().tolist()
+            outs, h, start = [], h0, 0
+            for c in cuts:
+                o, h = self.gru(z[start:c + 1], h)
+                outs.append(o)
+                h = h * (1.0 - dones[c]).view(1, -1, 1)   # blank only the envs that just ended
+                start = c + 1
+            if start < T:
+                o, h = self.gru(z[start:T], h)
+                outs.append(o)
             z = torch.cat(outs, 0)
             hn = h
         z = self.ln(z)

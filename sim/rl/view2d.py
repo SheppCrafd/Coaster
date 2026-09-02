@@ -87,7 +87,7 @@ class Rollout:
         _so = w._scan_origin(_bd)
         return {"x": w.x, "y": w.y, "yaw": w.yaw, "ox": w.ox, "oy": w.oy, "oyaw": w.oyaw,
                 "v": w.v, "w": w.w, "scan": [float(_so[0]), float(_so[1])],
-                "cloud": [[float(p[0]), float(p[1])] for p in self.env._cloud_true],
+                "cloud": [[float(p[0]), float(p[1])] for p in self.env._omap_true.points()],
                 "beam_ang": w.yaw + math.radians(_bd),
                 "beam_rng": float(o[1]) * BEAM_MAX_M, "beam_valid": bool(o[2] > 0.5),
                 "truth_rng": min(float(w._cast_cone(_so[0], _so[1], _bd, w.sen.beam_half_deg)),
