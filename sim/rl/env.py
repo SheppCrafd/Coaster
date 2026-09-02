@@ -1,29 +1,31 @@
 """
 env.py  --  Gymnasium environment for the streaming obstacle-avoidance policy.
 
-One step = 1 / ctrl_hz seconds (~50 Hz). The observation is a straight port of
-the original lekiwi_isaacsim cone-nav policy obs -- sensor + proprioception, no
-privileged goal/cone state:
+One step = one control-loop iteration (~50 Hz nominal; the true per-step dt is
+the real elapsed time, jittered per DR, and odometry integrates that SAME dt --
+policy_runner measures it with perf_counter, so there is no sim/real time-base
+gap). The 84-number observation is built by the ONE shared function
+src/robot/obs_spec.build_obs -- sensor + proprioception, no privileged goal/cone
+state:
 
-    [ bearing/180 , range/BEAM_MAX , valid ,          # the spinning beam (2 numbers + a flag)
-      x , y , cos(yaw) , sin(yaw) ,                    # base_pose_2d  (wheel odometry)
-      vx , vy , omega ,                                # base_velocity_2d
-      prev_v , prev_omega ]                            # own last command (autoregressive)
+    [ bearing/180 , range/BEAM_MAX_M , valid ,        # current spinning-beam sample
+      x , y , cos(yaw) , sin(yaw) ,                    # ONBOARD dead-reckoned pose
+      vx , vy(=0) , omega ,                            # body velocity estimate
+      prev_v , prev_omega ,                            # own last command
+      (x_body, y_body, present) x 24 ]                 # rolling local obstacle cloud
 
-Action is (v, omega). The goal is ALWAYS the fixed disc at the far +x end of the
-course, so with its own pose the policy can learn "head down-course, around the
-cones" without ever being told where the goal is.
+Action is (v, omega). The goal is ALWAYS the fixed disc at the far +x end; the
+policy never gets a goal vector -- it localises off the walls + odometry.
 
-Reward + terminations are the original's, term for term (weights 1.0 / 100 / 5 /
-0.01): potential-based approach shaping, a one-shot success bonus once the whole
-footprint is inside the goal disc and HELD 0.5 s, a per-step cone-contact
-penalty, an action-smoothness penalty; fail on cone contact or leaving the
-footprint, succeed on the held goal, else time out at 30 s.
+Reward = exactly three rules (see W_* below): potential-based approach shaping,
+a one-shot bonus for holding the whole chassis in the goal disc (SUCCESS), and
+episode-end on any contact (FAILURE). No time or collision penalty term. Time
+out at 30 s.
 
 Per episode a fresh domain-randomisation config (sim/domain_randomization.py) is
-sampled onto the robot dynamics + sensor model, and a fresh course seed is drawn,
-so the policy trains across the whole spread of real-robot behaviour and the
-whole course seed space.
+sampled onto the robot dynamics + sensor model; the course is always the hero
+layout with only the (curriculum-widened) cone size varying and a fully random
+spawn.
 """
 
 from __future__ import annotations
@@ -45,7 +47,7 @@ import domain_randomization as dr                              # noqa: E402
 from course_generator import (CourseGeneratorCfg, CourseLayout,   # noqa: E402
                               ConeSpec, validate_layout)
 from world2d import (World, Dynamics, SensorModel, hero_layout,   # noqa: E402
-                     V_MAX, W_MAX, BEAM_MAX_M, EP_LEN_S, HOLD_S,
+                     V_MAX, W_MAX, BEAM_MAX_M, EP_LEN_S, HOLD_S, DT_NOM,
                      LIDAR_BEAM_HALFWIDTH_DEG, WHEEL_BASE_M,
                      LIDAR_STREAM_SWEEP_DPS)
 # the observation vector is defined ONCE, in the on-robot code, and imported here
@@ -91,7 +93,8 @@ class AvoidEnv(gym.Env):
         self.world: World | None = None
         self._n = 0
         self._act_buf: deque = deque()
-        self._cloud: deque = deque(maxlen=CLOUD_PTS)
+        self._cloud: deque = deque(maxlen=CLOUD_PTS)          # odometry frame -- goes in the obs
+        self._cloud_true: deque = deque(maxlen=CLOUD_PTS)     # true world frame -- viewers only
         self._prev = np.zeros(ACT_DIM, np.float32)
         self._prev_gd = 0.0
         self._hold_req = 25
@@ -190,13 +193,9 @@ class AvoidEnv(gym.Env):
                               range_noise_m=0.0 if z else 0.010,
                               range_quant_m=0.0 if z else 0.003,
                               dropout=0.0 if z else 0.02,
-                              # HC-SR04 ping (6-24 ms) sometimes isn't back when the 50 Hz loop
-                              # reads gpiozero .distance -> the previous ping's value is re-read
-                              freeze_prob=0.0 if z else r.uniform(0.05, 0.20),
                               jitter_moving_deg=0.1 if z else r.uniform(0.8, 2.5),
                               ring_min_cm=0.0 if z else cfg.sonar_ring_min_cm,
                               phantom_prob=0.0 if z else cfg.sonar_multipath_prob,
-                              specular_dropout=cfg.sonar_specular_dropout,
                               jitter_v_ref=0.2, **common)
         else:
             sen = SensorModel(kind="lidar",
@@ -213,22 +212,15 @@ class AvoidEnv(gym.Env):
                               # the curved face. cfg.lidar_dark_dropout (0.10-0.55) is for genuine
                               # low-reflectivity obstacles -- the 14-cone course has none.
                               dark_dropout=0.0 if z else r.uniform(0.0, 0.06),
-                              # a correctly-spinning LD19 always has a <0.3 s return for the virtual
-                              # beam -- a genuinely stale beam is "no return" (dropout), not a freeze
-                              freeze_prob=0.0,
                               jitter_moving_deg=0.1 if z else r.uniform(0.3, 1.3),
                               jitter_v_ref=0.2, **common)
 
-        # The course runs in a GARAGE -- an enclosed room. Every footprint side has
-        # a wall / bench / shut door a short way past the tape, so the beam DOES
-        # terminate at the course edge (0..setback_m beyond it). A side is only
-        # "open" (beam passes through) on the rare draw that models an up garage
-        # door or a doorway gap -- venue_wall_prob, kept small. PINNED = walls at a
-        # fixed 0.5 m all round.
-        op = 0.0 if z else getattr(cfg, "venue_wall_prob", 0.0)      # P(this side is an opening)
-        sb = getattr(cfg, "venue_wall_setback_m", 1.2)
-        wall_setback = {k: (0.5 if z else
-                            (None if r.random() < op else r.uniform(0.0, sb)))
+        # The arena is a sealed 12x20 ft box built from coroplast: a wall on all
+        # FOUR sides, right at the taped boundary (a few mm of build slop, no gap,
+        # never an opening). The beam terminates at the wall the policy localises
+        # against.
+        sb = getattr(cfg, "venue_wall_setback_m", 0.03)
+        wall_setback = {k: (0.0 if z else r.uniform(0.0, sb))
                         for k in ("xmin", "xmax", "ymin", "ymax")}
 
         # training ("random" mode) -> ALWAYS the hero layout, only per-episode cone
@@ -242,11 +234,13 @@ class AvoidEnv(gym.Env):
             spawn_pos_jitter_m=0.0 if z else 0.03,
             spawn_yaw_jitter_deg=0.0 if z else 3.0,
             cone_pos_jitter_m=0.0 if z else cfg.obstacle_pos_noise_m,
-            n_clutter=0 if z else r.randint(6, 16),      # == lekiwi randomize_surroundings_clutter
+            n_clutter=0,                                  # sealed coroplast arena: only cones inside
             wall_setback=wall_setback,
             ep_len_s=EP_LEN_S,
         )
-        self._hold_req = max(1, round(HOLD_S * dyn.ctrl_hz))
+        # hold counter is in loop iterations; both sim and policy_runner tick their
+        # loop at the SAME nominal rate, so this is a fixed count, not ctrl_hz-scaled
+        self._hold_req = max(1, round(HOLD_S / DT_NOM))
         self._act_buf = deque([np.zeros(ACT_DIM, np.float32)] * dyn.act_delay_steps,
                               maxlen=max(1, dyn.act_delay_steps))
 
@@ -255,11 +249,26 @@ class AvoidEnv(gym.Env):
         w = self.world
         b_deg, r_cm = w.beam_reading()          # one live sweep sample (has RNG side effects)
         # SAME builder the robot runs -- src/robot/obs_spec.build_obs. Pose/vel are
-        # the ONBOARD dead-reckoned estimate (w.ox/oy/oyaw), never the true pose.
-        return np.asarray(
-            build_obs(b_deg, r_cm, w.ox, w.oy, w.oyaw, w.ov, w.ow, self._prev,
-                      self._cloud, w.sen.fwd_offset_m, w.sen.arm_m),
-            dtype=np.float32)
+        # the ONBOARD dead-reckoned estimate (w.ox/oy/oyaw), never the true pose. And
+        # the scan-origin offsets are the NOMINAL obs_spec constants, not this
+        # episode's true (DR'd) mounting -- the robot only knows the nominal number,
+        # so the sim must project the cloud with the same small offset error.
+        if w.sen.kind == "sonar":
+            fwd_off, arm = obs_spec.SONAR_FWD_M, obs_spec.SONAR_ARM_M
+        else:
+            fwd_off, arm = obs_spec.LIDAR_FWD_M, 0.0
+        obs = build_obs(b_deg, r_cm, w.ox, w.oy, w.oyaw, w.ov, w.ow, self._prev,
+                        self._cloud, fwd_off, arm)
+        # parallel TRUE-world-frame cloud, for the viewers only (never in the obs):
+        # the hit re-derived from the true scan origin + true heading, appended on
+        # exactly the condition build_obs uses so the two deques stay index-aligned.
+        r_cm_c = min(r_cm, BEAM_MAX_M * 100.0)
+        if r_cm_c < BEAM_MAX_M * 100.0 - 0.1:
+            r_m = r_cm_c / 100.0
+            wa = w.yaw + math.radians(b_deg)
+            sox, soy = w._scan_origin(b_deg)
+            self._cloud_true.append((sox + r_m * math.cos(wa), soy + r_m * math.sin(wa)))
+        return np.asarray(obs, dtype=np.float32)
 
     # -- gym API ------------------------------------------------ #
     def reset(self, *, seed=None, options=None):
@@ -271,7 +280,8 @@ class AvoidEnv(gym.Env):
         self._prev[:] = 0.0
         self._prev_gd = self.world.goal_dist()
         self._success_fired = False
-        self._cloud = deque(maxlen=CLOUD_PTS)     # rolling local obstacle point cloud
+        self._cloud = deque(maxlen=CLOUD_PTS)      # rolling obstacle cloud, odometry frame (obs)
+        self._cloud_true = deque(maxlen=CLOUD_PTS)  # same hits, true world frame (viewers)
         return self._obs(), {}
 
     def step(self, action):

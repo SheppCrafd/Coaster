@@ -37,11 +37,13 @@ from .motors import Drive
 from .obs_spec import (build_obs, new_cloud, BEAM_MAX_M,
                        LIDAR_FWD_M, SONAR_FWD_M, SONAR_ARM_M)
 
-HZ = 50.0
+HZ = 50.0                  # loop-rate TARGET (pacing only)
+DT_NOM = 1.0 / HZ
+DT_MIN, DT_MAX = 1.0e-3, 0.10   # clamp on the measured per-step dt -- SAME as sim/rl/world2d
 V_MAX = 0.30
 W_MAX = 2.2
 BEAM_MAX_CM = BEAM_MAX_M * 100.0
-MOTOR_TAU = 0.12           # must match world2d.Dynamics.motor_tau nominal
+MOTOR_TAU = 0.12           # must match world2d.Dynamics.motor_tau nominal / MOTOR_TAU_ODO
 # scan origin: MEASURE on the built robot (tape from the wheel-axle centreline to
 # the LiDAR window / to the sonar turret spin axis) and set it in obs_spec.py.
 
@@ -70,16 +72,23 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
     x, y, yaw = float(sx), float(sy), math.radians(sh_deg)
     v_est = w_est = 0.0
 
-    dt = 1.0 / HZ
     t0 = time.perf_counter()
-    nxt = t0
+    nxt = t0 + DT_NOM
+    prev_t = t0 - DT_NOM          # so the first step's measured dt is ~DT_NOM, not ~0
     steps = 0
     lat = []
     hold = 0
-    hold_req = max(1, round(course.HOLD_S * HZ))
+    hold_req = max(1, round(course.HOLD_S / DT_NOM))
     outcome = "timeout"
     try:
         while time.perf_counter() - t0 < timeout_s:
+            # REAL elapsed time since the last iteration -- odometry + the virtual
+            # LiDAR sweep advance by this, exactly as world2d.World.step does with
+            # its own true dt. There is no privileged fixed rate.
+            now0 = time.perf_counter()
+            dt = min(max(now0 - prev_t, DT_MIN), DT_MAX)
+            prev_t = now0
+
             b_deg, r_cm = sensor.read_stream(dt)
             lat.append(sensor.last_scan_latency_ms)
 
@@ -112,12 +121,12 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
             if course.out_of_bounds(x, y):
                 outcome = "out_of_bounds"; break
 
-            nxt += dt
+            nxt += DT_NOM
             now = time.perf_counter()
             # a scheduler hiccup can leave nxt far in the past; catching that backlog
             # up would fire a burst of near-zero-dt commands at the motors. Cap the
             # slip at a few periods and resync instead.
-            if nxt < now - 5 * dt:
+            if nxt < now - 5 * DT_NOM:
                 nxt = now
             slack = nxt - now
             if slack > 0:

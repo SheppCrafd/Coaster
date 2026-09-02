@@ -38,22 +38,6 @@ def load_policy(path: str):
     return ac, sensor
 
 
-def _clutter_polys(w) -> list[list[list[float]]]:
-    """clutter boxes as 4 world-space corners each (box yaw recovered from _bc/_bs)."""
-    out: list[list[list[float]]] = []
-    if w._bhx is None or np.asarray(w._bhx).size == 0:
-        return out
-    for cx, cy, c, s, hx, hy in zip(w._bcx, w._bcy, w._bc, w._bs, w._bhx, w._bhy):
-        yaw = -math.atan2(s, c)                     # _bc = cos(-yaw), _bs = sin(-yaw)
-        ca, sa = math.cos(yaw), math.sin(yaw)
-        poly = []
-        for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-            lx, ly = sx * hx, sy * hy
-            poly.append([float(cx + lx * ca - ly * sa), float(cy + lx * sa + ly * ca)])
-        out.append(poly)
-    return out
-
-
 def scene(env: AvoidEnv) -> dict:
     """Per-episode geometry + the domain-randomisation draw actually in force."""
     w = env.world
@@ -69,8 +53,6 @@ def scene(env: AvoidEnv) -> dict:
         "goal": [float(w.goal_x), float(w.goal_y), float(w.goal_r)],
         "cones": [[float(x), float(y), float(r)]
                   for x, y, r in zip(w._ccx, w._ccy, w._cr)],
-        "clutter": _clutter_polys(w),
-        "clutter_tall": [bool(b[6]) for b in (w._boxes_s or [])],
         "sensor": "ultrasonic" if env.sensor == "sonar" else "lidar",
         "robot_radius": ROBOT_RADIUS,
         "robot_half_l": ROBOT_HALF_L,
@@ -95,7 +77,6 @@ def scene(env: AvoidEnv) -> dict:
             "range_noise_m": round(w.sen.range_noise_m, 4),
             "range_bias_m": round(w.sen.range_bias_m, 4),
             "dropout": round(w.sen.dropout, 3),
-            "n_clutter": int(w.n_clutter),
         },
     }
 
@@ -150,9 +131,10 @@ def step_frame(env, ac, h, obs, ret: float):
         "scan": [round(float(_sx), 4), round(float(_sy), 4)],
         "beam_ang": round(b_ang, 4), "beam_rng": round(b_rng, 3), "beam_valid": b_valid,
         "truth_rng": round(truth_rng, 3),
-        # the policy's rolling obstacle cloud, corrected into the TRUE frame so the
-        # dots sit on the real walls/cones (net still sees the odom-frame version)
-        "cloud": [[round(float(px), 3), round(float(py), 3)] for px, py in w.cloud_world(env._cloud)],
+        # the policy's rolling obstacle cloud, in the TRUE world frame (recorded at
+        # capture time in env._obs). The net sees the odom-frame version; this one
+        # sits on the real cones/walls so the viewer reads right.
+        "cloud": [[round(float(px), 3), round(float(py), 3)] for px, py in env._cloud_true],
         "hit": [round(float(_sx) + b_rng * math.cos(b_ang), 4),
                 round(float(_sy) + b_rng * math.sin(b_ang), 4)],
         "cmd_v": round(float(act[0]), 4), "cmd_w": round(float(act[1]), 4),

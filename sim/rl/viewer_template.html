@@ -247,6 +247,7 @@
 </div>
 
 <script id="trace" type="application/json">/*__TRACE__*/</script>
+<script>/*__RANGE_SCENE_JS__*/</script>
 <script>
 (() => {
   "use strict";
@@ -277,196 +278,24 @@
   let VW = 0, VH = 0, tx = null;   // view transform
 
   function fitTransform(sc){
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    const r = cv.getBoundingClientRect();
-    VW = r.width; VH = r.height;
-    cv.width = VW * dpr; cv.height = VH * dpr;
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    // the physical walls stand a setback gap OUTSIDE the tape -- fit them in too
-    const w = sc.walls || {}, gp = k => (w[k] == null ? 0 : w[k]);
-    const vxmin = sc.bounds[0]-gp("xmin"), vxmax = sc.bounds[1]+gp("xmax");
-    const vymin = sc.bounds[2]-gp("ymin"), vymax = sc.bounds[3]+gp("ymax");
-    const [xmin,xmax,ymin,ymax] = [vxmin,vxmax,vymin,vymax];
-    const pad = 34;
-    const s = Math.min((VW-2*pad)/(xmax-xmin), (VH-2*pad)/(ymax-ymin));
-    const ox = (VW - s*(xmax-xmin))/2, oy = (VH - s*(ymax-ymin))/2;
-    tx = {
-      s, X:x => ox + (x-xmin)*s,
-      Y:y => VH - (oy + (y-ymin)*s),
-    };
+    [VW, VH] = RangeScene.fit(cv, ctx);
+    tx = RangeScene.transform(RangeScene.viewBounds(sc), VW, VH, 34);
   }
 
-  // ---- drawing ----
+  // ---- drawing: one shared renderer (range_scene.js), fed this episode's scene +
+  //      the current frame, plus trail/sweep windows built from the frame array ----
   function draw(){
     const ep = EPS[ei], sc = ep.scene, fr = ep.frames[fi];
     if (!tx) fitTransform(sc);
     ctx.clearRect(0,0,VW,VH);
-
-    // footprint grid (over the taped rectangle)
-    const [xmin,xmax,ymin,ymax] = sc.bounds;
-    const wl = sc.walls || {};
-    ctx.strokeStyle = "rgba(255,255,255,.045)"; ctx.lineWidth = 1;
-    for (let gx=Math.ceil(xmin*2)/2; gx<=xmax; gx+=0.5){
-      ctx.beginPath(); ctx.moveTo(tx.X(gx),tx.Y(ymin)); ctx.lineTo(tx.X(gx),tx.Y(ymax)); ctx.stroke();
-    }
-    for (let gy=Math.ceil(ymin*2)/2; gy<=ymax; gy+=0.5){
-      ctx.beginPath(); ctx.moveTo(tx.X(xmin),tx.Y(gy)); ctx.lineTo(tx.X(xmax),tx.Y(gy)); ctx.stroke();
-    }
-    // taped boundary (thin) + physical walls (bright) a setback gap beyond it. A
-    // side whose setback is null is an opening -> no wall line there.
-    ctx.strokeStyle = "rgba(255,255,255,.14)"; ctx.lineWidth = 1;
-    ctx.strokeRect(tx.X(xmin),tx.Y(ymax), (xmax-xmin)*tx.s, (ymax-ymin)*tx.s);
-    ctx.strokeStyle = "rgba(180,210,225,.34)"; ctx.lineWidth = 2;
-    if (wl.xmin != null){ const X=tx.X(xmin-wl.xmin); ctx.beginPath();ctx.moveTo(X,tx.Y(ymax+ (wl.ymax||0)));ctx.lineTo(X,tx.Y(ymin-(wl.ymin||0)));ctx.stroke(); }
-    if (wl.xmax != null){ const X=tx.X(xmax+wl.xmax); ctx.beginPath();ctx.moveTo(X,tx.Y(ymax+ (wl.ymax||0)));ctx.lineTo(X,tx.Y(ymin-(wl.ymin||0)));ctx.stroke(); }
-    if (wl.ymin != null){ const Y=tx.Y(ymin-wl.ymin); ctx.beginPath();ctx.moveTo(tx.X(xmin-(wl.xmin||0)),Y);ctx.lineTo(tx.X(xmax+(wl.xmax||0)),Y);ctx.stroke(); }
-    if (wl.ymax != null){ const Y=tx.Y(ymax+wl.ymax); ctx.beginPath();ctx.moveTo(tx.X(xmin-(wl.xmin||0)),Y);ctx.lineTo(tx.X(xmax+(wl.xmax||0)),Y);ctx.stroke(); }
-    ctx.lineWidth = 1;
-
-    // goal disc
-    const [gx0,gy0,gr] = sc.goal;
-    const held = fr.hold > 0;
-    ctx.beginPath(); ctx.arc(tx.X(gx0),tx.Y(gy0), gr*tx.s, 0, 7);
-    ctx.fillStyle = held ? "rgba(70,209,127,.18)" : "rgba(70,209,127,.07)";
-    ctx.fill();
-    ctx.strokeStyle = held ? "#46d17f" : "rgba(70,209,127,.45)";
-    ctx.setLineDash([4,4]); ctx.lineWidth = held ? 2 : 1; ctx.stroke(); ctx.setLineDash([]);
-    // goal marker + label
-    const gcx = tx.X(gx0), gcy = tx.Y(gy0);
-    ctx.strokeStyle = held ? "#46d17f" : "rgba(70,209,127,.6)"; ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(gcx-6,gcy); ctx.lineTo(gcx+6,gcy);
-    ctx.moveTo(gcx,gcy-6); ctx.lineTo(gcx,gcy+6);
-    ctx.stroke();
-    ctx.fillStyle = "rgba(70,209,127,.75)";
-    ctx.font = "600 10px 'IBM Plex Mono',ui-monospace,monospace";
-    ctx.textAlign = "center";
-    ctx.fillText("GOAL", gcx, gcy - gr*tx.s - 9);
-    ctx.textAlign = "left";
-
-    // clutter (unscored boxes)
-    ctx.fillStyle = "rgba(255,255,255,.05)"; ctx.strokeStyle = "rgba(255,255,255,.12)";
-    for (const poly of sc.clutter){
-      ctx.beginPath();
-      poly.forEach(([px,py],k)=> k?ctx.lineTo(tx.X(px),tx.Y(py)):ctx.moveTo(tx.X(px),tx.Y(py)));
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-
-    // cones — blips with clearance rings
-    const RR = sc.robot_radius;
-    for (const [cx,cy,cr] of sc.cones){
-      ctx.beginPath(); ctx.arc(tx.X(cx),tx.Y(cy),(cr+RR)*tx.s,0,7);
-      ctx.strokeStyle = "rgba(255,91,91,.16)"; ctx.lineWidth = 1; ctx.stroke();
-      ctx.beginPath(); ctx.arc(tx.X(cx),tx.Y(cy),Math.max(2.5,cr*tx.s),0,7);
-      ctx.fillStyle = "#ff5b5b"; ctx.fill();
-    }
-
-    // robot motion trail
-    ctx.lineWidth = 1.4; ctx.lineJoin = "round";
-    const t0 = Math.max(0, fi-260);
-    for (let k=t0+1;k<=fi;k++){
-      const a=ep.frames[k-1], b=ep.frames[k];
-      ctx.strokeStyle = `rgba(200,212,224,${0.03 + 0.22*(k-t0)/(fi-t0+1)})`;
-      ctx.beginPath(); ctx.moveTo(tx.X(a.x),tx.Y(a.y)); ctx.lineTo(tx.X(b.x),tx.Y(b.y)); ctx.stroke();
-    }
-
-    const acc = ACCENT;
-    const so = fr.scan || [fr.x, fr.y];       // beam leaves the scan origin, not the body centre
-    // cull only points well past the WALLS (odom sprawl); real hits sit at a wall
-    const M = 0.4;
-    const near = (px,py) => px>xmin-(wl.xmin||0)-M && px<xmax+(wl.xmax||0)+M
-                          && py>ymin-(wl.ymin||0)-M && py<ymax+(wl.ymax||0)+M;
-
-    // the policy's rolling obstacle cloud, corrected into the true frame so the
-    // dots sit on the real cones/walls. Its residual offset from the red cones is
-    // exactly the dead-reckoning error the policy is coping with.
-    if (fr.cloud){
-      ctx.fillStyle = hexA(acc, 0.75);
-      for (const [px,py] of fr.cloud){ if (!near(px,py)) continue;
-        ctx.beginPath(); ctx.arc(tx.X(px),tx.Y(py), 2.5, 0, 7); ctx.fill();
-      }
-    }
-
-    // phosphor sweep — a short bright leading beam with a fast-fading tail (~1/4
-    // turn). "No echo" is a faint short stub, not a full-length ray, so nothing-
-    // there doesn't read as a fault.
-    const K = 6, k0 = Math.max(0, fi-K);
-    const reach = Math.min((sc.max_range_m || sc.beam_max_m), 6);
-    const wedge = sc.dr.beam_half_deg > 1 ? sc.dr.beam_half_deg*Math.PI/180 : 0;
-    for (let k=k0;k<=fi;k++){
-      const f = ep.frames[k], last = k===fi;
-      const fs = f.scan || [f.x, f.y];
-      const age = (k-k0)/(K+1);
-      const rng = f.beam_valid ? Math.min(f.beam_rng, reach) : 0.45;   // clip wall hits; no echo -> stub
-      const al = last ? 0.95 : (reduce ? 0.04 : 0.03 + 0.13*Math.pow(age,3));  // leading beam + faint ghosts
-      ctx.strokeStyle = hexA(acc, al);
-      ctx.lineWidth = last ? 1.6 : 1;
-      if (wedge && last && f.beam_valid){
-        ctx.fillStyle = hexA(acc, 0.06);
-        ctx.beginPath(); ctx.moveTo(tx.X(fs[0]),tx.Y(fs[1]));
-        ctx.arc(tx.X(fs[0]),tx.Y(fs[1]), rng*tx.s, -f.beam_ang-wedge, -f.beam_ang+wedge);
-        ctx.closePath(); ctx.fill();
-      }
-      ctx.beginPath(); ctx.moveTo(tx.X(fs[0]),tx.Y(fs[1]));
-      ctx.lineTo(tx.X(fs[0]+rng*Math.cos(f.beam_ang)), tx.Y(fs[1]+rng*Math.sin(f.beam_ang)));
-      ctx.stroke();
-      if (f.beam_valid && last){
-        ctx.beginPath(); ctx.arc(tx.X(f.hit[0]),tx.Y(f.hit[1]),3.5,0,7);
-        ctx.fillStyle = acc; ctx.fill();
-      }
-    }
-    // sensor reach ring — capped (a 12 m LiDAR range would fill the whole void)
-    ctx.strokeStyle = hexA(acc,0.08); ctx.lineWidth = 1; ctx.setLineDash([2,5]);
-    ctx.beginPath(); ctx.arc(tx.X(so[0]),tx.Y(so[1]), reach*tx.s,0,7); ctx.stroke();
-    ctx.setLineDash([]);
-
-    // ground truth along the reported bearing — drawn ONLY when the reading is
-    // faulty: an invalid/no-echo when something's really there, or a big range
-    // disagreement (dropout / misread). A truthful reading gets no red.
-    const beamShown = fr.beam_valid ? fr.beam_rng : sc.beam_max_m;
-    const faulty = fr.truth_rng < sc.beam_max_m - 0.05 &&
-                   (!fr.beam_valid || Math.abs(beamShown - fr.truth_rng) > 0.25);
-    if (faulty){
-      const txp = so[0] + fr.truth_rng*Math.cos(fr.beam_ang);
-      const typ = so[1] + fr.truth_rng*Math.sin(fr.beam_ang);
-      ctx.strokeStyle = "rgba(233,90,90,.85)"; ctx.lineWidth = 1; ctx.setLineDash([3,3]);
-      ctx.beginPath(); ctx.moveTo(tx.X(so[0]),tx.Y(so[1])); ctx.lineTo(tx.X(txp),tx.Y(typ)); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.beginPath(); ctx.arc(tx.X(txp),tx.Y(typ),2.5,0,7);
-      ctx.fillStyle = "rgba(233,90,90,.9)"; ctx.fill();
-    }
-
-    const rp = RR*tx.s;
-    const hl = (sc.robot_half_l || RR) * tx.s, hw = (sc.robot_half_w || RR) * tx.s;
-
-    // odometry ghost — where the policy THINKS it is (obs pose). Gap to the solid
-    // robot is the dead-reckoning drift it has to cope with, same as on the robot.
-    const dxo = Math.hypot(fr.x-fr.ox, fr.y-fr.oy);
-    if (dxo > 0.04){
-      ctx.strokeStyle = "rgba(200,212,224,.28)"; ctx.lineWidth = 1; ctx.setLineDash([2,3]);
-      ctx.beginPath(); ctx.moveTo(tx.X(fr.x),tx.Y(fr.y)); ctx.lineTo(tx.X(fr.ox),tx.Y(fr.oy)); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.save();
-      ctx.translate(tx.X(fr.ox), tx.Y(fr.oy)); ctx.rotate(-fr.oyaw);
-      ctx.strokeStyle = "rgba(200,212,224,.34)"; ctx.lineWidth = 1;
-      ctx.strokeRect(-hl, -hw, 2*hl, 2*hw);
-      ctx.beginPath();
-      ctx.moveTo(hl*1.5,0); ctx.lineTo(hl*0.2, hw*0.6); ctx.lineTo(hl*0.2,-hw*0.6);
-      ctx.closePath(); ctx.fillStyle = "rgba(200,212,224,.3)"; ctx.fill();
-      ctx.restore();
-    }
-
-    // robot — oriented chassis rectangle + heading wedge (TRUE pose). +x = fore-aft
-    // half-extent, +y = wheel half-track; this is the footprint cone contact uses.
-    ctx.save();
-    ctx.translate(tx.X(fr.x), tx.Y(fr.y));
-    ctx.rotate(-fr.yaw);                       // screen Y is flipped
-    ctx.fillStyle = "#0b0f16"; ctx.fillRect(-hl, -hw, 2*hl, 2*hw);
-    ctx.strokeStyle = acc; ctx.lineWidth = 1.6; ctx.strokeRect(-hl, -hw, 2*hl, 2*hw);
-    ctx.beginPath();
-    ctx.moveTo(hl*1.6, 0); ctx.lineTo(hl*0.2, hw*0.6); ctx.lineTo(hl*0.2, -hw*0.6);
-    ctx.closePath(); ctx.fillStyle = acc; ctx.fill();
-    ctx.restore();
+    const t0 = Math.max(0, fi - 260);
+    const trail = [];
+    for (let k = t0; k <= fi; k++) trail.push([ep.frames[k].x, ep.frames[k].y]);
+    const k0 = Math.max(0, fi - 8);
+    const beams = [];
+    for (let k = k0; k <= fi; k++){ const f = ep.frames[k];
+      beams.push([...(f.scan || [f.x, f.y]), f.beam_ang, f.beam_rng, f.beam_valid]); }
+    RangeScene.draw(ctx, tx, sc, fr, { accent: ACCENT, reduce, trail, beams });
   }
 
   function hexA(hex, a){

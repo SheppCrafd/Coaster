@@ -50,14 +50,17 @@ W_MAX = 2.2                  #                        -- MUST match src/robot/po
 BEAM_MAX_M = 12.0            # LDROBOT LD19 rated range (0.02-12 m) -- the obs range ceiling /
                             #   "no echo" sentinel. == src/robot/policy_runner.BEAM_MAX_CM / 100.
                             #   The HC-SR04's real ~4 m limit is SensorModel.max_range_m (env.py).
-LIDAR_BEAM_HALFWIDTH_DEG = 0.5
+LIDAR_BEAM_HALFWIDTH_DEG = 4.0   # the on-robot LD19 sample() takes the nearest return
+                                 #   within +-4 deg of the virtual bearing (src/robot/
+                                 #   lidar_ld19.sample window=4) -- the sim casts the same fan
 SONAR_BEAM_HALFWIDTH_DEG = 15.0
 
 # -- values lifted straight from the real robot code so sim == robot -------- #
 V_REF = 0.25                 # m/s the robot actually reaches at full wheel duty -- src/robot/motors.V_REF
 WHEEL_BASE_M = 0.15          # left<->right wheel centres (m)        -- src/robot/motors.WHEEL_BASE
 MOTOR_TAU_ODO = 0.12         # fixed lag the onboard odometry assumes -- src/robot/policy_runner.MOTOR_TAU
-DT_ODO = 1.0 / 50.0         # fixed dt the onboard odometry integrates at -- src/robot/policy_runner.HZ
+DT_NOM = 1.0 / 50.0         # nominal loop period (target rate) -- src/robot/policy_runner.HZ
+DT_MIN, DT_MAX = 1.0e-3, 0.10   # clamp on the per-step dt, SAME on sim + robot (policy_runner)
 LIDAR_STREAM_SWEEP_DPS = 450.0   # virtual single-beam sweep rate -- MUST match src/robot/sensors.STREAM_SWEEP_DPS
 
 ROBOT_RADIUS = 0.16          # bounding circle -- course_generator reachability + in_goal / OOB (== src/robot/course)
@@ -285,6 +288,7 @@ class World:
             dt *= 1.0 + self.rng.uniform(-d.ctrl_hz_jitter, d.ctrl_hz_jitter)
         if self.rng.random() < d.latency_spike_prob:
             dt *= self.rng.uniform(2.0, 4.0)
+        dt = min(max(dt, DT_MIN), DT_MAX)          # SAME clamp policy_runner puts on its measured dt
         gain = d.motor_gain * (1.0 - d.gain_sag * min(self.t / self.ep_len_s, 1.0))
 
         # --- actuation limit: differential wheel mix + per-wheel duty clip, exactly
@@ -315,14 +319,17 @@ class World:
         self.y += self.v * math.sin(yaw) * dt
         self.yaw = _wrap(yaw)
 
-        # --- onboard odometry: raw command, fixed lag, fixed 50 Hz, no gain / veer /
-        #     slip / wheel-clip -- byte-for-byte the integrator in policy_runner.
-        ao = DT_ODO / MOTOR_TAU_ODO
+        # --- onboard odometry: raw command, fixed lag, NO gain / veer / slip /
+        #     wheel-clip -- byte-for-byte policy_runner's integrator. It advances by
+        #     the SAME real elapsed dt as the true physics above (policy_runner
+        #     measures the loop time with perf_counter -- there is no privileged
+        #     fixed rate). The only thing odometry gets wrong is the model.
+        ao = dt / MOTOR_TAU_ODO
         self.ov += ao * (max(0.0, min(V_MAX, v_cmd)) - self.ov)
         self.ow += ao * (max(-W_MAX, min(W_MAX, w_cmd)) - self.ow)
-        self.oyaw = _wrap(self.oyaw + self.ow * DT_ODO)
-        self.ox += self.ov * math.cos(self.oyaw) * DT_ODO
-        self.oy += self.ov * math.sin(self.oyaw) * DT_ODO
+        self.oyaw = _wrap(self.oyaw + self.ow * dt)
+        self.ox += self.ov * math.cos(self.oyaw) * dt
+        self.oy += self.ov * math.sin(self.oyaw) * dt
 
         self.t += dt
         adv = self.sen.sweep_dps * dt
@@ -338,8 +345,6 @@ class World:
     # -- range beam ------------------------------------------------- #
     def beam_reading(self) -> tuple[float, float]:
         s = self.sen
-        if s.freeze_prob and self.rng.random() < s.freeze_prob:
-            return self._last_reading
         # vibration metric folds spin into linear speed (lekiwi _pure_math.speed_metric)
         shake = abs(self.v) + s.omega_shake * abs(self.w)
         speed_frac = min(shake / max(s.jitter_v_ref, 1e-3), 1.5)
@@ -350,8 +355,6 @@ class World:
         rng_m = self._cast_cone(sox, soy, bearing, s.beam_half_deg)
         hit = self._last_hit_name
         if s.kind == "lidar" and hit == "cone" and self.rng.random() < s.dark_dropout:
-            rng_m = BEAM_MAX_M
-        if s.kind == "sonar" and hit == "cone" and self.rng.random() < s.specular_dropout:
             rng_m = BEAM_MAX_M
         if self.rng.random() < s.dropout:
             rng_m = BEAM_MAX_M
@@ -393,7 +396,15 @@ class World:
         # closed-form ray/circle + ray/AABB, scalar loop (14 cones / ~10 boxes is
         # far too few for numpy to pay off). Ray starts at the SCAN origin (ox, oy),
         # not the robot centre -- see beam_reading.
-        offs = (0.0,) if half_deg <= 1.0 else (-half_deg, 0.0, half_deg)
+        # a fan of rays across the beam width, nearest hit wins -- mirrors the real
+        # sensors, which report the closest return anywhere in the cone (LiDAR
+        # sample() takes the min over +-4 deg; the sonar is a wide physical cone).
+        # ~3.5 deg between rays: 3 rays for the LiDAR fan, 9 across a 14 deg sonar half.
+        if half_deg <= 0.6:
+            offs = (0.0,)
+        else:
+            n = max(1, int(half_deg / 3.5 + 0.999))
+            offs = tuple(half_deg * k / n for k in range(-n, n + 1))
         best = BEAM_MAX_M
         self._last_hit_name = ""
         x0, y0, yaw = ox, oy, self.yaw
@@ -503,21 +514,6 @@ class World:
             if (px - gx) ** 2 + (py - gy) ** 2 > gr2:
                 return False
         return True
-
-    def cloud_world(self, cloud) -> list[tuple[float, float]]:
-        """Re-express the policy's odometry-frame obstacle cloud in the TRUE
-        world frame. The cloud is accumulated from the dead-reckoned pose, so it
-        drifts with odometry; the viewers draw the real walls/cones, so they need
-        the points corrected by the current odom->true pose offset. Rigid only --
-        cosmetic, never fed to the net."""
-        da = self.yaw - self.oyaw
-        c, s = math.cos(da), math.sin(da)
-        ox, oy, x, y = self.ox, self.oy, self.x, self.y
-        out = []
-        for px, py in cloud:
-            dx, dy = px - ox, py - oy
-            out.append((x + dx * c - dy * s, y + dx * s + dy * c))
-        return out
 
     def min_clearance_m(self) -> float:
         return self._min_dc if self._min_dc > 0.0 else 0.0

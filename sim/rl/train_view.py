@@ -97,7 +97,9 @@ class TrainView:
         self._latest = json.dumps({"step": 0, "envs": [], "hidden": hidden, "sid": self.sid,
                                    "sensor": self.sensor, "beam_max": BEAM_MAX_M}).encode()
         try:
-            self._page.write_text(TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
+            scene_js = (HERE / "range_scene.js").read_text(encoding="utf-8")
+            page = TEMPLATE.read_text(encoding="utf-8").replace("/*__RANGE_SCENE_JS__*/", scene_js)
+            self._page.write_text(page, encoding="utf-8")
             port = self._serve()
             url = f"http://127.0.0.1:{port}/{self._page.name}"
             print(f"[view] {self.sid} dashboard -> {url}")
@@ -132,9 +134,8 @@ class TrainView:
 
         for i, e in enumerate(envs):                 # trail + beam history, fresh every step
             w = e.world
-            # detect a reset by the env's step counter going back to ~0 -- id(world)
-            # was unreliable (a freed World's address gets reused -> trail never cleared
-            # -> last run's out-of-bounds points streak across the new run)
+            # detect a reset by the env's step counter going back to ~0 (a freed
+            # World's address gets reused, so id(world) was unreliable)
             if e._n <= self._prev_n[i]:
                 self.trails[i] = []
                 self.beams[i] = []
@@ -143,13 +144,10 @@ class TrainView:
             o = obs_batch[i]
             b_deg = float(o[0]) * 180.0
             sox, soy = w._scan_origin(b_deg)          # true-frame scan origin THIS step
-            self.trails[i].append((round(float(w.x), 3), round(float(w.y), 3)))
-            # store the origin with each sample so the sweep replays from where the
-            # robot actually was -- drawing every ray from the current pose smears
-            # old bearings through walls
-            self.beams[i].append((round(float(sox), 3), round(float(soy), 3),
-                                  round(float(w.yaw) + math.radians(b_deg), 3),
-                                  round(float(o[1]) * BEAM_MAX_M, 2), bool(o[2] > 0.5)))
+            self.trails[i].append((round(float(w.x), 4), round(float(w.y), 4)))
+            self.beams[i].append((round(float(sox), 4), round(float(soy), 4),
+                                  round(float(w.yaw) + math.radians(b_deg), 4),
+                                  round(float(o[1]) * BEAM_MAX_M, 3), bool(o[2] > 0.5)))
             del self.trails[i][:-TRAIL_MAX]
             del self.beams[i][:-40]
 
@@ -158,30 +156,45 @@ class TrainView:
             return
         self._last_write = now
 
+        mr = 4.0 if self.sensor == "ultrasonic" else 12.0
         snap = []
         for i, e in enumerate(envs[:DISPLAY_ENVS]):   # dashboard shows a subset; training uses all
             w = e.world
-            xmin, xmax, ymin, ymax = w.bounds
+            o = obs_batch[i]
+            b_deg = float(o[0]) * 180.0
+            sx, sy = w._scan_origin(b_deg)
+            b_ang = float(w.yaw) + math.radians(b_deg)
+            b_rng = float(o[1]) * BEAM_MAX_M
+            b_val = bool(o[2] > 0.5)
+            truth = min(float(w._cast_cone(sx, sy, b_deg, w.sen.beam_half_deg)), BEAM_MAX_M)
+            # SAME { scene, frame } shape rollout.scene()/step_frame() produce, so
+            # range_scene.js draws the live dashboard and the trace player identically
             snap.append({
-                "ep": self._eps[i],                    # episode counter -> page caches static bg per ep
-                "bounds": [0.0, float(xmax), 0.0, float(ymax)],
-                # physical walls sit a setback gap OUTSIDE the taped rectangle (like
-                # floor tape that isn't flush to a garage wall) -> beams read past the
-                # tape line to the real wall. Draw them so those hits land on something.
-                "walls": {k: (None if v is None else round(float(v), 3))
-                          for k, v in (w.wall_setback or {}).items()},
-                "goal": [round(float(w.goal_x), 3), round(float(w.goal_y), 3), round(float(w.goal_r), 3)],
-                "cones": [[round(float(x), 3), round(float(y), 3), round(float(r), 3)]
-                          for x, y, r in zip(w._ccx, w._ccy, w._cr)],
-                "robot": [round(float(w.x), 3), round(float(w.y), 3), round(float(w.yaw), 3)],
-                "odom": [round(float(w.ox), 3), round(float(w.oy), 3), round(float(w.oyaw), 3)],
+                "ep": self._eps[i],
+                "scene": {
+                    "bounds": [0.0, round(float(w.bounds[1]), 4), 0.0, round(float(w.bounds[3]), 4)],
+                    "walls": {k: (None if v is None else round(float(v), 4))
+                              for k, v in (w.wall_setback or {}).items()},
+                    "goal": [round(float(w.goal_x), 4), round(float(w.goal_y), 4), round(float(w.goal_r), 4)],
+                    "cones": [[round(float(x), 4), round(float(y), 4), round(float(r), 4)]
+                              for x, y, r in zip(w._ccx, w._ccy, w._cr)],
+                    "robot_half_l": ROBOT_HALF_L, "robot_half_w": ROBOT_HALF_W,
+                    "max_range_m": mr, "beam_max_m": BEAM_MAX_M,
+                    "dr": {"beam_half_deg": round(float(w.sen.beam_half_deg), 2)},
+                },
+                "frame": {
+                    "x": round(float(w.x), 4), "y": round(float(w.y), 4), "yaw": round(float(w.yaw), 4),
+                    "ox": round(float(w.ox), 4), "oy": round(float(w.oy), 4), "oyaw": round(float(w.oyaw), 4),
+                    "scan": [round(float(sx), 4), round(float(sy), 4)],
+                    "beam_ang": round(b_ang, 4), "beam_rng": round(b_rng, 3), "beam_valid": b_val,
+                    "truth_rng": round(truth, 3),
+                    "cloud": [[round(float(px), 3), round(float(py), 3)] for px, py in e._cloud_true],
+                    "hit": [round(float(sx) + b_rng * math.cos(b_ang), 4),
+                            round(float(sy) + b_rng * math.sin(b_ang), 4)],
+                    "hold": int(w.hold_steps),
+                },
                 "beams": list(self.beams[i]),
                 "trail": list(self.trails[i]),
-                # the policy's rolling obstacle cloud, corrected into the TRUE
-                # frame so the dots sit on the walls/cones the page draws
-                "cloud": [[round(float(px), 2), round(float(py), 2)]
-                          for px, py in w.cloud_world(e._cloud)],
-                "hold": int(w.hold_steps),
                 "hold_req": int(e._hold_req),
                 "t": round(float(w.t), 1),
             })
@@ -194,8 +207,7 @@ class TrainView:
             "sps": float(stats.get("sps", 0.0)),
             "suc_series": [round(v, 4) for v in (stats.get("suc_hist") or [])],
             "hidden": self.hidden, "sensor": self.sensor, "sid": self.sid,
-            "n_envs": len(envs), "beam_max": BEAM_MAX_M,
-            "max_range": 4.0 if self.sensor == "ultrasonic" else 12.0,
+            "n_envs": len(envs), "beam_max": BEAM_MAX_M, "max_range": mr,
             "rhl": ROBOT_HALF_L, "rhw": ROBOT_HALF_W,
             "elapsed": round(time.time() - self._t0, 1),
             "envs": snap,

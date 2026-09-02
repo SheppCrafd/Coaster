@@ -70,8 +70,7 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
 
     # ---- Ultrasonic: normal sensor physics ----
     "sonar_half_angle_deg":    (11.0,  18.0,  "run",   "HC-SR04 effective beam half-angle (deg)"),
-    "sonar_specular_dropout":  (0.15,  0.80,  "run",   "P(no echo) off a surface tilted > ~15 deg"),
-    "sonar_absorb_dropout":    (0.10,  0.70,  "run",   "P(no echo) off the foam block"),
+    "sonar_absorb_dropout":    (0.10,  0.70,  "run",   "P(no echo) off the foam block  [LEGACY 3-obstacle course only]"),
     "sonar_multipath_prob":    (0.02,  0.12,  "run",   "P(ghost echo): reading lands 1.3-2.2x long (occasionally short)"),
     "sonar_ring_min_cm":       (3.0,   6.0,   "run",   "transducer ringing / dead-zone floor; closer than this is unreliable"),
     "sonar_spin_hz":           (0.9,   1.6,   "run",   "rotor speed (rev/s); CR servos hold speed poorly"),
@@ -108,11 +107,9 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "obstacle_pos_noise_m":    (0.00,  0.03,  "run",   "per-obstacle position jitter, each axis (m)"),
     "obstacle_yaw_noise_deg":  (0.0,   5.0,   "run",   "per-obstacle heading jitter (deg)"),
 
-    # ---- venue: the course runs in an enclosed room (garage). Every footprint side
-    #      has a wall/bench a short way past the tape, so the beam terminates at the
-    #      course edge; a side is only "open" on the rare garage-door / doorway draw ----
-    "venue_wall_prob":         (0.0,   0.12,  "build", "P a given footprint side is a WIDE OPENING (garage door up / doorway) rather than a near wall -- rare in an enclosed garage, and walls are what the policy localises against"),
-    "venue_wall_setback_m":    (0.0,   1.20,  "build", "gap from the taped edge to the wall/bench behind it (m)"),
+    # ---- venue: a sealed 12x20 ft coroplast arena. A wall on all four sides, right
+    #      at the taped boundary. No openings. Only build slop varies the gap. ----
+    "venue_wall_setback_m":    (0.0,   0.03,  "build", "gap from the taped edge to the coroplast wall (m) -- just build slop"),
 
     # ---- within-session drift (trend, scaled by run fraction 0..1) ----
     "drift_battery":           (0.00,  0.10,  "drift", "motor_gain fades by up to this fraction across a session"),
@@ -123,7 +120,7 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
 _PINNED = {
     "lidar_range_noise_m": 0.0, "lidar_dropout_frac": 0.0, "lidar_misread_prob": 0.0, "lidar_dark_dropout": 0.0,
     "lidar_angle_jitter_deg": 0.0, "lidar_scan_hz": 10.0, "lidar_pitch_err_deg": 0.0,
-    "sonar_half_angle_deg": 14.0, "sonar_specular_dropout": 0.0, "sonar_absorb_dropout": 0.0,
+    "sonar_half_angle_deg": 14.0, "sonar_absorb_dropout": 0.0,
     "sonar_multipath_prob": 0.0, "sonar_ring_min_cm": 2.0,
     "sonar_spin_hz": 1.25, "sonar_spin_wobble": 0.0, "encoder_angle_err_deg": 0.0,
     "sos_temp_scale": 1.0,
@@ -135,7 +132,7 @@ _PINNED = {
     "sensor_mount_height_m": 0.095, "start_yaw_noise_deg": 0.0, "mass_delta_g": 0.0,
     "lidar_fwd_offset_m": 0.055, "sonar_fwd_offset_m": 0.034, "sonar_arm_m": 0.055,
     "obstacle_pos_noise_m": 0.0, "obstacle_yaw_noise_deg": 0.0,
-    "venue_wall_prob": 0.0, "venue_wall_setback_m": 0.0,
+    "venue_wall_setback_m": 0.0,
     "drift_battery": 0.0, "drift_friction": 0.0,
 }
 PINNED = SimpleNamespace(**_PINNED)
@@ -240,7 +237,7 @@ def sonar_postprocess(angle_meas_deg: float, dist_m, cfg, moving: bool,
         eff_angle += _g(rng, cfg.vib_angle_noise_deg)
 
     lost = (no_echo or dist_m is None or dist_m >= 3.99
-            or (hard_angled and rng.random() < cfg.sonar_specular_dropout)
+            or (hard_angled and rng.random() < getattr(cfg, "sonar_specular_dropout", 0.0))
             or (soft and rng.random() < cfg.sonar_absorb_dropout))
     if lost:
         # ringing can still throw a bogus near reading right after firing

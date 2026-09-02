@@ -87,7 +87,7 @@ class Rollout:
         _so = w._scan_origin(_bd)
         return {"x": w.x, "y": w.y, "yaw": w.yaw, "ox": w.ox, "oy": w.oy, "oyaw": w.oyaw,
                 "v": w.v, "w": w.w, "scan": [float(_so[0]), float(_so[1])],
-                "cloud": [[float(p[0]), float(p[1])] for p in self.env._cloud],
+                "cloud": [[float(p[0]), float(p[1])] for p in self.env._cloud_true],
                 "beam_ang": w.yaw + math.radians(_bd),
                 "beam_rng": float(o[1]) * BEAM_MAX_M, "beam_valid": bool(o[2] > 0.5),
                 "truth_rng": min(float(w._cast_cone(_so[0], _so[1], _bd, w.sen.beam_half_deg)),
@@ -202,10 +202,6 @@ def main() -> None:
             pygame.draw.line(grid, WC, (X(wx0), Y(wy0)), (X(wx1), Y(wy0)), 2)
         if wl.get("ymax") is not None:
             pygame.draw.line(grid, WC, (X(wx0), Y(wy1)), (X(wx1), Y(wy1)), 2)
-        for poly in sc["clutter"]:
-            pts = [(X(px), Y(py)) for px, py in poly]
-            pygame.draw.polygon(grid, (255, 255, 255, 12), pts)
-            pygame.draw.polygon(grid, (255, 255, 255, 30), pts, 1)
         for cx, cy, cr in sc["cones"]:
             pygame.draw.circle(grid, (255, 91, 91, 40), (X(cx), Y(cy)), int((cr + ROBOT_RADIUS) * s), 1)
         bg.blit(grid, (0, 0))
@@ -303,7 +299,7 @@ def main() -> None:
         _b = sc["bounds"]
         _xmn = _b[0] - (_wl.get("xmin") or 0.0); _xmx = _b[1] + (_wl.get("xmax") or 0.0)
         _ymn = _b[2] - (_wl.get("ymin") or 0.0); _ymx = _b[3] + (_wl.get("ymax") or 0.0)
-        _m = 0.4
+        _m = 0.15
         for px, py in f.get("cloud", ()):
             if _xmn - _m < px < _xmx + _m and _ymn - _m < py < _ymx + _m:
                 pygame.draw.circle(ov, (*accent, 150), (X(px), Y(py)), 2)
@@ -317,12 +313,11 @@ def main() -> None:
             frac = (i + 1) / nsw
             a = 240 if last else int(4 + (110 if valid else 26) * frac ** 4)
             rr = min(rng, min(sc.get("max_range_m", BEAM_MAX_M), 6.0)) if valid else 0.45
-            if last and half > 1 and valid:
-                wedge = [(X(sx), Y(sy))]
-                for k in range(-4, 5):
-                    aa = ang + math.radians(half) * k / 4
-                    wedge.append((X(sx + rr * math.cos(aa)), Y(sy + rr * math.sin(aa))))
-                pygame.draw.polygon(ov, (*accent, 20), wedge)
+            if last and half > 1 and valid:      # sonar: cone width = two faint edge rays
+                for e2 in (-math.radians(half), math.radians(half)):
+                    pygame.draw.line(ov, (*accent, 26), (X(sx), Y(sy)),
+                                     (X(sx + rr * math.cos(ang + e2)),
+                                      Y(sy + rr * math.sin(ang + e2))), 1)
             pygame.draw.line(ov, (*accent, a), (X(sx), Y(sy)),
                              (X(sx + rr * math.cos(ang)), Y(sy + rr * math.sin(ang))),
                              2 if last else 1)

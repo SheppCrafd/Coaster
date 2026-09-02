@@ -93,8 +93,10 @@ def main() -> None:
         "episodes": episodes,
     }
 
-    html = TEMPLATE.read_text(encoding="utf-8").replace(
-        "/*__TRACE__*/", json.dumps(trace, separators=(",", ":"), default=_jsonable))
+    scene_js = (HERE / "range_scene.js").read_text(encoding="utf-8")
+    html = (TEMPLATE.read_text(encoding="utf-8")
+            .replace("/*__RANGE_SCENE_JS__*/", scene_js)
+            .replace("/*__TRACE__*/", json.dumps(trace, separators=(",", ":"), default=_jsonable)))
     outp = Path(args.out)
     outp.write_text(html, encoding="utf-8")
 

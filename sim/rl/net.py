@@ -50,9 +50,22 @@ class RecurrentActorCritic(nn.Module):
         self.log_std = nn.Parameter(torch.full((ACT_DIM,), -0.5))
 
     # -- sequence forward (training) -- obs: (T, B, OBS_DIM), h0: (L, B, H) -- #
-    def forward(self, obs, h0):
+    #    dones: (T, B) optional -- if given, the GRU hidden state is zeroed after
+    #    any timestep where done==1, so a BPTT chunk that straddles an episode
+    #    boundary doesn't carry the previous episode's memory across it.
+    def forward(self, obs, h0, dones=None):
         z = self.enc(obs)
-        z, hn = self.gru(z, h0)
+        if dones is None or not bool(torch.any(dones)):
+            z, hn = self.gru(z, h0)
+        else:
+            outs = []
+            h = h0
+            for t in range(z.shape[0]):
+                zt, h = self.gru(z[t:t + 1], h)
+                outs.append(zt)
+                h = h * (1.0 - dones[t]).view(1, -1, 1)
+            z = torch.cat(outs, 0)
+            hn = h
         z = self.ln(z)
         mean = torch.tanh(self.pi(z))
         value = self.vf(z).squeeze(-1)
@@ -71,7 +84,9 @@ class RecurrentActorCritic(nn.Module):
             return mean, None, value, hn
         d = self.dist(mean)
         a = d.sample()
-        return a.clamp(-1, 1), d.log_prob(a).sum(-1), value, hn
+        # return the RAW sample -- ppo stores it as b_act and the update recomputes
+        # log_prob on it, so the two must match. The env clips to [-1,1] itself.
+        return a, d.log_prob(a).sum(-1), value, hn
 
     def initial_state(self, batch: int, device="cpu"):
         return torch.zeros(GRU_LAYERS, batch, self.hidden, device=device)

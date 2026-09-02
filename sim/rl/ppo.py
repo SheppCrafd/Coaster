@@ -138,7 +138,8 @@ def train(sensor: str, cfg: PPOConfig, out_pt: str, seed: int = 0,
 
     while step < cfg.total_steps:
         frac = step / cfg.total_steps
-        cur = 1.0 if cfg.curriculum_steps <= 0 else min(1.0, step / cfg.curriculum_steps)
+        _cur_span = min(cfg.curriculum_steps, cfg.total_steps)   # a short run still reaches full difficulty
+        cur = 1.0 if _cur_span <= 0 else min(1.0, step / _cur_span)
         vec.set_progress(cur)
         lr_now = cfg.lr * (1.0 - (1.0 - cfg.lr_final_frac) * frac)
         for _pg in opt.param_groups:
@@ -197,7 +198,7 @@ def train(sensor: str, cfg: PPOConfig, out_pt: str, seed: int = 0,
                 s1 = min(s0 + cfg.bptt_len, T)
                 o = b_obs[s0:s1]
                 h0 = b_h[s0].detach()
-                mean, val, _ = ac.forward(o, h0)
+                mean, val, _ = ac.forward(o, h0, dones=b_done[s0:s1])
                 dist = ac.dist(mean)
                 logp = dist.log_prob(b_act[s0:s1]).sum(-1)
                 ratio = torch.exp(logp - b_logp[s0:s1])
