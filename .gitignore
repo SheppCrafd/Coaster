@@ -5,6 +5,7 @@ __pycache__/
 sim/rl/checkpoints/
 sim/rl/viewer.html
 sim/rl/live.html
+sim/rl/live-*.html
 sim/rl/live.json*
 .playwright-mcp/
 runs/

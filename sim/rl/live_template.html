@@ -205,7 +205,7 @@
   </aside>
 
   <div class="sheet">
-    <div class="sheet-lbl">16 practice runs</div>
+    <div class="sheet-lbl" id="sheetLbl">practice runs</div>
     <div id="frames" style="display:contents"></div>
   </div>
 </div>
@@ -228,7 +228,8 @@
 
   function fit(cv, ctx){
     const dpr = Math.min(2, devicePixelRatio||1), r = cv.getBoundingClientRect();
-    cv.width = Math.max(1, r.width*dpr); cv.height = Math.max(1, r.height*dpr);
+    const w = Math.max(1, Math.round(r.width*dpr)), h = Math.max(1, Math.round(r.height*dpr));
+    if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }  // resizing clears+reallocs
     ctx.setTransform(dpr,0,0,dpr,0,0);
     return [r.width, r.height];
   }
@@ -406,11 +407,12 @@
     const cur = D.cur ?? 1;
     $("rCur").textContent   = cur >= 1 ? "full course" : `easy → hard  ${(cur*100|0)}%`;
     $("rSps").innerHTML     = `${(D.sps||0).toFixed(0)}<u> steps/s</u>`;
-    $("chan").textContent   = D.sensor;
+    $("chan").textContent   = D.sid || D.sensor;
     $("runId").textContent  = String(sel+1).padStart(2,"0");
     document.querySelectorAll(".ix2").forEach(x => x.textContent = String(sel+1).padStart(2,"0"));
     $("elapsed").textContent = hms(D.elapsed || 0);
     $("phase").textContent  = cur >= 1 ? "full course" : "ramping difficulty";
+    $("sheetLbl").textContent = `${D.envs.length} of ${D.n_envs || D.envs.length} runs`;
     if(!e) return;
     const bs = e.beams || [];
     if(bs.length){
@@ -446,7 +448,7 @@
         + `<span class="ix">${String(i+1).padStart(2,"0")}</span><span class="st"></span>`;
       f.onclick = () => { sel = i;
         document.querySelectorAll(".frame").forEach((x,k)=> x.classList.toggle("sel", k===i));
-        render(); };
+        dirty = true; };
       host.appendChild(f);
       frames.push(f.querySelector("canvas"));
     }
@@ -454,32 +456,48 @@
 
   function render(){
     if(!D || !D.envs || !D.envs.length) return;
+    if(sel >= D.envs.length) sel = 0;
     const ch = CH[D.sensor] || CH.lidar;
     document.documentElement.style.setProperty("--ch", ch);
     syncSheet(D.envs.length);
     drawScope(D.envs[sel]);
-    D.envs.forEach((e,i) => drawFrame(frames[i], e));
+    for(let i=0;i<D.envs.length;i++) drawFrame(frames[i], D.envs[i]);
     drawBetter(D.suc_series);
     readouts();
+    if(D.sid){ document.title = "Range · " + D.sid; }
   }
 
+  // ---- decoupled loop: fetch on a timer (never overlapping), paint on rAF ----
+  let dirty = false, polling = false;
+
   async function poll(){
+    if(polling) return;
+    polling = true;
     try{
       const r = await fetch("live.json?_=" + Date.now(), { cache:"no-store" });
-      D = await r.json();
-      missed = 0;
+      D = await r.json(); dirty = true; missed = 0;
       $("link").textContent = "holding link"; $("link").classList.remove("lost");
-      render();
     }catch(err){
       if(++missed > 6){
         $("link").textContent = "Training stopped, or the run ended. Nothing more to show.";
         $("link").classList.add("lost");
       }
+    }finally{
+      polling = false;
     }
   }
-  addEventListener("resize", render);
+
+  function frame(){
+    requestAnimationFrame(frame);
+    if(document.hidden || !dirty) return;   // don't burn CPU on a hidden tab or stale data
+    dirty = false;
+    try{ render(); }catch(e){ /* one bad frame must not kill the loop */ }
+  }
+
+  addEventListener("resize", () => { dirty = true; });
   poll();
-  setInterval(poll, 350);
+  setInterval(poll, 400);
+  requestAnimationFrame(frame);
 })();
 </script>
 </body>

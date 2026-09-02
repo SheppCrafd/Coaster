@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import threading
 import time
 import webbrowser
@@ -36,14 +37,19 @@ def _jsonable(o):
 
 HERE = Path(__file__).parent
 TEMPLATE = HERE / "live_template.html"
-LIVE_HTML = HERE / "live.html"
 WRITE_HZ = 2.5
 TRAIL_MAX = 48
+DISPLAY_ENVS = 12        # how many env thumbnails the dashboard renders (training uses all of them)
 
 
-def _make_handler(get_json):
-    """Serves live.html off disk (static) and /live.json from memory (no file =>
-    no Windows rename-vs-reader race)."""
+class _Server(ThreadingHTTPServer):
+    allow_reuse_address = False       # so two --view sessions can't both grab one port
+    daemon_threads = True
+
+
+def _make_handler(get_json, page_name):
+    """Serves the session's own HTML off disk and /live.json from memory (no file
+    => no Windows rename-vs-reader race)."""
     class H(SimpleHTTPRequestHandler):
         def __init__(self, *a, **k):
             super().__init__(*a, directory=str(HERE), **k)
@@ -78,21 +84,24 @@ class TrainView:
             return
         self.sensor = "ultrasonic" if sensor in ("sonar", "ultrasonic") else "lidar"
         self.hidden = hidden
+        self.sid = f"{self.sensor}-{os.getpid()}"          # unique per training process
+        self._page = HERE / f"live-{self.sid}.html"
         self.trails: list[list] = []
         self.beams: list[list] = []
         self._world_ids: list[int] = []
+        self._eps: list[int] = []
         self._last_write = 0.0
         self._t0 = time.time()
         self._srv = None
-        self._latest = json.dumps({"step": 0, "envs": [], "hidden": hidden,
+        self._latest = json.dumps({"step": 0, "envs": [], "hidden": hidden, "sid": self.sid,
                                    "sensor": self.sensor, "beam_max": BEAM_MAX_M}).encode()
         try:
-            LIVE_HTML.write_text(TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
+            self._page.write_text(TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
             port = self._serve()
-            url = f"http://127.0.0.1:{port}/live.html"
-            print(f"[view] live dashboard -> {url}")
+            url = f"http://127.0.0.1:{port}/{self._page.name}"
+            print(f"[view] {self.sid} dashboard -> {url}")
             try:
-                webbrowser.open(url)
+                webbrowser.open_new_tab(url)
             except Exception:
                 pass
             self.ok = True
@@ -101,18 +110,10 @@ class TrainView:
 
     # -- server ------------------------------------------------------- #
     def _serve(self) -> int:
-        handler = _make_handler(lambda: self._latest)
-        port = 8900
-        for _ in range(40):
-            try:
-                self._srv = ThreadingHTTPServer(("127.0.0.1", port), handler)
-                break
-            except OSError:
-                port += 1
-        else:
-            raise RuntimeError("no free port in 8900-8939")
+        handler = _make_handler(lambda: self._latest, self._page.name)
+        self._srv = _Server(("127.0.0.1", 0), handler)   # port 0 -> OS picks a guaranteed-free one
         threading.Thread(target=self._srv.serve_forever, daemon=True).start()
-        return port
+        return self._srv.server_address[1]
 
     def _set_json(self, obj: dict) -> None:
         self._latest = json.dumps(obj, separators=(",", ":"), default=_jsonable).encode()
@@ -126,6 +127,7 @@ class TrainView:
             self.trails = [[] for _ in range(n)]
             self.beams = [[] for _ in range(n)]
             self._world_ids = [0] * n
+            self._eps = [0] * n
 
         for i, e in enumerate(envs):                 # trail + beam history, fresh every step
             w = e.world
@@ -134,6 +136,7 @@ class TrainView:
                 self.trails[i] = []
                 self.beams[i] = []
                 self._world_ids[i] = wid
+                self._eps[i] += 1                    # bumps on reset -> page rebuilds that scope's bg
             o = obs_batch[i]
             self.trails[i].append((round(float(w.x), 3), round(float(w.y), 3)))
             self.beams[i].append((round(float(w.yaw) + math.radians(float(o[0]) * 180.0), 3),
@@ -147,10 +150,11 @@ class TrainView:
         self._last_write = now
 
         snap = []
-        for i, e in enumerate(envs):
+        for i, e in enumerate(envs[:DISPLAY_ENVS]):   # dashboard shows a subset; training uses all
             w = e.world
             xmin, xmax, ymin, ymax = w.bounds
             snap.append({
+                "ep": self._eps[i],                    # episode counter -> page caches static bg per ep
                 "bounds": [0.0, float(xmax), 0.0, float(ymax)],
                 "goal": [round(float(w.goal_x), 3), round(float(w.goal_y), 3), round(float(w.goal_r), 3)],
                 "cones": [[round(float(x), 3), round(float(y), 3), round(float(r), 3)]
@@ -173,7 +177,8 @@ class TrainView:
             "lr": float(stats.get("lr", 0.0)),
             "sps": float(stats.get("sps", 0.0)),
             "suc_series": [round(v, 4) for v in (stats.get("suc_hist") or [])],
-            "hidden": self.hidden, "sensor": self.sensor, "beam_max": BEAM_MAX_M,
+            "hidden": self.hidden, "sensor": self.sensor, "sid": self.sid,
+            "n_envs": len(envs), "beam_max": BEAM_MAX_M,
             "elapsed": round(time.time() - self._t0, 1),
             "envs": snap,
         })
@@ -187,4 +192,8 @@ class TrainView:
                 self._srv.shutdown()
             except Exception:
                 pass
+        try:
+            self._page.unlink(missing_ok=True)
+        except Exception:
+            pass
         self.closed = True
