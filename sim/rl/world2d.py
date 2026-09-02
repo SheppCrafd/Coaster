@@ -211,9 +211,11 @@ class World:
         self.y = L.spawn_y + r.uniform(-pj, pj)
         self.yaw = _wrap(L.spawn_heading_rad + math.radians(r.uniform(-yj, yj)))
         self.v = self.w = 0.0
-        # odometry starts pinned to the true spawn (robot placed on the marked point),
-        # then dead-reckons open-loop and drifts from here
-        self.ox, self.oy, self.oyaw = self.x, self.y, self.yaw
+        # odometry is seeded with the MARKED point, not the true pose -- on the robot
+        # policy_runner starts dead-reckoning from the run-sheet spawn while the robot
+        # physically sits a cm or two / a few degrees off it. So the placement jitter
+        # above is also the policy's initial odometry offset, exactly as on hardware.
+        self.ox, self.oy, self.oyaw = L.spawn_x, L.spawn_y, _wrap(L.spawn_heading_rad)
         self.ov = self.ow = 0.0
         self.bearing_deg = r.uniform(-180.0, 180.0)
         self.t = 0.0
