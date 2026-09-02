@@ -26,21 +26,23 @@ from env import AvoidEnv, ACT_DIM
 @dataclass
 class PPOConfig:
     total_steps: int = 1_000_000
-    num_envs: int = 8
+    num_envs: int = 32               # sims run sequentially, but a wider batch steadies the
+                                     #   gradient on a sparse-success task
     rollout_len: int = 256
     bptt_len: int = 32
     epochs: int = 4
-    gamma: float = 0.99
+    gamma: float = 0.997             # goal can be ~20 s away; 0.99 (~2 s horizon) never let the
+                                     #   +100 propagate back
     gae_lambda: float = 0.95
     clip: float = 0.2
     lr: float = 3e-4
-    ent_coef: float = 0.003
+    ent_coef: float = 0.01           # more early exploration to escape the "idle" basin
     vf_coef: float = 0.5
     max_grad_norm: float = 0.5
-    hidden: int = 128
-    # -- schedules (added after the first 4M-step lidar run plateaued in a limit
-    #    cycle at ~5-9% success -- sparse early reward on a fresh 14-cone course) --
-    curriculum_steps: int = 500_000  # == lekiwi anneal_course_difficulty num_steps_to_anneal
+    hidden: int = 256
+    # -- schedules. curriculum ramps spawn distance + cone size (env.set_curriculum);
+    #    lr and entropy anneal over the whole run. --
+    curriculum_steps: int = 1_500_000  # slower ramp -- the policy needs to consolidate each stage
     lr_final_frac: float = 0.1       # linearly anneal lr to this * lr by the end
     ent_final_frac: float = 0.1      # linearly anneal the entropy bonus to this * ent_coef by the end
     view: bool = False               # open a live pygame window on env 0 (~10% slower)
@@ -91,8 +93,9 @@ def train(sensor: str, cfg: PPOConfig, out_pt: str, seed: int = 0,
 
     obs = torch.as_tensor(vec.reset(), dtype=torch.float32)
     h = ac.initial_state(cfg.num_envs, dev)
+    n_layers = h.shape[0]
     ep_ret = np.zeros(cfg.num_envs, np.float32)
-    ret_hist, succ_hist = [], []
+    ret_hist, succ_hist, outc_hist = [], [], []
     step = 0
     t_start = time.time()
     rollout = 0
@@ -131,7 +134,7 @@ def train(sensor: str, cfg: PPOConfig, out_pt: str, seed: int = 0,
     b_val = torch.zeros(T, N)
     b_rew = torch.zeros(T, N)
     b_done = torch.zeros(T, N)
-    b_h = torch.zeros(T, 1, N, cfg.hidden)
+    b_h = torch.zeros(T, n_layers, N, cfg.hidden)
 
     while step < cfg.total_steps:
         frac = step / cfg.total_steps
@@ -153,8 +156,10 @@ def train(sensor: str, cfg: PPOConfig, out_pt: str, seed: int = 0,
             ep_ret += rew
             for i in range(N):
                 if done[i]:
+                    oc = info[i].get("outcome", "?")
                     ret_hist.append(ep_ret[i])
-                    succ_hist.append(1.0 if info[i].get("outcome") == "cleared" else 0.0)
+                    succ_hist.append(1.0 if oc == "cleared" else 0.0)
+                    outc_hist.append(oc)
                     ep_ret[i] = 0.0
                     h[:, i] = 0.0                       # reset that env's memory
             obs = torch.as_tensor(nobs, dtype=torch.float32)
@@ -163,6 +168,8 @@ def train(sensor: str, cfg: PPOConfig, out_pt: str, seed: int = 0,
             if view is not None and not view.closed:
                 vstat.update(step=step, cur=cur, lr=lr_now, suc_hist=suc_series)
                 view.tick(vec.envs, obs.numpy(), vstat)
+
+        del ret_hist[:-400], succ_hist[:-400], outc_hist[:-400]  # keep the histories bounded
 
         with torch.no_grad():
             _, last_val, _ = ac.forward(obs.unsqueeze(0), h)
@@ -191,13 +198,14 @@ def train(sensor: str, cfg: PPOConfig, out_pt: str, seed: int = 0,
                 o = b_obs[s0:s1]
                 h0 = b_h[s0].detach()
                 mean, val, _ = ac.forward(o, h0)
-                logp = ac.log_prob(mean, b_act[s0:s1])
+                dist = ac.dist(mean)
+                logp = dist.log_prob(b_act[s0:s1]).sum(-1)
                 ratio = torch.exp(logp - b_logp[s0:s1])
                 a_chunk = adv[s0:s1]
                 pl = -torch.min(ratio * a_chunk,
                                 torch.clamp(ratio, 1 - cfg.clip, 1 + cfg.clip) * a_chunk).mean()
                 vl = 0.5 * (val - ret[s0:s1]).pow(2).mean()
-                ent = ac.entropy()
+                ent = dist.entropy().sum(-1).mean()
                 loss = pl + cfg.vf_coef * vl - ent_now * ent
                 opt.zero_grad()
                 loss.backward()
@@ -213,14 +221,23 @@ def train(sensor: str, cfg: PPOConfig, out_pt: str, seed: int = 0,
             eta = (cfg.total_steps - step) / sps if sps > 0 else 0.0
             suc_series.append(msuc)
             del suc_series[:-400]
+            recent = outc_hist[-200:]
+            nb = len(recent) or 1
+            rate = {k: recent.count(k) / nb for k in
+                    ("cleared", "collision", "out_of_bounds", "timeout")}
             vstat.update(mret=mret, msuc=msuc, sps=sps)
             tag = f"  cur {cur:.2f}" if cur < 1.0 else ""
             print(f"{_now()} [{sensor}] step {step:>9,}  ep_ret {mret:7.2f}  "
-                  f"success {msuc:5.1%}  {sps:6.0f} steps/s  "
-                  f"elapsed {_hms(elapsed)}  eta {_hms(eta)}{tag}")
+                  f"success {msuc:5.1%}  "
+                  f"[clr {rate['cleared']:3.0%} col {rate['collision']:3.0%} "
+                  f"oob {rate['out_of_bounds']:3.0%} to {rate['timeout']:3.0%}]  "
+                  f"{sps:6.0f} steps/s  eta {_hms(eta)}{tag}")
             if writer:
                 writer.add_scalar("ep_return", mret, step)
                 writer.add_scalar("success_rate", msuc, step)
+                writer.add_scalar("rate/collision", rate["collision"], step)
+                writer.add_scalar("rate/out_of_bounds", rate["out_of_bounds"], step)
+                writer.add_scalar("rate/timeout", rate["timeout"], step)
                 writer.add_scalar("lr", lr_now, step)
                 writer.add_scalar("curriculum", cur, step)
                 writer.add_scalar("steps_per_s", sps, step)

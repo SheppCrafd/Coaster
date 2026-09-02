@@ -47,15 +47,23 @@ from world2d import (World, Dynamics, SensorModel, hero_layout,   # noqa: E402
                      LIDAR_BEAM_HALFWIDTH_DEG, WHEEL_BASE_M,
                      LIDAR_STREAM_SWEEP_DPS)
 
-OBS_DIM = 12
 ACT_DIM = 2                       # [v in 0..1 after remap, omega in -1..1]
+BEAM_HIST = 6                     # past single-beam samples kept in the obs (the real LD19
+                                 # holds a ~0.3 s cloud -> this is robot-available). MUST match
+                                 # src/robot/policy_runner.BEAM_HIST
+OBS_DIM = 12 + 3 * BEAM_HIST      # 12 base + (bearing, range, valid) x BEAM_HIST = 30
 HARD_STEP_CAP = int(EP_LEN_S * 50 * 1.5)   # safety only; real end is world.t >= EP_LEN_S
 
-# reward weights -- identical to the original env_cfg_base.RewardsCfg
-W_APPROACH = 1.0
-W_SUCCESS = 100.0
-W_COLLISION = 5.0
-W_SMOOTH = 0.01
+# reward weights. Base three terms are the original env_cfg_base.RewardsCfg; the
+# last two were added to get off the "freeze and time out" equilibrium that
+# capped the first 4M-step run near 9% success (see docs/training.md).
+W_APPROACH = 1.0        # potential-based approach shaping
+W_SUCCESS = 100.0       # one-shot, on the held goal
+W_COLLISION = 2.5       # per-step cone contact (was 5.0 -- dominated the approach signal)
+W_SMOOTH = 0.01         # action-delta penalty
+W_TIME = 0.010         # per-step; ~-14 over a full 30 s timeout -> moving beats idling
+W_CLOSE = 8.0          # one-shot at any non-success episode end: fraction of the start
+                       #   distance actually closed -- a goal gradient that survives a timeout
 
 
 class AvoidEnv(gym.Env):
@@ -83,9 +91,12 @@ class AvoidEnv(gym.Env):
 
     # -- training-only difficulty ramp --------------------------------- #
     def set_curriculum(self, progress: float) -> None:
-        """progress in [0,1], global training progress. Only lever is cone size:
-        cones start small (easier gaps), the size range widens to full by 1.0.
-        eval never calls this."""
+        """progress in [0,1], global training progress. Two levers, both off by 1.0:
+          * spawn -- starts as a ring hugging the goal, facing it (so the +100 is
+            actually reachable and there's an early learning signal), opens up to
+            anywhere / any heading by 1.0
+          * cone size -- small early, straddles the real 1.0x build by 1.0
+        eval never calls this (course_mode 'hero' uses the canonical spawn)."""
         self._cur_progress = float(np.clip(progress, 0.0, 1.0))
 
     def _hero_sized_layout(self, r: random.Random) -> CourseLayout:
@@ -97,17 +108,22 @@ class AvoidEnv(gym.Env):
         base = hero_layout()
         base_r = base.cones[0].radius
         base_h = base.cones[0].height
-        # 0.10 m reachability grid (vs the 0.05 m build-time default): this is the
-        # per-episode re-check that a scaled-up cone hasn't pinched the only gap,
-        # not the canonical build validation -- 0.10 m is still finer than the robot
-        # and cuts the flood-fill's cost ~4x.
-        cfg = CourseGeneratorCfg(reachability_grid_resolution_m=0.10)
+        cfg = CourseGeneratorCfg()
         wm = cfg.robot_radius_m + cfg.robot_clearance_margin_m
+        p = self._cur_progress
         if self.pinned:
             lo = hi = 1.0
         else:
-            p = self._cur_progress
-            lo, hi = 0.62, 0.90 + 0.65 * p            # scale on the 18" hero cone
+            lo, hi = 0.62 + 0.23 * p, 0.75 + 0.45 * p   # p0:[.62,.75]  p1:[.85,1.20]
+        gx, gy, grad = base.goal_x, base.goal_y, base.goal_radius_m
+        diag = math.hypot(base.length_m, base.width_m)
+        # spawn ring around the goal: small & down-course (approach side) at p=0 so
+        # "drive at the goal" doesn't just run off the far wall; opens to the whole
+        # course / any bearing / any heading by p=1.
+        d_lo = grad + wm
+        d_max = d_lo + 0.6 + p * diag                              # a little approach runway even at p=0
+        bearing_spread = math.radians(40) + (math.pi - math.radians(40)) * p
+        head_spread = math.radians(30) + (math.pi - math.radians(30)) * p
 
         for _ in range(16):
             scale = 1.0 if self.pinned else r.uniform(lo, hi)
@@ -115,9 +131,11 @@ class AvoidEnv(gym.Env):
             if self.pinned:
                 sx, sy, sh = base.spawn_x, base.spawn_y, base.spawn_heading_rad
             else:
-                sx = r.uniform(wm, base.length_m - wm)
-                sy = r.uniform(wm, base.width_m - wm)
-                sh = r.uniform(-math.pi, math.pi)
+                d = r.uniform(d_lo, d_max)
+                ba = math.pi + r.uniform(-bearing_spread, bearing_spread)   # pi => down-course
+                sx = min(max(gx + d * math.cos(ba), wm), base.length_m - wm)
+                sy = min(max(gy + d * math.sin(ba), wm), base.width_m - wm)
+                sh = math.atan2(gy - sy, gx - sx) + r.uniform(-head_spread, head_spread)
             cand = CourseLayout(
                 seed=base.seed, width_m=base.width_m, length_m=base.length_m,
                 cones=[ConeSpec(c.x, c.y, rad, hgt, "cone") for c in base.cones],
@@ -220,19 +238,22 @@ class AvoidEnv(gym.Env):
     # -- observation ---------------------------------------------- #
     def _obs(self) -> np.ndarray:
         w = self.world
-        b_deg, r_cm = w.beam_reading()
+        b_deg, r_cm = w.beam_reading()          # one live sweep sample (has RNG side effects)
         r_m = r_cm / 100.0
         valid = 0.0 if r_m >= BEAM_MAX_M - 1e-3 else 1.0
-        return np.array([
-            b_deg / 180.0,
-            min(r_m, BEAM_MAX_M) / BEAM_MAX_M,
-            valid,
+        b_n = b_deg / 180.0
+        r_n = min(r_m, BEAM_MAX_M) / BEAM_MAX_M
+        o = np.array([
+            b_n, r_n, valid,
             # pose + velocity are the ONBOARD ODOMETRY estimate (drifts from truth),
             # exactly what src/robot/policy_runner feeds the net -- not the true pose
             w.ox, w.oy, math.cos(w.oyaw), math.sin(w.oyaw),
             w.ov, 0.0, w.ow,                            # vx, vy(=0 unicycle), omega
             self._prev[0], self._prev[1],
+            *[u for s in self._beam_hist for u in s],   # BEAM_HIST prior samples, oldest first
         ], np.float32)
+        self._beam_hist.append((b_n, r_n, valid))
+        return o
 
     # -- gym API ------------------------------------------------ #
     def reset(self, *, seed=None, options=None):
@@ -242,8 +263,9 @@ class AvoidEnv(gym.Env):
         self.world.reset()
         self._n = 0
         self._prev[:] = 0.0
-        self._prev_gd = self.world.goal_dist()
+        self._prev_gd = self._init_gd = self.world.goal_dist()
         self._success_fired = False
+        self._beam_hist = deque([(0.0, 0.0, 0.0)] * BEAM_HIST, maxlen=BEAM_HIST)
         return self._obs(), {}
 
     def step(self, action):
@@ -255,11 +277,12 @@ class AvoidEnv(gym.Env):
         self.world.step(v_cmd, w_cmd)
         self._n += 1
 
-        # ---- reward: the original's four terms, weights 1.0 / 100 / 5 / 0.01 ----
+        # ---- reward ----
         gd = self.world.goal_dist()
         r = W_APPROACH * (self._prev_gd - gd)                       # potential-based approach shaping
         self._prev_gd = gd
         r -= W_SMOOTH * float(np.sum((a - self._prev) ** 2))        # action smoothness
+        r -= W_TIME                                                 # idling is not free
         if self.world.collided():
             r -= W_COLLISION                                        # per-step cone-contact penalty
         if not self._success_fired and self.world.hold_steps == self._hold_req:
@@ -282,6 +305,11 @@ class AvoidEnv(gym.Env):
         elif self.world.t >= EP_LEN_S or self._n >= HARD_STEP_CAP:
             truncated = True
             info["outcome"] = "timeout"
+
+        # one-shot terminal shaping on any non-success end: reward the fraction of the
+        # start distance actually closed, so a near miss still points the gradient home
+        if (terminated or truncated) and info["outcome"] != "cleared":
+            r += W_CLOSE * max(0.0, min(1.0, 1.0 - gd / max(self._init_gd, 1e-6)))
 
         info["min_clearance_cm"] = self.world.min_clearance_m() * 100.0
         info["goal_dist_m"] = gd

@@ -19,7 +19,7 @@ def export(pt_path: str, onnx_path: str) -> None:
     ac.eval()
     actor = ActorOnnx(ac).eval()
     obs = torch.zeros(1, OBS_DIM)
-    h = torch.zeros(1, 1, ck["hidden"])
+    h = torch.zeros(ac.gru.num_layers, 1, ck["hidden"])
     torch.onnx.export(
         actor, (obs, h), onnx_path,
         input_names=["obs", "h_in"], output_names=["action", "h_out"],

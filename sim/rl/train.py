@@ -1,11 +1,12 @@
 """
 train.py  --  train one obstacle-avoidance policy on one sensor, on the laptop CPU.
 
-    python sim/rl/train.py --sensor lidar     --steps 1000000
-    python sim/rl/train.py --sensor ultrasonic --steps 1000000 --hidden 128 --tb runs/tb
+    python sim/rl/train.py --sensor lidar      --steps 4000000 --tb runs/tb
+    python sim/rl/train.py --sensor ultrasonic --steps 4000000 --tb runs/tb   # SAME flags
 
-Writes  sim/rl/checkpoints/policy_<sensor>.pt  and  .onnx  (for the Pi).
-~30 min - 2 h per run on an i7-1355U. No GPU.
+Defaults are the current recipe (hidden 256 / 2-layer GRU, 32 envs, gamma 0.997,
+1.5M-step spawn+cone curriculum). Writes sim/rl/checkpoints/policy_<sensor>.pt + .onnx.
+Both sensors MUST use identical flags -- the experiment compares sensors, not recipes.
 """
 
 from __future__ import annotations
@@ -30,11 +31,16 @@ CKPT = Path(__file__).parent / "checkpoints"
 
 def main() -> None:
     ap = argparse.ArgumentParser()
+    d = PPOConfig()
     ap.add_argument("--sensor", required=True, choices=["lidar", "ultrasonic"])
-    ap.add_argument("--steps", type=int, default=1_000_000)
-    ap.add_argument("--hidden", type=int, default=128)
+    ap.add_argument("--steps", type=int, default=4_000_000)
+    ap.add_argument("--hidden", type=int, default=d.hidden)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--envs", type=int, default=8)
+    ap.add_argument("--envs", type=int, default=d.num_envs)
+    ap.add_argument("--gamma", type=float, default=d.gamma)
+    ap.add_argument("--ent-coef", type=float, default=d.ent_coef)
+    ap.add_argument("--curriculum-steps", type=int, default=d.curriculum_steps,
+                    help="steps to ramp spawn distance + cone size to full (0 = straight to full)")
     ap.add_argument("--tb", default=None, help="tensorboard log dir")
     ap.add_argument("--out", default=None)
     ap.add_argument("--view", action="store_true",
@@ -48,6 +54,8 @@ def main() -> None:
     sen = "sonar" if args.sensor == "ultrasonic" else "lidar"   # env uses "sonar"
     out_pt = args.out or str(CKPT / f"policy_{args.sensor}.pt")
     cfg = PPOConfig(total_steps=args.steps, hidden=args.hidden, num_envs=args.envs,
+                    gamma=args.gamma, ent_coef=args.ent_coef,
+                    curriculum_steps=args.curriculum_steps,
                     view=args.view, torch_threads=args.threads)
 
     train(sen, cfg, out_pt, seed=args.seed, tb_dir=args.tb)

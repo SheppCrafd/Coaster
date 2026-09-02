@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import math
 import time
+from collections import deque
 
 import numpy as np
 
@@ -35,6 +36,7 @@ V_MAX = 0.30
 W_MAX = 2.2
 BEAM_MAX_CM = 350.0        # must match sim/rl/world2d.BEAM_MAX_M * 100
 MOTOR_TAU = 0.12           # must match world2d.Dynamics.motor_tau nominal
+BEAM_HIST = 6              # must match sim/rl/env.BEAM_HIST -- last N sweep samples in the obs
 
 
 def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float = 45.0,
@@ -45,9 +47,11 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
     sx, sy, sh_deg = spawn if spawn is not None else course.EXAMPLE_SPAWN
 
     sess = ort.InferenceSession(onnx_path, providers=["CPUExecutionProvider"])
-    hidden = int(sess.get_inputs()[1].shape[-1])
-    h = np.zeros((1, 1, hidden), np.float32)
+    h_shape = sess.get_inputs()[1].shape                # (n_gru_layers, 1, hidden)
+    n_layers, hidden = int(h_shape[0]), int(h_shape[-1])
+    h = np.zeros((n_layers, 1, hidden), np.float32)
     prev = np.zeros(2, np.float32)
+    beam_hist = deque([(0.0, 0.0, 0.0)] * BEAM_HIST, maxlen=BEAM_HIST)
 
     sensor = make_sensor(sensor_name)
     drive = Drive(simulate=(sensor_name == "fake"))
@@ -69,16 +73,18 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
             b_deg, r_cm = sensor.read_stream(dt)
             lat.append(sensor.last_scan_latency_ms)
             r_cm = min(r_cm, BEAM_MAX_CM)
+            b_n = b_deg / 180.0
+            r_n = r_cm / BEAM_MAX_CM
             valid = 0.0 if r_cm >= BEAM_MAX_CM - 0.1 else 1.0
 
             obs = np.array([[
-                b_deg / 180.0,
-                r_cm / BEAM_MAX_CM,
-                valid,
+                b_n, r_n, valid,
                 x, y, math.cos(yaw), math.sin(yaw),
                 v_est, 0.0, w_est,
                 prev[0], prev[1],
+                *[u for s in beam_hist for u in s],     # last BEAM_HIST sweep samples, oldest first
             ]], np.float32)
+            beam_hist.append((b_n, r_n, valid))
 
             action, h = sess.run(["action", "h_out"], {"obs": obs, "h_in": h})
             a = np.clip(action[0], -1.0, 1.0)
