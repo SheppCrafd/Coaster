@@ -201,12 +201,16 @@ class AvoidEnv(gym.Env):
                               jitter_moving_deg=0.1 if z else r.uniform(0.3, 1.3),
                               jitter_v_ref=0.2, **common)
 
-        # physical walls behind the taped footprint: unknown venue, so each side
-        # independently has a wall (set back 0..setback m) or is open. Open venue
-        # (no walls anywhere) is a common draw. PINNED = fully open.
-        wp = 0.0 if z else getattr(cfg, "venue_wall_prob", 0.0)
-        sb = 0.0 if z else getattr(cfg, "venue_wall_setback_m", 0.0)
-        wall_setback = {k: (r.uniform(0.0, sb) if r.random() < wp else None)
+        # The course runs in a GARAGE -- an enclosed room. Every footprint side has
+        # a wall / bench / shut door a short way past the tape, so the beam DOES
+        # terminate at the course edge (0..setback_m beyond it). A side is only
+        # "open" (beam passes through) on the rare draw that models an up garage
+        # door or a doorway gap -- venue_wall_prob, kept small. PINNED = walls at a
+        # fixed 0.5 m all round.
+        op = 0.0 if z else getattr(cfg, "venue_wall_prob", 0.0)      # P(this side is an opening)
+        sb = getattr(cfg, "venue_wall_setback_m", 1.2)
+        wall_setback = {k: (0.5 if z else
+                            (None if r.random() < op else r.uniform(0.0, sb)))
                         for k in ("xmin", "xmax", "ymin", "ymax")}
 
         # training ("random" mode) -> ALWAYS the hero layout, only per-episode cone
