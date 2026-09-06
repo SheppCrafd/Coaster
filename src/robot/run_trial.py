@@ -32,8 +32,9 @@ def main() -> None:
     ap.add_argument("--controller", choices=["reflex", "policy"], default="reflex")
     ap.add_argument("--policy", default=None, help="path to policy_<sensor>.onnx (for --controller policy)")
     ap.add_argument("--spawn", default=None,
-                    help="X,Y,HEADING_DEG in the course frame for this run (policy). "
-                         "From the run-order sheet; defaults to course.EXAMPLE_SPAWN.")
+                    help="OPTIONAL, policy controller only: X,Y,HEADING_DEG to seed policy_runner's "
+                         "odometry with instead of its blind (0,0,0) power-on default. The trained "
+                         "policy expects a BLIND plop (no known start pose) -- normally omit this.")
     args = ap.parse_args()
 
     spawn = None
@@ -74,7 +75,11 @@ def main() -> None:
         if not args.policy:
             print("  !! --controller policy needs --policy <path to .onnx>"); return
         from src.robot.policy_runner import run_policy
-        tele = run_policy(args.policy, args.sensor, spawn=spawn, timeout_s=args.timeout)
+        # spawn stays None -> run_policy's own blind (0,0,0) default applies; only
+        # override it if --spawn was actually given (was: always passed spawn=None,
+        # which crashed run_policy's `sx, sy, sh_deg = spawn` unpack).
+        kw = {"spawn": spawn} if spawn is not None else {}
+        tele = run_policy(args.policy, args.sensor, timeout_s=args.timeout, **kw)
         print(f"  policy ran at {tele.get('hz', '?')} Hz  ->  {tele.get('outcome', '?')}  "
               f"(odometry pose {tele.get('pose_est')}, goal dist {tele.get('goal_dist_m')} m)")
     else:

@@ -25,12 +25,15 @@ result and measure the real-to-sim gap. See
 [`docs/experiment-design.md`](docs/experiment-design.md) and
 [`docs/simulation.md`](docs/simulation.md).
 
-**The controller is a recurrent RL policy** trained entirely on the laptop CPU,
-consuming the 2-number `(bearing, range)` beam plus wheel odometry at 50 Hz and
-emitting `(v, ω)` at 50 Hz. It is the fixed controller for all 60 graded runs — sensor type stays
-the only independent variable. A frozen hand-coded reflex
-(`src/robot/avoidance.py`) is kept as an optional out-of-competition sanity
-reference. See [`docs/rl.md`](docs/rl.md).
+**The controller is a recurrent RL policy** trained entirely on the laptop CPU.
+It reads a single spinning `(bearing, range)` beam plus its own dead-reckoned
+odometry and the fixed, known course geometry (235-number `obs`, see
+[`docs/rl.md`](docs/rl.md)) and emits `(v, ω)` at 50 Hz. **Deployment is blind
+by design** — plopped anywhere in the arena, any rotation, no known start
+pose; the policy localises itself from the scan against the known cone map. It
+is the fixed controller for all 60 graded runs — sensor type stays the only
+independent variable. A frozen hand-coded reflex (`src/robot/avoidance.py`) is
+kept as an optional out-of-competition sanity reference.
 
 ## Budget
 
@@ -79,7 +82,7 @@ src/robot/                    complete Pi code (no skeletons)
   avoidance.py                decide() + run() -- the baseline reflex, FROZEN after pilot
   policy_runner.py            run the trained RL policy (ONNX) on the robot at 50 Hz + dead-reckoned odometry
   course.py                   frozen hero-course numbers: goal disc, bounds, 14 cone positions, in_goal / out_of_bounds
-  run_trial.py                one trial -> one row in data/runs.csv  (--controller reflex|policy, --spawn X,Y,DEG)
+  run_trial.py                one trial -> one row in data/runs.csv  (--controller reflex|policy; --spawn is OPTIONAL, policy deploy is blind)
   calibrate.py                interactive: speed, trims, LiDAR & sonar offsets, spin rate
   requirements-pi.txt         pyserial / gpiozero / lgpio / smbus2 / numpy / onnxruntime
 sim/
@@ -91,9 +94,9 @@ sim/
   domain_randomization.py              the "fuzziness" factors for the real-to-sim study (shared by Gazebo + sim/rl)
   rl/                        >>> the RL stack — trains on the laptop CPU, no GPU <<<
     world2d.py                fast 2D sim of the frozen hero cone course + full DR roll (sealed coroplast arena)
-    env.py                    Gymnasium env: 84-number obs (beam + dead-reckoned pose + persistent obstacle map), 2-number action, 3-rule reward
-    obs_spec.py (src/robot/)  the ONE shared obs builder + ObstacleMap — imported by env.py AND policy_runner.py
-    net.py                    recurrent actor-critic (MLP enc -> 2-layer GRU-256 -> pi/vf heads)
+    env.py                    Gymnasium env: 235-number obs (beam + dead-reckoned pose + binned range scan + known cone/goal map), 2-number action, 9-term non-farmable reward
+    obs_spec.py (src/robot/)  the ONE shared obs builder — imported by env.py AND policy_runner.py, blind deploy (spawn=(0,0,0))
+    net.py                    recurrent actor-critic: scan conv encoder + learned wall/cone classifier + cross-attention landmark matcher -> fuse -> 2-layer GRU-384 -> pi/vf heads (~2.78M params)
     ppo.py                    recurrent PPO with truncated BPTT (pure torch, no SB3)
     range_scene.js            the one canvas renderer shared by both --view dashboards + the baked trace player
     train.py / eval.py        train one policy per sensor / score it (--course hero|random|heldout)
@@ -102,7 +105,7 @@ sim/
   ros2_ws/src/lekiwi_sim/              >>> the Gazebo Harmonic + ROS 2 package <<<
     launch/arena.launch.py               gz sim + bridge + spawn + avoider, one command
     worlds/arena.sdf                     the 14-cone hero course (generated)
-    lekiwi_sim/avoider_node.py           runs the SAME policy_<sensor>.onnx the robot runs (needs onnxruntime)
+    lekiwi_sim/avoider_node.py           intended to run the SAME policy_<sensor>.onnx the robot runs (needs onnxruntime) -- NOT YET obs-compatible with the current net.py (still builds an older, smaller obs array); never run in a live session. Needs rework before use.
   worlds/arena.wbt + controllers/      Webots -- LEGACY (pre-cone-course, not maintained)
 poster/
   board-outline.md            tri-fold board section-by-section

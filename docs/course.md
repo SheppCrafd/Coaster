@@ -44,37 +44,53 @@ only; the real cones are all one colour. Place each base centre on its mark and
 
 (metres in parentheses). Machine-readable copy: `src/robot/course.py`.
 
-## Spawn — randomised, but recorded
+## Spawn — blind, not fixed, not marked
 
-**Not fixed.** The robot may start anywhere in the open area ≥ 0.2 m clear of a
-cone or the end zone, facing **any** direction — the generator randomises this
-per seed and the RL policy trained against the full spread. For the real 60 runs
-the **run-order sheet assigns one spawn `(X, Y, heading)` per run** so the start
-pose is a controlled, recorded quantity, not a free variable. Mark ~10 spawn
-points on tape; the sheet cycles through them, alternating sensor.
+**Not fixed, and deploy is BLIND.** The robot may start anywhere in the open
+area ≥ 0.2 m clear of a cone or the end zone, facing **any** direction — the
+generator randomises this per seed and the RL policy trained against the full
+spread. `policy_runner` dead-reckons its odometry from a fixed power-on
+reference `(0, 0, 0)`, not the true spawn pose — the robot has no wheel
+encoders, and no known start pose either; it localises itself from the scan
+against the known cone map. For the real 60 runs: no marked spawn points, no
+heading jig, no run-order-sheet spawn column — just plop it anywhere and hit
+go (`run_trial ... --controller policy`, no `--spawn` needed).
 
-Pass it in: `run_trial ... --controller policy --spawn X,Y,HEADING_DEG`.
-`policy_runner` then dead-reckons the pose from there (the robot has no wheel
-encoders — it integrates the `(v, ω)` it commands, exactly as the sim does).
+`--spawn X,Y,HEADING_DEG` still exists as an optional override (seeds
+`policy_runner`'s odometry with a different reference point instead of blind
+`(0,0,0)`) but is not part of the normal procedure any more.
 
 ## Reward (RL training only — the physical score is collision + clearance from video)
 
-Term for term from the original, weights unchanged:
+Built so no non-success trajectory nets a positive return (see `docs/rl.md` for
+the full rationale):
 
 | term | value | weight |
 |---|---|--:|
-| approach | `prev_dist_to_goal − dist_to_goal` (potential shaping) | 1.0 |
+| approach | `prev_dist_to_goal − dist_to_goal` (potential shaping), **always kept, never refunded** — telescopes to net goalward progress; closed loop ≈ 0, stall-timeout negative, dominated by a success | 6.0 |
 | success | one-shot, when the whole footprint has been inside the goal disc for 0.5 s | 100.0 |
-| cone contact | −1 per step in contact | 5.0 |
-| action smoothness | `−Σ(Δaction)²` | 0.01 |
+| contact | one-shot at episode end — chassis rectangle touches a cone **or** a perimeter wall | −10.0 |
+| time | every step (tiny; the real cost of stalling is the unrecovered approach shaping) | −0.002 |
+| idle | every step nearly stopped **and not** in the goal disc — makes freezing the worst outcome | −0.06 |
+| in-goal ratchet | each step `hold_steps` reaches a new episode max (caps at `hold_req × 0.40`) | +0.40 |
+| enter | one-shot, first step the footprint is inside the goal disc this episode | +12.0 |
+| hold-centring | every step the whole footprint is in the disc: `0.15·(1 − dist_to_centre/goal_r)` — dense, and what makes "plopped already in the goal" net-positive from step 1 | 0.15 |
+| action smoothness | `−Σ(Δaction)²`, skipped on step 1 | 0.01 |
+
+See `sim/rl/env.py` (the `W_*` constants) for the authoritative values and
+`sim/rl/check_reward.py` for the executable proof of every non-farmability
+property below.
 
 ## Success / fail
 
-- **fail** — any cone contact
-- **fail** — robot centre leaves the footprint (+ 0.10 m margin)
-- **success** — whole robot footprint (bounding circle r = 0.16 m) inside the
-  0.4572 m goal disc, **held 0.5 s**
-- **timeout** — 30 s, no result
+- **fail** — chassis rectangle contacts a cone
+- **fail** — chassis rectangle contacts a perimeter wall (the sealed box; a
+  per-side `wall_setback` out from the tape). Both fails cost `−10`; the banked
+  approach shaping is **kept**, not refunded (an earlier refund-on-collision
+  version taught the policy that approaching the goal was a trap).
+- **success** — whole robot footprint (chassis rectangle) inside the 0.4572 m
+  goal disc, **held 0.5 s**
+- **timeout** — 30 s, no result (shaping kept → return = bounded net progress toward the goal)
 
 ## Simulation
 

@@ -1,0 +1,57 @@
+W0902 22:13:49.426000 54252 Lib\site-packages\torch\onnx\_internal\exporter\_compat.py:133] Setting ONNX exporter to use operator set version 18 because the requested opset_version 17 is a lower version than we have implementations for. Automatic version conversion will be performed, which may not be successful at converting to the requested version. If version conversion is unsuccessful, the opset version of the exported model will be kept at 18. Please consider setting opset_version >=18 to leverage latest ONNX features
+W0902 22:13:50.613000 54252 Lib\site-packages\torch\onnx\_internal\exporter\_registration.py:107] torchvision is not installed. Skipping torchvision::nms
+W0902 22:13:50.615000 54252 Lib\site-packages\torch\onnx\_internal\exporter\_registration.py:107] torchvision is not installed. Skipping torchvision::roi_align
+W0902 22:13:50.618000 54252 Lib\site-packages\torch\onnx\_internal\exporter\_registration.py:107] torchvision is not installed. Skipping torchvision::roi_pool
+W0902 22:13:50.619000 54252 Lib\site-packages\torch\onnx\_internal\exporter\_registration.py:107] torchvision is not installed. Skipping torchvision::deform_conv2d
+C:\Program Files\Python313\Lib\contextlib.py:148: UserWarning: The tensor attributes self.gru._flat_weights[0], self.gru._flat_weights[1], self.gru._flat_weights[2], self.gru._flat_weights[3], self.gru._flat_weights[4], self.gru._flat_weights[5], self.gru._flat_weights[6], self.gru._flat_weights[7] were assigned during export. Such attributes must be registered as buffers using the `register_buffer` API (https://pytorch.org/docs/stable/generated/torch.nn.Module.html#torch.nn.Module.register_buffer).
+  next(self.gen)
+The model version conversion is not supported by the onnxscript version converter and fallback is enabled. The model will be converted using the onnx C API (target version: 17).
+[sonar] 2026-09-02 22:04:54  start  300,000 steps  hidden 256  envs 32  threads 1
+22:05:14 [sonar] step     8,192  ep_ret  -13.23  success  0.0%  [clr  0% col 53% oob 47% to  0%]     405 steps/s  eta 0:12:00  cur 0.00
+22:05:34 [sonar] step    16,384  ep_ret   -5.27  success  8.8%  [clr  9% col 59% oob 32% to  0%]     404 steps/s  eta 0:11:42  cur 0.07
+22:05:55 [sonar] step    24,576  ep_ret   -6.36  success  8.7%  [clr  9% col 59% oob 33% to  0%]     401 steps/s  eta 0:11:26  cur 0.14
+22:06:15 [sonar] step    32,768  ep_ret   -6.40  success  9.1%  [clr  9% col 62% oob 29% to  0%]     404 steps/s  eta 0:11:01  cur 0.20
+22:06:35 [sonar] step    40,960  ep_ret   -9.64  success  7.4%  [clr  7% col 57% oob 32% to  3%]     406 steps/s  eta 0:10:37  cur 0.27
+22:06:55 [sonar] step    49,152  ep_ret  -12.15  success  5.9%  [clr  6% col 58% oob 29% to  7%]     405 steps/s  eta 0:10:18  cur 0.34
+22:07:15 [sonar] step    57,344  ep_ret  -12.76  success  5.4%  [clr  5% col 58% oob 29% to  8%]     406 steps/s  eta 0:09:57  cur 0.41
+22:07:35 [sonar] step    65,536  ep_ret  -12.22  success  6.1%  [clr  6% col 55% oob 30% to  9%]     407 steps/s  eta 0:09:35  cur 0.48
+22:07:55 [sonar] step    73,728  ep_ret  -13.68  success  5.5%  [clr  6% col 53% oob 31% to 10%]     407 steps/s  eta 0:09:15  cur 0.55
+22:08:15 [sonar] step    81,920  ep_ret  -13.13  success  6.1%  [clr  6% col 52% oob 30% to 12%]     406 steps/s  eta 0:08:56  cur 0.61
+22:08:36 [sonar] step    90,112  ep_ret  -13.91  success  5.6%  [clr  6% col 49% oob 28% to 18%]     406 steps/s  eta 0:08:36  cur 0.68
+22:08:53 [sonar] step    98,304  ep_ret  -14.59  success  5.2%  [clr  5% col 46% oob 29% to 20%]     410 steps/s  eta 0:08:11  cur 0.75
+22:09:13 [sonar] step   106,496  ep_ret  -14.31  success  5.5%  [clr  6% col 45% oob 28% to 21%]     412 steps/s  eta 0:07:50  cur 0.82
+22:09:31 [sonar] step   114,688  ep_ret  -14.65  success  5.3%  [clr  5% col 45% oob 27% to 22%]     414 steps/s  eta 0:07:27  cur 0.89
+22:09:52 [sonar] step   122,880  ep_ret  -15.05  success  5.0%  [clr  5% col 45% oob 26% to 24%]     412 steps/s  eta 0:07:09  cur 0.96
+22:10:09 [sonar] step   131,072  ep_ret  -15.54  success  4.7%  [clr  5% col 44% oob 25% to 25%]     415 steps/s  eta 0:06:46
+22:10:19 [sonar] step   139,264  ep_ret  -15.89  success  4.5%  [clr  4% col 42% oob 27% to 26%]     428 steps/s  eta 0:06:15
+22:10:30 [sonar] step   147,456  ep_ret  -15.64  success  4.7%  [clr  5% col 42% oob 26% to 28%]     439 steps/s  eta 0:05:47
+22:10:41 [sonar] step   155,648  ep_ret  -15.88  success  4.6%  [clr  5% col 42% oob 25% to 29%]     449 steps/s  eta 0:05:21
+22:10:51 [sonar] step   163,840  ep_ret  -16.32  success  4.5%  [clr  4% col 40% oob 26% to 30%]     459 steps/s  eta 0:04:56
+22:10:51     -> new best: success 4.5%  ep_ret -16.32  saved C:\Users\mwall\lidar-vs-ultrasonic\sim\rl\checkpoints\policy_ultrasonic.pt
+22:11:01 [sonar] step   172,032  ep_ret  -16.57  success  4.5%  [clr  4% col 40% oob 24% to 32%]     468 steps/s  eta 0:04:33
+22:11:12 [sonar] step   180,224  ep_ret  -17.37  success  4.0%  [clr  4% col 36% oob 26% to 34%]     477 steps/s  eta 0:04:11
+22:11:22 [sonar] step   188,416  ep_ret  -18.52  success  3.0%  [clr  3% col 36% oob 25% to 36%]     486 steps/s  eta 0:03:49
+22:11:32 [sonar] step   196,608  ep_ret  -19.12  success  2.5%  [clr  2% col 34% oob 26% to 37%]     493 steps/s  eta 0:03:29
+22:11:42 [sonar] step   204,800  ep_ret  -19.06  success  2.5%  [clr  2% col 33% oob 26% to 39%]     501 steps/s  eta 0:03:09
+22:11:53 [sonar] step   212,992  ep_ret  -18.96  success  2.5%  [clr  2% col 32% oob 25% to 41%]     508 steps/s  eta 0:02:51
+22:12:04 [sonar] step   221,184  ep_ret  -18.95  success  2.5%  [clr  2% col 31% oob 26% to 41%]     514 steps/s  eta 0:02:33
+22:12:14 [sonar] step   229,376  ep_ret  -18.54  success  2.5%  [clr  2% col 30% oob 24% to 43%]     521 steps/s  eta 0:02:15
+22:12:24 [sonar] step   237,568  ep_ret  -18.96  success  2.0%  [clr  2% col 30% oob 24% to 44%]     527 steps/s  eta 0:01:58
+22:12:35 [sonar] step   245,760  ep_ret  -18.80  success  2.0%  [clr  2% col 30% oob 23% to 45%]     533 steps/s  eta 0:01:41
+22:12:45 [sonar] step   253,952  ep_ret  -19.34  success  1.5%  [clr  2% col 29% oob 24% to 46%]     539 steps/s  eta 0:01:25
+22:12:55 [sonar] step   262,144  ep_ret  -19.24  success  1.5%  [clr  2% col 30% oob 24% to 46%]     545 steps/s  eta 0:01:09
+22:13:06 [sonar] step   270,336  ep_ret  -19.16  success  1.5%  [clr  2% col 31% oob 22% to 45%]     550 steps/s  eta 0:00:53
+22:13:16 [sonar] step   278,528  ep_ret  -19.10  success  1.5%  [clr  2% col 30% oob 22% to 46%]     554 steps/s  eta 0:00:38
+22:13:27 [sonar] step   286,720  ep_ret  -19.14  success  1.5%  [clr  2% col 30% oob 22% to 46%]     559 steps/s  eta 0:00:23
+22:13:37 [sonar] step   294,912  ep_ret  -19.04  success  1.5%  [clr  2% col 29% oob 22% to 47%]     563 steps/s  eta 0:00:09
+22:13:48 [sonar] step   303,104  ep_ret  -18.93  success  1.5%  [clr  2% col 28% oob 24% to 48%]     567 steps/s  eta 0:00:00
+22:13:48 done in 0:08:54  kept best checkpoint C:\Users\mwall\lidar-vs-ultrasonic\sim\rl\checkpoints\policy_ultrasonic.pt  (success 4.5%, ep_ret -16.32);  final weights at C:\Users\mwall\lidar-vs-ultrasonic\sim\rl\checkpoints\policy_ultrasonic_final.pt
+[torch.onnx] Obtain model graph for `ActorOnnx([...]` with `torch.export.export(..., strict=False)`...
+[torch.onnx] Obtain model graph for `ActorOnnx([...]` with `torch.export.export(..., strict=False)`... ✅
+[torch.onnx] Run decompositions...
+[torch.onnx] Run decompositions... ✅
+[torch.onnx] Translate the graph into ONNX...
+[torch.onnx] Translate the graph into ONNX... ✅
+[torch.onnx] Optimize the ONNX graph...
+[torch.onnx] Optimize the ONNX graph... ✅
+22:13:52 exported C:\Users\mwall\lidar-vs-ultrasonic\sim\rl\checkpoints\policy_ultrasonic.onnx  (hidden=256, sensor=sonar, from step 163840)

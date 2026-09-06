@@ -1,0 +1,17 @@
+[lidar] 2026-09-06 00:25:37  start  2,600,000 steps  hidden 384  envs 48  threads 1
+[lidar] localisation pre-train: aux-loss only for steps 0..50,000
+00:27:14 [lidar] step    12,288  ep_ret   14.14  success 27.3%  [clr 27% col 55% oob 18% to  0%]  locP 0.259 locH 0.766 locS 0.795 locW 0.764     127 steps/s  eta 5:40:52  cur 0.00
+00:28:42 [lidar] step    24,576  ep_ret   13.69  success 28.6%  [clr 29% col 54% oob 18% to  0%]  locP 0.207 locH 0.727 locS 0.566 locW 0.702     133 steps/s  eta 5:23:31  cur 0.01
+00:30:11 [lidar] step    36,864  ep_ret   20.03  success 33.3%  [clr 33% col 50% oob 17% to  0%]  locP 0.195 locH 0.713 locS 0.698 locW 0.705     135 steps/s  eta 5:17:07  cur 0.02
+00:31:38 [lidar] step    49,152  ep_ret   15.56  success 31.0%  [clr 31% col 52% oob 17% to  0%]  locP 0.192 locH 0.713 locS 0.593 locW 0.691     136 steps/s  eta 5:12:17  cur 0.03
+00:33:09 [lidar] step    61,440  ep_ret  -10.20  success 23.6%  [clr 24% col 44% oob 15% to 18%]  locP 0.194 locH 0.698 locS 0.637 locW 0.683     136 steps/s  eta 5:11:13  cur 0.04
+00:34:59 [lidar] step    73,728  ep_ret  -18.08  success 22.9%  [clr 23% col 31% oob 11% to 34%]  locP 0.206 locH 0.610 locS 0.746 locW 0.649     131 steps/s  eta 5:20:58  cur 0.06
+00:36:37 [lidar] step    86,016  ep_ret   -9.28  success 25.4%  [clr 25% col 32% oob 11% to 32%]  locP 0.188 locH 0.586 locS 0.828 locW 0.726     130 steps/s  eta 5:21:20  cur 0.07
+00:38:14 [lidar] step    98,304  ep_ret   -3.09  success 27.3%  [clr 27% col 34% oob 11% to 27%]  locP 0.191 locH 0.551 locS 0.879 locW 0.737     130 steps/s  eta 5:21:16  cur 0.08
+00:39:52 [lidar] step   110,592  ep_ret   -4.63  success 24.9%  [clr 25% col 37% oob 14% to 24%]  locP 0.199 locH 0.587 locS 0.858 locW 0.743     129 steps/s  eta 5:20:44  cur 0.09
+00:41:32 [lidar] step   122,880  ep_ret   -4.60  success 24.5%  [clr 24% col 38% oob 15% to 22%]  locP 0.177 locH 0.562 locS 0.865 locW 0.757     129 steps/s  eta 5:21:00  cur 0.10
+00:43:09 [lidar] step   135,168  ep_ret   -7.93  success 22.5%  [clr 22% col 41% oob 14% to 23%]  locP 0.149 locH 0.494 locS 0.858 locW 0.780     128 steps/s  eta 5:19:43  cur 0.11
+00:44:49 [lidar] step   147,456  ep_ret   -0.53  success 22.0%  [clr 22% col 50% oob 14% to 14%]  locP 0.150 locH 0.571 locS 0.819 locW 0.775     128 steps/s  eta 5:19:17  cur 0.12
+00:46:30 [lidar] step   159,744  ep_ret    8.28  success 25.5%  [clr 26% col 54% oob 14% to  7%]  locP 0.156 locH 0.566 locS 0.827 locW 0.786     127 steps/s  eta 5:19:05  cur 0.13
+00:48:08 [lidar] step   172,032  ep_ret    5.99  success 24.5%  [clr 24% col 56% oob 14% to  6%]  locP 0.167 locH 0.589 locS 0.825 locW 0.774     127 steps/s  eta 5:17:44  cur 0.15
+00:49:53 [lidar] step   184,320  ep_ret    5.04  success 24.0%  [clr 24% col 55% oob 15% to  6%]  locP 0.151 locH 0.571 locS 0.839 locW 0.765     127 steps/s  eta 5:18:03  cur 0.16

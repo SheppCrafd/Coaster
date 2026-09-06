@@ -27,6 +27,7 @@ import csv
 import math
 import os
 import sys
+import time
 import argparse
 from pathlib import Path
 
@@ -37,9 +38,15 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "sim"))
 
 import random                                                      # noqa: E402
-from src.robot.avoidance import decide                              # noqa: E402
-from src.robot.sensors import ANGLES_SORT as ANGLES                 # noqa: E402
+from src.robot.avoidance import decide, sectors                     # noqa: E402
 import domain_randomization as dr                                   # noqa: E402
+
+# (bug fix) sensors.py never exported an ANGLES_SORT constant -- this import
+# always raised ImportError, so the module could not even load. A 2-deg
+# resample grid across the full sweep is a reasonable stand-in: fine enough
+# resolution to feed avoidance.sectors()'s FRONT_ARC/SIDE_MIN/SIDE_MAX bins
+# (20 deg / 30-90 deg) without under-sampling any of them.
+ANGLES = list(range(-180, 180, 2))
 
 RESULTS = ROOT / "sim" / "results" / "sim_runs.csv"
 FIELDS = ["run_id", "date", "session", "sensor", "lighting_lux", "battery_v_start",
@@ -230,7 +237,10 @@ def run_episode(rob: SimRobot, sensor: str, cfg, ep: int, n_per_session: int) ->
         scan = (rob.scan_lidar(cfg) if sensor == "lidar" else rob.scan_sonar(cfg))
         latencies.append(dr.scan_period_s(cfg) * 1000.0 if sensor == "lidar"
                          else dr.sonar_period_s(cfg, rob.rng) * 1000.0)
-        action = decide(scan)
+        # (bug fix) decide() takes 3 scalars, not a list of pairs -- reduce with
+        # sectors() first, same as the real robot's sensors.read() does internally.
+        f_cm, l_cm, r_cm = sectors(scan)
+        action = decide(f_cm, l_cm, r_cm)
         rob.drive(action)
         lat = dr.latency_ms(cfg, rob.rng)
         rob._step(int(lat) + rob.ts)

@@ -200,13 +200,21 @@ On the **native Ubuntu**. Full detail in `docs/simulation.md`.
 ### 4B — RL policy training  (🖥️ Miryam, CPU only — `docs/rl.md`)
 - [ ] 🖥️ `.venv-rl\Scripts\activate` (deps from Phase 0.2)
 - [ ] 🖥️ Smoke test: `python sim/rl/train.py --sensor lidar --steps 8000` finishes, writes a `.pt` + `.onnx`
-- [ ] 🖥️ Train for real, one per sensor (~25–50 min each):
-      `python sim/rl/train.py --sensor lidar --steps 1000000 --tb runs/tb`
-      `python sim/rl/train.py --sensor ultrasonic --steps 1000000 --tb runs/tb`
-- [ ] 🖥️ `tensorboard --logdir runs/tb` — check `ep_ret` rising and `success` > ~0.8 before stopping
-- [ ] 🖥️ Evaluate in sim, both sensors + a pinned baseline:
+- [ ] 🖥️ Train for real, **identical flags for both sensors** (current recipe uses a
+      short localisation pre-train phase before full PPO -- see `sim/rl/ladder_log.md`
+      for why; wall-clock is hardware- and load-dependent, budget several hours, run
+      both sensors in parallel):
+      `python sim/rl/train.py --sensor lidar --pretrain-loc 300000 --steps 2500000 --curriculum-steps 800000 --tb runs/tb`
+      `python sim/rl/train.py --sensor ultrasonic --pretrain-loc 300000 --steps 2500000 --curriculum-steps 800000 --tb runs/tb`
+- [ ] 🖥️ Watch the training log or `tensorboard --logdir runs/tb` — `success` should climb
+      as `cur` (curriculum progress) approaches 1.0. Target **85%+** on both `--course hero`
+      and `--course heldout` before calling a run done; if it plateaus lower, see
+      `sim/rl/ladder_log.md`'s troubleshooting history before assuming your recipe is broken.
+- [ ] 🖥️ Evaluate in sim, both sensors, **both `--course hero` and `--course heldout`**, plus a pinned baseline:
       `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar.pt --episodes 300`
+      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar.pt --episodes 300 --course heldout`
       `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic.pt --episodes 300`
+      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic.pt --episodes 300 --course heldout`
       `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar.pt --pinned --episodes 100`
 - [ ] 🖥️ `python analysis/analyze.py sim/results/rl_eval.csv` → the **RL prediction**; paste into your lab notebook before real runs
 - [ ] 🍓 Copy `policy_lidar.onnx` + `policy_ultrasonic.onnx` to the Pi under `sim/rl/checkpoints/`
@@ -241,7 +249,7 @@ Follow the **per-run checklist** in `docs/procedure.md` exactly, every run.
 - [ ] Session 4 — 10 runs
 - [ ] Session 5 — 10 runs
 - [ ] Session 6 — 10 runs
-- Each run: cone check → battery 7.2–8.0 V → correct sensor for this slot → mass check → speed check (1st of session) → set robot on this run's **spawn point + heading** → **start video, say run ID + spawn #** → `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy --policy sim/rl/checkpoints/policy_<sensor>.onnx --spawn X,Y,DEG --session N --run NN` → stop at goal-hold / cone / off-course / 30 s → answer the prompts → reset
+- Each run: cone check → battery 7.2–8.0 V → correct sensor for this slot → mass check → speed check (1st of session) → **plop the robot anywhere in the arena, any rotation** (deploy is blind — no marked spawn point needed) → **start video, say the run ID** → `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy --policy sim/rl/checkpoints/policy_<sensor>.onnx --session N --run NN` → stop at goal-hold / cone / off-course / 30 s → answer the prompts → reset
 - [ ] After every session: copy `data/runs.csv` + the videos off the Pi, **back up twice**
 - [ ] Rename the videos to `run_<id>.mp4` (no sensor in the name); keep the sensor↔id key in a file you don't open yet
 

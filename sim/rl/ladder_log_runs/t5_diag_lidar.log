@@ -1,0 +1,82 @@
+[lidar] 2026-09-02 23:14:10  start  500,000 steps  hidden 256  envs 32  threads 1
+23:14:34 [lidar] step     8,192  ep_ret  -13.11  success  0.0%  [clr  0% col 54% oob 46% to  0%]     345 steps/s  eta 0:23:43  cur 0.00
+23:14:58 [lidar] step    16,384  ep_ret   -5.73  success  8.1%  [clr  8% col 57% oob 35% to  0%]     344 steps/s  eta 0:23:24  cur 0.05
+23:15:22 [lidar] step    24,576  ep_ret   -4.73  success  9.6%  [clr 10% col 56% oob 35% to  0%]     344 steps/s  eta 0:23:01  cur 0.11
+23:15:44 [lidar] step    32,768  ep_ret   -5.59  success  9.2%  [clr  9% col 58% oob 32% to  0%]     349 steps/s  eta 0:22:18  cur 0.16
+23:16:07 [lidar] step    40,960  ep_ret   -7.32  success  8.9%  [clr  9% col 61% oob 29% to  1%]     352 steps/s  eta 0:21:45  cur 0.22
+23:16:30 [lidar] step    49,152  ep_ret   -9.60  success  7.4%  [clr  7% col 64% oob 24% to  4%]     353 steps/s  eta 0:21:17  cur 0.27
+23:16:53 [lidar] step    57,344  ep_ret   -9.88  success  7.3%  [clr  7% col 65% oob 23% to  5%]     352 steps/s  eta 0:20:58  cur 0.33
+23:17:18 [lidar] step    65,536  ep_ret  -10.85  success  6.4%  [clr  6% col 66% oob 22% to  6%]     349 steps/s  eta 0:20:46  cur 0.38
+23:17:45 [lidar] step    73,728  ep_ret  -11.57  success  5.8%  [clr  6% col 67% oob 20% to  7%]     343 steps/s  eta 0:20:42  cur 0.44
+23:18:12 [lidar] step    81,920  ep_ret  -12.10  success  5.5%  [clr  6% col 66% oob 19% to 10%]     339 steps/s  eta 0:20:33  cur 0.49
+23:18:40 [lidar] step    90,112  ep_ret  -12.86  success  5.0%  [clr  5% col 65% oob 18% to 13%]     334 steps/s  eta 0:20:26  cur 0.55
+23:19:07 [lidar] step    98,304  ep_ret  -13.20  success  4.8%  [clr  5% col 64% oob 17% to 14%]     331 steps/s  eta 0:20:12  cur 0.60
+23:19:33 [lidar] step   106,496  ep_ret  -13.88  success  4.5%  [clr  5% col 61% oob 18% to 17%]     330 steps/s  eta 0:19:53  cur 0.66
+23:20:00 [lidar] step   114,688  ep_ret  -14.48  success  4.3%  [clr  4% col 59% oob 17% to 20%]     328 steps/s  eta 0:19:35  cur 0.71
+23:20:23 [lidar] step   122,880  ep_ret  -14.61  success  4.3%  [clr  4% col 58% oob 16% to 21%]     329 steps/s  eta 0:19:05  cur 0.76
+23:20:45 [lidar] step   131,072  ep_ret  -15.11  success  4.0%  [clr  4% col 56% oob 17% to 23%]     332 steps/s  eta 0:18:31  cur 0.82
+23:21:08 [lidar] step   139,264  ep_ret  -15.59  success  4.0%  [clr  4% col 55% oob 16% to 26%]     333 steps/s  eta 0:18:02  cur 0.87
+23:21:31 [lidar] step   147,456  ep_ret  -16.07  success  4.0%  [clr  4% col 54% oob 13% to 29%]     335 steps/s  eta 0:17:33  cur 0.93
+23:21:53 [lidar] step   155,648  ep_ret  -17.53  success  3.0%  [clr  3% col 54% oob 12% to 32%]     336 steps/s  eta 0:17:03  cur 0.98
+23:22:15 [lidar] step   163,840  ep_ret  -18.16  success  2.5%  [clr  2% col 54% oob 12% to 32%]     338 steps/s  eta 0:16:34
+23:22:15     -> new best: success 2.5%  ep_ret -18.16  saved C:\Users\mwall\lidar-vs-ultrasonic\sim\rl\checkpoints\policy_lidar.pt
+23:22:37 [lidar] step   172,032  ep_ret  -18.33  success  2.5%  [clr  2% col 51% oob 12% to 34%]     339 steps/s  eta 0:16:06
+23:23:03 [lidar] step   180,224  ep_ret  -19.19  success  2.0%  [clr  2% col 48% oob 10% to 39%]     338 steps/s  eta 0:15:45
+23:23:28 [lidar] step   188,416  ep_ret  -19.89  success  1.5%  [clr  2% col 48% oob 10% to 41%]     338 steps/s  eta 0:15:21
+23:23:51 [lidar] step   196,608  ep_ret  -21.20  success  0.5%  [clr  0% col 45% oob  8% to 46%]     339 steps/s  eta 0:14:55
+23:24:14 [lidar] step   204,800  ep_ret  -21.11  success  0.5%  [clr  0% col 45% oob  8% to 46%]     339 steps/s  eta 0:14:30
+23:24:38 [lidar] step   212,992  ep_ret  -20.98  success  0.5%  [clr  0% col 44% oob  8% to 47%]     340 steps/s  eta 0:14:05
+23:25:00 [lidar] step   221,184  ep_ret  -21.00  success  0.5%  [clr  0% col 40% oob 10% to 50%]     340 steps/s  eta 0:13:39
+23:25:24 [lidar] step   229,376  ep_ret  -21.65  success  0.0%  [clr  0% col 38% oob  9% to 54%]     340 steps/s  eta 0:13:15
+23:25:49 [lidar] step   237,568  ep_ret  -21.81  success  0.0%  [clr  0% col 34% oob 10% to 56%]     340 steps/s  eta 0:12:51
+23:26:11 [lidar] step   245,760  ep_ret  -21.90  success  0.0%  [clr  0% col 34% oob 11% to 56%]     341 steps/s  eta 0:12:25
+23:26:35 [lidar] step   253,952  ep_ret  -21.92  success  0.0%  [clr  0% col 32% oob 12% to 56%]     341 steps/s  eta 0:12:01
+23:26:59 [lidar] step   262,144  ep_ret  -22.03  success  0.0%  [clr  0% col 32% oob 11% to 57%]     341 steps/s  eta 0:11:36
+23:27:22 [lidar] step   270,336  ep_ret  -21.88  success  0.0%  [clr  0% col 32% oob 11% to 56%]     342 steps/s  eta 0:11:12
+23:27:44 [lidar] step   278,528  ep_ret  -21.76  success  0.0%  [clr  0% col 31% oob 12% to 57%]     342 steps/s  eta 0:10:46
+23:28:06 [lidar] step   286,720  ep_ret  -20.98  success  0.5%  [clr  0% col 32% oob 12% to 56%]     343 steps/s  eta 0:10:21
+23:28:29 [lidar] step   294,912  ep_ret  -20.74  success  0.5%  [clr  0% col 34% oob 12% to 54%]     343 steps/s  eta 0:09:57
+23:28:52 [lidar] step   303,104  ep_ret  -20.48  success  0.5%  [clr  0% col 34% oob 12% to 54%]     344 steps/s  eta 0:09:32
+23:29:16 [lidar] step   311,296  ep_ret  -20.16  success  0.5%  [clr  0% col 35% oob 12% to 52%]     344 steps/s  eta 0:09:09
+23:29:39 [lidar] step   319,488  ep_ret  -19.86  success  0.5%  [clr  0% col 34% oob 14% to 52%]     344 steps/s  eta 0:08:44
+23:30:02 [lidar] step   327,680  ep_ret  -19.61  success  0.5%  [clr  0% col 36% oob 12% to 52%]     344 steps/s  eta 0:08:20
+23:30:24 [lidar] step   335,872  ep_ret  -19.48  success  0.5%  [clr  0% col 36% oob 12% to 51%]     345 steps/s  eta 0:07:55
+23:30:48 [lidar] step   344,064  ep_ret  -19.33  success  0.5%  [clr  0% col 36% oob 14% to 49%]     345 steps/s  eta 0:07:32
+23:31:12 [lidar] step   352,256  ep_ret  -18.48  success  1.0%  [clr  1% col 38% oob 14% to 47%]     345 steps/s  eta 0:07:08
+23:31:36 [lidar] step   360,448  ep_ret  -18.30  success  1.0%  [clr  1% col 36% oob 16% to 46%]     345 steps/s  eta 0:06:44
+23:31:59 [lidar] step   368,640  ep_ret  -18.18  success  1.0%  [clr  1% col 36% oob 18% to 44%]     345 steps/s  eta 0:06:20
+23:32:22 [lidar] step   376,832  ep_ret  -17.80  success  1.0%  [clr  1% col 39% oob 20% to 40%]     345 steps/s  eta 0:05:56
+23:32:43 [lidar] step   385,024  ep_ret  -17.71  success  1.0%  [clr  1% col 38% oob 21% to 40%]     346 steps/s  eta 0:05:32
+23:33:06 [lidar] step   393,216  ep_ret  -17.76  success  1.0%  [clr  1% col 40% oob 21% to 38%]     346 steps/s  eta 0:05:08
+23:33:29 [lidar] step   401,408  ep_ret  -17.61  success  1.0%  [clr  1% col 40% oob 20% to 38%]     346 steps/s  eta 0:04:44
+23:33:52 [lidar] step   409,600  ep_ret  -17.65  success  1.0%  [clr  1% col 40% oob 20% to 39%]     347 steps/s  eta 0:04:20
+23:34:15 [lidar] step   417,792  ep_ret  -17.67  success  1.0%  [clr  1% col 36% oob 22% to 40%]     347 steps/s  eta 0:03:57
+23:34:39 [lidar] step   425,984  ep_ret  -17.52  success  1.0%  [clr  1% col 36% oob 23% to 40%]     347 steps/s  eta 0:03:33
+23:35:02 [lidar] step   434,176  ep_ret  -16.97  success  1.5%  [clr  2% col 35% oob 24% to 40%]     347 steps/s  eta 0:03:09
+23:35:25 [lidar] step   442,368  ep_ret  -16.84  success  1.5%  [clr  2% col 34% oob 24% to 41%]     347 steps/s  eta 0:02:46
+23:35:47 [lidar] step   450,560  ep_ret  -16.79  success  1.5%  [clr  2% col 34% oob 24% to 41%]     347 steps/s  eta 0:02:22
+23:36:11 [lidar] step   458,752  ep_ret  -17.38  success  1.0%  [clr  1% col 32% oob 24% to 44%]     347 steps/s  eta 0:01:58
+23:36:35 [lidar] step   466,944  ep_ret  -17.16  success  1.0%  [clr  1% col 31% oob 24% to 44%]     347 steps/s  eta 0:01:35
+23:36:57 [lidar] step   475,136  ep_ret  -17.19  success  1.0%  [clr  1% col 30% oob 24% to 46%]     348 steps/s  eta 0:01:11
+23:37:21 [lidar] step   483,328  ep_ret  -17.15  success  1.0%  [clr  1% col 30% oob 23% to 46%]     348 steps/s  eta 0:00:47
+23:37:45 [lidar] step   491,520  ep_ret  -17.17  success  1.0%  [clr  1% col 30% oob 22% to 47%]     347 steps/s  eta 0:00:24
+23:38:09 [lidar] step   499,712  ep_ret  -17.20  success  1.0%  [clr  1% col 30% oob 22% to 48%]     347 steps/s  eta 0:00:00
+23:38:31 [lidar] step   507,904  ep_ret  -17.23  success  1.0%  [clr  1% col 29% oob 22% to 48%]     348 steps/s  eta 0:00:00W0902 23:38:32.721000 58712 Lib\site-packages\torch\onnx\_internal\exporter\_compat.py:133] Setting ONNX exporter to use operator set version 18 because the requested opset_version 17 is a lower version than we have implementations for. Automatic version conversion will be performed, which may not be successful at converting to the requested version. If version conversion is unsuccessful, the opset version of the exported model will be kept at 18. Please consider setting opset_version >=18 to leverage latest ONNX features
+W0902 23:38:35.494000 58712 Lib\site-packages\torch\onnx\_internal\exporter\_registration.py:107] torchvision is not installed. Skipping torchvision::nms
+W0902 23:38:35.501000 58712 Lib\site-packages\torch\onnx\_internal\exporter\_registration.py:107] torchvision is not installed. Skipping torchvision::roi_align
+W0902 23:38:35.503000 58712 Lib\site-packages\torch\onnx\_internal\exporter\_registration.py:107] torchvision is not installed. Skipping torchvision::roi_pool
+W0902 23:38:35.505000 58712 Lib\site-packages\torch\onnx\_internal\exporter\_registration.py:107] torchvision is not installed. Skipping torchvision::deform_conv2d
+C:\Program Files\Python313\Lib\contextlib.py:148: UserWarning: The tensor attributes self.gru._flat_weights[0], self.gru._flat_weights[1], self.gru._flat_weights[2], self.gru._flat_weights[3], self.gru._flat_weights[4], self.gru._flat_weights[5], self.gru._flat_weights[6], self.gru._flat_weights[7] were assigned during export. Such attributes must be registered as buffers using the `register_buffer` API (https://pytorch.org/docs/stable/generated/torch.nn.Module.html#torch.nn.Module.register_buffer).
+  next(self.gen)
+The model version conversion is not supported by the onnxscript version converter and fallback is enabled. The model will be converted using the onnx C API (target version: 17).
+
+23:38:31 done in 0:24:20  kept best checkpoint C:\Users\mwall\lidar-vs-ultrasonic\sim\rl\checkpoints\policy_lidar.pt  (success 2.5%, ep_ret -18.16);  final weights at C:\Users\mwall\lidar-vs-ultrasonic\sim\rl\checkpoints\policy_lidar_final.pt
+[torch.onnx] Obtain model graph for `ActorOnnx([...]` with `torch.export.export(..., strict=False)`...
+[torch.onnx] Obtain model graph for `ActorOnnx([...]` with `torch.export.export(..., strict=False)`... ✅
+[torch.onnx] Run decompositions...
+[torch.onnx] Run decompositions... ✅
+[torch.onnx] Translate the graph into ONNX...
+[torch.onnx] Translate the graph into ONNX... ✅
+[torch.onnx] Optimize the ONNX graph...
+[torch.onnx] Optimize the ONNX graph... ✅
+23:38:38 exported C:\Users\mwall\lidar-vs-ultrasonic\sim\rl\checkpoints\policy_lidar.onnx  (hidden=256, sensor=lidar, from step 163840)

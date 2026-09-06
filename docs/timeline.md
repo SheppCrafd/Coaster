@@ -22,7 +22,7 @@ training (it's the controller, and it's only ~1 h of laptop time).
 - [ ] Fit the printed `deck`; re-run `verify_fit.py` mental checklist against the real parts
 - [ ] Wire L298N ↔ Pi ↔ 18650 pack; **common ground**; add kill switch
 - [ ] Motor drive test; straight-line trim; speed calibration to ~0.25 m/s
-- [ ] Build the arena + the ONE fixed cone course from `docs/course.md` (tape 20×12 ft, place + outline all 14 cones, tape the goal disc, mark ~10 spawn points)
+- [ ] Build the arena + the ONE fixed cone course from `docs/course.md` (tape 20×12 ft, place + outline all 14 cones, tape the goal disc — no spawn points to mark, deploy is blind)
 - [ ] Set up the overhead camera position; mark tripod feet
 
 ## Week 3 — sensors integrated + sim built
@@ -31,9 +31,11 @@ training (it's the controller, and it's only ~1 h of laptop time).
 - [ ] Measure LiDAR scan plane and HC-SR04 axis with a ruler — both **95 ± 3 mm**
 - [ ] Confirm the shared `read_stream()` interface (both sensors → `(bearing, range)` at 50 Hz); sanity-check the reflex baseline
 - [ ] Measure and record scan latency for both sensors
-- [ ] **Train the RL policy** on the laptop: `pip install -r sim/rl/requirements-rl.txt`, then
-      `python sim/rl/train.py --sensor lidar --steps 1000000` and `--sensor ultrasonic` (~30 min each, CPU)
-- [ ] `python sim/rl/eval.py` both policies + a `--pinned` baseline → `sim/results/rl_eval.csv`; copy the two `.onnx` to the Pi
+- [ ] **Train the RL policy** on the laptop: `pip install -r sim/rl/requirements-rl.txt`, then run both
+      sensors with identical flags (see `docs/commands.md` — current recipe is a two-phase, multi-hour
+      CPU run; run both in parallel, watch the log rather than budgeting a fixed time)
+- [ ] `python sim/rl/eval.py` both policies, `--course hero` **and** `--course heldout`, + a `--pinned`
+      baseline → `sim/results/rl_eval.csv`; target 85%+ on both courses before copying the two `.onnx` to the Pi
 - [ ] (Companion) install Gazebo; `python sim/gen_urdf.py`; `colcon build`, `ros2 launch lekiwi_sim arena.launch.py`;
       run 100 sim episodes/sensor with `sim/domain_randomization.py`
 

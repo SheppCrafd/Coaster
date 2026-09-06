@@ -1,0 +1,177 @@
+[sonar] 2026-09-05 17:37:40  start  3,000,000 steps  hidden 384  envs 48  threads 1
+[sonar] localisation pre-train: aux-loss only for steps 0..300,000
+17:39:07 [sonar] step    12,288  ep_ret   23.50  success 27.3%  [clr 27% col 45% oob 27% to  0%]  locP 0.333 locH 0.769 locS 0.936 locW 0.598     141 steps/s  eta 5:53:35  cur 0.00
+17:40:33 [sonar] step    24,576  ep_ret   21.80  success 28.6%  [clr 29% col 43% oob 29% to  0%]  locP 0.276 locH 0.710 locS 0.586 locW 0.494     141 steps/s  eta 5:50:41  cur 0.02
+17:42:00 [sonar] step    36,864  ep_ret   15.50  success 27.8%  [clr 28% col 44% oob 28% to  0%]  locP 0.282 locH 0.703 locS 0.836 locW 0.513     141 steps/s  eta 5:49:06  cur 0.04
+17:43:26 [sonar] step    49,152  ep_ret    8.62  success 23.8%  [clr 24% col 48% oob 24% to  5%]  locP 0.276 locH 0.687 locS 0.654 locW 0.588     142 steps/s  eta 5:46:17  cur 0.06
+17:44:54 [sonar] step    61,440  ep_ret  -22.22  success 18.6%  [clr 19% col 19% oob 10% to 53%]  locP 0.266 locH 0.624 locS 0.640 locW 0.578     142 steps/s  eta 5:46:06  cur 0.08
+17:46:22 [sonar] step    73,728  ep_ret  -27.12  success 17.8%  [clr 18% col 15% oob 10% to 58%]  locP 0.152 locH 0.573 locS 0.831 locW 0.579     141 steps/s  eta 5:45:18  cur 0.09
+17:47:47 [sonar] step    86,016  ep_ret  -27.42  success 17.9%  [clr 18% col 15% oob  9% to 58%]  locP 0.138 locH 0.676 locS 0.653 locW 0.638     142 steps/s  eta 5:43:07  cur 0.11
+17:49:14 [sonar] step    98,304  ep_ret  -25.56  success 19.3%  [clr 19% col 17% oob 10% to 54%]  locP 0.135 locH 0.655 locS 0.807 locW 0.656     142 steps/s  eta 5:41:35  cur 0.13
+17:50:40 [sonar] step   110,592  ep_ret  -30.16  success 17.6%  [clr 18% col 15% oob  9% to 58%]  locP 0.128 locH 0.638 locS 0.790 locW 0.653     142 steps/s  eta 5:39:39  cur 0.15
+17:52:06 [sonar] step   122,880  ep_ret  -36.93  success 16.2%  [clr 16% col 12% oob  8% to 64%]  locP 0.129 locH 0.601 locS 0.787 locW 0.631     142 steps/s  eta 5:38:08  cur 0.17
+17:53:33 [sonar] step   135,168  ep_ret  -39.22  success 15.7%  [clr 16% col 11% oob  7% to 66%]  locP 0.128 locH 0.602 locS 0.862 locW 0.613     142 steps/s  eta 5:36:36  cur 0.19
+17:55:00 [sonar] step   147,456  ep_ret  -39.66  success 15.8%  [clr 16% col 11% oob  7% to 67%]  locP 0.130 locH 0.642 locS 0.753 locW 0.658     142 steps/s  eta 5:35:24  cur 0.21
+17:56:27 [sonar] step   159,744  ep_ret  -41.50  success 15.1%  [clr 15% col 10% oob  6% to 68%]  locP 0.135 locH 0.655 locS 0.757 locW 0.647     142 steps/s  eta 5:34:06  cur 0.23
+17:57:55 [sonar] step   172,032  ep_ret  -43.71  success 14.3%  [clr 14% col 10% oob  6% to 70%]  locP 0.140 locH 0.594 locS 0.798 locW 0.627     142 steps/s  eta 5:32:50  cur 0.25
+17:59:21 [sonar] step   184,320  ep_ret  -47.40  success 12.9%  [clr 13% col  9% oob  5% to 73%]  locP 0.140 locH 0.596 locS 0.776 locW 0.622     142 steps/s  eta 5:31:12  cur 0.26
+18:00:49 [sonar] step   196,608  ep_ret  -47.08  success 13.3%  [clr 13% col  8% oob  5% to 73%]  locP 0.140 locH 0.600 locS 0.781 locW 0.640     141 steps/s  eta 5:30:15  cur 0.28
+18:02:18 [sonar] step   208,896  ep_ret  -45.99  success 14.0%  [clr 14% col  8% oob  5% to 73%]  locP 0.144 locH 0.588 locS 0.829 locW 0.667     141 steps/s  eta 5:29:09  cur 0.30
+18:03:46 [sonar] step   221,184  ep_ret  -46.95  success 13.7%  [clr 14% col  8% oob  5% to 74%]  locP 0.139 locH 0.627 locS 0.747 locW 0.674     141 steps/s  eta 5:28:00  cur 0.32
+18:05:14 [sonar] step   233,472  ep_ret  -54.94  success 11.5%  [clr 12% col  4% oob  2% to 82%]  locP 0.147 locH 0.533 locS 0.875 locW 0.660     141 steps/s  eta 5:26:43  cur 0.34
+18:06:41 [sonar] step   245,760  ep_ret  -57.33  success 11.0%  [clr 11% col  2% oob  2% to 84%]  locP 0.152 locH 0.601 locS 0.854 locW 0.626     141 steps/s  eta 5:25:11  cur 0.36
+18:08:08 [sonar] step   258,048  ep_ret  -57.81  success 11.0%  [clr 11% col  2% oob  2% to 84%]  locP 0.150 locH 0.651 locS 0.717 locW 0.664     141 steps/s  eta 5:23:46  cur 0.38
+18:09:35 [sonar] step   270,336  ep_ret  -57.21  success 11.5%  [clr 12% col  2% oob  2% to 84%]  locP 0.146 locH 0.632 locS 0.792 locW 0.657     141 steps/s  eta 5:22:21  cur 0.40
+18:11:02 [sonar] step   282,624  ep_ret  -59.64  success 10.5%  [clr 10% col  2% oob  2% to 86%]  locP 0.151 locH 0.614 locS 0.779 locW 0.670     141 steps/s  eta 5:20:52  cur 0.42
+18:12:29 [sonar] step   294,912  ep_ret  -61.74  success 10.0%  [clr 10% col  2% oob  1% to 87%]  locP 0.148 locH 0.580 locS 0.851 locW 0.674     141 steps/s  eta 5:19:27  cur 0.43
+18:13:57 [sonar] step   307,200  ep_ret  -63.08  success  9.5%  [clr 10% col  0% oob  0% to 90%]  locP 0.157 locH 0.617 locS 0.756 locW 0.660     141 steps/s  eta 5:18:05  cur 0.45
+18:15:24 [sonar] step   319,488  ep_ret  -63.06  success  9.5%  [clr 10% col  0% oob  0% to 90%]  locP 0.144 locH 0.650 locS 0.770 locW 0.679     141 steps/s  eta 5:16:38  cur 0.47
+18:16:52 [sonar] step   331,776  ep_ret  -62.95  success  9.5%  [clr 10% col  0% oob  0% to 90%]  locP 0.134 locH 0.612 locS 0.795 locW 0.672     141 steps/s  eta 5:15:17  cur 0.49
+18:18:19 [sonar] step   344,064  ep_ret  -62.82  success  9.5%  [clr 10% col  0% oob  0% to 90%]  locP 0.155 locH 0.599 locS 0.799 locW 0.673     141 steps/s  eta 5:13:47  cur 0.51
+18:19:46 [sonar] step   356,352  ep_ret  -64.53  success  8.5%  [clr  8% col  0% oob  0% to 91%]  locP 0.156 locH 0.576 locS 0.852 locW 0.680     141 steps/s  eta 5:12:19  cur 0.53
+18:21:13 [sonar] step   368,640  ep_ret  -65.40  success  8.0%  [clr  8% col  0% oob  0% to 92%]  locP 0.146 locH 0.612 locS 0.795 locW 0.694     141 steps/s  eta 5:10:57  cur 0.55
+18:22:38 [sonar] step   380,928  ep_ret  -65.41  success  8.0%  [clr  8% col  0% oob  0% to 92%]  locP 0.150 locH 0.612 locS 0.841 locW 0.693     141 steps/s  eta 5:09:14  cur 0.57
+18:24:05 [sonar] step   393,216  ep_ret  -64.59  success  8.5%  [clr  8% col  0% oob  0% to 92%]  locP 0.151 locH 0.566 locS 0.817 locW 0.713     141 steps/s  eta 5:07:42  cur 0.59
+18:25:31 [sonar] step   405,504  ep_ret  -62.57  success  9.5%  [clr 10% col  0% oob  0% to 90%]  locP 0.153 locH 0.524 locS 0.826 locW 0.712     141 steps/s  eta 5:06:09  cur 0.60
+18:26:58 [sonar] step   417,792  ep_ret  -65.51  success  8.0%  [clr  8% col  0% oob  0% to 92%]  locP 0.174 locH 0.433 locS 0.880 locW 0.708     141 steps/s  eta 5:04:43  cur 0.62
+18:28:26 [sonar] step   430,080  ep_ret  -66.39  success  7.5%  [clr  8% col  0% oob  0% to 92%]  locP 0.170 locH 0.539 locS 0.838 locW 0.691     141 steps/s  eta 5:03:24  cur 0.64
+18:29:53 [sonar] step   442,368  ep_ret  -66.36  success  7.5%  [clr  8% col  0% oob  0% to 92%]  locP 0.168 locH 0.550 locS 0.808 locW 0.697     141 steps/s  eta 5:01:55  cur 0.66
+18:31:20 [sonar] step   454,656  ep_ret  -67.89  success  6.5%  [clr  6% col  0% oob  0% to 93%]  locP 0.167 locH 0.535 locS 0.809 locW 0.707     141 steps/s  eta 5:00:27  cur 0.68
+18:32:47 [sonar] step   466,944  ep_ret  -67.96  success  6.5%  [clr  6% col  1% oob  0% to 92%]  locP 0.166 locH 0.498 locS 0.841 locW 0.695     141 steps/s  eta 4:58:59  cur 0.70
+18:34:14 [sonar] step   479,232  ep_ret  -69.14  success  6.0%  [clr  6% col  1% oob  0% to 93%]  locP 0.166 locH 0.505 locS 0.833 locW 0.703     141 steps/s  eta 4:57:35  cur 0.72
+18:35:42 [sonar] step   491,520  ep_ret  -70.23  success  5.5%  [clr  6% col  1% oob  0% to 94%]  locP 0.164 locH 0.555 locS 0.842 locW 0.680     141 steps/s  eta 4:56:10  cur 0.74
+18:37:09 [sonar] step   503,808  ep_ret  -70.26  success  5.5%  [clr  6% col  1% oob  0% to 94%]  locP 0.165 locH 0.580 locS 0.825 locW 0.666     141 steps/s  eta 4:54:43  cur 0.76
+18:38:36 [sonar] step   516,096  ep_ret  -72.42  success  4.5%  [clr  4% col  1% oob  0% to 94%]  locP 0.172 locH 0.584 locS 0.759 locW 0.655     141 steps/s  eta 4:53:18  cur 0.78
+18:40:04 [sonar] step   528,384  ep_ret  -71.14  success  5.0%  [clr  5% col  1% oob  0% to 94%]  locP 0.185 locH 0.562 locS 0.775 locW 0.646     141 steps/s  eta 4:51:52  cur 0.79
+18:41:31 [sonar] step   540,672  ep_ret  -73.33  success  4.0%  [clr  4% col  1% oob  0% to 95%]  locP 0.194 locH 0.538 locS 0.801 locW 0.669     141 steps/s  eta 4:50:25  cur 0.81
+18:42:58 [sonar] step   552,960  ep_ret  -73.43  success  4.0%  [clr  4% col  1% oob  0% to 95%]  locP 0.186 locH 0.550 locS 0.788 locW 0.659     141 steps/s  eta 4:49:01  cur 0.83
+18:44:26 [sonar] step   565,248  ep_ret  -72.65  success  4.5%  [clr  4% col  1% oob  0% to 94%]  locP 0.185 locH 0.572 locS 0.822 locW 0.676     141 steps/s  eta 4:47:35  cur 0.85
+18:45:53 [sonar] step   577,536  ep_ret  -73.60  success  4.0%  [clr  4% col  1% oob  0% to 95%]  locP 0.201 locH 0.518 locS 0.860 locW 0.687     141 steps/s  eta 4:46:09  cur 0.87
+18:47:21 [sonar] step   589,824  ep_ret  -74.51  success  3.5%  [clr  4% col  1% oob  0% to 96%]  locP 0.196 locH 0.501 locS 0.844 locW 0.705     141 steps/s  eta 4:44:45  cur 0.89
+18:48:48 [sonar] step   602,112  ep_ret  -74.77  success  3.5%  [clr  4% col  1% oob  0% to 96%]  locP 0.195 locH 0.494 locS 0.872 locW 0.694     141 steps/s  eta 4:43:17  cur 0.91
+18:50:15 [sonar] step   614,400  ep_ret  -75.83  success  3.0%  [clr  3% col  1% oob  0% to 96%]  locP 0.195 locH 0.548 locS 0.829 locW 0.685     141 steps/s  eta 4:41:51  cur 0.93
+18:51:42 [sonar] step   626,688  ep_ret  -74.96  success  3.5%  [clr  4% col  1% oob  0% to 96%]  locP 0.198 locH 0.550 locS 0.867 locW 0.680     141 steps/s  eta 4:40:23  cur 0.95
+18:53:09 [sonar] step   638,976  ep_ret  -76.26  success  3.0%  [clr  3% col  1% oob  0% to 96%]  locP 0.223 locH 0.549 locS 0.872 locW 0.676     141 steps/s  eta 4:38:57  cur 0.96
+18:54:37 [sonar] step   651,264  ep_ret  -76.34  success  3.0%  [clr  3% col  1% oob  0% to 96%]  locP 0.228 locH 0.630 locS 0.781 locW 0.718     141 steps/s  eta 4:37:30  cur 0.98
+18:56:03 [sonar] step   663,552  ep_ret  -76.61  success  3.0%  [clr  3% col  1% oob  0% to 96%]  locP 0.208 locH 0.565 locS 0.809 locW 0.702     141 steps/s  eta 4:36:01
+18:56:03     -> new best: success 3.0%  ep_ret -76.61  saved sim/rl/checkpoints/policy_ultrasonic.pt
+18:57:29 [sonar] step   675,840  ep_ret  -75.73  success  3.5%  [clr  4% col  1% oob  0% to 96%]  locP 0.218 locH 0.634 locS 0.819 locW 0.683     141 steps/s  eta 4:34:30
+18:57:29     -> new best: success 3.5%  ep_ret -75.73  saved sim/rl/checkpoints/policy_ultrasonic.pt
+18:58:57 [sonar] step   688,128  ep_ret  -75.31  success  4.0%  [clr  4% col  0% oob  0% to 96%]  locP 0.217 locH 0.597 locS 0.747 locW 0.672     141 steps/s  eta 4:33:04
+18:58:57     -> new best: success 4.0%  ep_ret -75.31  saved sim/rl/checkpoints/policy_ultrasonic.pt
+19:00:24 [sonar] step   700,416  ep_ret  -75.37  success  4.0%  [clr  4% col  0% oob  0% to 96%]  locP 0.212 locH 0.577 locS 0.802 locW 0.652     141 steps/s  eta 4:31:38
+19:01:51 [sonar] step   712,704  ep_ret  -75.27  success  4.0%  [clr  4% col  0% oob  0% to 96%]  locP 0.220 locH 0.529 locS 0.834 locW 0.647     141 steps/s  eta 4:30:12
+19:01:51     -> new best: success 4.0%  ep_ret -75.27  saved sim/rl/checkpoints/policy_ultrasonic.pt
+19:03:19 [sonar] step   724,992  ep_ret  -74.87  success  4.0%  [clr  4% col  0% oob  0% to 96%]  locP 0.223 locH 0.550 locS 0.813 locW 0.652     141 steps/s  eta 4:28:45
+19:03:19     -> new best: success 4.0%  ep_ret -74.87  saved sim/rl/checkpoints/policy_ultrasonic.pt
+19:04:45 [sonar] step   737,280  ep_ret  -74.64  success  4.0%  [clr  4% col  1% oob  0% to 95%]  locP 0.208 locH 0.560 locS 0.835 locW 0.663     141 steps/s  eta 4:27:16
+19:04:45     -> new best: success 4.0%  ep_ret -74.64  saved sim/rl/checkpoints/policy_ultrasonic.pt
+19:06:12 [sonar] step   749,568  ep_ret  -74.64  success  4.0%  [clr  4% col  1% oob  0% to 95%]  locP 0.214 locH 0.516 locS 0.836 locW 0.652     141 steps/s  eta 4:25:50
+19:06:12     -> new best: success 4.0%  ep_ret -74.64  saved sim/rl/checkpoints/policy_ultrasonic.pt
+19:07:39 [sonar] step   761,856  ep_ret  -75.49  success  3.5%  [clr  4% col  2% oob  0% to 95%]  locP 0.223 locH 0.521 locS 0.835 locW 0.636     141 steps/s  eta 4:24:23
+19:09:06 [sonar] step   774,144  ep_ret  -75.37  success  3.5%  [clr  4% col  2% oob  0% to 95%]  locP 0.214 locH 0.534 locS 0.837 locW 0.655     141 steps/s  eta 4:22:54
+19:10:33 [sonar] step   786,432  ep_ret  -75.38  success  3.5%  [clr  4% col  2% oob  0% to 95%]  locP 0.234 locH 0.597 locS 0.855 locW 0.660     141 steps/s  eta 4:21:28
+19:12:00 [sonar] step   798,720  ep_ret  -76.48  success  3.0%  [clr  3% col  2% oob  0% to 96%]  locP 0.223 locH 0.523 locS 0.872 locW 0.695     141 steps/s  eta 4:19:58
+19:13:27 [sonar] step   811,008  ep_ret  -76.57  success  3.0%  [clr  3% col  2% oob  0% to 96%]  locP 0.205 locH 0.490 locS 0.887 locW 0.672     141 steps/s  eta 4:18:33
+19:14:54 [sonar] step   823,296  ep_ret  -75.62  success  3.5%  [clr  4% col  2% oob  0% to 95%]  locP 0.230 locH 0.489 locS 0.866 locW 0.654     141 steps/s  eta 4:17:04
+19:16:22 [sonar] step   835,584  ep_ret  -75.49  success  3.5%  [clr  4% col  2% oob  0% to 95%]  locP 0.228 locH 0.542 locS 0.835 locW 0.658     141 steps/s  eta 4:15:40
+19:17:49 [sonar] step   847,872  ep_ret  -76.18  success  3.0%  [clr  3% col  2% oob  0% to 95%]  locP 0.215 locH 0.573 locS 0.830 locW 0.677     141 steps/s  eta 4:14:13
+19:19:16 [sonar] step   860,160  ep_ret  -77.19  success  2.5%  [clr  2% col  2% oob  0% to 95%]  locP 0.216 locH 0.571 locS 0.849 locW 0.663     141 steps/s  eta 4:12:45
+19:20:42 [sonar] step   872,448  ep_ret  -78.05  success  2.0%  [clr  2% col  2% oob  0% to 96%]  locP 0.207 locH 0.498 locS 0.873 locW 0.663     141 steps/s  eta 4:11:16
+19:22:10 [sonar] step   884,736  ep_ret  -78.13  success  2.0%  [clr  2% col  2% oob  0% to 96%]  locP 0.199 locH 0.513 locS 0.855 locW 0.674     141 steps/s  eta 4:09:50
+19:23:37 [sonar] step   897,024  ep_ret  -78.10  success  2.0%  [clr  2% col  2% oob  1% to 95%]  locP 0.198 locH 0.517 locS 0.885 locW 0.656     141 steps/s  eta 4:08:23
+19:25:04 [sonar] step   909,312  ep_ret  -79.16  success  1.5%  [clr  2% col  2% oob  1% to 96%]  locP 0.212 locH 0.526 locS 0.855 locW 0.661     141 steps/s  eta 4:06:55
+19:26:30 [sonar] step   921,600  ep_ret  -78.71  success  1.5%  [clr  2% col  3% oob  1% to 94%]  locP 0.210 locH 0.548 locS 0.824 locW 0.634     141 steps/s  eta 4:05:26
+19:27:55 [sonar] step   933,888  ep_ret  -79.96  success  1.0%  [clr  1% col  3% oob  1% to 95%]  locP 0.229 locH 0.556 locS 0.796 locW 0.651     141 steps/s  eta 4:03:56
+19:29:21 [sonar] step   946,176  ep_ret  -79.92  success  1.0%  [clr  1% col  3% oob  1% to 95%]  locP 0.229 locH 0.579 locS 0.792 locW 0.636     141 steps/s  eta 4:02:26
+19:30:48 [sonar] step   958,464  ep_ret  -79.96  success  1.0%  [clr  1% col  3% oob  1% to 95%]  locP 0.230 locH 0.579 locS 0.838 locW 0.667     141 steps/s  eta 4:00:59
+19:32:16 [sonar] step   970,752  ep_ret  -80.11  success  1.0%  [clr  1% col  2% oob  1% to 96%]  locP 0.219 locH 0.561 locS 0.860 locW 0.703     141 steps/s  eta 3:59:34
+19:33:43 [sonar] step   983,040  ep_ret  -80.22  success  1.0%  [clr  1% col  2% oob  2% to 95%]  locP 0.204 locH 0.503 locS 0.836 locW 0.713     141 steps/s  eta 3:58:07
+19:35:09 [sonar] step   995,328  ep_ret  -80.39  success  1.0%  [clr  1% col  2% oob  2% to 95%]  locP 0.201 locH 0.506 locS 0.864 locW 0.659     141 steps/s  eta 3:56:37
+19:36:36 [sonar] step 1,007,616  ep_ret  -81.04  success  1.0%  [clr  1% col  2% oob  2% to 96%]  locP 0.201 locH 0.562 locS 0.854 locW 0.661     141 steps/s  eta 3:55:10
+19:38:03 [sonar] step 1,019,904  ep_ret  -80.73  success  1.0%  [clr  1% col  2% oob  2% to 95%]  locP 0.201 locH 0.533 locS 0.892 locW 0.636     141 steps/s  eta 3:53:43
+19:39:30 [sonar] step 1,032,192  ep_ret  -80.82  success  1.0%  [clr  1% col  2% oob  2% to 95%]  locP 0.199 locH 0.534 locS 0.861 locW 0.660     141 steps/s  eta 3:52:17
+19:40:58 [sonar] step 1,044,480  ep_ret  -77.75  success  2.5%  [clr  2% col  2% oob  2% to 94%]  locP 0.199 locH 0.540 locS 0.857 locW 0.670     141 steps/s  eta 3:50:50
+19:42:25 [sonar] step 1,056,768  ep_ret  -78.10  success  2.5%  [clr  2% col  3% oob  2% to 92%]  locP 0.185 locH 0.540 locS 0.856 locW 0.687     141 steps/s  eta 3:49:24
+19:43:51 [sonar] step 1,069,056  ep_ret  -78.14  success  2.5%  [clr  2% col  3% oob  2% to 92%]  locP 0.169 locH 0.482 locS 0.887 locW 0.692     141 steps/s  eta 3:47:55
+19:45:18 [sonar] step 1,081,344  ep_ret  -77.66  success  3.0%  [clr  3% col  3% oob  2% to 92%]  locP 0.198 locH 0.543 locS 0.857 locW 0.696     141 steps/s  eta 3:46:28
+19:46:50 [sonar] step 1,093,632  ep_ret  -77.85  success  3.0%  [clr  3% col  2% oob  2% to 93%]  locP 0.229 locH 0.528 locS 0.851 locW 0.683     141 steps/s  eta 3:45:09
+19:48:24 [sonar] step 1,105,920  ep_ret  -78.09  success  3.0%  [clr  3% col  2% oob  2% to 93%]  locP 0.242 locH 0.534 locS 0.862 locW 0.658     141 steps/s  eta 3:43:54
+19:49:58 [sonar] step 1,118,208  ep_ret  -78.00  success  3.0%  [clr  3% col  2% oob  2% to 92%]  locP 0.232 locH 0.520 locS 0.835 locW 0.685     141 steps/s  eta 3:42:38
+19:51:31 [sonar] step 1,130,496  ep_ret  -76.03  success  4.0%  [clr  4% col  2% oob  2% to 92%]  locP 0.222 locH 0.511 locS 0.832 locW 0.679     141 steps/s  eta 3:41:21
+19:53:07 [sonar] step 1,142,784  ep_ret  -75.97  success  4.0%  [clr  4% col  2% oob  2% to 92%]  locP 0.214 locH 0.548 locS 0.868 locW 0.689     141 steps/s  eta 3:40:08
+19:54:41 [sonar] step 1,155,072  ep_ret  -76.48  success  4.0%  [clr  4% col  2% oob  2% to 93%]  locP 0.195 locH 0.542 locS 0.854 locW 0.668     140 steps/s  eta 3:38:51
+19:56:16 [sonar] step 1,167,360  ep_ret  -76.33  success  4.0%  [clr  4% col  2% oob  2% to 93%]  locP 0.191 locH 0.508 locS 0.853 locW 0.668     140 steps/s  eta 3:37:35
+19:57:51 [sonar] step 1,179,648  ep_ret  -77.42  success  3.5%  [clr  4% col  2% oob  2% to 94%]  locP 0.214 locH 0.506 locS 0.883 locW 0.657     140 steps/s  eta 3:36:19
+19:59:21 [sonar] step 1,191,936  ep_ret  -77.31  success  3.5%  [clr  4% col  2% oob  2% to 94%]  locP 0.209 locH 0.508 locS 0.885 locW 0.671     140 steps/s  eta 3:34:56
+20:00:58 [sonar] step 1,204,224  ep_ret  -77.75  success  3.5%  [clr  4% col  1% oob  2% to 94%]  locP 0.226 locH 0.560 locS 0.845 locW 0.646     140 steps/s  eta 3:33:41
+20:02:31 [sonar] step 1,216,512  ep_ret  -77.60  success  3.5%  [clr  4% col  1% oob  2% to 94%]  locP 0.198 locH 0.525 locS 0.871 locW 0.663     140 steps/s  eta 3:32:22
+20:04:03 [sonar] step 1,228,800  ep_ret  -77.21  success  3.5%  [clr  4% col  1% oob  2% to 94%]  locP 0.209 locH 0.518 locS 0.915 locW 0.667     140 steps/s  eta 3:31:00
+20:05:37 [sonar] step 1,241,088  ep_ret  -76.04  success  4.0%  [clr  4% col  1% oob  2% to 94%]  locP 0.207 locH 0.551 locS 0.892 locW 0.669     140 steps/s  eta 3:29:41
+20:07:08 [sonar] step 1,253,376  ep_ret  -76.25  success  4.0%  [clr  4% col  0% oob  2% to 94%]  locP 0.213 locH 0.573 locS 0.836 locW 0.700     140 steps/s  eta 3:28:18
+20:08:42 [sonar] step 1,265,664  ep_ret  -76.32  success  4.0%  [clr  4% col  0% oob  2% to 94%]  locP 0.208 locH 0.515 locS 0.850 locW 0.686     140 steps/s  eta 3:26:57
+20:10:15 [sonar] step 1,277,952  ep_ret  -78.38  success  3.0%  [clr  3% col  0% oob  2% to 95%]  locP 0.207 locH 0.492 locS 0.876 locW 0.678     140 steps/s  eta 3:25:36
+20:11:46 [sonar] step 1,290,240  ep_ret  -79.87  success  2.0%  [clr  2% col  0% oob  1% to 96%]  locP 0.217 locH 0.508 locS 0.880 locW 0.670     140 steps/s  eta 3:24:12
+20:13:22 [sonar] step 1,302,528  ep_ret  -79.88  success  2.0%  [clr  2% col  0% oob  1% to 96%]  locP 0.212 locH 0.522 locS 0.846 locW 0.634     139 steps/s  eta 3:22:54
+20:14:53 [sonar] step 1,314,816  ep_ret  -80.70  success  1.5%  [clr  2% col  0% oob  1% to 97%]  locP 0.213 locH 0.488 locS 0.921 locW 0.661     139 steps/s  eta 3:21:30
+20:16:27 [sonar] step 1,327,104  ep_ret  -80.57  success  1.5%  [clr  2% col  0% oob  1% to 97%]  locP 0.220 locH 0.518 locS 0.887 locW 0.645     139 steps/s  eta 3:20:10
+20:18:00 [sonar] step 1,339,392  ep_ret  -80.63  success  1.5%  [clr  2% col  0% oob  1% to 97%]  locP 0.214 locH 0.553 locS 0.894 locW 0.645     139 steps/s  eta 3:18:47
+20:19:31 [sonar] step 1,351,680  ep_ret  -80.85  success  1.5%  [clr  2% col  0% oob  0% to 98%]  locP 0.197 locH 0.526 locS 0.857 locW 0.680     139 steps/s  eta 3:17:22
+20:21:08 [sonar] step 1,363,968  ep_ret  -81.80  success  1.0%  [clr  1% col  0% oob  0% to 98%]  locP 0.197 locH 0.553 locS 0.840 locW 0.660     139 steps/s  eta 3:16:04
+20:22:40 [sonar] step 1,376,256  ep_ret  -82.88  success  0.5%  [clr  0% col  0% oob  0% to 98%]  locP 0.211 locH 0.498 locS 0.873 locW 0.668     139 steps/s  eta 3:14:40
+20:24:14 [sonar] step 1,388,544  ep_ret  -82.89  success  0.5%  [clr  0% col  0% oob  0% to 98%]  locP 0.201 locH 0.497 locS 0.810 locW 0.671     139 steps/s  eta 3:13:18
+20:25:47 [sonar] step 1,400,832  ep_ret  -81.80  success  1.0%  [clr  1% col  0% oob  0% to 98%]  locP 0.213 locH 0.490 locS 0.846 locW 0.674     139 steps/s  eta 3:11:55
+20:27:19 [sonar] step 1,413,120  ep_ret  -81.83  success  1.0%  [clr  1% col  0% oob  0% to 98%]  locP 0.203 locH 0.492 locS 0.887 locW 0.656     139 steps/s  eta 3:10:30
+20:28:52 [sonar] step 1,425,408  ep_ret  -81.78  success  1.0%  [clr  1% col  0% oob  0% to 98%]  locP 0.205 locH 0.533 locS 0.884 locW 0.665     139 steps/s  eta 3:09:07
+20:30:25 [sonar] step 1,437,696  ep_ret  -81.57  success  1.0%  [clr  1% col  0% oob  0% to 98%]  locP 0.192 locH 0.554 locS 0.846 locW 0.652     139 steps/s  eta 3:07:43
+20:32:00 [sonar] step 1,449,984  ep_ret  -81.18  success  1.0%  [clr  1% col  1% oob  0% to 98%]  locP 0.197 locH 0.487 locS 0.893 locW 0.667     139 steps/s  eta 3:06:21
+20:33:36 [sonar] step 1,462,272  ep_ret  -81.47  success  1.0%  [clr  1% col  1% oob  0% to 98%]  locP 0.203 locH 0.526 locS 0.892 locW 0.681     139 steps/s  eta 3:05:01
+20:35:12 [sonar] step 1,474,560  ep_ret  -82.60  success  0.5%  [clr  0% col  1% oob  0% to 98%]  locP 0.187 locH 0.500 locS 0.906 locW 0.681     138 steps/s  eta 3:03:40
+20:36:48 [sonar] step 1,486,848  ep_ret  -82.38  success  0.5%  [clr  0% col  1% oob  0% to 98%]  locP 0.184 locH 0.559 locS 0.854 locW 0.668     138 steps/s  eta 3:02:18
+20:38:21 [sonar] step 1,499,136  ep_ret  -81.40  success  1.0%  [clr  1% col  1% oob  0% to 98%]  locP 0.179 locH 0.523 locS 0.847 locW 0.687     138 steps/s  eta 3:00:53
+20:39:53 [sonar] step 1,511,424  ep_ret  -81.48  success  1.0%  [clr  1% col  1% oob  0% to 98%]  locP 0.195 locH 0.553 locS 0.843 locW 0.675     138 steps/s  eta 2:59:27
+20:41:23 [sonar] step 1,523,712  ep_ret  -81.97  success  1.0%  [clr  1% col  1% oob  0% to 98%]  locP 0.221 locH 0.567 locS 0.844 locW 0.664     138 steps/s  eta 2:57:59
+20:42:50 [sonar] step 1,536,000  ep_ret  -82.21  success  1.0%  [clr  1% col  0% oob  0% to 98%]  locP 0.210 locH 0.514 locS 0.877 locW 0.675     138 steps/s  eta 2:56:29
+20:44:17 [sonar] step 1,548,288  ep_ret  -81.04  success  1.5%  [clr  2% col  1% oob  0% to 97%]  locP 0.214 locH 0.508 locS 0.840 locW 0.693     138 steps/s  eta 2:54:58
+20:45:43 [sonar] step 1,560,576  ep_ret  -81.03  success  1.5%  [clr  2% col  1% oob  0% to 97%]  locP 0.216 locH 0.508 locS 0.870 locW 0.694     138 steps/s  eta 2:53:27
+20:47:09 [sonar] step 1,572,864  ep_ret  -80.59  success  1.5%  [clr  2% col  1% oob  0% to 97%]  locP 0.215 locH 0.517 locS 0.844 locW 0.678     138 steps/s  eta 2:51:56
+20:48:36 [sonar] step 1,585,152  ep_ret  -80.55  success  1.5%  [clr  2% col  1% oob  0% to 97%]  locP 0.205 locH 0.495 locS 0.903 locW 0.685     138 steps/s  eta 2:50:25
+20:50:02 [sonar] step 1,597,440  ep_ret  -79.65  success  2.0%  [clr  2% col  2% oob  0% to 96%]  locP 0.198 locH 0.527 locS 0.845 locW 0.696     138 steps/s  eta 2:48:53
+20:51:26 [sonar] step 1,609,728  ep_ret  -79.54  success  2.0%  [clr  2% col  2% oob  0% to 96%]  locP 0.185 locH 0.546 locS 0.882 locW 0.688     138 steps/s  eta 2:47:21
+20:52:52 [sonar] step 1,622,016  ep_ret  -79.73  success  2.0%  [clr  2% col  2% oob  0% to 96%]  locP 0.188 locH 0.580 locS 0.793 locW 0.697     138 steps/s  eta 2:45:50
+20:54:19 [sonar] step 1,634,304  ep_ret  -79.70  success  2.0%  [clr  2% col  2% oob  0% to 96%]  locP 0.192 locH 0.560 locS 0.877 locW 0.695     139 steps/s  eta 2:44:20
+20:55:46 [sonar] step 1,646,592  ep_ret  -78.60  success  2.5%  [clr  2% col  2% oob  0% to 96%]  locP 0.214 locH 0.563 locS 0.831 locW 0.696     139 steps/s  eta 2:42:49
+20:57:15 [sonar] step 1,658,880  ep_ret  -78.77  success  2.5%  [clr  2% col  2% oob  0% to 96%]  locP 0.199 locH 0.515 locS 0.853 locW 0.674     139 steps/s  eta 2:41:21
+20:58:41 [sonar] step 1,671,168  ep_ret  -78.99  success  2.5%  [clr  2% col  2% oob  0% to 96%]  locP 0.178 locH 0.534 locS 0.873 locW 0.683     139 steps/s  eta 2:39:50
+21:00:09 [sonar] step 1,683,456  ep_ret  -78.59  success  3.0%  [clr  3% col  2% oob  0% to 96%]  locP 0.191 locH 0.519 locS 0.907 locW 0.672     139 steps/s  eta 2:38:21
+21:01:36 [sonar] step 1,695,744  ep_ret  -78.49  success  3.0%  [clr  3% col  2% oob  0% to 95%]  locP 0.212 locH 0.507 locS 0.857 locW 0.651     139 steps/s  eta 2:36:51
+21:03:02 [sonar] step 1,708,032  ep_ret  -78.39  success  3.0%  [clr  3% col  2% oob  0% to 95%]  locP 0.215 locH 0.560 locS 0.827 locW 0.641     139 steps/s  eta 2:35:20
+21:04:29 [sonar] step 1,720,320  ep_ret  -78.68  success  3.0%  [clr  3% col  2% oob  0% to 95%]  locP 0.217 locH 0.604 locS 0.858 locW 0.657     139 steps/s  eta 2:33:50
+21:05:55 [sonar] step 1,732,608  ep_ret  -79.19  success  2.5%  [clr  2% col  2% oob  1% to 95%]  locP 0.213 locH 0.576 locS 0.829 locW 0.664     139 steps/s  eta 2:32:20
+21:07:22 [sonar] step 1,744,896  ep_ret  -77.74  success  3.0%  [clr  3% col  2% oob  1% to 94%]  locP 0.219 locH 0.533 locS 0.863 locW 0.660     139 steps/s  eta 2:30:50
+21:08:47 [sonar] step 1,757,184  ep_ret  -76.91  success  3.5%  [clr  4% col  2% oob  1% to 94%]  locP 0.200 locH 0.537 locS 0.871 locW 0.645     139 steps/s  eta 2:29:19
+21:10:14 [sonar] step 1,769,472  ep_ret  -76.64  success  3.5%  [clr  4% col  2% oob  1% to 94%]  locP 0.207 locH 0.543 locS 0.869 locW 0.656     139 steps/s  eta 2:27:49
+21:11:40 [sonar] step 1,781,760  ep_ret  -76.88  success  3.5%  [clr  4% col  2% oob  1% to 94%]  locP 0.187 locH 0.516 locS 0.859 locW 0.699     139 steps/s  eta 2:26:19
+21:13:08 [sonar] step 1,794,048  ep_ret  -77.93  success  3.0%  [clr  3% col  2% oob  1% to 94%]  locP 0.178 locH 0.541 locS 0.878 locW 0.710     139 steps/s  eta 2:24:50
+21:14:35 [sonar] step 1,806,336  ep_ret  -78.26  success  3.0%  [clr  3% col  2% oob  1% to 94%]  locP 0.211 locH 0.542 locS 0.852 locW 0.690     139 steps/s  eta 2:23:20
+21:16:02 [sonar] step 1,818,624  ep_ret  -77.16  success  3.5%  [clr  4% col  2% oob  1% to 94%]  locP 0.199 locH 0.485 locS 0.894 locW 0.683     139 steps/s  eta 2:21:51
+21:17:28 [sonar] step 1,830,912  ep_ret  -78.22  success  3.0%  [clr  3% col  1% oob  1% to 95%]  locP 0.191 locH 0.501 locS 0.894 locW 0.678     139 steps/s  eta 2:20:20
+21:18:55 [sonar] step 1,843,200  ep_ret  -77.24  success  3.5%  [clr  4% col  1% oob  1% to 94%]  locP 0.203 locH 0.544 locS 0.852 locW 0.666     139 steps/s  eta 2:18:51
+21:20:23 [sonar] step 1,855,488  ep_ret  -76.91  success  3.5%  [clr  4% col  1% oob  2% to 94%]  locP 0.194 locH 0.508 locS 0.884 locW 0.678     139 steps/s  eta 2:17:23
+21:21:51 [sonar] step 1,867,776  ep_ret  -78.80  success  2.5%  [clr  2% col  1% oob  2% to 95%]  locP 0.221 locH 0.513 locS 0.840 locW 0.669     139 steps/s  eta 2:15:53
+21:23:17 [sonar] step 1,880,064  ep_ret  -78.63  success  2.5%  [clr  2% col  2% oob  2% to 94%]  locP 0.205 locH 0.517 locS 0.868 locW 0.671     139 steps/s  eta 2:14:23
+21:24:44 [sonar] step 1,892,352  ep_ret  -78.56  success  2.5%  [clr  2% col  2% oob  2% to 94%]  locP 0.202 locH 0.530 locS 0.872 locW 0.648     139 steps/s  eta 2:12:54
+21:26:12 [sonar] step 1,904,640  ep_ret  -78.40  success  2.5%  [clr  2% col  2% oob  2% to 94%]  locP 0.191 locH 0.528 locS 0.880 locW 0.670     139 steps/s  eta 2:11:26
+21:27:40 [sonar] step 1,916,928  ep_ret  -79.24  success  2.0%  [clr  2% col  2% oob  2% to 95%]  locP 0.204 locH 0.573 locS 0.891 locW 0.679     139 steps/s  eta 2:09:57
+21:28:57 [sonar] step 1,929,216  ep_ret  -78.21  success  2.5%  [clr  2% col  2% oob  1% to 95%]  locP 0.205 locH 0.622 locS 0.833 locW 0.684     139 steps/s  eta 2:08:22
+21:29:39 [sonar] step 1,941,504  ep_ret  -78.00  success  2.5%  [clr  2% col  2% oob  1% to 95%]  locP 0.199 locH 0.594 locS 0.794 locW 0.687     139 steps/s  eta 2:06:28
+21:30:19 [sonar] step 1,953,792  ep_ret  -78.07  success  2.5%  [clr  2% col  2% oob  1% to 95%]  locP 0.181 locH 0.552 locS 0.859 locW 0.681     140 steps/s  eta 2:04:34
+21:30:59 [sonar] step 1,966,080  ep_ret  -78.32  success  2.5%  [clr  2% col  2% oob  1% to 94%]  locP 0.182 locH 0.564 locS 0.862 locW 0.667     140 steps/s  eta 2:02:41
+21:31:39 [sonar] step 1,978,368  ep_ret  -79.55  success  2.0%  [clr  2% col  2% oob  1% to 95%]  locP 0.189 locH 0.546 locS 0.855 locW 0.678     141 steps/s  eta 2:00:49
+21:32:18 [sonar] step 1,990,656  ep_ret  -80.48  success  1.5%  [clr  2% col  2% oob  1% to 96%]  locP 0.194 locH 0.533 locS 0.820 locW 0.642     141 steps/s  eta 1:58:58
+21:32:57 [sonar] step 2,002,944  ep_ret  -80.45  success  1.5%  [clr  2% col  2% oob  1% to 96%]  locP 0.174 locH 0.549 locS 0.864 locW 0.654     142 steps/s  eta 1:57:07
+21:33:39 [sonar] step 2,015,232  ep_ret  -80.47  success  1.5%  [clr  2% col  2% oob  1% to 96%]  locP 0.195 locH 0.607 locS 0.855 locW 0.661     142 steps/s  eta 1:55:18
+21:34:22 [sonar] step 2,027,520  ep_ret  -80.27  success  1.5%  [clr  2% col  2% oob  1% to 96%]  locP 0.186 locH 0.580 locS 0.824 locW 0.661     143 steps/s  eta 1:53:32
+21:35:10 [sonar] step 2,039,808  ep_ret  -80.39  success  1.5%  [clr  2% col  2% oob  1% to 96%]  locP 0.187 locH 0.510 locS 0.825 locW 0.681     143 steps/s  eta 1:51:48
+21:35:56 [sonar] step 2,052,096  ep_ret  -81.48  success  1.0%  [clr  1% col  2% oob  1% to 96%]  locP 0.171 locH 0.518 locS 0.862 locW 0.706     144 steps/s  eta 1:50:03
+21:36:42 [sonar] step 2,064,384  ep_ret  -81.34  success  1.0%  [clr  1% col  2% oob  1% to 96%]  locP 0.181 locH 0.541 locS 0.838 locW 0.696     144 steps/s  eta 1:48:20

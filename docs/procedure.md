@@ -18,9 +18,10 @@ built once and never moved.
   gaps. No other objects in the arena.
 - **Goal disc:** far end, centred — X = 5.84 m (19′2″), Y = 1.83 m (6′0″),
   **3 ft diameter**. Tape/paint it once. Never moves.
-- **Spawn points:** mark ~10 points on tape across the open area, each ≥ 0.2 m
-  clear of a cone and the goal, numbered. The run-order sheet assigns one spawn
-  `(x, y, heading)` per run; set the robot on it with a taped heading jig (±3°).
+- **Spawn:** none marked — deploy is **blind**. The robot may be plopped
+  anywhere in the open area (≥ 0.2 m clear of a cone or the goal), any
+  rotation; the policy localises itself from the scan against the known cone
+  map. No heading jig, no run-order-sheet spawn column.
 - **Reference ruler / scale:** tape a 30 cm ruler flat in a corner, visible to
   the camera. Clearance is scaled from it.
 - **Camera:** phone on a tripod / high shelf, whole 20 × 12 ft course in frame,
@@ -59,13 +60,12 @@ The **hero cone course** — full spec, feet-inches table and diagram in
    the robot; match the recorded target within ±10 g; add/remove coins in the
    ballast well.
 5. **Speed check** (first run of each session): 1 m taped run, expect ~4.0 s.
-6. **Spawn:** read this run's spawn point + heading off the run-order sheet; set
-   the robot on that mark with the heading jig.
-7. Start the overhead video. Say the run ID **and the spawn point number** out loud.
-8. Launch (RL policy = the graded controller), passing this run's spawn in the
-   course frame (metres, degrees):
-   `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy --policy sim/rl/checkpoints/policy_<sensor>.onnx --spawn X,Y,HEADING_DEG --session N --run <NN>`
-   (the optional out-of-competition reflex runs drop `--controller policy` / `--spawn`; log them separately)
+6. **Spawn:** plop the robot anywhere in the open area, any rotation — deploy
+   is blind, no marked point or heading jig needed.
+7. Start the overhead video. Say the run ID out loud.
+8. Launch (RL policy = the graded controller):
+   `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy --policy sim/rl/checkpoints/policy_<sensor>.onnx --session N --run <NN>`
+   (the optional out-of-competition reflex runs drop `--controller policy`; log them separately)
 9. Let it run until it (a) is fully inside the goal disc and holds ~0.5 s, (b)
    touches a cone, (c) drives off the taped footprint, or (d) hits the 30 s
    timeout. Kill switch to stop.

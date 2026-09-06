@@ -39,10 +39,20 @@ def main() -> None:
     ap.add_argument("--envs", type=int, default=d.num_envs)
     ap.add_argument("--gamma", type=float, default=d.gamma)
     ap.add_argument("--ent-coef", type=float, default=d.ent_coef)
+    ap.add_argument("--aux-head-coef", type=float, default=d.aux_head_coef,
+                    help="weight on the heading half of the self-localisation aux loss")
+    ap.add_argument("--pretrain-loc", type=int, default=d.pretrain_loc,
+                    help="first N steps train the aux (localisation) head ONLY -- no policy/value/entropy")
     ap.add_argument("--curriculum-steps", type=int, default=d.curriculum_steps,
                     help="steps to ramp spawn distance + cone size to full (0 = straight to full)")
     ap.add_argument("--tb", default=None, help="tensorboard log dir")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--resume", default=None,
+                    help="load weights + step from this .pt and continue (e.g. after a kill); "
+                         "typically policy_<sensor>_live.pt")
+    ap.add_argument("--resume-weights-only", action="store_true",
+                    help="with --resume: load the weights but reset step to 0 -- fresh curriculum "
+                         "and lr/entropy schedules (use when starting a NEW phase from a pre-train)")
     ap.add_argument("--view", action="store_true",
                     help="open a live pygame window on env 0 while training (~10%% slower)")
     ap.add_argument("--threads", type=int, default=1,
@@ -55,11 +65,21 @@ def main() -> None:
     out_pt = args.out or str(CKPT / f"policy_{args.sensor}.pt")
     cfg = PPOConfig(total_steps=args.steps, hidden=args.hidden, num_envs=args.envs,
                     gamma=args.gamma, ent_coef=args.ent_coef,
+                    aux_head_coef=args.aux_head_coef, pretrain_loc=args.pretrain_loc,
                     curriculum_steps=args.curriculum_steps,
                     view=args.view, torch_threads=args.threads)
 
-    train(sen, cfg, out_pt, seed=args.seed, tb_dir=args.tb)
-    export(out_pt, out_pt.replace(".pt", ".onnx"))
+    if args.resume and not os.path.exists(args.resume):
+        sys.exit(f"--resume {args.resume} not found")
+    train(sen, cfg, out_pt, seed=args.seed, tb_dir=args.tb, resume=args.resume,
+          resume_weights_only=args.resume_weights_only)
+    try:
+        export(out_pt, out_pt.replace(".pt", ".onnx"))
+    except Exception as e:                       # noqa: BLE001
+        # a completed multi-hour run must never be lost to an export hiccup --
+        # the .pt is already on disk; re-run sim/rl/export_onnx.py by hand.
+        print(f"WARNING: ONNX export failed ({type(e).__name__}: {e}); "
+              f"checkpoint {out_pt} is saved -- export skipped.")
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ Loads the exported ONNX actor (sim/rl/checkpoints/policy_<sensor>.onnx). Every
 
     from src.robot.policy_runner import run_policy
     run_policy("sim/rl/checkpoints/policy_lidar.onnx", "lidar",
-               spawn=(1.35, 3.28, 0.0), timeout_s=45)
+               timeout_s=45)   # plop it anywhere, any rotation -- no power-on input needed
 
 Needs onnxruntime + numpy (`pip install -r src/robot/requirements-pi.txt`).
 """
@@ -35,8 +35,7 @@ import numpy as np
 
 from . import course
 from .motors import Drive
-from .obs_spec import (build_obs, new_map, BEAM_MAX_M,
-                       LIDAR_FWD_M, SONAR_FWD_M, SONAR_ARM_M)
+from .obs_spec import build_obs, new_scan, BEAM_MAX_M
 
 HZ = 50.0                  # loop-rate TARGET (pacing only)
 DT_NOM = 1.0 / HZ
@@ -49,22 +48,27 @@ MOTOR_TAU = 0.12           # must match world2d.Dynamics.motor_tau nominal / MOT
 # the LiDAR window / to the sonar turret spin axis) and set it in obs_spec.py.
 
 
-def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float = 45.0,
-               on_step=None) -> dict:
+def run_policy(onnx_path: str, sensor_name: str, *, spawn=(0.0, 0.0, 0.0),
+               timeout_s: float = 45.0, on_step=None) -> dict:
     import onnxruntime as ort
     from .sensors import make_sensor
+    from .localize import SpinLocalizer, SPIN_SECONDS
 
-    sx, sy, sh_deg = spawn if spawn is not None else course.EXAMPLE_SPAWN
+    # FULLY BLIND deploy (Change 28's human-supplied heading was REVERTED 9/5 --
+    # see sim/rl/ladder_log.md "PLAN LOCKED"). The robot is plopped ANYWHERE, any
+    # rotation, no operator input. `spawn` is ignored except as the pre-localiser
+    # odom origin (always (0,0,0)). On power-on the robot holds still ~SPIN_SECONDS
+    # while the sensor head sweeps; SpinLocalizer scan-matches that sparse stream
+    # against the known room + 14-cone map and resolves the start pose, which then
+    # seeds odom. env.py runs the byte-identical routine in sim -> RTSG zero.
+    sx, sy, sh_deg = spawn
 
     sess = ort.InferenceSession(onnx_path, providers=["CPUExecutionProvider"])
     h_shape = sess.get_inputs()[1].shape                # (n_gru_layers, 1, hidden)
     n_layers, hidden = int(h_shape[0]), int(h_shape[-1])
     h = np.zeros((n_layers, 1, hidden), np.float32)
     prev = np.zeros(2, np.float32)
-    omap = new_map()                                # every point measured this run (odom frame)
-    _sonar = sensor_name == "ultrasonic"
-    S_FWD = SONAR_FWD_M if _sonar else LIDAR_FWD_M
-    S_ARM = SONAR_ARM_M if _sonar else 0.0
+    scan = new_scan()                              # rolling range scan (odom-world frame)
 
     sensor = make_sensor(sensor_name)
     drive = Drive(simulate=(sensor_name == "fake"))
@@ -72,6 +76,25 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
     # dead-reckoned pose + lagged velocity estimate (mirrors world2d.World.step)
     x, y, yaw = float(sx), float(sy), math.radians(sh_deg)
     v_est = w_est = 0.0
+
+    # ---- startup localisation: hold still ~SPIN_SECONDS, sweep, scan-match ---- #
+    loc = SpinLocalizer()
+    _ts = time.perf_counter()
+    _pt = _ts - DT_NOM
+    drive.velocity(0.0, 0.0)
+    while time.perf_counter() - _ts < SPIN_SECONDS:
+        _n0 = time.perf_counter()
+        _dt = min(max(_n0 - _pt, DT_MIN), DT_MAX)
+        _pt = _n0
+        _b, _r = sensor.read_stream(_dt)
+        loc.feed(_b, _r, yaw, x, y)               # yaw,x,y still 0 here -- blind
+        _slack = DT_NOM - (time.perf_counter() - _n0)
+        if _slack > 0:
+            time.sleep(_slack)
+    _est = loc.solve()
+    loc_conf = 0.0
+    if _est is not None:
+        x, y, yaw, loc_conf = _est               # resolved room pose seeds odom
 
     t0 = time.perf_counter()
     nxt = t0 + DT_NOM
@@ -95,7 +118,7 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
 
             # exactly the same builder the training env runs (src/robot/obs_spec)
             obs = np.asarray([build_obs(b_deg, r_cm, x, y, yaw, v_est, w_est,
-                                        prev, omap, S_FWD, S_ARM)], np.float32)
+                                        prev, scan)], np.float32)
 
             action, h = sess.run(["action", "h_out"], {"obs": obs, "h_in": h})
             a = np.clip(action[0], -1.0, 1.0)
@@ -147,6 +170,7 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=None, timeout_s: float
         "outcome": outcome,
         "pose_est": (round(x, 3), round(y, 3), round(math.degrees(yaw), 1)),
         "goal_dist_m": round(course.goal_dist(x, y), 3),
+        "loc_conf": round(loc_conf, 3),
     }
 
 

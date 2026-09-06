@@ -4,7 +4,7 @@
 
 | Sim | File | Job |
 |---|---|---|
-| **2-D kinematic trainer** | `sim/rl/world2d.py` (+ `env.py`) | Fast (~575–750 steps/s, scalar hot path). Where the **RL policy is trained** — the frozen hero cone course (only cone size varies per episode), the 3-rule reward + success/fail, millions of randomised steps on the laptop CPU. See `docs/rl.md` / `docs/course.md`. |
+| **2-D kinematic trainer** | `sim/rl/world2d.py` (+ `env.py`) | Fast (~575–750 steps/s, scalar hot path). Where the **RL policy is trained** — the frozen hero cone course (cone size + spawn band vary per episode), the non-farmable shaped reward + success/fail, millions of randomised steps on the laptop CPU. See `docs/rl.md` / `docs/course.md`. |
 | **Gazebo Harmonic + ROS 2** | `sim/ros2_ws/src/lekiwi_sim` | Slow, 3-D, real rigid-body physics + rendered `gpu_lidar`. An **independent transfer check** and the pre-registered *prediction* of the real result. |
 
 Both roll the domain-randomisation factors from `sim/domain_randomization.py`
@@ -65,7 +65,7 @@ the real-to-sim gap target is **zero**. Defined in `sim/domain_randomization.py`
 | **Drivetrain / body** | motor gain (0.93–1.08 — calibrated robot), motor lag, **residual heading veer** (±0.6°/s, after the `motors.py` trims), friction/slip, motor deadband, skid-steer turn stiction + turn scrub, the differential **wheel-duty clip** from `motors.Drive.velocity` |
 | **Timing** | control-loop latency (20–90 ms) with a 2–10 % chance of a 2–4× scheduler spike; **control rate 40–50 Hz** — and the sim integrates odometry + the virtual sweep at the *same real `dt`* as physics, exactly as `policy_runner` measures its loop time |
 | **Setup tolerances** (fixed per build) | sensor mount height 95 ± 5 mm + forward-offset band, start-heading error (±2°), residual build-to-build mass gap (±10 g) |
-| **Course / venue** | always the hero layout; the only per-episode variation is one uniform cone size (curriculum-widened) + ±3 cm cone jitter. Sealed **12×20 ft coroplast arena** — a wall on all four sides at the tape, no openings, **no clutter**. |
+| **Course / venue** | always the hero layout; per-episode variation is one uniform cone size (curriculum-widened) + ±3 cm cone jitter, plus the curriculum-widened spawn band. Sealed **12×20 ft coroplast arena** — a *solid* wall on all four sides at the tape (chassis-rectangle contact = fail + −10), no openings, **no clutter**. |
 | **Within-session drift** | battery sag fades motor gain up to 10 %; floor dust drifts friction up to 8 % |
 
 `run`-kind factors resample every episode; `build`-kind stay fixed for a block of
@@ -168,18 +168,23 @@ python3 analysis/analyze.py sim/results/sim_runs.csv
 | `/joint_states` | `sensor_msgs/JointState` | Gz → ROS (rotor angle) |
 | `/odom` | `nav_msgs/Odometry` | Gz → ROS (pose + body velocity for the obs; collision / clearance scoring) |
 
-`avoider_node.py` runs the **same trained ONNX policy** the real robot runs, on
-the 14-cone hero course, with the same 84-number obs and the same
-cone-contact / off-course / held-goal / timeout outcomes as `sim/rl/env.py`. It
-needs `onnxruntime` in the ROS 2 Python env; point it at a policy with
+`avoider_node.py` is *meant* to run the same trained ONNX policy the real
+robot runs, on the 14-cone hero course, with the same cone-contact / off-course
+/ held-goal / timeout outcomes as `sim/rl/env.py`. It needs `onnxruntime` in
+the ROS 2 Python env; point it at a policy with
 `policy:=/abs/path/policy_lidar.onnx` (defaults to `sim/rl/checkpoints/`).
 
-### Not yet run on hardware
+### Not yet run on hardware, and not obs-compatible with the current policy
 
 The package is structurally complete but has **not** been run in a live
-ROS 2 + Gazebo session. Version-sensitive spots (the `gz service` reset call, the
-`/odom` frame convention, plugin availability) are tagged `# VERIFY ON UBUNTU` in
-`lekiwi_sim/avoider_node.py`. Expect ~an evening of shake-out.
+ROS 2 + Gazebo session, and its `_tick()` currently builds a small, older
+observation array that does **not** match what the current
+`policy_<sensor>.onnx` expects (`OBS_DIM` in `src/robot/obs_spec.py`) — it
+would need rework (build the obs via the shared `obs_spec.build_obs`, same as
+`policy_runner.py` does) before it can run the current policy at all.
+Version-sensitive spots (the `gz service` reset call, the `/odom` frame
+convention, plugin availability) are tagged `# VERIFY ON UBUNTU` in
+`lekiwi_sim/avoider_node.py`. Expect real shake-out work, not just an evening.
 
 ---
 
@@ -197,7 +202,8 @@ and a proximity sensor under `/lekiwi_bot/ultrasonic_link`, run the ONNX policy.
 
 ---
 
-`avoider_node.py` and the real robot run the same `policy_<sensor>.onnx` on the
-same 84-number obs, so the controller is shared between the Gazebo companion and
-the robot — exactly like `sensors.py` is the only thing that differs between the
-two real conditions.
+`avoider_node.py` and the real robot are meant to run the same
+`policy_<sensor>.onnx` on the same obs, so the controller is shared between
+the Gazebo companion and the robot — exactly like `sensors.py` is the only
+thing that differs between the two real conditions. As of now that's the
+*intent*, not yet the reality — see "Not yet run on hardware" above.

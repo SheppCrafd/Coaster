@@ -40,22 +40,26 @@ Your name · category · year
 
 ### 4. The controlled design
 - The "same brain, different eyes" flow:
-  `sensor.read_stream() → RL policy (GRU) → (v, ω) → drive`, at 50 Hz, with
-  `read_stream()` boxed as the ONLY swapped part — both sensors hand the policy
-  the **same two numbers** (bearing, range).
+  `sensor.read_stream() → RL policy (scan encoder + landmark cross-attention +
+  GRU) → (v, ω) → drive`, at 50 Hz, with `read_stream()` boxed as the ONLY
+  swapped part — both sensors hand the policy the **same** `(bearing, range)`
+  stream.
 - Controlled-variables table (short version of experiment-design §4): mass (coin
-  ballast), speed cap, **the controller** (one GRU-128 RL policy, weights frozen
-  at the pilot), sensor height (95 mm), the one fixed course, lighting, battery
-  7.2–8.0 V, start jig, operator.
+  ballast), speed cap, **the controller** (one GRU-384 RL policy, weights
+  frozen at the pilot), sensor height (95 mm), the one fixed course, lighting,
+  battery 7.2–8.0 V, operator. Deploy is **blind** — no start jig; that's a
+  controlled variable too (neither sensor gets an easier starting pose).
 
 ### 4b. The neural network  (small inset)
-- One diagram: `obs[5] → MLP → GRU(128) → (v, ω)`. "A recurrent policy trained by
-  reinforcement learning (PPO) — ~180k weights, entirely on a laptop CPU, no
-  GPU. The GRU is the memory that turns one spinning beam into a sense of the
-  room."
-- "Trained in a fast 2-D sim across 30 randomised physics factors + random
-  clutter, ~1 million steps (~30 min) per sensor, then frozen and exported to
-  ONNX for the Raspberry Pi."
+- One diagram: `obs(235) → scan encoder + landmark cross-attention → MLP →
+  GRU(384) → (v, ω)`. "A recurrent policy trained by reinforcement learning
+  (PPO) — ~2.8M weights, entirely on a laptop CPU, no GPU. It has to localise
+  itself from the scan alone — no known start pose — by matching what it sees
+  against the known cone layout."
+- "Trained in a fast 2-D sim across dozens of randomised physics factors, on
+  the sealed hero-course arena, then frozen and exported to ONNX for the
+  Raspberry Pi. See `sim/rl/ladder_log.md` for the full training story — the
+  blind self-localisation problem took real iteration to crack."
 - Training-curve thumbnail: success rate vs. steps, both sensors on one axis.
 
 ### 5. The fixed course
@@ -114,7 +118,7 @@ Your name · category · year
 ## Bring to the table
 - The robot + a charged battery; both sensor modules to show the swap.
 - Laptop: one clean LiDAR run and one ultrasonic failure, side by side.
-- `LOG.md` printed; `data/runs.csv` printed; `analysis/summary.md`.
+- `data/runs.csv` printed; `analysis/summary.md`; `sim/rl/ladder_log.md` excerpt if asked "how hard was training, really?"
 - Rehearsed 30-second and 2-minute versions. Prep: "why not a camera?" (compute
   cost, lighting dependence — you chose to isolate two range sensors) and
   "why is one variable enough?" (it's the only thing you manipulated; the course

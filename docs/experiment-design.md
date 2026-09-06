@@ -69,7 +69,7 @@ Significance level **α = 0.05**, fixed before any data is collected.
 | Arena | 20 × 12 ft (6.10 × 3.66 m), matte hard floor, **walled on all four sides with 12×20 ft plastic-cardboard (coroplast)** at the tape line, same room, same tape marks |
 | Lighting | 300–500 lux, measured every session; runs paused if outside the band |
 | Battery voltage | Motor pack **7.2–8.0 V**; measured before every run; recharge/swap when low |
-| Start pose | **Randomised but recorded** — the run-order sheet assigns one spawn `(x, y, heading)` per run from ~10 marked points, matching the generator's randomised spawn the policy trained on. Not a free variable: it is logged, and alternated so neither sensor gets easier starts |
+| Start pose | **Blind, not controlled per-run** — the robot is plopped anywhere in the open area, any rotation, matching exactly what the policy trained against (no known start pose, no marked point). Not a confound: neither sensor's run gets to pick an easier starting pose, and the policy's whole job is to work from any of them |
 | Operator | Same person releases the robot and starts recording every run |
 | Trials | 30 per sensor = **60 runs** (see §5) |
 
@@ -163,30 +163,40 @@ way:
 
 ### 7.1 The policy (graded controller)
 
-A recurrent neural network — MLP encoder → **2-layer GRU-256** → policy/value
-heads, ~2.4M parameters — trained by PPO entirely on the laptop CPU (`docs/rl.md`,
-`sim/rl/`). Every control tick (~50 Hz) it receives the **84-number** observation
-— the spinning beam, the onboard dead-reckoned pose + velocity, its last command,
-and the 24 nearest points of a per-episode obstacle map it builds from the beam.
-Nothing privileged, no goal vector:
+A recurrent neural network — a scan-encoder (circular Conv1d over the range
+scan) + a learned wall/cone classifier + a cross-attention landmark matcher,
+fused with a proprioception MLP, into a **2-layer GRU-384** → policy/value
+heads, ~2.78M parameters — trained by PPO entirely on the laptop CPU
+(`docs/rl.md`, `sim/rl/`). Every control tick (~50 Hz) it receives a
+**235-number** observation — the spinning beam, the onboard dead-reckoned pose
++ velocity, its last command, the fixed known goal + 14-cone map in room
+coordinates, and a **persistent 64-bin range scan** (not a point list) that
+never forgets a bearing once it's been swept. Nothing privileged reaches the
+observation — no true pose, no goal-relative bearing precomputed for it:
 
 ```
-obs = [ bearing/180, range/1200, valid,       # the current spinning-beam sample
-        x, y, cos θ, sin θ,                    # onboard dead-reckoned pose (course frame)
-        vx, vy, ω,                             # body velocity estimate
-        prev_v, prev_ω,                        # own last command
-        (x_body, y_body, present) × 24 ]       # 24 nearest points of the episode obstacle map
+obs = [ bearing/180, range/BEAM_MAX, valid,   # the current spinning-beam sample
+        cos(dyaw), sin(dyaw),                  # turn since power-on
+        ox, oy, cos(oyaw), sin(oyaw),           # onboard dead-reckoned pose (odom frame, seeded (0,0,0))
+        v_est, w_est,                          # body velocity estimate
+        prev_v, prev_w,                        # own last command
+        goal_x, goal_y,                        # fixed known goal, room frame
+        (cone_x, cone_y) x 14,                 # fixed known cone map, room frame
+        (range, age, edge_score) x 64 ]        # persistent binned range scan, odom-world bearing
 ```
 
-and emits `action = [a₀, a₁] ∈ [-1,1]²`, mapped to `v = (a₀·0.5+0.5)·0.30 m/s`
-and `ω = a₁·2.2 rad/s`. The odometry is what lets a randomly-placed,
-randomly-facing robot find the fixed far-end goal; on the real robot it is
-dead-reckoned from the commanded `(v, ω)` (no wheel encoders — same as the sim).
-The GRU fuses the sweeping single beam into a scene estimate. **The architecture,
-the observation layout, the action mapping and the 50 Hz rate are byte-identical
-for both sensors** — a separate copy of the *weights* is trained per sensor and
-then frozen. This is the core of the controlled-variables argument, and the board
-diagram: *same brain, different eyes.*
+235 numbers total. It emits `action = [a₀, a₁] ∈ [-1,1]²`, mapped to
+`v = (a₀·0.5+0.5)·0.30 m/s` and `ω = a₁·2.2 rad/s`. **Deployment is blind**:
+the robot is plopped anywhere, any rotation, with no known start pose — its
+odometry starts from a fixed power-on reference `(0,0,0)`, and it has to
+recover where it actually is from matching its scan against the known cone
+map, using the same cross-attention mechanism at inference that a privileged,
+training-only auxiliary head helps shape during training (never exported —
+see `docs/rl.md`). **The architecture, the observation layout, the action
+mapping and the 50 Hz rate are byte-identical for both sensors** — a separate
+copy of the *weights* is trained per sensor and then frozen. This is the core
+of the controlled-variables argument, and the board diagram: *same brain,
+different eyes.*
 
 ### 7.2 The reflex (optional reference only)
 
@@ -215,7 +225,7 @@ independent variable acts through**, so equalising it would delete the experimen
 | Mount height | 95 mm | 95 mm | **yes (controlled)** |
 | Coverage | 360° | 360° | **yes (both spin)** |
 | Data handed to the controller | one `(bearing, range)` sample per 1/50 s | one `(bearing, range)` sample per 1/50 s | **yes (controlled)** |
-| Controller | frozen 2-layer GRU-256 RL policy (per-sensor weights) | frozen 2-layer GRU-256 RL policy (per-sensor weights) | **yes — same architecture** |
+| Controller | frozen 2-layer GRU-384 RL policy (per-sensor weights) | frozen 2-layer GRU-384 RL policy (per-sensor weights) | **yes — same architecture** |
 | Per-reading beam | ~0.1–0.5° pencil | ~±15° cone | no — this *is* the variable |
 | Angular resolution | ~1° (~450 pts/rev) | ~18–36° (~16 pts/rev: 20 Hz ping ÷ 1.25 rev/s) | no — this *is* the variable |
 | Full-scan time | ~0.1 s (10 Hz) | ~0.8 s (1.25 rev/s) | no — inherent to the sensor |

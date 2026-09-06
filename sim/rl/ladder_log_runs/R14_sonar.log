@@ -1,0 +1,21 @@
+[sonar] 2026-09-03 17:45:28  start  7,500,000 steps  hidden 384  envs 32  threads 1
+[view] ultrasonic-88344 dashboard -> http://127.0.0.1:49251/live-ultrasonic-88344.html
+17:46:26 [sonar] step     8,192  ep_ret   35.32  success 35.7%  [clr 36% col 43% oob 21% to  0%]  locP 0.351 locH 0.785     143 steps/s  eta 14:34:59  cur 0.00
+17:47:11 [sonar] step    16,384  ep_ret   32.39  success 33.3%  [clr 33% col 48% oob 19% to  0%]  locP 0.265 locH 0.715     160 steps/s  eta 12:57:50  cur 0.00
+17:48:06 [sonar] step    24,576  ep_ret   36.32  success 36.4%  [clr 36% col 45% oob 18% to  0%]  locP 0.262 locH 0.720     156 steps/s  eta 13:17:51  cur 0.01
+17:49:02 [sonar] step    32,768  ep_ret   34.19  success 34.8%  [clr 35% col 43% oob 17% to  4%]  locP 0.262 locH 0.715     153 steps/s  eta 13:30:59  cur 0.01
+17:50:02 [sonar] step    40,960  ep_ret   15.01  success 20.9%  [clr 21% col 23% oob  9% to 47%]  locP 0.248 locH 0.714     150 steps/s  eta 13:51:25  cur 0.01
+17:50:52 [sonar] step    49,152  ep_ret    9.28  success 17.0%  [clr 17% col 19% oob  8% to 57%]  locP 0.157 locH 0.708     152 steps/s  eta 13:36:55  cur 0.01
+17:50:52 [ctl] saved policy_ultrasonic.pt + policy_ultrasonic_ckpt_49152.pt @ 49,152
+17:50:52 [ctl] graceful stop @ 49,152 -- finishing + exporting
+17:51:50 [sonar] step    57,344  ep_ret    8.72  success 16.7%  [clr 17% col 19% oob  7% to 57%]  locP 0.138 locH 0.717     150 steps/s  eta 13:45:34  cur 0.02
+17:51:50 [ctl] stop honoured @ 57,344 -- writing final + export
+17:51:50 done in 0:06:21  saved C:\Users\mwall\lidar-vs-ultrasonic\sim\rl\checkpoints\policy_ultrasonic.pt  (final weights -- no full-difficulty rollout cleared the bar, so best == final)
+[torch.onnx] Obtain model graph for `ActorOnnx([...]` with `torch.export.export(..., strict=False)`...
+[torch.onnx] Obtain model graph for `ActorOnnx([...]` with `torch.export.export(..., strict=False)`... ✅
+[torch.onnx] Run decomposition...
+[torch.onnx] Run decomposition... ✅
+[torch.onnx] Translate the graph into ONNX...
+[torch.onnx] Translate the graph into ONNX... ✅
+Conversion to opset < 18 is not supported.
+17:51:58 exported C:\Users\mwall\lidar-vs-ultrasonic\sim\rl\checkpoints\policy_ultrasonic.onnx  (hidden=384, sensor=sonar, from step 57344)

@@ -1,0 +1,5 @@
+[sonar] 2026-09-04 19:58:54  start  2,500,000 steps  hidden 384  envs 48  threads 1
+[sonar] localisation pre-train: aux-loss only for steps 0..300,000
+20:02:33 [sonar] step    12,288  ep_ret   74.04  success 66.7%  [clr 67% col  0% oob 33% to  0%]  locP 0.359 locH 0.741 locS 0.502      56 steps/s  eta 12:18:04  cur 0.00
+20:03:31 [sonar] step    24,576  ep_ret   74.04  success 66.7%  [clr 67% col  0% oob 33% to  0%]  locP 0.272 locH 0.709 locS 0.529      89 steps/s  eta 7:44:05  cur 0.02
+20:08:18 [sonar] step    36,864  ep_ret   15.97  success 37.5%  [clr 38% col 38% oob 25% to  0%]  locP 0.271 locH 0.716 locS 0.570      65 steps/s  eta 10:27:56  cur 0.03

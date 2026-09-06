@@ -1,0 +1,10 @@
+=== lidar/heldout ===
+100 eps  sensor=lidar  course=heldout  pinned=False
+  cleared 0.0%  collision 7.0%  out-of-bounds 11.0%  timeout 82.0%  -> C:\Users\mwall\lidar-vs-ultrasonic\sim\results\rl_eval.csv
+=== sonar/hero ===
+100 eps  sensor=ultrasonic  course=hero  pinned=False
+  cleared 0.0%  collision 0.0%  out-of-bounds 0.0%  timeout 100.0%  -> C:\Users\mwall\lidar-vs-ultrasonic\sim\results\rl_eval.csv
+=== sonar/heldout ===
+100 eps  sensor=ultrasonic  course=heldout  pinned=False
+  cleared 0.0%  collision 0.0%  out-of-bounds 0.0%  timeout 100.0%  -> C:\Users\mwall\lidar-vs-ultrasonic\sim\results\rl_eval.csv
+=== EVALS DONE ===

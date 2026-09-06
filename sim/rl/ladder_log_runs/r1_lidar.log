@@ -1,0 +1,27 @@
+W0902 21:28:56.647000 81944 Lib\site-packages\torch\onnx\_internal\exporter\_compat.py:133] Setting ONNX exporter to use operator set version 18 because the requested opset_version 17 is a lower version than we have implementations for. Automatic version conversion will be performed, which may not be successful at converting to the requested version. If version conversion is unsuccessful, the opset version of the exported model will be kept at 18. Please consider setting opset_version >=18 to leverage latest ONNX features
+W0902 21:28:57.836000 81944 Lib\site-packages\torch\onnx\_internal\exporter\_registration.py:107] torchvision is not installed. Skipping torchvision::nms
+W0902 21:28:57.839000 81944 Lib\site-packages\torch\onnx\_internal\exporter\_registration.py:107] torchvision is not installed. Skipping torchvision::roi_align
+W0902 21:28:57.842000 81944 Lib\site-packages\torch\onnx\_internal\exporter\_registration.py:107] torchvision is not installed. Skipping torchvision::roi_pool
+W0902 21:28:57.843000 81944 Lib\site-packages\torch\onnx\_internal\exporter\_registration.py:107] torchvision is not installed. Skipping torchvision::deform_conv2d
+C:\Program Files\Python313\Lib\contextlib.py:148: UserWarning: The tensor attributes self.gru._flat_weights[0], self.gru._flat_weights[1], self.gru._flat_weights[2], self.gru._flat_weights[3], self.gru._flat_weights[4], self.gru._flat_weights[5], self.gru._flat_weights[6], self.gru._flat_weights[7] were assigned during export. Such attributes must be registered as buffers using the `register_buffer` API (https://pytorch.org/docs/stable/generated/torch.nn.Module.html#torch.nn.Module.register_buffer).
+  next(self.gen)
+The model version conversion is not supported by the onnxscript version converter and fallback is enabled. The model will be converted using the onnx C API (target version: 17).
+[lidar] 2026-09-02 21:27:33  start  60,000 steps  hidden 256  envs 32  threads 1
+21:27:43 [lidar] step     8,192  ep_ret  -11.58  success  0.0%  [clr  0% col 54% oob 46% to  0%]     825 steps/s  eta 0:01:02  cur 0.00
+21:27:53 [lidar] step    16,384  ep_ret   -8.80  success  3.1%  [clr  3% col 59% oob 38% to  0%]     822 steps/s  eta 0:00:53  cur 0.41
+21:28:03 [lidar] step    24,576  ep_ret   -6.46  success  5.8%  [clr  6% col 52% oob 42% to  0%]     811 steps/s  eta 0:00:43  cur 0.82
+21:28:13 [lidar] step    32,768  ep_ret   -7.60  success  4.9%  [clr  5% col 56% oob 39% to  0%]     811 steps/s  eta 0:00:33
+21:28:23 [lidar] step    40,960  ep_ret   -9.21  success  3.8%  [clr  4% col 54% oob 38% to  4%]     815 steps/s  eta 0:00:23
+21:28:35 [lidar] step    49,152  ep_ret  -10.25  success  3.1%  [clr  3% col 53% oob 36% to  8%]     797 steps/s  eta 0:00:13
+21:28:46 [lidar] step    57,344  ep_ret   -9.93  success  3.5%  [clr  4% col 54% oob 35% to  8%]     788 steps/s  eta 0:00:03
+21:28:55 [lidar] step    65,536  ep_ret  -10.52  success  3.1%  [clr  3% col 49% oob 40% to  8%]     796 steps/s  eta 0:00:00
+21:28:55 done in 0:01:22  saved C:\Users\mwall\lidar-vs-ultrasonic\sim\rl\checkpoints\policy_lidar.pt  (final weights -- no full-difficulty rollout cleared the bar, so best == final)
+[torch.onnx] Obtain model graph for `ActorOnnx([...]` with `torch.export.export(..., strict=False)`...
+[torch.onnx] Obtain model graph for `ActorOnnx([...]` with `torch.export.export(..., strict=False)`... ✅
+[torch.onnx] Run decompositions...
+[torch.onnx] Run decompositions... ✅
+[torch.onnx] Translate the graph into ONNX...
+[torch.onnx] Translate the graph into ONNX... ✅
+[torch.onnx] Optimize the ONNX graph...
+[torch.onnx] Optimize the ONNX graph... ✅
+21:28:59 exported C:\Users\mwall\lidar-vs-ultrasonic\sim\rl\checkpoints\policy_lidar.onnx  (hidden=256, sensor=lidar, from step 65536)

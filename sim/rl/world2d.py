@@ -12,9 +12,9 @@ straight port of the original lekiwi_isaacsim cone-nav task:
   * spawn         anywhere in the open area, any heading -- layout.spawn_* , which
                   the generator randomises per seed and validates clear of every
                   cone and the goal.
-  * outcomes      cone contact = fail, driving out of the footprint = fail, whole
-                  robot footprint inside the goal disc and HELD = success, else
-                  time out at 30 s.
+  * outcomes      the chassis rectangle touching a cone OR a perimeter wall =
+                  fail, whole robot footprint inside the goal disc and HELD =
+                  success, else time out at 30 s.
 
 On top of that sits the deep per-episode + per-step randomisation (mapped in
 env.py from sim/domain_randomization.py) so the policy learns to navigate off the
@@ -63,17 +63,32 @@ DT_NOM = 1.0 / 50.0         # nominal loop period (target rate) -- src/robot/pol
 DT_MIN, DT_MAX = 1.0e-3, 0.10   # clamp on the per-step dt, SAME on sim + robot (policy_runner)
 LIDAR_STREAM_SWEEP_DPS = 450.0   # virtual single-beam sweep rate -- MUST match src/robot/sensors.STREAM_SWEEP_DPS
 
-ROBOT_RADIUS = 0.16          # bounding circle -- course_generator reachability + in_goal / OOB (== src/robot/course)
-# physical chassis footprint for CONE contact + clearance (FIT_REPORT: deck +-82 x +-50 mm,
-# wheels at 117.6 mm half-track). An oriented rectangle, not the bounding circle -- the real
-# collision is the actual body touching a cone (video-scored), and this robot is not round.
-ROBOT_HALF_L = 0.10          # fore-aft half-extent (m)
-ROBOT_HALF_W = 0.118         # left-right half-extent (m) -- wheel half-track
-ROBOT_BND_R = math.hypot(ROBOT_HALF_L, ROBOT_HALF_W)   # rect bounding circle, used for clutter
+ROBOT_RADIUS = 0.16          # bounding circle -- course_generator reachability + spawn/goal clearance
+
+# LORE-ACCURATE chassis footprint, straight from hardware/params.py (mm -> m):
+# the printed deck (DECK_LEN_X 165 x DECK_WID_Y 100) PLUS the 4 wheels
+# (WHEEL_DIAMETER 66 x WHEEL_WIDTH 26) sitting at the corners on a 150 x 150
+# track/wheelbase. +X forward, +Y left, origin at the rotation centre. The true
+# outline is an I-beam / H shape -- a deck bar with a wheel at each corner -- not
+# a single rectangle. Body-frame rects (cx, cy, half_x, half_y):
+_DECK_HX,  _DECK_HY  = 0.165 / 2, 0.100 / 2       # 0.0825, 0.050
+_WHEEL_HX, _WHEEL_HY = 0.066 / 2, 0.026 / 2       # 0.033, 0.013  (radius, half-width)
+_WB2, _TR2 = 0.150 / 2, 0.150 / 2                 # 0.075  half wheelbase / half track
+ROBOT_RECTS = (
+    (0.0,   0.0,  _DECK_HX,  _DECK_HY),           # deck
+    ( _WB2,  _TR2, _WHEEL_HX, _WHEEL_HY),         # front-left wheel
+    ( _WB2, -_TR2, _WHEEL_HX, _WHEEL_HY),         # front-right
+    (-_WB2,  _TR2, _WHEEL_HX, _WHEEL_HY),         # rear-left
+    (-_WB2, -_TR2, _WHEEL_HX, _WHEEL_HY),         # rear-right
+)
+ROBOT_HALF_L = _WB2 + _WHEEL_HX     # 0.108  overall fore-aft half-extent (wheel reach)
+ROBOT_HALF_W = _TR2 + _WHEEL_HY     # 0.088  overall lateral half-extent (wheel outer face)
+ROBOT_BND_R = math.hypot(ROBOT_HALF_L, ROBOT_HALF_W)   # bounding circle, used for clutter only
 SCAN_PLANE_M = 0.095         # sensor beam height -- clutter shorter than this passes UNDER the beam
 EP_LEN_S = 30.0              # == original env_cfg_base.episode_length_s
 HOLD_S = 0.5                # == original 15 steps @ 30 Hz  (success must be *held*); src/robot/course.HOLD_S
-OOB_MARGIN_M = 0.10          # == original terminations.out_of_bounds default; src/robot/course.OOB_MARGIN_M
+OOB_MARGIN_M = 0.10          # legacy centre-point OOB slack -- no longer used here (out_of_bounds is now
+                            #   chassis-rect vs a physical wall); src/robot/course keeps its own copy
 
 
 # ---- DR-facing config (unchanged shape -- env.py maps DR onto these) --------- #
@@ -189,7 +204,8 @@ class World:
     goal_x: float = 0.0
     goal_y: float = 0.0
     goal_r: float = 0.35
-    bounds: tuple = (0.0, 0.0, 0.0, 0.0)        # xmin, xmax, ymin, ymax
+    bounds: tuple = (0.0, 0.0, 0.0, 0.0)        # xmin, xmax, ymin, ymax (taped footprint)
+    _wall_bounds: tuple = (0.0, 0.0, 0.0, 0.0)  # physical wall planes = bounds +- per-side wall_setback
     # circle obstacles (cones, scored): centre + radius
     _ccx: object = None
     _ccy: object = None
@@ -223,17 +239,24 @@ class World:
 
         self.goal_x, self.goal_y, self.goal_r = L.goal_x, L.goal_y, L.goal_radius_m
         self.bounds = (0.0, L.length_m, 0.0, L.width_m)
+        sb = self.wall_setback or {}               # physical wall = tape line +- this side's setback
+        self._wall_bounds = (
+            0.0 - (sb.get("xmin") or 0.0), L.length_m + (sb.get("xmax") or 0.0),
+            0.0 - (sb.get("ymin") or 0.0), L.width_m + (sb.get("ymax") or 0.0))
 
         pj, yj = self.spawn_pos_jitter_m, self.spawn_yaw_jitter_deg
         self.x = L.spawn_x + r.uniform(-pj, pj)
         self.y = L.spawn_y + r.uniform(-pj, pj)
         self.yaw = _wrap(L.spawn_heading_rad + math.radians(r.uniform(-yj, yj)))
         self.v = self.w = 0.0
-        # odometry is seeded with the MARKED point, not the true pose -- on the robot
-        # policy_runner starts dead-reckoning from the run-sheet spawn while the robot
-        # physically sits a cm or two / a few degrees off it. So the placement jitter
-        # above is also the policy's initial odometry offset, exactly as on hardware.
-        self.ox, self.oy, self.oyaw = L.spawn_x, L.spawn_y, _wrap(L.spawn_heading_rad)
+        # Odom is seeded FULLY BLIND at power-on -- (0,0,0), no known start pose
+        # (Change 28's human-supplied heading was REVERTED 9/5, see ladder_log.md
+        # "PLAN LOCKED"). env.py runs the startup-spin geometric localiser
+        # (src/robot/localize.py) right after reset() and overwrites ox/oy/oyaw
+        # with the resolved room pose; policy_runner does the byte-identical thing
+        # on the robot. (0,0,0) here == "not yet localised" (matches the standalone
+        # obs-parity harness and the robot at power-on). No RNG -> regcap stable.
+        self.ox, self.oy, self.oyaw = 0.0, 0.0, 0.0
         self.ov = self.ow = 0.0
         self.bearing_deg = r.uniform(-180.0, 180.0)
         self.t = 0.0
@@ -467,24 +490,28 @@ class World:
     # -- outcomes ------------------------------------------------- #
     def _dists(self) -> tuple[float, float]:
         """Nearest signed clearance of the PHYSICAL chassis to (cones, clutter);
-        <=0 means contact. Cones use the oriented rectangle (the robot isn't round
-        and the real collision is body-on-cone); clutter uses the rect's bounding
-        circle (background, a cm of slack is fine). Returns the two minima."""
+        <=0 means contact. Cones use the true footprint -- the deck + 4 wheel
+        rects (ROBOT_RECTS), min clearance over all five -- because the real
+        collision is the actual body/wheel touching a cone (video-scored) and this
+        robot is an I-beam, not a slab. Clutter uses the bounding circle (n=0
+        anyway). Returns the two minima."""
         x0, y0 = self.x, self.y
         hyp = math.hypot
-        HL, HW = ROBOT_HALF_L, ROBOT_HALF_W
         c, s = math.cos(self.yaw), math.sin(self.yaw)
         md = BEAM_MAX_M
         for cx, cy, cr, _cr2 in self._cones_s:
             dx = cx - x0; dy = cy - y0
-            lx = abs(dx * c + dy * s) - HL         # fore-aft distance outside the rect
-            ly = abs(-dx * s + dy * c) - HW        # left-right distance outside the rect
-            inside = lx if lx > ly else ly
-            if inside > 0.0:
-                inside = 0.0
-            d = hyp(lx if lx > 0.0 else 0.0, ly if ly > 0.0 else 0.0) + inside - cr
-            if d < md:
-                md = d
+            bx = dx * c + dy * s                   # cone centre in the body frame
+            by = -dx * s + dy * c
+            for rcx, rcy, rhx, rhy in ROBOT_RECTS:
+                lx = abs(bx - rcx) - rhx           # outside this rect, fore-aft
+                ly = abs(by - rcy) - rhy           # outside this rect, lateral
+                inside = lx if lx > ly else ly
+                if inside > 0.0:
+                    inside = 0.0
+                d = hyp(lx if lx > 0.0 else 0.0, ly if ly > 0.0 else 0.0) + inside - cr
+                if d < md:
+                    md = d
         RB = ROBOT_BND_R
         mdb = BEAM_MAX_M
         for bx, by, bc, bs, bhx, bhy, _tall in self._boxes_s:
@@ -522,9 +549,16 @@ class World:
         return self._min_dc <= 0.0 or self._min_db <= 0.0
 
     def out_of_bounds(self) -> bool:
-        xmin, xmax, ymin, ymax = self.bounds
-        return (self.x < xmin - OOB_MARGIN_M or self.x > xmax + OOB_MARGIN_M
-                or self.y < ymin - OOB_MARGIN_M or self.y > ymax + OOB_MARGIN_M)
+        """The chassis RECTANGLE (not just the centre point) touching a perimeter
+        wall -- the sealed coroplast box has a wall on all four sides, at
+        wall_setback out from the taped footprint. Scored like a cone contact:
+        fail + reset + penalty."""
+        c, s = math.cos(self.yaw), math.sin(self.yaw)
+        ext_x = abs(ROBOT_HALF_L * c) + abs(ROBOT_HALF_W * s)   # rect's world-x half-extent
+        ext_y = abs(ROBOT_HALF_L * s) + abs(ROBOT_HALF_W * c)   # rect's world-y half-extent
+        xmin, xmax, ymin, ymax = self._wall_bounds
+        return (self.x - ext_x <= xmin or self.x + ext_x >= xmax
+                or self.y - ext_y <= ymin or self.y + ext_y >= ymax)
 
     def succeeded(self, hold_required: int) -> bool:
         return self.hold_steps >= hold_required

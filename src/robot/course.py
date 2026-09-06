@@ -26,9 +26,12 @@ OOB_MARGIN_M = 0.10
 
 GOAL_XY = (5.842, 1.8288)   # fixed: far end, centred laterally  (== length - 0.25, width / 2)
 GOAL_RADIUS_M = 0.4572      # 3 ft diameter
-ROBOT_RADIUS_M = 0.16       # bounding circle (kept for OOB / reference)
-ROBOT_HALF_L = 0.10         # chassis fore-aft half-extent  -- MUST match sim/rl/world2d
-ROBOT_HALF_W = 0.118        # chassis left-right half-extent (wheel half-track)
+ROBOT_RADIUS_M = 0.16       # bounding circle (course-generator reachability / spawn clearance)
+# Overall chassis half-extents = the WHEEL outer corners (deck 165x100 mm + wheels
+# 66 dia x 26 wide on a 150x150 track/wheelbase, from hardware/params.py).
+# MUST match sim/rl/world2d.ROBOT_HALF_L / ROBOT_HALF_W.
+ROBOT_HALF_L = 0.150 / 2 + 0.066 / 2   # 0.108  fore-aft (wheel reach)
+ROBOT_HALF_W = 0.150 / 2 + 0.026 / 2   # 0.088  lateral (wheel outer face)
 HOLD_S = 0.5                # whole chassis inside the goal disc, held this long = success
 
 # 14 identical traffic cones -- 10 in (0.254 m) base diameter, 18 in (0.4572 m) tall.
@@ -67,6 +70,13 @@ def in_goal(x: float, y: float, yaw: float = 0.0) -> bool:
     return True
 
 
-def out_of_bounds(x: float, y: float) -> bool:
-    return (x < -OOB_MARGIN_M or x > COURSE_LEN_X + OOB_MARGIN_M
-            or y < -OOB_MARGIN_M or y > COURSE_WID_Y + OOB_MARGIN_M)
+def out_of_bounds(x: float, y: float, yaw: float = 0.0) -> bool:
+    """The chassis footprint touching a perimeter wall -- matches
+    sim/rl/world2d.World.out_of_bounds (AABB of the wheel-corner extents vs the
+    taped rectangle; the real wall is at the tape, no setback)."""
+    import math as _m
+    c, s = _m.cos(yaw), _m.sin(yaw)
+    ext_x = abs(ROBOT_HALF_L * c) + abs(ROBOT_HALF_W * s)
+    ext_y = abs(ROBOT_HALF_L * s) + abs(ROBOT_HALF_W * c)
+    return (x - ext_x <= 0.0 or x + ext_x >= COURSE_LEN_X
+            or y - ext_y <= 0.0 or y + ext_y >= COURSE_WID_Y)

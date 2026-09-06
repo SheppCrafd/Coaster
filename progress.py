@@ -93,6 +93,9 @@ def main() -> None:
     if not check_only and new != text:
         BUILD.write_text(new, encoding="utf-8")
 
+    if not rows:
+        print("  no ## Phase / ## Final acceptance sections found -- nothing to count")
+        return
     width = max(len(t) for t, _, _ in rows)
     for title, d, t in rows:
         fill = 0 if t == 0 else round(28 * d / t)

@@ -55,10 +55,14 @@ def main() -> None:
     outp.parent.mkdir(parents=True, exist_ok=True)
     new = not outp.exists()
     rows = []
+    # one env, reseeded per episode via reset(seed=...) -- env.reset() already does
+    # self.rng.seed(seed) when a seed is passed, so this is exactly equivalent to
+    # constructing a fresh AvoidEnv per episode, just without reallocating the whole
+    # env/world object 200-300 times.
+    env = AvoidEnv("sonar" if sensor in ("sonar", "ultrasonic") else "lidar",
+                   pinned=args.pinned, course_mode=args.course)
     for ep in range(args.episodes):
-        env = AvoidEnv("sonar" if sensor in ("sonar", "ultrasonic") else "lidar",
-                       pinned=args.pinned, seed=10_000 + ep, course_mode=args.course)
-        o, _ = env.reset()
+        o, _ = env.reset(seed=10_000 + ep)
         h = ac.initial_state(1)
         done = False
         min_clear = 1e9

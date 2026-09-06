@@ -37,10 +37,6 @@ def check(name: str, ok: bool, detail: str = "") -> None:
     CHECKS.append((name, bool(ok), detail))
 
 
-def aabb(mesh_or_extents_center):
-    pass
-
-
 class Box:
     """Axis-aligned box proxy in the ASSEMBLY frame (mm)."""
     def __init__(self, size, center, label):

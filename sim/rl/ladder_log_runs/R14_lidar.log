@@ -1,0 +1,21 @@
+[lidar] 2026-09-03 17:45:23  start  7,500,000 steps  hidden 384  envs 32  threads 1
+[view] lidar-88368 dashboard -> http://127.0.0.1:64231/live-lidar-88368.html
+17:46:22 [lidar] step     8,192  ep_ret   23.65  success 26.3%  [clr 26% col 58% oob 16% to  0%]  locP 0.365 locH 0.796     140 steps/s  eta 14:54:44  cur 0.00
+17:47:03 [lidar] step    16,384  ep_ret   20.21  success 23.8%  [clr 24% col 62% oob 14% to  0%]  locP 0.276 locH 0.710     164 steps/s  eta 12:42:07  cur 0.00
+17:47:57 [lidar] step    24,576  ep_ret   18.66  success 22.7%  [clr 23% col 64% oob 14% to  0%]  locP 0.266 locH 0.717     160 steps/s  eta 13:00:14  cur 0.01
+17:48:48 [lidar] step    32,768  ep_ret   16.86  success 21.7%  [clr 22% col 65% oob 13% to  0%]  locP 0.261 locH 0.729     160 steps/s  eta 12:58:27  cur 0.01
+17:49:48 [lidar] step    40,960  ep_ret   23.58  success 27.8%  [clr 28% col 47% oob  8% to 17%]  locP 0.259 locH 0.714     155 steps/s  eta 13:23:22  cur 0.01
+17:50:40 [lidar] step    49,152  ep_ret   13.62  success 20.3%  [clr 20% col 35% oob 11% to 34%]  locP 0.174 locH 0.715     155 steps/s  eta 13:21:21  cur 0.01
+17:50:43 [ctl] saved policy_lidar.pt + policy_lidar_ckpt_50304.pt @ 50,304
+17:50:43 [ctl] graceful stop @ 50,304 -- finishing + exporting
+17:51:38 [lidar] step    57,344  ep_ret   18.78  success 24.1%  [clr 24% col 35% oob 10% to 31%]  locP 0.128 locH 0.722     153 steps/s  eta 13:32:01  cur 0.02
+17:51:38 [ctl] stop honoured @ 57,344 -- writing final + export
+17:51:39 done in 0:06:15  saved C:\Users\mwall\lidar-vs-ultrasonic\sim\rl\checkpoints\policy_lidar.pt  (final weights -- no full-difficulty rollout cleared the bar, so best == final)
+[torch.onnx] Obtain model graph for `ActorOnnx([...]` with `torch.export.export(..., strict=False)`...
+[torch.onnx] Obtain model graph for `ActorOnnx([...]` with `torch.export.export(..., strict=False)`... ✅
+[torch.onnx] Run decomposition...
+[torch.onnx] Run decomposition... ✅
+[torch.onnx] Translate the graph into ONNX...
+[torch.onnx] Translate the graph into ONNX... ✅
+Conversion to opset < 18 is not supported.
+17:51:48 exported C:\Users\mwall\lidar-vs-ultrasonic\sim\rl\checkpoints\policy_lidar.onnx  (hidden=384, sensor=lidar, from step 57344)

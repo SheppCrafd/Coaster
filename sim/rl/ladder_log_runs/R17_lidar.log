@@ -1,0 +1,10 @@
+[lidar] resumed from sim/rl/checkpoints/policy_lidar_live.pt @ step 368,640 (optimiser state re-warms over the first few rollouts)
+[lidar] 2026-09-04 03:03:02  start  2,500,000 steps  hidden 384  envs 48  threads 1
+[lidar] localisation pre-train: aux-loss only for steps 368,640..500,000
+03:04:27 [lidar] step   380,928  ep_ret   11.05  success 20.0%  [clr 20% col 70% oob 10% to  0%]  locP 0.251 locH 0.655    4467 steps/s  eta 0:07:54  cur 0.46
+03:05:53 [lidar] step   393,216  ep_ret   11.23  success 23.1%  [clr 23% col 54% oob 23% to  0%]  locP 0.240 locH 0.624    2295 steps/s  eta 0:15:18  cur 0.48
+03:07:15 [lidar] step   405,504  ep_ret    2.67  success 18.8%  [clr 19% col 62% oob 19% to  0%]  locP 0.223 locH 0.591    1606 steps/s  eta 0:21:44  cur 0.49
+03:08:37 [lidar] step   417,792  ep_ret   -1.18  success 17.6%  [clr 18% col 65% oob 18% to  0%]  locP 0.234 locH 0.623    1249 steps/s  eta 0:27:47  cur 0.51
+03:10:02 [lidar] step   430,080  ep_ret  -34.40  success  8.3%  [clr  8% col 39% oob 11% to 42%]  locP 0.231 locH 0.607    1024 steps/s  eta 0:33:41  cur 0.52
+03:11:29 [lidar] step   442,368  ep_ret  -39.09  success  8.3%  [clr  8% col 28% oob  8% to 56%]  locP 0.184 locH 0.583     872 steps/s  eta 0:39:19  cur 0.54
+03:12:53 [lidar] step   454,656  ep_ret  -38.85  success  8.2%  [clr  8% col 29% oob  8% to 55%]  locP 0.166 locH 0.511     770 steps/s  eta 0:44:17  cur 0.55

@@ -187,7 +187,10 @@ def build_sonar_turret_base() -> trimesh.Trimesh:
     cut.append(_cyl(P.SLIPRING_BODY_D + 0.8, 8.0, at=(0, 0, lid_z)))                   # slip-ring bore
     for s in (-1, 1):                                                                  # gantry M3
         cut.append(_cyl(P.FRONT_MOUNT_BOLT_D, 14.0, at=(leg_x, s * 12.0, base_t + 4.0)))
-    cut.append(_box(8.0, 6.0, 10.0, at=(-plate_x0 * 0 + leg_x + 3, 0, base_t + wall_h - 4)))  # cable notch
+    # (bug fix) was `-plate_x0 * 0 + leg_x + 3` -- the plate_x0 term always
+    # evaluated to zero (dead arithmetic, no geometry change); simplified to
+    # what it already computed.
+    cut.append(_box(8.0, 6.0, 10.0, at=(leg_x + 3, 0, base_t + wall_h - 4)))  # cable notch
     return _sub(body, cut)
 
 
