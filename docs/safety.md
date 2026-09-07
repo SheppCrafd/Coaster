@@ -2,6 +2,11 @@
 
 Keep a copy of this on the project board — judges look for it.
 
+> Reviewed 2026-09-06 — no changes. The hybrid-controller update (net + classical
+> navigator, full history in `docs/ITERATION_HISTORY.md`) and the added MPU-6050
+> IMU / wheel encoders don't affect anything here: same Class 1 laser, same
+> battery, same speed cap, same moving-robot handling.
+
 ## Laser (LD19 / D300 LiDAR)
 
 - The LD19 is a **Class 1 laser product** (905 nm infrared, pulsed). Class 1 means

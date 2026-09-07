@@ -107,6 +107,19 @@ class Dynamics:
     motor_deadband: float = 0.0       # per-wheel PWM duty the gearbox stiction eats (0..1)
     turn_stiction: float = 0.0        # |yaw rate| below this can't scrub the tyres -> no rotation
     turn_scrub: float = 0.0           # forward speed lost per rad/s of turn (s/rad), skid-steer
+    # (Change 35) IMU (MPU-6050 gyro) on the deploy spec: onboard heading now
+    # integrates the MEASURED yaw rate, not the drivetrain model. A MEMS gyro after
+    # a power-on bias calibration holds ~1-3 deg over an 18 s traverse vs the
+    # model's ~20-30 deg -- the drift that broke every blind pose-follower.
+    gyro_scale: float = 1.0          # rate scale-factor error (~1%)
+    gyro_bias: float = 0.0           # rad/s residual bias after startup calibration
+    gyro_noise: float = 0.0          # rad/s white noise (per step)
+    # (Change 35) WHEEL ENCODERS -- the IMU's partner. Onboard forward speed now
+    # comes from the measured wheel rotation, not the drivetrain command model, so
+    # dead-reckoned position drifts ~1-2% of path length (~0.1 m over 5 m) instead
+    # of the model's ~0.5-1 m. Standard differential-drive odometry.
+    enc_scale: float = 1.0           # wheel-odometry scale error (radius / gearing, ~1-2%)
+    enc_noise: float = 0.0           # m/s white noise (per step)
 
 
 @dataclass
@@ -347,10 +360,18 @@ class World:
         #     the SAME real elapsed dt as the true physics above (policy_runner
         #     measures the loop time with perf_counter -- there is no privileged
         #     fixed rate). The only thing odometry gets wrong is the model.
-        ao = dt / MOTOR_TAU_ODO
-        self.ov += ao * (max(0.0, min(V_MAX, v_cmd)) - self.ov)
-        self.ow += ao * (max(-W_MAX, min(W_MAX, w_cmd)) - self.ow)
-        self.oyaw = _wrap(self.oyaw + self.ow * dt)
+        self.ow += (dt / MOTOR_TAU_ODO) * (max(-W_MAX, min(W_MAX, w_cmd)) - self.ow)  # kept: telemetry only
+        # (Change 35) ONBOARD ODOMETRY from the IMU + wheel encoders, not the
+        # drivetrain command model. HEADING integrates the measured yaw rate
+        # (gyro: scale + bias + noise); SPEED is the measured wheel rotation
+        # (encoders: scale + noise). In pinned mode all error terms are 0 and
+        # self.w/self.v are the true achieved rates -> the standalone
+        # policy_runner-style integrator in check_obs_parity reads the same.
+        gyro_w = self.w * d.gyro_scale + d.gyro_bias
+        if d.gyro_noise:
+            gyro_w += self.rng.gauss(0.0, d.gyro_noise)
+        self.ov = self.v * d.enc_scale + (self.rng.gauss(0.0, d.enc_noise) if d.enc_noise else 0.0)
+        self.oyaw = _wrap(self.oyaw + gyro_w * dt)
         self.ox += self.ov * math.cos(self.oyaw) * dt
         self.oy += self.ov * math.sin(self.oyaw) * dt
 

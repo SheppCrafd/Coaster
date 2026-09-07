@@ -19,9 +19,10 @@ import math
 from world2d import V_MAX, W_MAX, ROBOT_HALF_L, ROBOT_HALF_W
 
 _CELL = 0.07
-_INFLATE = max(ROBOT_HALF_L, ROBOT_HALF_W) + 0.11     # cone_r added per-cone below (margin)
-_LOOKAHEAD = 0.28                                     # pure-pursuit carrot distance (m)
-_V_CAP = 0.80                                         # fraction of V_MAX
+_INFLATE = max(ROBOT_HALF_L, ROBOT_HALF_W) + 0.16     # cone_r added per-cone below (margin)
+_LOOKAHEAD = 0.30                                     # pure-pursuit carrot distance (m)
+_V_CAP = 0.78                                         # fraction of V_MAX
+_W_GAIN = 1.9                                         # heading-error -> omega (was 2.2; less overshoot)
 
 
 def _wrap(a: float) -> float:
@@ -115,18 +116,23 @@ def _nearest_free(g, c):
 
 
 class ExpertPlanner:
-    """One per env -- caches the A* path (the map is static per episode)."""
+    """One per env -- caches the A* path (the map is static per episode).
 
-    def __init__(self):
+    replan_every: A* replan cadence in calls. 4 keeps BC collection fast; pass 1
+    for the tightest drift-off-path recovery (BC data quality > collection speed).
+    """
+
+    def __init__(self, replan_every: int = 4):
         self._grid = None
         self._path = None
         self._layout_id = None
+        self._replan_every = max(1, int(replan_every))
 
     def new_episode(self):
         self._path = None
         self._since = 0
 
-    def _ensure(self, world):
+    def _ensure(self, world, sx, sy):
         lid = id(world.layout)
         if lid != self._layout_id or self._grid is None:
             self._grid = _Grid(world)          # cone footprints per layout (cone size varies by curric)
@@ -137,14 +143,21 @@ class ExpertPlanner:
         self._since = getattr(self, "_since", 0) - 1
         if self._path is None or self._since <= 0:
             g = self._grid
-            self._path = _astar(g, g.cell(world.x, world.y),
+            self._path = _astar(g, g.cell(sx, sy),
                                 g.cell(world.goal_x, world.goal_y)) or \
                 [(world.goal_x, world.goal_y)]
-            self._since = 4
+            self._since = self._replan_every
 
-    def action(self, world) -> tuple[float, float]:
-        self._ensure(world)
-        x, y, yaw = world.x, world.y, world.yaw
+    def action(self, world, pose=None) -> tuple[float, float]:
+        """pose = (x, y, yaw) to pure-pursuit FROM. Default = the true world pose
+        (privileged, for standalone eval / the ceiling). For behaviour cloning,
+        pass the SAME dead-reckoned localiser-seeded pose the policy observes
+        (world.ox/oy/oyaw) so the imitation target is consistent with the obs --
+        cloning true-pose actions onto drifting-pose observations is why the
+        Session-2 BC converged on MSE but cleared 0%. A* still routes on the known
+        static cone map; only the tracking frame changes."""
+        x, y, yaw = (world.x, world.y, world.yaw) if pose is None else pose
+        self._ensure(world, x, y)
         gx, gy = world.goal_x, world.goal_y
         dg = math.hypot(gx - x, gy - y)
 
@@ -158,10 +171,10 @@ class ExpertPlanner:
             carrot = (gx, gy)
 
         err = _wrap(math.atan2(carrot[1] - y, carrot[0] - x) - yaw)
-        w_norm = max(-1.0, min(1.0, 2.2 * err))
-        align = max(0.0, math.cos(err))
+        w_norm = max(-1.0, min(1.0, _W_GAIN * err))
+        align = max(0.0, math.cos(err)) ** 1.5
         # ease off speed on a hard turn (don't arc wide into a cone); park near goal
-        v = V_MAX * _V_CAP * (0.30 + 0.70 * align)
+        v = V_MAX * _V_CAP * (0.22 + 0.78 * align)
         if dg < 0.55:
             v *= max(0.12, dg / 0.55)
         v_norm = max(-1.0, min(1.0, (v / V_MAX) * 2.0 - 1.0))

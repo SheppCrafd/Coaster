@@ -71,10 +71,13 @@ def _run(sensor: str) -> int:
 
         # standalone integrate (same recurrence world2d uses for odometry)
         dt = 1.0 / 50.0
-        ao = dt / MOTOR_TAU_ODO
-        v_est += ao * (max(0.0, min(V_MAX, v_cmd)) - v_est)
-        w_est += ao * (max(-W_MAX, min(W_MAX, w_cmd)) - w_est)
-        yaw = (yaw + w_est * dt + math.pi) % (2 * math.pi) - math.pi
+        w_est += (dt / MOTOR_TAU_ODO) * (max(-W_MAX, min(W_MAX, w_cmd)) - w_est)  # telemetry only
+        # (Change 35) onboard odometry from IMU + wheel encoders: heading from the
+        # measured yaw rate, speed from the measured wheel rotation. policy_runner
+        # reads the real sensors; here we read the sim's true achieved rates
+        # (e.world.w / e.world.v), which in pinned mode == what the env integrates.
+        v_est = e.world.v
+        yaw = (yaw + e.world.w * dt + math.pi) % (2 * math.pi) - math.pi
         x += v_est * math.cos(yaw) * dt
         y += v_est * math.sin(yaw) * dt
         prev = np.clip(a, -1.0, 1.0)            # env stores the CLIPPED action it just took

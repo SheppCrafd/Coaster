@@ -320,6 +320,25 @@ class AvoidEnv(gym.Env):
             motor_deadband=0.0 if z else cfg.motor_deadband,
             turn_stiction=0.0 if z else cfg.turn_stiction_radps,
             turn_scrub=0.0 if z else cfg.turn_scrub_s_per_rad,
+            # (Change 35) IMU gyro error -- MPU-6050 class after a power-on bias
+            # cal: ~1% scale, ~0.02 rad/s residual bias, ~0.01 rad/s white noise.
+            # MPU-6050 after a 1 s power-on still-calibration (odometry.calibrate):
+            # CONSERVATIVE -- ~0.4% scale, ~0.1 deg/s residual+thermal bias (~2 deg
+            # of heading over an 18 s run), ~0.3 deg/s per-sample noise (integrates
+            # down). Measure yours with tools/imu_bias_check and tighten if better.
+            # (Change 41) BOM-part values, datasheet + still-cal -- NOT yet measured on
+            # real hardware (parts not in hand). MPU-6050 after odometry.calibrate()'s
+            # 1 s still bias-null: in-run bias stability ~0.001 rad/s (~3.4 deg/min),
+            # rate-noise ~0.0035 rad/s (integrates down). BUILD.md: run tools/imu_bias_check
+            # + a wheel-radius calibration once parts arrive and set these to the measured
+            # numbers. SAME for both sensors (odom is sensor-agnostic).
+            gyro_scale=1.0 if z else r.uniform(0.996, 1.004),
+            gyro_bias=0.0 if z else r.gauss(0.0, 0.0010),
+            gyro_noise=0.0 if z else 0.0035,
+            # quadrature Hall encoders, 1440 CPR: scale error is wheel-radius tolerance
+            # (~+-0.8% caliper-set) -> ~0.04 m along-track over a 5 m traverse; edge jitter.
+            enc_scale=1.0 if z else r.uniform(0.992, 1.008),
+            enc_noise=0.0 if z else 0.003,
         )
         common = dict(
             bearing_bias_deg=0.0 if z else r.gauss(0, 1.2),          # mount tolerance
@@ -394,6 +413,9 @@ class AvoidEnv(gym.Env):
     def _obs(self) -> np.ndarray:
         w = self.world
         b_deg, r_cm = w.beam_reading()          # one live sweep sample (has RNG side effects)
+        self._last_beam = (b_deg, r_cm)         # (Change 40) the SAME sample build_obs consumes --
+                                                #   handed to the shared navigator's beam-reactive
+                                                #   layer; no extra beam_reading() call, no RNG hit.
         # SAME builder the robot runs -- src/robot/obs_spec.build_obs. Pose/vel are
         # the ONBOARD dead-reckoned estimate (w.ox/oy/oyaw), never the true pose;
         # odom is seeded (0,0,0) at power-on. build_obs bins this step's sample into
@@ -422,32 +444,35 @@ class AvoidEnv(gym.Env):
     _N_SPIN = None
 
     def _startup_localize(self) -> None:
-        """PLAN LOCKED 9/5 (ladder_log.md): the robot holds STILL ~SPIN_SECONDS
-        while the sensor head sweeps on its own; SpinLocalizer -- the SAME shared
-        code (src/robot/localize.py) policy_runner runs at power-on -- Monte-Carlo
-        scan-matches the sparse (bearing,range) stream against the known room +
-        14-cone map and seeds odom with the resolved room pose. RTSG zero. Runs
-        BEFORE step 1 (no policy steps spent) and AFTER world.reset() drew the
-        spawn (no extra spawn RNG -> regcap byte-identical). A failed / unconfident
-        solve still seeds the best guess; odom left (0,0,0) only if solve() is
-        None (fully blind -- the policy copes, and training sees this too)."""
+        """The robot holds STILL ~SPIN_SECONDS while the sensor sweeps; the SAME
+        shared SpinLocalizer (src/robot/localize.py) policy_runner runs at
+        power-on Monte-Carlo scan-matches the sparse (bearing,range) stream
+        against the known room + 14-cone map and seeds odom with the resolved
+        room pose. RTSG zero. Runs AFTER world.reset() drew the spawn and consumes
+        no spawn RNG -> regcap byte-identical."""
         w = self.world
         if AvoidEnv._N_SPIN is None:
             AvoidEnv._N_SPIN = int(round(SPIN_SECONDS / DT_NOM))
         bh = w.sen.beam_half_deg if self.sensor == "sonar" else 0.5
         loc = SpinLocalizer(beam_half_deg=bh)
+        # (Change 35) the robot NULLS the gyro bias during this dead-still phase
+        # (odometry.Odometry.calibrate) and the encoders read ~0, so its odom pose
+        # does not move while it sweeps. Mirror that: hold odom fixed across the
+        # spin (w.step still advances the true pose / sensor sweep / RNG).
+        _o0 = (w.ox, w.oy, w.oyaw)
         for _ in range(AvoidEnv._N_SPIN):
-            w.step(0.0, 0.0)                          # dead still, sensor sweeps
+            w.step(0.0, 0.0)                          # stationary sweep
             b_deg, r_cm = w.beam_reading()
-            loc.feed(b_deg, r_cm, w.oyaw, w.ox, w.oy)
+            loc.feed(b_deg, r_cm, _o0[2], _o0[0], _o0[1])
+        w.ox, w.oy, w.oyaw = _o0
         est = loc.solve()
         if est is not None:
             w.ox, w.oy, w.oyaw, self._loc_conf = est
         else:
             self._loc_conf = 0.0
-        # the spin advanced transient state -- restore an episode-fresh start.
-        # true pose was never touched (v=0). bearing_deg keeps its swept value:
-        # a real sensor doesn't rewind its sweep between the spin and step 1.
+        # restore an episode-fresh transient start (true pose untouched -- v=0 the
+        # whole spin; bearing_deg keeps its swept value, a real sensor doesn't
+        # rewind its sweep between the spin and step 1).
         w.t = 0.0
         w.v = w.w = w.ov = w.ow = 0.0
         w.hold_steps = 0
@@ -460,6 +485,14 @@ class AvoidEnv(gym.Env):
         self.world.reset()
         if self.localize_on_reset:
             self._startup_localize()                  # spin + scan-match -> seeds w.ox/oy/oyaw
+        # (Change 37) privileged, training-only: did the startup localiser resolve
+        # the ~180 sign, or is this a flipped seed? Flipped-seed episodes have a
+        # contradictory obs vs any expert / goal-directed target, so ppo.py masks
+        # them from the POLICY loss (value + aux still learn from them). ~15% of
+        # random plops. eval / deploy never read this.
+        w = self.world
+        _herr = abs(math.atan2(math.sin(w.oyaw - w.yaw), math.cos(w.oyaw - w.yaw)))
+        self._seed_ok = 1.0 if _herr < math.radians(35.0) else 0.0
         self._n = 0
         self._prev[:] = 0.0
         self._prev_gd = self.world.goal_dist()
@@ -563,6 +596,7 @@ class AvoidEnv(gym.Env):
         info["min_clearance_cm"] = self.world.min_clearance_m() * 100.0
         info["goal_dist_m"] = gd
         info["t_s"] = self.world.t
+        info["seed_ok"] = self._seed_ok          # (Change 37) 1 = localiser sign OK, 0 = flipped
         # PRIVILEGED, TRAINING-ONLY: the ROOM<->ODOM transform the policy must
         # recover -- translation + heading mod-PI (Change 21) + a SIGN bit
         # (Change 22 / R18f: which of the 2 mod-PI axis-ends is actually

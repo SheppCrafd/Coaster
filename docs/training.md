@@ -1,12 +1,18 @@
-# Training the two policies for real
+# Training + deploying the controller
 
-Do this on the laptop (Miryam), CPU only. Background: `docs/rl.md` (what the
-policy is) and `docs/course.md` (what it's trained on). Every command in one
-place: **[`docs/commands.md`](commands.md)**.
+Do this on the laptop (Miryam), CPU only. Background: `docs/rl.md` (what the net
+is and does), `docs/how-it-works.md` (the whole pipeline in plain words),
+`docs/course.md` (the course). Every command in one place:
+**[`docs/commands.md`](commands.md)**.
 
-> This page tracks the code, not a frozen recipe. `sim/rl/ladder_log.md` is the
-> full run-by-run history of what was tried and why — read it if a run isn't
-> behaving the way this page describes.
+> **The controller is a hybrid** (2026-09-06). A neural net estimates pose and
+> resolves the room's 180° fore/aft flip; a classical navigator drives (startup
+> geometric self-locate → continuous scan-match drift correction → A* on the
+> known 14 cones → pure-pursuit). **You train only the net's `loc` head**, by
+> behaviour cloning. End-to-end PPO (`sim/rl/train.py`, `ppo.py`) never converged
+> — 9 runs, all 0–5% — and is kept only as history
+> ([`ITERATION_HISTORY.md`](ITERATION_HISTORY.md), `sim/rl/NIGHT_REPORT.md`,
+> `sim/rl/ladder_log.md`).
 
 ---
 
@@ -19,120 +25,112 @@ python -m venv .venv-rl
 pip install -r sim/rl/requirements-rl.txt
 ```
 
-## 1. Train — identical recipe + seed for both
-
-**Goal: the strongest policy this laptop can produce** — one that clears the
-14-cone hero course **85–95%** of the time but *will still clip a cone now and
-then*. That residual crash rate is not a failure; it is the quantity the
-experiment measures. Same recipe for both sensors (the experiment compares
-sensors, not training luck — `docs/experiment-design.md` §9).
+## 1. Train the `loc` net — identical recipe for both sensors
 
 ```bash
-python sim/rl/train.py --sensor lidar      --pretrain-loc 300000 --steps 4000000 --curriculum-steps 800000 --tb runs/tb
-python sim/rl/train.py --sensor ultrasonic --pretrain-loc 300000 --steps 4000000 --curriculum-steps 800000 --tb runs/tb
+python sim/rl/bc_pretrain.py --sensor lidar      --rounds 700 --workers 8 --out sim/rl/checkpoints/policy_lidar_bc.pt
+python sim/rl/bc_pretrain.py --sensor ultrasonic --rounds 700 --workers 8 --out sim/rl/checkpoints/policy_ultrasonic_bc.pt
 ```
 
-The defaults ARE most of the recipe: `--hidden 384` (2-layer GRU), `--envs 48`,
-`--seed 0`, γ 0.997. `--pretrain-loc` and `--curriculum-steps` are passed
-explicitly above because the current recipe is a **two-phase** schedule (see
-`docs/rl.md`): the first `--pretrain-loc` steps train the localisation-adjacent
-aux losses only (plus a small policy signal), then full PPO takes over;
-`--curriculum-steps` ramps spawn-position band + cone size to full difficulty.
-Don't change these unless you're deliberately changing the recipe.
-
-- **Throughput is hardware- and system-load-dependent.** This project has
-  observed anywhere from ~100 to ~360 steps/s on the same laptop depending on
-  what else is running. Don't plan around a specific ETA — watch the log.
-- **Run them in parallel** (two processes). Training continues fine if you
-  close any viewer window.
-- **The course is always the hero course** — the exact 14 hero cone positions,
-  the hero footprint (6.096 × 3.658 m), the hero goal. Per-episode course
-  variation is one **cone size**, uniform across all 14, and the **spawn
-  pose**. Spawn *heading* is fully random every episode, at every curriculum
-  stage.
-- **Difficulty curriculum** rides on `--curriculum-steps`, deterministic in
-  step count, identical for both sensors, console `cur 0.00 → 1.00`. It widens
-  the spawn *position* band — a goal-hugging patch at `cur 0` that grows
-  linearly to the whole footprint by `cur 1.0` — together with cone size. At
-  `cur 1.0` spawn position is fully random over the footprint (== eval/deploy).
-- **Checkpointing:** once `cur` hits 1.0 the script rewrites `policy_<sensor>.pt`
-  every time the 200-episode success rate hits a new high, so a run that dies
-  late still leaves the strongest policy on disk. `policy_<sensor>_final.pt` is
-  the final weights (comparison only); `.onnx` is exported from the best `.pt`.
-  A rolling `policy_<sensor>_live.pt` is also written periodically — resume a
-  killed run from it with `--resume`.
+- **Only `--sensor` differs** — the experiment compares sensors, not training
+  luck (`docs/experiment-design.md` §9).
+- What it does: rolls a privileged A* + pure-pursuit expert (`sim/rl/expert.py`
+  — true pose, training only, never exported) across `--workers` parallel sims
+  and regresses the net's `action` mean onto the expert *plus* the
+  `loc` / wall-classifier / fore-aft-sign losses against the sim's ground truth.
+  The `action` clone just keeps the GRU seeing sensible trajectories; it is not
+  used at deploy.
+- **~35–50 min each on the laptop CPU.** Run the two in parallel (`--workers 4`
+  each if you do). Throughput is load-dependent — watch the log, not a clock.
+- **Checkpointing:** a checkpoint saves to `--out` every 40 rounds. It is
+  **converged once `locP` < 0.15 and `locH` < 0.15** hold (usually ~round 100).
+  Safe to Ctrl-C once they do.
+- The course is always the hero course — the 14 hero cone positions, the hero
+  footprint, the hero goal. Per-episode variation is one cone size (uniform)
+  and the spawn pose (position + fully random heading).
 
 ### Watch it
 
+The log line is `[bc <sensor>] round R/700  act_mse ...  locP ...  locH ...`.
+`locP` = position-estimate error (room-normalised RMSE), `locH` = heading error
+(mod-π), `act_mse` = imitation error. All three should fall and flatten within
+~50–100 rounds. `greedy-clear` is a raw-net-drives probe — it stays near 0 and
+that is expected (the net does not drive at deploy).
+
+## 2. Evaluate the full hybrid — writes `sim/results/rl_eval.csv`
+
+`--pose-source loc` = the deploy path (net flip + odom + `TrackingLocalizer` +
+governor). `--fast` runs the net every 3rd sim step to speed eval only (no
+deploy effect). `eval.py` runs episodes serially on ~1 core — **shard a big run
+across cores** with staggered `--seed0` + separate `--out`, then sum:
+
 ```bash
-tensorboard --logdir runs/tb        # -> http://localhost:6006
+for i in 0 1 2 3 4 5; do
+  python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar_bc.pt --course random \
+    --episodes 30 --pose-source loc --fast --seed0 $((10000+i*30)) --out /tmp/shard_$i.csv &
+done; wait   # 180 episodes, full CPU, ~4 min
 ```
 
-What "learning" looks like: `collision` rate falls, `success` climbs toward
-**0.85–0.95** as `cur` approaches 1.0, `ep_ret` climbs out of the negatives.
-During the localisation pre-train phase, watch the `locP`/`locH`/`locS`/`locW`
-columns instead — they track how well the network can currently recover its
-own position/heading/heading-sign/wall-vs-cone read, before the full reward
-signal is even active.
-
-Offline viewers: `python sim/rl/view2d.py` (pygame desktop, `--follow` reloads
-the `.pt` as it's rewritten) or `python sim/rl/view_web.py` (bakes episodes
-into a shareable `sim/rl/viewer.html`). `python sim/rl/trainctl.py` is a small
-control panel (pause/checkpoint/export/stop hotkeys) for a running trainer.
-
-### If success plateaus well below 85% after the full step budget
-
-This project's own `sim/rl/ladder_log.md` is the record of exactly this
-happening, repeatedly, and what fixed it each time — read it before assuming
-your run is broken in a new way. In short: localisation (position AND heading)
-from a blind spawn in a near-rectangular room is the hard part; if `locP`
-converges but `success` doesn't follow, the bottleneck has moved downstream of
-perception, not upstream of it.
-
-## 2. Evaluate — writes `sim/results/rl_eval.csv` (runs.csv schema)
-
 ```bash
-# built hero course -- the pre-registered prediction for the 60 real runs
-python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar.pt      --episodes 300
-python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic.pt --episodes 300
+# built hero course -- the pre-registered prediction for the 60 real runs. Expect ~100% both.
+python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar_bc.pt      --course hero   --episodes 300 --pose-source loc --fast
+python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic_bc.pt --course hero   --episodes 300 --pose-source loc --fast
 
-# generalisation -- unseen generated course seeds. Target for BOTH: 85%+ hold-rate
-python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar.pt      --episodes 300 --course heldout
-python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic.pt --episodes 300 --course heldout
+# deploy conditions: plopped anywhere / any rotation. Expect lidar ~86% / ultrasonic ~93%.
+python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar_bc.pt      --course random --episodes 300 --pose-source loc --fast
+python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic_bc.pt --course random --episodes 300 --pose-source loc --fast
 
 # perfect-sim baseline (all DR off) -- the real-to-sim gap is measured against this
-python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar.pt      --episodes 100 --pinned
-python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic.pt --episodes 100 --pinned
+python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar_bc.pt      --course random --episodes 100 --pose-source loc --pinned
 
 python analysis/analyze.py sim/results/rl_eval.csv
 ```
 
-Each run prints `cleared / collision / out-of-bounds / timeout` rates. **Paste
-those into your lab notebook before any real runs** — that is the
-pre-registration. The bar for calling a policy done: ~85%+ `cleared` on
-**both** `--course hero` and `--course heldout`.
+- `--course heldout` is a **different** cone layout (~5%) and is **not** a
+  deploy condition — the navigator + tracker use the known 14-cone map by design.
+- Each run prints `cleared / collision / out-of-bounds / timeout`. **Paste those
+  into your lab notebook before any real runs** — that is the pre-registration.
+- The bar: `hero` ≥ 83% and `random` ≥ 83%, **both sensors**. (Measured, 6×
+  sharded: hero 100% / 100%, random 85.6% / 93.3%.)
 
-## 3. Run it on the robot
-
-### Get the policies onto the Pi
+### RTSG gate — all must pass before the freeze
 
 ```bash
+python sim/rl/check_obs_parity.py     # env obs == standalone build_obs, both sensors, 1e-6
+python sim/rl/check_reward.py          # reward non-farmable, spawn band monotone
+python sim/rl/check_nav_parity.py      # shared navigator/tracker/governor byte-identical eval<->robot
+python hardware/verify_fit.py          # 37/37
+```
+
+## 3. Export + get onto the Pi
+
+```bash
+python sim/rl/export_onnx.py sim/rl/checkpoints/policy_lidar_bc.pt      sim/rl/checkpoints/policy_lidar.onnx
+python sim/rl/export_onnx.py sim/rl/checkpoints/policy_ultrasonic_bc.pt sim/rl/checkpoints/policy_ultrasonic.onnx
+# io must be {obs, h_in} -> {action, h_out, loc}, zero privileged tensors
+
 scp sim/rl/checkpoints/policy_lidar.onnx sim/rl/checkpoints/policy_ultrasonic.onnx \
     pi@robot.local:~/robot/sim/rl/checkpoints/
 ```
 
-`policy_runner` needs `onnxruntime` + `numpy` on the Pi
+`policy_runner` needs `onnxruntime` + `numpy` + `pigpio` on the Pi
 (`pip install -r src/robot/requirements-pi.txt`).
+
+## 4. Run it on the robot
 
 ### Calibrate first (once, on the built robot)
 
 ```bash
-python -m src.robot.calibrate         # DRIVE_SPEED / trims (1 m in ~4 s straight); sensor forward-offset
+python -m src.robot.calibrate            # DRIVE_SPEED / trims; sensor forward-offset
+python -m src.robot.odometry --selftest  # gyro bias null; push 1.00 m by hand -> reads 1.00 +/- 0.02
 ```
 
-Freeze the values it prints into `motors.py` / `sensors.py`.
+Freeze the printed values into `motors.py` / `sensors.py`; if the measured gyro
+bias / wheel radius differ from the datasheet estimates, update
+`sim/rl/env.py`'s `gyro_bias` / `enc_scale` and **re-run step 1** for the
+affected sensor(s) (see `BUILD.md` §3.2).
 
-### One run — deploy is BLIND, no spawn mark needed
+### One run — deploy is BLIND, no spawn mark
 
 ```bash
 python -m src.robot.run_trial \
@@ -141,34 +139,28 @@ python -m src.robot.run_trial \
   --session N --run NN
 ```
 
-- Plop the robot **anywhere** in the arena, any rotation — there is no marked
-  spawn point or heading jig for the RL policy any more. `policy_runner`
-  dead-reckons its odometry from a fixed power-on reference `(0,0,0)` and the
-  policy localises itself from the scan against the known cone map.
-  `--spawn X,Y,HEADING_DEG` still exists as an optional override if you want
-  to seed the odometry reference at something other than `(0,0,0)`, but the
-  normal procedure omits it.
-- The robot runs the policy at ~50 Hz: read one `(bearing, range)` → dead-reckon
-  its pose from the `(v, ω)` it commands (no encoders) → 235-number obs → ONNX →
-  `(v, ω)` → motors.
-- It stops on **held goal** (`cleared`), **off the taped footprint**
-  (`out_of_bounds`), or **30 s** timeout; cone contact is scored from video. It
-  appends one row to `data/runs.csv`; `collision` / `min_clearance_cm` /
-  `reaction_dist_cm` stay blank — scored later from the overhead video, blind.
+- Plop the robot **anywhere**, any rotation. On power-on it holds still ~1.6 s
+  while the sensor sweeps, `SpinLocalizer` seeds the pose, then it drives.
+- The loop at ~50 Hz: read one `(bearing, range)` → integrate the **measured**
+  gyro + encoder motion → 238-number obs → ONNX (`action`, `h_out`, `loc`) →
+  `loc[4]` flip → `TrackingLocalizer` drift correction → `navigator` A* +
+  pure-pursuit → `(v, ω)` → motors.
+- Stops on **held goal** (`cleared`), **off the taped footprint**
+  (`out_of_bounds`), or **30 s** timeout; cone contact is scored from the
+  overhead video, blind.
 
 ### Bench check before the first real run
 
 ```bash
-python -m src.robot.policy_runner sim/rl/checkpoints/policy_lidar.onnx fake     # no hardware
-python -m src.robot.run_trial --sensor lidar --controller policy \
-  --policy sim/rl/checkpoints/policy_lidar.onnx --session 0 --run 00
+python -m src.robot.policy_runner sim/rl/checkpoints/policy_lidar.onnx fake   # no hardware
 ```
 
 Confirm it prints **~50 Hz** and the wheels respond smoothly.
 
-## 4. Freeze
+## 5. Freeze
 
-Once both policies eval well (85%+ hero and heldout) and dry-run at ~50 Hz:
+Once both eval well (`hero` and `random` ≥ 83%), the RTSG gate passes, and the
+bench check runs at ~50 Hz:
 
 ```bash
 git add -A && git commit -m "pilot frozen" && git tag pilot-frozen

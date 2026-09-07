@@ -30,7 +30,7 @@ def export(pt_path: str, onnx_path: str) -> None:
     h = torch.zeros(ac.gru.num_layers, 1, ck["hidden"])
     torch.onnx.export(
         actor, (obs, h), onnx_path,
-        input_names=["obs", "h_in"], output_names=["action", "h_out"],
+        input_names=["obs", "h_in"], output_names=["action", "h_out", "loc"],
         opset_version=17,
         dynamo=True,            # the TorchScript exporter is gone in torch 2.14
         external_data=False,    # one self-contained .onnx (no .onnx.data sidecar) for the Pi

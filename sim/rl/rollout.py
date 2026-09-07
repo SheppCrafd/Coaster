@@ -25,6 +25,46 @@ from net import RecurrentActorCritic    # noqa: E402
 from env import AvoidEnv                 # noqa: E402
 from world2d import BEAM_MAX_M, ROBOT_RADIUS, ROBOT_HALF_L, ROBOT_HALF_W   # noqa: E402
 
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src", "robot"))
+from navigator import Navigator, pose_for_nav                    # noqa: E402  (SHARED deploy code)
+from localize import (TrackingLocalizer, track_step, apply_T,    # noqa: E402  (SHARED deploy code)
+                      speed_cap_from_conf)
+
+
+class HybridDriver:
+    """The exact deploy pipeline (sign-flip -> continuous scan-match tracker ->
+    A* + pure-pursuit navigator), wrapped for the live viewers so they show what
+    the robot ACTUALLY does, not the net's ignored raw action head. Mirrors
+    sim/rl/eval.py's hybrid branch line for line."""
+
+    def __init__(self, env, sensor: str, warmup: int = 0):
+        bh = env.world.sen.beam_half_deg if sensor in ("sonar", "ultrasonic") else 0.5
+        self.nav = Navigator(); self.nav.new_episode()
+        self.tracker = TrackingLocalizer(beam_half_deg=bh)
+        self.T = (0.0, 0.0, 0.0)
+        self._step = 0
+        self._warmup = warmup
+
+    def act(self, env, loc_row) -> np.ndarray:
+        w = env.world
+        if self._step < self._warmup:
+            a = np.array([-1.0, 0.0], np.float32)
+        else:
+            fx, fy, fyaw = pose_for_nav(w.ox, w.oy, w.oyaw, loc_row)
+            self.T = track_step(self.tracker, self.T, env._last_beam, (fx, fy, fyaw), self._step, loc_row=loc_row)
+            px, py, pyaw = apply_T(fx, fy, fyaw, self.T)
+            self._est = (px, py, pyaw)
+            self._conf = self.tracker.conf
+            a = np.asarray(self.nav.action(px, py, pyaw, beam=env._last_beam,
+                                           speed_cap=speed_cap_from_conf(self.tracker.conf)), np.float32)
+        self._step += 1
+        return a
+
+    @property
+    def path(self):
+        p = getattr(self.nav, "_path", None)
+        return [[round(float(x), 3), round(float(y), 3)] for x, y in p] if p else []
+
 
 # --------------------------------------------------------------------------- #
 def load_policy(path: str):
@@ -142,6 +182,47 @@ def step_frame(env, ac, h, obs, ret: float):
         "clear_cm": round(w.min_clearance_m() * 100.0, 1),
         "hold": int(w.hold_steps),
         "reward": 0.0, "ret": 0.0,
+    }
+    obs, r, term, trunc, info = env.step(act)
+    ret += float(r)
+    fr["reward"] = round(float(r), 4)
+    fr["ret"] = round(ret, 3)
+    return obs, h, fr, ret, (term or trunc), info.get("outcome")
+
+
+def step_frame_hybrid(env, ac, h, obs, ret: float, driver: "HybridDriver"):
+    """Like step_frame, but drives with the real deploy pipeline (HybridDriver)
+    instead of the net's raw action head. The frame gains `est` (the pose the
+    navigator planned from) and `path` (the current A* route) so the viewer can
+    show the estimate drifting off truth and the tracker pulling it back."""
+    with torch.no_grad():
+        mean, _v, loc, _cl, h = ac.forward(
+            torch.as_tensor(obs, dtype=torch.float32).unsqueeze(0).unsqueeze(0), h)
+    act = driver.act(env, loc.squeeze().numpy())
+    w = env.world
+    _bd = float(obs[0]) * 180.0
+    _sx, _sy = w._scan_origin(_bd)
+    b_ang = w.yaw + math.radians(_bd)
+    b_rng = float(obs[1]) * BEAM_MAX_M
+    truth_rng = min(float(w._cast_cone(_sx, _sy, _bd, w.sen.beam_half_deg)), BEAM_MAX_M)
+    est = getattr(driver, "_est", (w.ox, w.oy, w.oyaw))
+    fr = {
+        "t": round(w.t, 3),
+        "x": round(w.x, 4), "y": round(w.y, 4), "yaw": round(w.yaw, 4),
+        "ox": round(w.ox, 4), "oy": round(w.oy, 4), "oyaw": round(w.oyaw, 4),
+        "est": [round(float(est[0]), 4), round(float(est[1]), 4), round(float(est[2]), 4)],
+        "path": driver.path,
+        "v": round(w.v, 4), "w": round(w.w, 4),
+        "scan": [round(float(_sx), 4), round(float(_sy), 4)],
+        "beam_ang": round(b_ang, 4), "beam_rng": round(b_rng, 3), "beam_valid": bool(obs[2] > 0.5),
+        "truth_rng": round(truth_rng, 3),
+        "cloud": [[round(float(px), 3), round(float(py), 3)] for px, py in env._omap_true.points()],
+        "hit": [round(float(_sx) + b_rng * math.cos(b_ang), 4),
+                round(float(_sy) + b_rng * math.sin(b_ang), 4)],
+        "cmd_v": round(float(act[0]), 4), "cmd_w": round(float(act[1]), 4),
+        "value": 0.0,
+        "clear_cm": round(w.min_clearance_m() * 100.0, 1),
+        "hold": int(w.hold_steps), "reward": 0.0, "ret": 0.0,
     }
     obs, r, term, trunc, info = env.step(act)
     ret += float(r)

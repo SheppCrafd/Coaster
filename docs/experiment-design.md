@@ -1,5 +1,12 @@
 # Experiment Design
 
+> **2026-09-06:** the controlled "brain" is now a **hybrid** — a small
+> localisation neural net + a classical navigator — not an end-to-end learned
+> policy (that never converged). It is still one fixed controller, frozen for
+> all 60 runs, identical for both sensors; the experimental design is unchanged.
+> See `docs/how-it-works.md`; the full list of approaches tried is
+> `docs/ITERATION_HISTORY.md`.
+
 ## 1. Question
 
 How does **sensor type** (360° time-of-flight LiDAR vs. a 360° spinning ultrasonic

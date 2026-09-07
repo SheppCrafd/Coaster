@@ -52,15 +52,20 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+import math
+
 from env import OBS_DIM, ACT_DIM
-from obs_spec import N_BINS
+from obs_spec import N_BINS, BEAM_MAX_M, COURSE_LEN_X, COURSE_WID_Y
 
 GRU_LAYERS = 2
 SCAN_W = 3 * N_BINS                       # obs slots taken by the range scan (Ch24: 3/bin -- +edge score)
 PROP_DIM = OBS_DIM - SCAN_W              # non-scan part of the obs (== 43)
+POSE_SLC = slice(5, 7)                    # dead-reckoned odom position (ox/L, oy/W) in the obs
 GOAL_SLC = slice(13, 15)                  # goal (x/L, y/W) in the obs
 CONE_SLC = slice(15, 43)                  # 14 cones x (x/L, y/W) in the obs
 ATT_D = 64                               # landmark cross-attention width
+ATT_OUT = ATT_D + 2                      # (Change 34) + an explicit geometric (x,y) position readout
+N_TOK = N_BINS // 4                      # landmark-attention scan tokens
 ATT_HEADS = 2                            # (Change 19) multi-head scan<->map matching
 # The known map the scan is matched against, all in normalised room coords.
 # 4 room corners (points) + 4 room WALL SEGMENTS (midpoint + inward normal, Change
@@ -152,6 +157,7 @@ class LandmarkAttn(nn.Module):
         self.h = heads
         self.dh = d // heads
         self.d = d
+        self.n_tok = n_tok
         self.q = nn.Linear(tok_ch + 3, d)      # (Ch19) +1 range, (Ch24) +1 edge score, (Ch25) +1 cone prob
         self.land = _mlp([4, 48, d])           # (Change 19) xy + inward normal (0,0 for point landmarks)
         self.k = nn.Linear(d, d)
@@ -160,6 +166,17 @@ class LandmarkAttn(nn.Module):
         self.out_ln = nn.LayerNorm(d)
         self.register_buffer("corners", _CORNERS.clone(), persistent=False)
         self.register_buffer("walls", _WALLS.clone(), persistent=False)
+        # (Change 34) EXPLICIT GEOMETRIC POSITION READOUT. The mean-pooled context
+        # above throws away the per-token geometry -- "bearing b hit landmark L at
+        # range r" pins the robot to L - r*dir(b). Recover it: each token's
+        # attention-matched point landmark, minus its observed range along its
+        # (constant, odom-world-frame) bearing, confidence-weighted across tokens.
+        # Reads only obs-derived quantities + the known map -> RTSG stays zero;
+        # part of the exported graph. bearing of token i = centre of bins [4i,4i+4).
+        _bw = 2.0 * math.pi / N_BINS
+        _brg = torch.tensor([-math.pi + (4 * i + 2.0) * _bw for i in range(n_tok)])
+        self.register_buffer("tok_dir", torch.stack([_brg.cos(), _brg.sin()], dim=-1), persistent=False)  # (n_tok,2)
+        self.register_buffer("room_m", torch.tensor([COURSE_LEN_X, COURSE_WID_Y]), persistent=False)
 
     def forward(self, tok, tok_rng, tok_edge, tok_cone_prob, goal_xy, cone_xy):
         # tok: (B, tok_ch, n_tok)  tok_rng/tok_edge/tok_cone_prob: (B, n_tok)  goal_xy: (B, 2)  cone_xy: (B, 28)
@@ -181,7 +198,21 @@ class LandmarkAttn(nn.Module):
         vh = v.reshape(B, n_l,  self.h, self.dh).transpose(1, 2)
         att = torch.softmax((qh @ kh.transpose(-1, -2)) * self.scale, dim=-1)  # (B,H,n_tok,n_l)
         ctx = (att @ vh).transpose(1, 2).reshape(B, n_tok, self.d)            # (B,n_tok,d)
-        return self.out_ln(ctx.mean(dim=1))                     # (B, d)
+
+        # (Change 34) explicit geometric position readout -- see __init__. Point
+        # landmarks are indices 0:19 of L (14 cones + goal + 4 corners); walls 19:23.
+        att_pts = att[..., :19].mean(dim=1)                      # (B, n_tok, 19) avg over heads
+        w_pts = att_pts.sum(dim=-1, keepdim=True).clamp_min(1e-6)   # attention mass on points vs walls
+        matched = (att_pts / w_pts) @ pts                        # (B, n_tok, 2) matched landmark, norm coords
+        rng_m = (tok_rng * BEAM_MAX_M).unsqueeze(-1)             # (B, n_tok, 1)
+        pos_tok = (matched * self.room_m.to(tok.dtype)           # matched landmark, metres
+                   - rng_m * self.tok_dir.to(tok.dtype))         # minus range along the token's bearing
+        conf = (w_pts.squeeze(-1) * att_pts.max(dim=-1).values   # point-mass x peakiness
+                * (tok_rng < 0.98).to(tok.dtype))                # only tokens with a real echo
+        conf = conf / conf.sum(dim=-1, keepdim=True).clamp_min(1e-6)   # (B, n_tok)
+        pos_est = (conf.unsqueeze(-1) * pos_tok).sum(dim=1) / self.room_m.to(tok.dtype)   # (B,2) norm coords
+        pos_est = pos_est.clamp(-1.0, 2.0)
+        return torch.cat([self.out_ln(ctx.mean(dim=1)), pos_est], dim=-1)     # (B, d+2)
 
 
 class RecurrentActorCritic(nn.Module):
@@ -191,7 +222,7 @@ class RecurrentActorCritic(nn.Module):
         self.scan_enc = ScanEncoder(96)
         self.land_attn = LandmarkAttn()
         self.prop_enc = _mlp([PROP_DIM, 128, 96])
-        self.fuse = _mlp([96 + 96 + ATT_D, hidden, hidden])
+        self.fuse = _mlp([96 + 96 + ATT_OUT, hidden, hidden])
         self.gru = nn.GRU(hidden, hidden, num_layers=GRU_LAYERS, batch_first=False)
         self.res_ln = nn.LayerNorm(hidden)
         self.ln = nn.LayerNorm(hidden)
@@ -233,7 +264,7 @@ class RecurrentActorCritic(nn.Module):
         cone_prob = torch.sigmoid(cone_logit)
         lm = self.land_attn(tok, tok_rng, tok_edge, cone_prob,
                             obs[..., GOAL_SLC].reshape(-1, 2),
-                            obs[..., CONE_SLC].reshape(-1, 28)).reshape(*lead, ATT_D)
+                            obs[..., CONE_SLC].reshape(-1, 28)).reshape(*lead, ATT_OUT)
         z = self.fuse(torch.cat([scan_pooled, self.prop_enc(prop), lm], dim=-1))
         return z, cone_logit.reshape(*lead, -1)
 
@@ -303,4 +334,7 @@ class ActorOnnx(nn.Module):
         z2 = self.ac.ln(self.ac.res_ln(g + z)).squeeze(0)
         loc = self.ac.aux(z2)                                       # (Ch27) same non-privileged loc estimate
         z3 = self.ac.ln2(z2 + self.ac.loc_proj(torch.tanh(loc)))    # ... injected exactly as in forward()
-        return torch.tanh(self.ac.pi(z3)), hn
+        # (Change 40) `loc` = the 5-dim room<->odom transform estimate. Exported as
+        # an output so the shared src/robot/navigator can plan from the net's pose.
+        # It reads only obs (non-privileged), same as `action` -> RTSG stays zero.
+        return torch.tanh(self.ac.pi(z3)), hn, loc

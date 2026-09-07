@@ -133,6 +133,15 @@ def panel_signal(ax):
     wire(ax, (36, 53), (58, 49), color=C_CTRL)
     tag(ax, 47, 50, "SIG 25 . 5V . GND")
 
+    # --- MPU-6050 IMU (Change 35) -- shares the I2C bus with the AS5600 --
+    block(ax, 58, 25, 26, 13, "MPU-6050 IMU", "gyro Z\nimu_bracket", ec=C_I2C)
+    wire(ax, (36, 57), (58, 31), color=C_I2C)
+    tag(ax, 47, 30, "I2C . SDA 2 . SCL 3 . 3V3 . GND   (0x68)", color=C_I2C)
+
+    # --- wheel encoders (Change 35) -- in the drive motors, back to the Pi
+    wire(ax, (36, 44), (114, 84), color=C_CTRL)
+    tag(ax, 92, 66, "encoders: L C1/C2 = 16/20 . R C1/C2 = 21/26   (+5V, GND)")
+
     # --- slip-ring boundary --------------------------------------
     ax.plot([103, 103], [5, 40], color="#8a8a8a", lw=1.7, ls=(0, (5, 4)), zorder=2)
     ax.text(103, 41.5, "SLIP RING", ha="center", va="bottom", fontsize=7.6,

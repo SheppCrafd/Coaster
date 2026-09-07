@@ -67,7 +67,7 @@ def main() -> None:
 
     parts = {n: load_stl(n) for n in
              ["deck", "lidar_mast", "sonar_turret_base", "sonar_turret_rotor",
-              "sonar_encoder_gantry", "battery_clip"]}
+              "sonar_encoder_gantry", "battery_clip", "imu_bracket"]}
 
     # ---- 1. watertight solids ------------------------------------------- #
     for n, m in parts.items():
@@ -148,11 +148,27 @@ def main() -> None:
     turret_base_box = part_box("sonar_turret_base", "sonar_turret_base")
     gantry_box = part_box("sonar_encoder_gantry", "sonar_encoder_gantry")
 
+    # (Change 35) imu_bracket -- built origin-centred, placed at P.IMU_XY on the deck
+    _im = parts["imu_bracket"]
+    _ic = _im.bounding_box.centroid
+    imu_box = Box(_im.bounding_box.extents,
+                  (P.IMU_XY[0] + _ic[0], P.IMU_XY[1] + _ic[1], P.DECK_TOP_Z + _ic[2]),
+                  "imu_bracket")
+
     # ---- 4. 360 deg scan-plane clearance (only things at/under the beam) - #
-    for b in (pi, l298, tray_box, turret_base_box):
+    for b in (pi, l298, tray_box, turret_base_box, imu_box):
         margin = P.SENSOR_PLANE_Z - b.ztop
         check(f"'{b.label}' stays clear of the scan plane", margin >= P.CLEARANCE_MIN,
               f"top at {b.ztop:.1f} mm -> {margin:.1f} mm below the {P.SENSOR_PLANE_Z:.0f} mm beam")
+
+    # (Change 35) IMU gyro chip must sit near the turn centre so chassis
+    # translation doesn't lever into it as apparent yaw rate.
+    imu_r = (P.IMU_XY[0] ** 2 + P.IMU_XY[1] ** 2) ** 0.5
+    check("MPU-6050 within 40 mm of the rotation centre", imu_r <= 40.0,
+          f"IMU at r={imu_r:.0f} mm from the z-axis")
+    check("imu_bracket has >=0.4 mm air to the Pi", imu_box.overlap(pi) == 0.0,
+          f"IMU X[{imu_box.lo[0]:.0f},{imu_box.hi[0]:.0f}] Y[{imu_box.lo[1]:.0f},{imu_box.hi[1]:.0f}] "
+          f"vs Pi X[{pi.lo[0]:.0f},{pi.hi[0]:.0f}] Y[{pi.lo[1]:.0f},{pi.hi[1]:.0f}]")
 
     # the encoder gantry must clear the spinning HC-SR04 -- leg outside the swept
     # circle, arm above the head
@@ -187,7 +203,7 @@ def main() -> None:
           f"base height {float(parts['sonar_turret_base'].bounds[1][2]):.1f} mm")
 
     # deck spans every deck-mounted part's footprint
-    for b in (mast_box, pi, tray_box, turret_base_box, gantry_box):
+    for b in (mast_box, pi, tray_box, turret_base_box, gantry_box, imu_box):
         inside = (b.lo[0] >= deck_box.lo[0] - 0.5 and b.hi[0] <= deck_box.hi[0] + 0.5
                   and b.lo[1] >= deck_box.lo[1] - 0.5 and b.hi[1] <= deck_box.hi[1] + 0.5)
         check(f"'{b.label}' footprint is within the deck outline", inside,

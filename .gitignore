@@ -22,3 +22,6 @@ sim/ros2_ws/build/
 sim/ros2_ws/install/
 sim/ros2_ws/log/
 sim/ros2_ws/src/lekiwi_sim/description/
+
+# behaviour-cloning run logs (regenerated per run)
+sim/rl/bc_logs/

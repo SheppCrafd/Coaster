@@ -29,6 +29,31 @@ import numpy as np                       # noqa: E402
 import torch                             # noqa: E402
 from net import RecurrentActorCritic     # noqa: E402
 from env import AvoidEnv                 # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src", "robot"))
+from navigator import Navigator, pose_for_nav    # noqa: E402  (SHARED with policy_runner)
+from localize import (SpinLocalizer, SPIN_SECONDS,          # noqa: E402  (SHARED)
+                      TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
+from world2d import DT_NOM                        # noqa: E402
+
+def _relocalize(env, sensor):
+    """One stationary SpinLocalizer cycle -> re-seed odom. Called when the
+    navigator reaches the goal region (near the east wall). SHARED routine:
+    src/robot/policy_runner.py runs the byte-identical thing. RTSG zero."""
+    w = env.world
+    bh = w.sen.beam_half_deg if sensor in ("sonar", "ultrasonic") else 0.5
+    loc = SpinLocalizer(beam_half_deg=bh)
+    o0 = (w.ox, w.oy, w.oyaw)
+    for _ in range(int(round(SPIN_SECONDS / DT_NOM))):
+        w.step(0.0, 0.0)
+        b_deg, r_cm = w.beam_reading()
+        loc.feed(b_deg, r_cm, o0[2], o0[0], o0[1])
+    est = loc.solve()
+    if est is not None:
+        w.ox, w.oy, w.oyaw, _c = est
+    else:
+        w.ox, w.oy, w.oyaw = o0
+    w.v = w.w = w.ov = w.ow = 0.0
+
 
 FIELDS = ["run_id", "date", "session", "sensor", "lighting_lux", "battery_v_start",
           "robot_mass_g", "collision", "min_clearance_cm", "reaction_dist_cm",
@@ -42,6 +67,20 @@ def main() -> None:
     ap.add_argument("--episodes", type=int, default=200)
     ap.add_argument("--pinned", action="store_true")
     ap.add_argument("--course", choices=["hero", "random", "heldout"], default="hero")
+    ap.add_argument("--raw-policy", action="store_true",
+                    help="use the net's raw action head (does not clear the cone field). "
+                         "Default: HYBRID -- net estimates pose, the shared navigator (A* + "
+                         "pure-pursuit on the known cone map) drives.")
+    ap.add_argument("--pose-source", choices=["loc", "odom", "true"], default="loc",
+                    help="hybrid nav pose: 'loc' = odom + net correction (deploy); "
+                         "'odom' = raw startup-spin-seeded odom; 'true' = privileged (ceiling)")
+    ap.add_argument("--warmup", type=int, default=0,
+                    help="hybrid: first N steps hold still to warm the GRU before the navigator plans")
+    ap.add_argument("--fast", action="store_true",
+                    help="run the net every 3rd sim step (reuse loc between) -- eval speed only")
+    ap.add_argument("--seed0", type=int, default=10_000,
+                    help="first episode seed (episodes use seed0..seed0+episodes-1). Shard a big "
+                         "eval across cores: run N copies with --seed0 10000/10100/... and sum.")
     ap.add_argument("--out", default=str(OUT))
     args = ap.parse_args()
 
@@ -61,19 +100,47 @@ def main() -> None:
     # env/world object 200-300 times.
     env = AvoidEnv("sonar" if sensor in ("sonar", "ultrasonic") else "lidar",
                    pinned=args.pinned, course_mode=args.course)
+    nav = Navigator()
     for ep in range(args.episodes):
-        o, _ = env.reset(seed=10_000 + ep)
+        o, _ = env.reset(seed=args.seed0 + ep)
         h = ac.initial_state(1)
+        nav.new_episode()
+        _bh = (env.world.sen.beam_half_deg
+               if sensor in ("sonar", "ultrasonic") else 0.5)
+        tracker = TrackingLocalizer(beam_half_deg=_bh)   # continuous local scan-match (SHARED)
+        _T = (0.0, 0.0, 0.0)                             # odom->room correction transform
         done = False
         min_clear = 1e9
         reaction = ""
         info = {}
+        _step = 0
+        loc = None
         while not done:
-            with torch.no_grad():
-                mean, _, _, h = ac.act(torch.as_tensor(o, dtype=torch.float32).unsqueeze(0),
-                                       h, deterministic=True)
-            o, _r, term, trunc, info = env.step(mean.squeeze(0).numpy())
+            if loc is None or not args.fast or (_step % 3 == 0):
+                with torch.no_grad():
+                    mean, _val, loc, _cl, h = ac.forward(
+                        torch.as_tensor(o, dtype=torch.float32).unsqueeze(0).unsqueeze(0), h)
+            if args.raw_policy:
+                act = mean.squeeze().numpy()
+            elif _step < args.warmup:
+                act = np.array([-1.0, 0.0], np.float32)          # hold still, warm the GRU
+            else:
+                w = env.world
+                _L = loc.squeeze().numpy()
+                _cap = 1.0
+                if args.pose_source == "odom":
+                    px, py, pyaw = w.ox, w.oy, w.oyaw
+                elif args.pose_source == "true":
+                    px, py, pyaw = w.x, w.y, w.yaw
+                else:                                            # hybrid: net sign-flip -> tracker
+                    fx, fy, fyaw = pose_for_nav(w.ox, w.oy, w.oyaw, _L)
+                    _T = track_step(tracker, _T, env._last_beam, (fx, fy, fyaw), _step, loc_row=_L)
+                    px, py, pyaw = apply_T(fx, fy, fyaw, _T)     # drift-corrected room pose
+                    _cap = speed_cap_from_conf(tracker.conf)     # localisation-health governor
+                act = np.asarray(nav.action(px, py, pyaw, beam=env._last_beam, speed_cap=_cap), np.float32)  # SHARED
+            o, _r, term, trunc, info = env.step(act)
             done = term or trunc
+            _step += 1
             min_clear = min(min_clear, info["min_clearance_cm"])
             if reaction == "" and env.world.v > 0.02 and info["min_clearance_cm"] < 60:
                 reaction = round(info["min_clearance_cm"], 1)

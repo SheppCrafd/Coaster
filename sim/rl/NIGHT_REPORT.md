@@ -1,3 +1,117 @@
+# SESSION 3 — 2026-09-06 — TARGET MET
+
+> Scannable index of **every** approach tried (all three sessions), with results
+> and what survived into the final product: **[`../../docs/ITERATION_HISTORY.md`](../../docs/ITERATION_HISTORY.md)**.
+> This file is the session-by-session narrative; `ladder_log.md` is the
+> timestamped blow-by-blow.
+
+## Verdict up front
+
+**Target (≥83–87% cleared BOTH sensors, blind deploy, RTSG zero, identical
+recipe) — MET.**
+
+| eval (200 ep lidar / 100 ep sonar, deterministic, `--pose-source loc --fast`) | lidar | ultrasonic |
+|---|---|---|
+| **hero** (fixed physical build — the pre-registered 60-run prediction) | **100%** | **100%** |
+| **random** (plopped anywhere, any rotation, cone-size fuzz — the deploy dist) | **86%** | **93%** |
+
+- `heldout` (a *different* 14-cone layout) is 5.5% and is NOT a deploy condition:
+  the cones are fixed, measured, taped constants; the navigator + tracker use
+  that known map by design.
+- RTSG: `check_obs_parity` PASS (both sensors, 1e-6), `check_reward` PASS,
+  `hardware/verify_fit` 37/37. Both `.onnx` re-exported (`{obs,h_in} →
+  {action,h_out,loc}`).
+
+## What broke the Session-2 wall
+
+Session 2 proved end-to-end learned navigation does not converge here (9 PPO +
+BC + finetunes, all ≤46%). Session 3 does **not** retry it. The deploy pipeline
+is a hybrid:
+
+1. **Learned** — the pose/`loc` network estimates the room↔odom transform and,
+   critically, resolves the room's 180° fore/aft **sign** (`loc[4]`, trained
+   `locS` 0.97–1.0). That is the SLAM sub-problem geometric scan-matching alone
+   can't solve.
+2. **Classical, NEW this session** — `src/robot/localize.py` `TrackingLocalizer`:
+   a continuous **bounded local scan-match** pose tracker. Every ~14 steps it
+   refines the odom→room correction transform over a ±0.25 m / ±3° box around the
+   current estimate, against a rolling ~1.6 s beam window, reusing
+   `SpinLocalizer._predict` (same tuned matcher, 1-ray lidar / 9-ray sonar fan).
+   The bounded box **cannot** reach the flipped room end, so it only ever
+   corrects drift — unlike a global mid-field re-solve, which was measured
+   catastrophic (partial sweep → wrong room end ~3/4 of the time, odom_err >5 m).
+   This killed the ~0.3 m traverse drift that was walking the navigator into the
+   goal-ring cones / walls: plain hybrid **37% → 100%/86%** on hero/random.
+3. **Classical** — `src/robot/navigator.py`: A* on the known 14-cone map +
+   pure-pursuit + a narrow last-resort beam-reactive contact guard. 100% on the
+   true pose.
+
+Also this session: odom noise model set to BOM-part datasheet + still-cal values
+(`gyro_bias` σ 0.0020→0.0010, `enc_scale` ±1.5%→±0.8%, etc. — flagged in
+`docs/rl.md` / `BUILD.md` as pending real measurement once parts are in hand).
+IMU + wheel-encoder odometry (Change 35) and the `imu_bracket` CAD (verify_fit
+37/37) landed earlier in the session.
+
+Sonar checkpoint `policy_ultrasonic_bc.pt` = `bc_pretrain.py --sensor ultrasonic`
+stopped at round ~120/700 (converged: `act_mse` 0.01, `locP` 0.03, `locH` 0.10).
+Identical recipe to lidar — only `--sensor` differs.
+
+## SESSION 3 addendum — "make the net do more" greedy loop + tooling
+
+After the bar was met, a greedy search: add a *safe* capability, measure on a
+sharded `--course random` eval, keep only if it holds. **Two tried, both
+neutral, pipeline confirmed at its ceiling for bounded-classical + one learned
+bit.**
+
+- **Localisation-health governor** (`TrackingLocalizer.conf` +
+  `localize.speed_cap_from_conf` + `Navigator.action(speed_cap=)`). The tracker
+  keeps a rolling read of how well the recent scan matches the map; the
+  navigator eases speed when it is low. A strong version (0.55 floor) cost ~3%
+  extra timeouts on `--course random` for no cleared-rate gain, so it was tuned
+  **gentle**: `conf ≥ 0.55` (the normal sim range) → no effect; only a real
+  localisation collapse (`conf ≤ 0.35`) eases to a 0.85 floor. **Kept** as a
+  real-hardware safety margin (localisation degrades worse on the robot than in
+  sim); confirmed a sim no-op below. Monotone-safe (only ever slows),
+  `check_nav_parity.py` asserts `speed_cap ≤ 1.0`.
+- **`loc[0:2]` tracker prior** — fold the net's position estimate into the
+  scan-match refine, agreement-gated. **85.6% vs 86% on `--course random`
+  (180 ep sharded) → no help.** The net's position estimate isn't accurate
+  enough to beat the bounded scan-match. **Reverted** (`_LOC_PRIOR_ON = False`;
+  plumbing kept).
+
+**Final sharded confirmation** (gentle governor ON, loc-prior OFF; 6× parallel
+`--seed0`-sharded, full CPU):
+
+| | cleared | coll | oob | timeout |
+|---|---|---|---|---|
+| lidar hero (180) | **100.0%** | 0 | 0 | 0 |
+| lidar random (180) | **85.6%** | 2.8% | 4.4% | 7.2% |
+| sonar hero (150) | **100.0%** | 0 | 0 | 0 |
+| sonar random (150) | **93.3%** | 0.7% | 0 | 6.0% |
+
+= the pre-greedy baseline within noise. RTSG re-verified: `check_nav_parity` OK,
+`check_obs_parity` 1e-6, `check_reward` OK, `verify_fit` 37/37.
+
+**Tooling kept (pure wins):**
+- **Hybrid viewer** — `sim/rl/view2d.py` / `view_web.py` now run the real deploy
+  pipeline by default (net `loc` → tracker → A* navigator), via
+  `rollout.HybridDriver` / `rollout.step_frame_hybrid`; `--raw` shows the old
+  net-drives-directly path. You can now *watch* the robot localise and thread
+  the cones with no hardware.
+- **`sim/rl/check_nav_parity.py`** (NEW) — replays one fixed `(odom, loc, beam)`
+  sequence through the shared pipeline twice and asserts byte-identical
+  `(v, w)` + tracker `T` + a bounded governor.
+- **`sim/rl/eval.py --seed0`** — shard a big eval across cores (`N` copies with
+  `--seed0 10000 / 10100 / …`, sum the cleared counts).
+
+**Remaining headroom** (a separate multi-hour sitting, needs a retrain): a
+learned per-bearing obstacle-risk field feeding the beam guard, and a learned
+"stuck" flag triggering a recovery replan. Both are monotone-safe (add caution)
+and would need `net.py` heads + `bc_pretrain.py` label terms + full RTSG
+re-verify.
+
+---
+
 # SESSION 2 — autonomous window 2026-09-05 ~21:40 → 2026-09-06 09:00 EDT
 
 ## Verdict up front

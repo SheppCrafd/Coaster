@@ -3,6 +3,14 @@
 Work through this top to bottom. Test each subsystem **before** adding the next —
 it is far easier to find a wiring mistake in isolation.
 
+> **Change 35 additions** (see `BUILD.md` §3.1 for the authoritative pin list):
+> **MPU-6050 IMU** on the I²C bus (SDA=GPIO2, SCL=GPIO3, 3V3, GND; `i2cdetect`
+> shows **0x68**), mounted rigid on the printed `imu_bracket` near the axle; and
+> **Hall wheel encoders** (left C1/C2 → GPIO16/20, right C1/C2 → GPIO21/26,
+> +5V/GND), needing `pigpiod` running. These feed the onboard motion estimate
+> (`src/robot/odometry.py`) the blind-deploy pipeline relies on
+> (`docs/how-it-works.md`; approaches tried: `docs/ITERATION_HISTORY.md`).
+
 > **Wiring diagram:** `docs/wiring_diagram.png` (two panels — power split + signal
 > wiring with every BCM pin). Regenerate with `python hardware/wiring_diagram.py`.
 > `docs/wiring.html` is the same diagram with the full connection tables.
@@ -196,14 +204,19 @@ src/robot/
                       (plus read() -> (front,left,right) for the reflex baseline)
   motors.py           Drive.forward() / pivot_*(ms) / velocity(v, w) / stop()  (gpiozero Robot)
   avoidance.py        decide() + run(sensor, drive)  -- the reflex BASELINE, FROZEN after the pilot
-  policy_runner.py    run_policy(onnx, sensor)  -- the RL controller, 50 Hz obs -> ONNX -> (v, w)
+  odometry.py         MPU-6050 gyro + wheel encoders -> measured (yaw_rate, speed)  (Change 35)
+  localize.py         SpinLocalizer (startup) + TrackingLocalizer (continuous drift correction)  -- SHARED with the sim
+  navigator.py        A* on the known 14 cones + pure-pursuit + beam guard  -- SHARED with the sim
+  policy_runner.py    run_policy(onnx, sensor)  -- the hybrid loop: ONNX loc -> flip -> tracker -> navigator -> (v, w), 50 Hz
   run_trial.py        ... --controller {reflex,policy} --policy sim/rl/checkpoints/policy_<sensor>.onnx
   calibrate.py        python -m src.robot.calibrate  -> prints the constants to paste back
-  requirements-pi.txt  pyserial / gpiozero / lgpio / smbus2 / numpy / onnxruntime
+  requirements-pi.txt  pyserial / gpiozero / lgpio / smbus2 / numpy / onnxruntime / pigpio
 ```
 
-The trained policies (`policy_lidar.onnx`, `policy_ultrasonic.onnx`) are built on
-the laptop — see `docs/rl.md` — and copied to `sim/rl/checkpoints/` on the Pi.
+The `.onnx` (`policy_lidar.onnx`, `policy_ultrasonic.onnx`) is the **localisation
+front end** — built on the laptop (`docs/rl.md`), copied to `sim/rl/checkpoints/`
+on the Pi. `navigator.py` / `localize.py` do the driving and are the same files
+the sim runs.
 
 ### Order of operations on the Pi
 1. `pip install -r src/robot/requirements-pi.txt`

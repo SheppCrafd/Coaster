@@ -3,6 +3,7 @@
 pyserial>=3.5        # LD19 UART
 gpiozero>=2.0        # motors, HC-SR04, FS90R servo
 lgpio>=0.2           # gpiozero pin backend on Pi OS Bookworm
-smbus2>=0.4          # AS5600 encoder over I2C
+smbus2>=0.4          # AS5600 turret encoder + MPU-6050 IMU over I2C
+pigpio>=1.78         # wheel-encoder quadrature edge callbacks (needs `pigpiod` running)
 numpy>=1.24          # policy_runner obs vector
 onnxruntime>=1.17    # run the trained RL policy (policy_<sensor>.onnx)

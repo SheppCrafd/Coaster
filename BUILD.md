@@ -82,7 +82,7 @@ Tick boxes as you go, then run **`python progress.py`** to refresh this table.
 Use the buy links in `docs/bill-of-materials.md`.
 - [ ] LDROBOT **LD19 / D300** 360° LiDAR  ← order today
 - [ ] Raspberry Pi 4 (2 GB) + 32 GB microSD
-- [ ] 4WD chassis kit · L298N · HC-SR04 (3-pack) · FS90R continuous servo · AS5600 encoder · 6-wire slip ring
+- [ ] 4WD chassis kit **with encoder motors** (TT gearmotor + Hall encoder variant) · L298N · HC-SR04 (3-pack) · FS90R continuous servo · AS5600 encoder · 6-wire slip ring · **MPU-6050 / GY-521 IMU**
 - [ ] USB power bank (5000 mAh, ≥2.4 A) · 2× 18650 + 2-bay charger
 - [ ] Jumper wires + mini breadboard + resistor kit (need 1 kΩ + 2 kΩ)
 - [ ] Zip ties, double-sided foam tape, M3 nylon standoff kit
@@ -98,7 +98,7 @@ Use the buy links in `docs/bill-of-materials.md`.
 
 ### 1.4 🔩 Print the parts
 - [ ] Load `hardware/stl/*.stl` into the slicer. PLA or PETG, 0.2 mm, ≥3 walls, ≥25 % infill, **no supports** needed.
-- [ ] Print: `deck`, `lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_encoder_gantry`, `battery_clip` (~170 g, ~11 h total)
+- [ ] Print: `deck`, `lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_encoder_gantry`, `battery_clip`, `imu_bracket` (~174 g, ~11 h total)
 - [ ] Test-fit an M3 bolt in a `deck` hole; test-fit an M2.5 in `lidar_mast`'s 3 holes. Ream lightly if tight.
 
 ### 1.5 🍓 Raspberry Pi — flash + first boot  (do while parts ship)
@@ -155,6 +155,8 @@ the arena + course are taped down and photographed (`docs/photos/`).
 - [ ] Pi ↔ L298N: ENA=GPIO12, IN1=5, IN2=6, IN3=13, IN4=19, ENB=GPIO18, GND shared
 - [ ] HC-SR04: VCC=5V, TRIG=GPIO23, **ECHO through the 1 kΩ/2 kΩ divider** → GPIO24, GND
 - [ ] CR servo: signal=GPIO25, +=5V, −=GND.  AS5600: SDA=GPIO2, SCL=GPIO3, 3V3, GND (enable I2C; `i2cdetect -y 1` -> 0x36).  HC-SR04 4 wires via the slip ring
+- [ ] **MPU-6050 IMU** (Change 35): SDA=GPIO2, SCL=GPIO3, 3V3, GND — same bus, `i2cdetect -y 1` also shows **0x68**. Mount on `imu_bracket`, rigid, near the axle.
+- [ ] **Wheel encoders** (Change 35): left C1/C2 → GPIO16/20, right C1/C2 → GPIO21/26, encoder +5V/GND. `pigpiod` must be running (`sudo systemctl enable --now pigpiod`).
 - [ ] LiDAR: ribbon → USB-UART adapter → a Pi USB port
 
 ### 3.2 🍓 Bring up each subsystem
@@ -163,6 +165,14 @@ the arena + course are taped down and photographed (`docs/photos/`).
 - [ ] **`python -m src.robot.calibrate`** — walk the 4 steps; paste the printed constants into `motors.py` (`DRIVE_SPEED`, trims) and `sensors.py` (`LIDAR_FORWARD_OFFSET_DEG`, `SONAR_SPIN_VALUE`, `SONAR_SPIN_SIGN`, `SONAR_FORWARD_OFFSET_DEG`)
 - [ ] `python -m src.robot.sensors --selftest lidar` — clear minimum toward a box 50 cm ahead
 - [ ] `python -m src.robot.sensors --selftest ultrasonic` — clear minimum near 0°, refreshing ~1/s as the turret spins
+- [ ] **IMU + encoders (Change 35 / 41):** `i2cdetect -y 1` also shows **0x68**;
+      with the robot still, run the odometry self-check
+      (`python -m src.robot.odometry --selftest`) — the startup calibration should
+      null the gyro bias, and pushing the robot 1.00 m by hand should read
+      1.00 ± 0.02 m. **Measure the real gyro in-run bias and the wheel radius**
+      (roll the robot a taped 2.00 m, read the encoder distance) and update
+      `sim/rl/env.py`'s `gyro_bias` / `enc_scale` to the measured values — they
+      currently hold datasheet estimates (`docs/rl.md` Phase 2 note).
 
 ### 3.3 🔩 Mount the sensors
 - [ ] Bolt the LD19 to `lidar_mast` (3× M2.5), mast to the deck's front mount (4× M3)
@@ -197,26 +207,35 @@ On the **native Ubuntu**. Full detail in `docs/simulation.md`.
 - [ ] 🐧 Baseline: same two commands with `episodes:=50 pinned:=true`
 - [ ] 🐧 `python3 analysis/analyze.py sim/results/sim_runs.csv` → this is your **pre-registered prediction**. Paste the numbers into your lab notebook **before** collecting real data.
 
-### 4B — RL policy training  (🖥️ Miryam, CPU only — `docs/rl.md`)
+### 4B — controller: train the localisation net, verify the hybrid  (🖥️ Miryam, CPU only — `docs/rl.md`, `docs/how-it-works.md`, `docs/ITERATION_HISTORY.md`)
+
+> The controller is a **hybrid**: a small neural net that only estimates pose +
+> resolves the room's 180° fore/aft flip, then a classical navigator (startup
+> self-localise → continuous scan-match drift correction → A* on the known 14
+> cones → pure-pursuit). End-to-end learned driving was tried for weeks and
+> abandoned (0–5%). You are training the **loc front end only**.
+
 - [ ] 🖥️ `.venv-rl\Scripts\activate` (deps from Phase 0.2)
-- [ ] 🖥️ Smoke test: `python sim/rl/train.py --sensor lidar --steps 8000` finishes, writes a `.pt` + `.onnx`
-- [ ] 🖥️ Train for real, **identical flags for both sensors** (current recipe uses a
-      short localisation pre-train phase before full PPO -- see `sim/rl/ladder_log.md`
-      for why; wall-clock is hardware- and load-dependent, budget several hours, run
-      both sensors in parallel):
-      `python sim/rl/train.py --sensor lidar --pretrain-loc 300000 --steps 2500000 --curriculum-steps 800000 --tb runs/tb`
-      `python sim/rl/train.py --sensor ultrasonic --pretrain-loc 300000 --steps 2500000 --curriculum-steps 800000 --tb runs/tb`
-- [ ] 🖥️ Watch the training log or `tensorboard --logdir runs/tb` — `success` should climb
-      as `cur` (curriculum progress) approaches 1.0. Target **85%+** on both `--course hero`
-      and `--course heldout` before calling a run done; if it plateaus lower, see
-      `sim/rl/ladder_log.md`'s troubleshooting history before assuming your recipe is broken.
-- [ ] 🖥️ Evaluate in sim, both sensors, **both `--course hero` and `--course heldout`**, plus a pinned baseline:
-      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar.pt --episodes 300`
-      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar.pt --episodes 300 --course heldout`
-      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic.pt --episodes 300`
-      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic.pt --episodes 300 --course heldout`
-      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar.pt --pinned --episodes 100`
-- [ ] 🖥️ `python analysis/analyze.py sim/results/rl_eval.csv` → the **RL prediction**; paste into your lab notebook before real runs
+- [ ] 🖥️ Smoke test: `python sim/rl/bc_pretrain.py --sensor lidar --rounds 20` finishes, writes `policy_lidar_bc.pt`
+- [ ] 🖥️ Train the loc net, **identical flags for both sensors**, ~35–50 min each
+      (behaviour-clone an A* expert; a checkpoint saves every 40 rounds — it is
+      converged once `locP` < 0.15 and `locH` < 0.15 hold, usually by round ~100):
+      `python sim/rl/bc_pretrain.py --sensor lidar      --rounds 700 --workers 8 --out sim/rl/checkpoints/policy_lidar_bc.pt`
+      `python sim/rl/bc_pretrain.py --sensor ultrasonic --rounds 700 --workers 8 --out sim/rl/checkpoints/policy_ultrasonic_bc.pt`
+- [ ] 🖥️ Evaluate the **full hybrid** in sim, both sensors. `--pose-source loc` =
+      deploy path (net flip + odom + tracker); `--fast` speeds eval only.
+      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar_bc.pt      --course hero   --episodes 200 --pose-source loc --fast`
+      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar_bc.pt      --course random --episodes 200 --pose-source loc --fast`
+      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic_bc.pt --course hero   --episodes 100 --pose-source loc --fast`
+      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic_bc.pt --course random --episodes 100 --pose-source loc --fast`
+      Expect: **`hero` ~100% both sensors** (the fixed physical build — this is the
+      pre-registered 60-run prediction); **`random` lidar ~86% / ultrasonic ~93%**
+      (plopped anywhere — the deploy-conditions number). `--course heldout` (a
+      *different* cone layout) is ~5% and is **not** a deploy condition.
+- [ ] 🖥️ RTSG gate — all must pass:
+      `python sim/rl/check_obs_parity.py` · `python sim/rl/check_reward.py` · `python hardware/verify_fit.py` (37/37)
+- [ ] 🖥️ Export: `python sim/rl/export_onnx.py sim/rl/checkpoints/policy_lidar_bc.pt sim/rl/checkpoints/policy_lidar.onnx` (and `policy_ultrasonic_bc.pt` → `policy_ultrasonic.onnx`)
+- [ ] 🖥️ `python analysis/analyze.py sim/results/rl_eval.csv` → the **prediction**; paste into your lab notebook before real runs
 - [ ] 🍓 Copy `policy_lidar.onnx` + `policy_ultrasonic.onnx` to the Pi under `sim/rl/checkpoints/`
 - [ ] 🍓 Dry-run on the robot: `python -m src.robot.run_trial --sensor lidar --controller policy --policy sim/rl/checkpoints/policy_lidar.onnx --session 0 --run 00` — confirm it prints ~50 Hz and drives smoothly
 

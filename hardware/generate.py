@@ -284,6 +284,39 @@ def build_battery_clip() -> trimesh.Trimesh:
     return _sub(body, cut)
 
 
+def build_imu_bracket() -> trimesh.Trimesh:
+    """
+    (Change 35) Raises the MPU-6050 breakout IMU_BRACKET_H above the deck so it
+    rides on a stiff pedestal, not on deck flex, with the gyro chip near the
+    wheel-axle plane. The board lays FLAT on the top face (chip up), header
+    hanging into a rear slot. 2x M2.5 self-tappers hold the board; 2x M3 through
+    the base bolt to the deck (or VHB tape + the 2 tappers if the deck has no
+    bosses there). Prints flat, no supports.
+    """
+    wall = P.IMU_BRACKET_WALL
+    H = P.IMU_BRACKET_H
+    L = P.IMU_PCB_L + 2 * wall
+    W = P.IMU_PCB_W + 2 * wall
+    body = _add([
+        _box(L, W, wall, at=(0, 0, wall / 2)),                       # deck foot
+        _box(wall, W, H, at=(-L / 2 + wall / 2, 0, H / 2)),          # rear post (-X)
+        _box(wall, W, H, at=(+L / 2 - wall / 2, 0, H / 2)),          # front post (+X)
+        _box(L, wall, wall, at=(0, +W / 2 - wall / 2, H - wall / 2)),  # +Y top ledge
+        _box(L, wall, wall, at=(0, -W / 2 + wall / 2, H - wall / 2)),  # -Y top ledge
+    ])
+    cut = []
+    # IMU board mount holes -- 2x M2.5, in the two top ledges (one per side)
+    for sx in (-1, 1):
+        cut.append(_cyl(P.IMU_MOUNT_HOLE_D, wall + 2,
+                        at=(sx * P.IMU_HOLE_PITCH_X / 2, +W / 2 - wall / 2, H - wall / 2)))
+    # deck bolts -- 2x M3 through the foot, on the long axis
+    for sx in (-1, 1):
+        cut.append(_cyl(3.4, wall + 2, at=(sx * (L / 2 - wall - 3.0), 0, wall / 2)))
+    # rear header slot
+    cut.append(_box(wall + 2, 14.0, H, at=(-L / 2 + wall / 2, 0, H / 2 + wall)))
+    return _sub(body, cut)
+
+
 PARTS = {
     "deck": build_deck,
     "lidar_mast": build_lidar_mast,
@@ -291,6 +324,7 @@ PARTS = {
     "sonar_turret_rotor": build_sonar_turret_rotor,
     "sonar_encoder_gantry": build_sonar_encoder_gantry,
     "battery_clip": build_battery_clip,
+    "imu_bracket": build_imu_bracket,
 }
 
 

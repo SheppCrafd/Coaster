@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import multiprocessing as mp
 import os
 import signal
 import subprocess
@@ -76,6 +77,11 @@ class PPOConfig:
                                      #   to a confident low-variance MEAN action -- what eval.py and the real
                                      #   robot (ActorOnnx, deterministic) actually run.
     view: bool = False               # open a live pygame window on env 0 (~10% slower)
+    freeze_backbone: bool = False     # (Change 39) PPO trains only pi+vf+log_std; the BC perception/SLAM backbone is held fixed
+    rollout_workers: int = 0         # (Change 38) parallel actor-learner rollout: N single-threaded
+                                     #   worker processes each roll an env slice with a policy COPY
+                                     #   (broadcast each round). 0 = serial in-process. ~cores-1 is good;
+                                     #   the update stays single-process. Not compatible with --view.
     torch_threads: int = 1           # pin torch CPU threads. This net is dispatch-bound, not
                                      #   compute-bound, so fewer threads train faster: measured
                                      #   on an i7-1355U, +35% at hidden=128 / +13% at hidden=256
@@ -112,6 +118,60 @@ class VecEnv:
             e.set_curriculum(frac)
 
 
+def _ppo_worker(conn, sensor, k, hidden, gamma, base_seed):
+    """(Change 38) persistent actor-learner rollout worker. Owns k envs + a policy
+    COPY; each round: load the broadcast state_dict, roll T steps, ship back the
+    per-step tensors for its env slice + episode-end events + its own last_val."""
+    import numpy as _np
+    import torch as _t
+    _t.set_num_threads(1)
+    _t.manual_seed(base_seed)
+    _np.random.seed(base_seed & 0x7FFFFFFF)
+    from net import RecurrentActorCritic
+    from obs_spec import N_BINS
+    ntok = N_BINS // 4
+    vec = VecEnv(sensor, pinned=False, num_envs=k, base_seed=base_seed, gamma=gamma)
+    ac = RecurrentActorCritic(hidden).eval()
+    obs = _t.as_tensor(vec.reset(), dtype=_t.float32)
+    h = ac.initial_state(k)
+    L = h.shape[0]
+    ep_ret = _np.zeros(k, _np.float32)
+    while True:
+        msg = conn.recv()
+        if msg[0] == "stop":
+            conn.close(); return
+        _, sd, T, cur = msg
+        ac.load_state_dict(sd)
+        vec.set_progress(cur)
+        od = obs.shape[-1]
+        bo = _t.zeros(T, k, od); ba = _t.zeros(T, k, ACT_DIM)
+        bl = _t.zeros(T, k); bv = _t.zeros(T, k); br = _t.zeros(T, k); bd = _t.zeros(T, k)
+        bp = _t.zeros(T, k, 5); bc = _t.zeros(T, k, ntok); bk = _t.zeros(T, k)
+        bh = _t.zeros(T, L, k, hidden)
+        evt = []
+        with _t.no_grad():
+            for t in range(T):
+                bo[t] = obs; bh[t] = h
+                a, logp, val, h = ac.act(obs, h)
+                nobs, rew, done, info = vec.step(a.numpy())
+                ba[t] = a; bl[t] = logp; bv[t] = val
+                br[t] = _t.as_tensor(rew); bd[t] = _t.as_tensor(done)
+                bp[t] = _t.as_tensor([inf["true_pose"] for inf in info], dtype=_t.float32)
+                bc[t] = _t.as_tensor([inf["cone_gt"] for inf in info], dtype=_t.float32)
+                bk[t] = _t.as_tensor([inf.get("seed_ok", 1.0) for inf in info], dtype=_t.float32)
+                ep_ret += rew
+                for i in range(k):
+                    if done[i]:
+                        evt.append((float(ep_ret[i]), info[i].get("outcome", "?")))
+                        ep_ret[i] = 0.0
+                        h[:, i] = 0.0
+                obs = _t.as_tensor(nobs, dtype=_t.float32)
+            _, last_val, _, _, _ = ac.forward(obs.unsqueeze(0), h)
+        conn.send((bo.numpy(), ba.numpy(), bl.numpy(), bv.numpy(), br.numpy(), bd.numpy(),
+                   bp.numpy(), bc.numpy(), bk.numpy(), bh.numpy(),
+                   last_val.squeeze(0).numpy(), evt))
+
+
 LIVE_SAVE_EVERY_STEPS = 120_000     # rolling checkpoint cadence -- survives a kill, and lets
                                     #   the viewers load a mid-run policy (best-so-far is only
                                     #   written once cur >= 1.0)
@@ -126,7 +186,6 @@ def train(sensor: str, cfg: PPOConfig, out_pt: str, seed: int = 0,
         torch.set_num_threads(cfg.torch_threads)
     dev = "cpu"
     ac = RecurrentActorCritic(cfg.hidden).to(dev)
-    opt = torch.optim.Adam(ac.parameters(), lr=cfg.lr)
     vec = VecEnv(sensor, pinned=False, num_envs=cfg.num_envs, base_seed=seed * 1000,
                  gamma=cfg.gamma)
 
@@ -142,6 +201,26 @@ def train(sensor: str, cfg: PPOConfig, out_pt: str, seed: int = 0,
             print(f"[{sensor}] resumed from {resume} @ step {_resume_step:,} "
                   f"(optimiser state re-warms over the first few rollouts)")
 
+    # (Change 39) FREEZE the perception + SLAM backbone during the PPO finetune.
+    # The BC warm-start gives an accurate pose estimate (locP ~0.03); PPO's
+    # policy/value gradient then drags the shared trunk off that solution
+    # (locP degrades 0.05 -> 0.13 mid-run -> pose slips -> collisions -> spiral).
+    # Freezing scan_enc / land_attn / prop_enc / fuse / gru / aux / loc_proj and
+    # the LayerNorms leaves PPO to train ONLY pi + vf + log_std on a fixed,
+    # accurate SLAM backbone. `conecls` lives in scan_enc so it freezes too --
+    # fine, BC already trained it.
+    if getattr(cfg, "freeze_backbone", False):
+        _train_names = ("pi.", "vf.", "log_std")
+        _nf = 0
+        for _n, _p in ac.named_parameters():
+            if not any(_n.startswith(t) or _n == t for t in _train_names):
+                _p.requires_grad_(False)
+                _nf += 1
+        _tp = sum(p.numel() for p in ac.parameters() if p.requires_grad)
+        print(f"[{sensor}] backbone FROZEN -- {_nf} tensors held at the BC solution; "
+              f"training {_tp:,} params (pi + vf + log_std)")
+    opt = torch.optim.Adam([p for p in ac.parameters() if p.requires_grad], lr=cfg.lr)
+
     writer = None
     if tb_dir:
         from torch.utils.tensorboard import SummaryWriter
@@ -151,6 +230,24 @@ def train(sensor: str, cfg: PPOConfig, out_pt: str, seed: int = 0,
     h = ac.initial_state(cfg.num_envs, dev)         # GRU hidden: (L, N, H)
     n_layers = h.shape[0]
     ep_ret = np.zeros(cfg.num_envs, np.float32)
+
+    # (Change 38) parallel actor-learner rollout workers. Each owns an env slice +
+    # a policy copy; the update stays here in the main process.
+    _workers = []
+    _W = int(getattr(cfg, "rollout_workers", 0) or 0)
+    if _W > 0:
+        assert not cfg.view, "--view is incompatible with --rollout-workers"
+        _ctx = mp.get_context("spawn")
+        _sizes = [cfg.num_envs // _W + (1 if i < cfg.num_envs % _W else 0) for i in range(_W)]
+        for _wi, _sz in enumerate(_sizes):
+            _pc, _cc = _ctx.Pipe()
+            _pr = _ctx.Process(target=_ppo_worker,
+                               args=(_cc, sensor, _sz, cfg.hidden, cfg.gamma,
+                                     seed * 1000 + 1 + _wi * 97),
+                               daemon=True)
+            _pr.start()
+            _workers.append((_pr, _pc))
+        print(f"[{sensor}] {_W} rollout workers x ~{_sizes[0]} envs (parallel actor-learner)")
     ret_hist, succ_hist, outc_hist = [], [], []
     step = _resume_step
     _last_live_save = step
@@ -343,6 +440,7 @@ def train(sensor: str, cfg: PPOConfig, out_pt: str, seed: int = 0,
     b_done = torch.zeros(T, N)
     b_pose = torch.zeros(T, N, 5)     # room<->odom transform: dx,dy + cos/sin(2*dyaw) mod-PI heading + fwd-sign bit (R18f)
     b_conegt = torch.zeros(T, N, N_BINS // 4)   # (Change 25) per-token wall(0)/cone(1) ground truth
+    b_ok = torch.ones(T, N)           # (Change 37) 1 = localiser seed sign OK, 0 = flipped -> mask from the POLICY loss
     b_h = torch.zeros(T, n_layers, N, cfg.hidden)
 
     while step < cfg.total_steps and not _stop[0] and not _abort[0]:
@@ -357,39 +455,64 @@ def train(sensor: str, cfg: PPOConfig, out_pt: str, seed: int = 0,
             _pg["lr"] = lr_now
         ent_now = cfg.ent_coef * (1.0 - (1.0 - cfg.ent_final_frac) * frac)
 
-        for t in range(T):
-            if step % 128 == 0:                       # ~sub-second latency on a keypress
-                _ctl_poll()
-            b_obs[t] = obs
-            b_h[t] = h
-            a, logp, val, h = ac.act(obs, h)
-            nobs, rew, done, info = vec.step(a.numpy())
-            b_act[t], b_logp[t], b_val[t] = a, logp, val
-            b_rew[t] = torch.as_tensor(rew)
-            b_done[t] = torch.as_tensor(done)
-            b_pose[t] = torch.as_tensor([inf["true_pose"] for inf in info], dtype=torch.float32)
-            b_conegt[t] = torch.as_tensor([inf["cone_gt"] for inf in info], dtype=torch.float32)
-            ep_ret += rew
-            for i in range(N):
-                if done[i]:
-                    oc = info[i].get("outcome", "?")
-                    ret_hist.append(ep_ret[i])
+        if _workers:                                  # (Change 38) parallel actor-learner rollout
+            _ctl_poll()
+            sd = {kk: vv.detach().cpu() for kk, vv in ac.state_dict().items()}
+            for _p, pc in _workers:
+                pc.send(("roll", sd, T, cur))
+            parts = [pc.recv() for _p, pc in _workers]
+            b_obs = torch.from_numpy(np.concatenate([p[0] for p in parts], axis=1))
+            b_act = torch.from_numpy(np.concatenate([p[1] for p in parts], axis=1))
+            b_logp = torch.from_numpy(np.concatenate([p[2] for p in parts], axis=1))
+            b_val = torch.from_numpy(np.concatenate([p[3] for p in parts], axis=1))
+            b_rew = torch.from_numpy(np.concatenate([p[4] for p in parts], axis=1))
+            b_done = torch.from_numpy(np.concatenate([p[5] for p in parts], axis=1))
+            b_pose = torch.from_numpy(np.concatenate([p[6] for p in parts], axis=1))
+            b_conegt = torch.from_numpy(np.concatenate([p[7] for p in parts], axis=1))
+            b_ok = torch.from_numpy(np.concatenate([p[8] for p in parts], axis=1))
+            b_h = torch.from_numpy(np.concatenate([p[9] for p in parts], axis=2))
+            last_val = torch.from_numpy(np.concatenate([p[10] for p in parts], axis=0))
+            for p in parts:
+                for (er, oc) in p[11]:
+                    ret_hist.append(er)
                     succ_hist.append(1.0 if oc == "cleared" else 0.0)
                     outc_hist.append(oc)
-                    ep_ret[i] = 0.0
-                    h[:, i] = 0.0                       # blank the finished env's GRU state
-            obs = torch.as_tensor(nobs, dtype=torch.float32)
-            step += N
+            step += T * N
+        else:
+            for t in range(T):
+                if step % 128 == 0:                       # ~sub-second latency on a keypress
+                    _ctl_poll()
+                b_obs[t] = obs
+                b_h[t] = h
+                a, logp, val, h = ac.act(obs, h)
+                nobs, rew, done, info = vec.step(a.numpy())
+                b_act[t], b_logp[t], b_val[t] = a, logp, val
+                b_rew[t] = torch.as_tensor(rew)
+                b_done[t] = torch.as_tensor(done)
+                b_pose[t] = torch.as_tensor([inf["true_pose"] for inf in info], dtype=torch.float32)
+                b_conegt[t] = torch.as_tensor([inf["cone_gt"] for inf in info], dtype=torch.float32)
+                b_ok[t] = torch.as_tensor([inf.get("seed_ok", 1.0) for inf in info], dtype=torch.float32)
+                ep_ret += rew
+                for i in range(N):
+                    if done[i]:
+                        oc = info[i].get("outcome", "?")
+                        ret_hist.append(ep_ret[i])
+                        succ_hist.append(1.0 if oc == "cleared" else 0.0)
+                        outc_hist.append(oc)
+                        ep_ret[i] = 0.0
+                        h[:, i] = 0.0                       # blank the finished env's GRU state
+                obs = torch.as_tensor(nobs, dtype=torch.float32)
+                step += N
 
-            if view is not None and not view.closed:
-                vstat.update(step=step, cur=cur, lr=lr_now, suc_hist=suc_series)
-                view.tick(vec.envs, obs.numpy(), vstat)
+                if view is not None and not view.closed:
+                    vstat.update(step=step, cur=cur, lr=lr_now, suc_hist=suc_series)
+                    view.tick(vec.envs, obs.numpy(), vstat)
+
+            with torch.no_grad():
+                _, last_val, _, _, _ = ac.forward(obs.unsqueeze(0), h)
+                last_val = last_val.squeeze(0)
 
         del ret_hist[:-400], succ_hist[:-400], outc_hist[:-400]  # keep the histories bounded
-
-        with torch.no_grad():
-            _, last_val, _, _, _ = ac.forward(obs.unsqueeze(0), h)
-            last_val = last_val.squeeze(0)
 
         # GAE per env column
         adv = torch.zeros(T, N)
@@ -422,10 +545,17 @@ def train(sensor: str, cfg: PPOConfig, out_pt: str, seed: int = 0,
                 logp = dist.log_prob(b_act[s0:s1]).sum(-1)
                 ratio = torch.exp(logp - b_logp[s0:s1])
                 a_chunk = adv[s0:s1]
-                pl = -torch.min(ratio * a_chunk,
-                                torch.clamp(ratio, 1 - cfg.clip, 1 + cfg.clip) * a_chunk).mean()
+                # (Change 37) mask flipped-seed episodes from the POLICY objective:
+                # their obs contradicts any goal-directed action, so PPO gradient
+                # on them just teaches hesitation. value + aux still learn from
+                # them (flipped -> low return / high loc error is honest signal).
+                ok = b_ok[s0:s1]
+                _okn = ok.sum().clamp_min(1.0)
+                _pl_el = -torch.min(ratio * a_chunk,
+                                    torch.clamp(ratio, 1 - cfg.clip, 1 + cfg.clip) * a_chunk)
+                pl = (_pl_el * ok).sum() / _okn
                 vl = 0.5 * (val - ret[s0:s1]).pow(2).mean()
-                ent = dist.entropy().sum(-1).mean()
+                ent = (dist.entropy().sum(-1) * ok).sum() / _okn
                 pose_chunk = b_pose[s0:s1]                        # (chunk, N, 5)
                 aux_err = (aux_pred[..., 0:4] - pose_chunk[..., 0:4]).pow(2)  # dx,dy + mod-PI heading (R18d)
                 aux_pos_l = aux_err[..., 0:2].mean()              # transform dx, dy
@@ -521,4 +651,13 @@ def train(sensor: str, cfg: PPOConfig, out_pt: str, seed: int = 0,
         view.close()
     if writer:
         writer.close()
+    for _pr, _pc in _workers:
+        try:
+            _pc.send(("stop",))
+        except Exception:
+            pass
+    for _pr, _pc in _workers:
+        _pr.join(timeout=3)
+        if _pr.is_alive():
+            _pr.terminate()
     return ac

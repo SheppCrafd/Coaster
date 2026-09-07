@@ -117,6 +117,38 @@ HCSR04_CAN_H = 12.0
 HCSR04_HEADER_H = 9.0     # 4-pin header protrudes from the back long edge
 
 # --------------------------------------------------------------------------- #
+# IMU -- MPU-6050 GY-521 breakout   (Change 35: onboard heading from the gyro)
+# --------------------------------------------------------------------------- #
+#   Only gyro Z is used. Must sit RIGID and LOW, within ~20 mm of the rotation
+#   centre in X and Y so chassis translation doesn't lever into the gyro as
+#   apparent yaw. Bolts flat to `imu_bracket`, which in turn bolts to the deck.
+IMU_PCB_L        = 21.2   # (MEASURE) GY-521 board long edge
+IMU_PCB_W        = 15.6   # (MEASURE)
+IMU_PCB_T        = 1.6
+IMU_HDR_H        = 8.5    # 8-pin header down the long edge (points to the deck rear)
+IMU_HOLE_PITCH_X = 15.2   # (DATASHEET GY-521) 2x M2.5, along the long edge
+IMU_HOLE_PITCH_Y = 0.0    # single row (2 holes) offset to one side
+IMU_HOLE_OFFSET_Y = 5.6   # hole row this far from the board centreline
+IMU_MOUNT_HOLE_D = 2.8    # M2.5 clearance
+IMU_XY           = (10.0, -30.0)   # (X, Y) board centre on the deck -- near the axle, clear of the Pi
+IMU_YAW          = 0.0
+IMU_BRACKET_H    = 6.0    # deck top -> IMU PCB underside (keeps it off deck-flex, near axle plane)
+IMU_BRACKET_WALL = 3.0
+
+# --------------------------------------------------------------------------- #
+# Wheel encoders -- dual-channel Hall quadrature, integral to the drive motors
+# --------------------------------------------------------------------------- #
+#   Buy the "TT gearmotor WITH encoder" variant. Same yellow gearbox body and
+#   shaft as the plain TT, so `motor_mount` is UNCHANGED -- the motor just gains
+#   a small PCB on its back face and a 6-pin JST tail (VCC, GND, C1, C2 per side).
+#   Nothing new to print; this block is the sim/odometry source of truth.
+ENC_MOTOR_BACK_PCB_L = 24.0   # encoder PCB on the motor rear (clearance check only)
+ENC_MOTOR_BACK_PCB_W = 20.0
+ENC_MOTOR_BACK_PCB_H = 9.0    # sticks out the back of the gearbox
+ENC_COUNTS_PER_WHEEL_REV = 1440.0   # (MEASURE + FREEZE) gearbox ratio * magnet poles * 4x decode
+ENC_WHEEL_RADIUS_MM      = WHEEL_DIAMETER / 2.0
+
+# --------------------------------------------------------------------------- #
 # L298N motor-driver module (common red board)
 # --------------------------------------------------------------------------- #
 L298N_PCB_L = 43.0

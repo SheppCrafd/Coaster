@@ -24,7 +24,8 @@ data collection far less error-prone.
 | 1 | **LDROBOT LD19 / D300** 360° DTOF LiDAR (incl. USB-UART adapter board) | 1 | The LiDAR condition | **$99** |
 | 2 | **Raspberry Pi 4 Model B, 2 GB** | 1 | Robot brain (2 GB is plenty — no ROS, no vision) | **$55** |
 | 3 | microSD card 32 GB, A1/C10 (SanDisk/Samsung) | 1 | Pi OS | **$8** |
-| 4 | 4WD robot car chassis kit — acrylic plate, 4× TT gear motors, 4 wheels, hardware, 18650×2 battery holder | 1 | Rolling platform | **$18** |
+| 4 | 4WD robot car chassis kit — acrylic plate, 4× TT gear motors, 4 wheels, hardware, 18650×2 battery holder. **Get the variant with Hall wheel encoders** (Change 35 — onboard odometry needs them) | 1 | Rolling platform | **$18–24** |
+| 4b | **MPU-6050 / GY-521 IMU breakout** (Change 35 — turn-rate for the onboard motion estimate; shares the I²C bus, addr 0x68) | 1 | Blind-deploy odometry | **$3** |
 | 5 | L298N dual H-bridge motor driver board | 1 | Pi GPIO → motor power | **$5** |
 | 6 | HC-SR04 ultrasonic sensor (3-pack) | 1 | The ultrasonic condition (1 on the spinning turret, 2 spare) | **$8** |
 | 7 | **Continuous-rotation micro servo** (FS90R or continuous SG90) | 1 | Spins the HC-SR04 turret 360° | **$5** |
@@ -141,8 +142,9 @@ on the printer you already have. STLs: `deck`, `lidar_mast`, `sonar_turret_base`
 ## What you also need but probably already own (─ $0)
 
 - The **laptop** (Miryam) — flashes the SD card, SSHes into the robot, runs
-  `analysis/analyze.py`, **and trains the RL policy** (`sim/rl/`, PyTorch CPU,
-  ~25–50 min per sensor). **No GPU, no cloud, no extra spend** — the RL work adds
+  `analysis/analyze.py`, **and trains the localisation net** (`sim/rl/`, PyTorch
+  CPU, ~35–50 min per sensor; the driving is classical code — see
+  `docs/ITERATION_HISTORY.md`). **No GPU, no cloud, no extra spend** — it adds
   nothing to the BoM; the robot is unchanged.
 - A **phone + tripod / high shelf** overlooking the whole course for the run video.
 - A **ruler or tape measure** placed in the camera frame as a scale reference.

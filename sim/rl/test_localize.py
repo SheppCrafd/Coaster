@@ -33,7 +33,7 @@ sys.path.insert(0, str(_HERE.parent / "src" / "robot"))
 
 from env import AvoidEnv                                       # noqa: E402
 from world2d import DT_NOM                                     # noqa: E402
-from localize import SpinLocalizer, SPIN_SECONDS, SPIN_W_RADPS # noqa: E402
+from localize import SpinLocalizer, SPIN_SECONDS               # noqa: E402
 
 
 def _wrap(a: float) -> float:
@@ -57,7 +57,7 @@ def run_sensor(sensor: str, n: int, seed0: int = 0):
         bh = w.sen.beam_half_deg if sensor == "sonar" else 0.5
         loc = SpinLocalizer(beam_half_deg=bh)
         for _ in range(n_spin):
-            w.step(0.0, SPIN_W_RADPS)
+            w.step(0.0, 0.0)
             b_deg, r_cm = w.beam_reading()
             loc.feed(b_deg, r_cm, w.oyaw, w.ox, w.oy)
         out = loc.solve()

@@ -172,13 +172,15 @@ def _bloom(colour, r: int = 13) -> "pygame.Surface":
 class Rollout:
     """One live episode of the policy, advanced a step at a time."""
 
-    def __init__(self, ac, sensor, seed, course, pinned, curriculum):
+    def __init__(self, ac, sensor, seed, course, pinned, curriculum, hybrid=True):
         self.ac, self.sensor = ac, sensor
+        self.hybrid = hybrid
         self.env = AvoidEnv(sensor, pinned=pinned, seed=seed, course_mode=course)
         if curriculum < 1.0:
             self.env.set_curriculum(curriculum)
         self.obs, _ = self.env.reset()
         self.h = ac.initial_state(1)
+        self.driver = rollout.HybridDriver(self.env, sensor) if hybrid else None
         self.sc = rollout.scene(self.env)
         self.ret = 0.0
         self.outcome = None
@@ -214,8 +216,12 @@ class Rollout:
     def step(self) -> None:
         if self.outcome:
             return
-        self.obs, self.h, fr, self.ret, done, oc = rollout.step_frame(
-            self.env, self.ac, self.h, self.obs, self.ret)
+        if self.hybrid:
+            self.obs, self.h, fr, self.ret, done, oc = rollout.step_frame_hybrid(
+                self.env, self.ac, self.h, self.obs, self.ret, self.driver)
+        else:
+            self.obs, self.h, fr, self.ret, done, oc = rollout.step_frame(
+                self.env, self.ac, self.h, self.obs, self.ret)
         fr["cmd_v"] = (fr["cmd_v"] * 0.5 + 0.5) * V_MAX     # raw action -> m/s for the panel
         fr["cmd_w"] = fr["cmd_w"] * W_MAX
         self.frame = fr
@@ -234,6 +240,9 @@ def main() -> None:
     ap.add_argument("--curriculum", type=float, default=1.0)
     ap.add_argument("--follow", action="store_true",
                     help="reload the checkpoint whenever its mtime changes")
+    ap.add_argument("--raw", action="store_true",
+                    help="drive with the net's raw action head (the IGNORED deploy path, "
+                         "~5%%). Default: the real hybrid pipeline (loc + tracker + navigator).")
     ap.add_argument("--size", type=int, default=1180)
     args = ap.parse_args()
 
@@ -360,7 +369,7 @@ def main() -> None:
         return bg
 
     def fresh(s):
-        r = Rollout(ac, sensor, s, args.course, args.pinned, args.curriculum)
+        r = Rollout(ac, sensor, s, args.course, args.pinned, args.curriculum, hybrid=not args.raw)
         return r, build_bg(r.sc)
 
     def relayout(nw, nh):

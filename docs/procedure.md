@@ -4,6 +4,12 @@ This is the run-day protocol. Follow it identically every run so the **only** th
 that ever changes is the sensor bolted on the front mount. The obstacle course is
 built once and never moved.
 
+> Arena and protocol are unchanged by the 2026-09-06 controller update (now a
+> hybrid: localisation net + classical navigator — `docs/how-it-works.md`,
+> `docs/ITERATION_HISTORY.md`).
+> Deploy is still fully blind: plop anywhere, any rotation, no marked spawn.
+> The run command still points at `sim/rl/checkpoints/policy_<sensor>.onnx`.
+
 ---
 
 ## Arena

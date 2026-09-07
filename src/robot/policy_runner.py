@@ -35,6 +35,8 @@ import numpy as np
 
 from . import course
 from .motors import Drive
+from .odometry import Odometry
+from .navigator import Navigator, pose_from_loc
 from .obs_spec import build_obs, new_scan, BEAM_MAX_M
 
 HZ = 50.0                  # loop-rate TARGET (pacing only)
@@ -52,7 +54,8 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=(0.0, 0.0, 0.0),
                timeout_s: float = 45.0, on_step=None) -> dict:
     import onnxruntime as ort
     from .sensors import make_sensor
-    from .localize import SpinLocalizer, SPIN_SECONDS
+    from .localize import (SpinLocalizer, SPIN_SECONDS,           # (Change 41) SHARED with eval.py
+                           TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
 
     # FULLY BLIND deploy (Change 28's human-supplied heading was REVERTED 9/5 --
     # see sim/rl/ladder_log.md "PLAN LOCKED"). The robot is plopped ANYWHERE, any
@@ -72,8 +75,20 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=(0.0, 0.0, 0.0),
 
     sensor = make_sensor(sensor_name)
     drive = Drive(simulate=(sensor_name == "fake"))
+    odo = Odometry(simulate=(sensor_name == "fake"))   # (Change 35) IMU gyro + wheel encoders
+    nav = Navigator()                                  # (Change 40) shared A* + pure-pursuit
+    nav.new_episode()
+    # (Change 41) continuous bounded local scan-match pose tracker -- corrects the
+    # ~0.3 m odom drift that accumulates over the traverse. SAME class + driver as
+    # sim/rl/eval.py. beam_half_deg matches the sim sonar cone (pinned 14 deg).
+    _bh = 14.0 if sensor_name in ("sonar", "ultrasonic") else 0.5
+    tracker = TrackingLocalizer(beam_half_deg=_bh)
+    _T = (0.0, 0.0, 0.0)                               # odom->room correction transform
 
-    # dead-reckoned pose + lagged velocity estimate (mirrors world2d.World.step)
+    # dead-reckoned pose + velocity estimate. HEADING integrates the measured gyro
+    # yaw rate, POSITION the measured encoder speed -- byte-identical recurrence to
+    # sim/rl/world2d.World.step (Change 35). w_est is the command low-pass only
+    # (obs telemetry slot, == world2d.ow).
     x, y, yaw = float(sx), float(sy), math.radians(sh_deg)
     v_est = w_est = 0.0
 
@@ -82,6 +97,7 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=(0.0, 0.0, 0.0),
     _ts = time.perf_counter()
     _pt = _ts - DT_NOM
     drive.velocity(0.0, 0.0)
+    odo.calibrate()                               # robot is dead still -> null the gyro bias
     while time.perf_counter() - _ts < SPIN_SECONDS:
         _n0 = time.perf_counter()
         _dt = min(max(_n0 - _pt, DT_MIN), DT_MAX)
@@ -120,29 +136,45 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=(0.0, 0.0, 0.0),
             obs = np.asarray([build_obs(b_deg, r_cm, x, y, yaw, v_est, w_est,
                                         prev, scan)], np.float32)
 
-            action, h = sess.run(["action", "h_out"], {"obs": obs, "h_in": h})
-            a = np.clip(action[0], -1.0, 1.0)
+            # (Change 40) HYBRID: the net is a SLAM front end -- take its `loc`
+            # (room<->odom transform estimate), correct the dead-reckoned pose,
+            # and let the SHARED navigator (A* on the known cone map + pure-pursuit,
+            # src/robot/navigator.py -- the SAME file sim/rl/eval.py runs) drive.
+            # `action` is still exported but unused here (end-to-end learned nav
+            # would not clear the field). RTSG zero: same loc, same navigator.
+            _act, h, loc = sess.run(["action", "h_out", "loc"], {"obs": obs, "h_in": h})
+            # (Change 41) net sign-flip -> bounded local scan-match tracker -> nav.
+            # Byte-identical to sim/rl/eval.py's hybrid branch. RTSG zero.
+            _lr = np.asarray(loc).reshape(-1)
+            fx, fy, fyaw = pose_from_loc(x, y, yaw, _lr)
+            _T = track_step(tracker, _T, (b_deg, r_cm), (fx, fy, fyaw), steps, loc_row=_lr)
+            px, py, pyaw = apply_T(fx, fy, fyaw, _T)          # drift-corrected room pose
+            _cap = speed_cap_from_conf(tracker.conf)          # localisation-health governor (SHARED)
+            a = np.asarray(nav.action(px, py, pyaw, beam=(b_deg, r_cm), speed_cap=_cap), np.float32)
             prev = a
+
             v_cmd = (a[0] * 0.5 + 0.5) * V_MAX
             w_cmd = a[1] * W_MAX
             drive.velocity(float(v_cmd), float(w_cmd))
 
-            # integrate the same lagged unicycle the sim uses
-            k = dt / MOTOR_TAU
-            v_est += k * (v_cmd - v_est)
-            w_est += k * (w_cmd - w_est)
-            yaw = (yaw + w_est * dt + math.pi) % (2 * math.pi) - math.pi
-            x += v_est * math.cos(yaw) * dt
-            y += v_est * math.sin(yaw) * dt
+            # (Change 35) integrate the MEASURED gyro yaw rate + encoder speed --
+            # byte-identical to sim/rl/world2d.World.step: yaw first, then x,y with
+            # the updated yaw. w_est is the command low-pass (obs slot only).
+            gyro_w, enc_v, w_est = odo.update(dt, v_cmd, w_cmd)
+            v_est = enc_v
+            yaw = (yaw + gyro_w * dt + math.pi) % (2 * math.pi) - math.pi
+            x += enc_v * math.cos(yaw) * dt
+            y += enc_v * math.sin(yaw) * dt
 
-            hold = hold + 1 if course.in_goal(x, y, yaw) else max(0, hold - 1)
+            cx, cy, cyaw = apply_T(*pose_from_loc(x, y, yaw, np.asarray(loc).reshape(-1)), _T)  # corrected
+            hold = hold + 1 if course.in_goal(cx, cy, cyaw) else max(0, hold - 1)
             if on_step:
                 on_step((b_deg, r_cm), (v_cmd, w_cmd), (x, y, yaw))
             steps += 1
 
             if hold >= hold_req:
                 outcome = "cleared"; break
-            if course.out_of_bounds(x, y):
+            if course.out_of_bounds(cx, cy):
                 outcome = "out_of_bounds"; break
 
             nxt += DT_NOM

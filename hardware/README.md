@@ -1,13 +1,15 @@
 # hardware/ — printed parts
 
-Six printable parts mount the sensors and electronics on a generic 4WD chassis.
-Everything is generated from one parameter file, and a script checks the fit.
+Seven printable parts mount the sensors and electronics on a generic 4WD chassis
+(the 7th, `imu_bracket`, was added with the MPU-6050 IMU + wheel encoders —
+`docs/ITERATION_HISTORY.md`, Change 35). Everything is generated from one
+parameter file, and a script checks the fit (**37 checks**).
 
 ```
 params.py        every dimension, one place. Values marked (MEASURE) depend on
                  YOUR chassis kit -- confirm them before the final print.
 generate.py      python hardware/generate.py   ->  hardware/stl/*.stl
-verify_fit.py    python hardware/verify_fit.py ->  hardware/FIT_REPORT.md  (31 checks)
+verify_fit.py    python hardware/verify_fit.py ->  hardware/FIT_REPORT.md  (37 checks)
 stl/             the parts (regenerated, not hand-edited)
 FIT_REPORT.md    latest verification result
 ```
@@ -38,10 +40,23 @@ Then, once you have the physical chassis:
 | `sonar_turret_rotor` | Spins on the servo. A radial arm carries the HC-SR04 with its acoustic axis at **95 mm**; a magnet pocket in the crown faces the encoder. Rides in the slip-ring rotor so wires don't wind up. | Hub down; 16 mm bores bridge fine. ~20 g. |
 | `sonar_encoder_gantry` | A fixed arch that bolts to the base's rear bosses and reaches over the spin axis to hold the **AS5600** magnetic encoder face-down ~1.5 mm above the rotor magnet. Its leg is rearward of the swept circle; it occludes ~15° of the HC-SR04's rear view (a known dead zone, like the LD19's own housing). | Lying on its back, arch opening up, no supports. ~30 g. |
 | `battery_clip` | Under-chassis cradle: the 18650×2 holder drops in and two zip ties lash it to the chassis lower plate (heavy items low, short motor wires). | Channel opening up, no supports. ~18 g. |
+| `imu_bracket` | **(Change 35)** A short pedestal that lifts the **MPU-6050** breakout off deck flex and holds it flat (gyro chip up) near the wheel-axle plane, within 40 mm of the turn centre. 2× M2.5 self-tappers hold the board; 2× M3 through the foot bolt to the deck (or VHB + the tappers). Header hangs into a rear slot. | Flat, no supports. ~4 g. |
 
 The **L298N** motor driver also mounts under the chassis next to the battery — no
 printed part needed (its own 37.5 mm hole pattern + M3 into the chassis, or hot
 glue).
+
+### Onboard odometry sensors (Change 35)
+
+The policy dead-reckons its pose; open-loop integration of the *commanded* speeds
+drifts too far to navigate blind. Two cheap sensors fix it — their measured
+quantities are what `sim/rl/world2d.py` integrates, so the sim and the robot stay
+identical (`sim/rl/check_obs_parity.py` proves it):
+
+| Sensor | Part | Wiring | Notes |
+|---|---|---|---|
+| **IMU** (gyro Z → heading) | MPU-6050 / GY-521 breakout | I2C1: SDA=GPIO2, SCL=GPIO3, 3V3, GND — **addr 0x68**, shares the bus with the AS5600 (0x36) | `odometry.py` wakes it, sets DLPF ≈44 Hz, ±250 dps, and averages 1 s at power-on (during the startup spin) to null the bias. |
+| **Wheel encoders** (→ forward speed) | Buy the **"TT gearmotor *with* encoder"** variant — same gearbox body, so `motor_mount` is unchanged; it just gains a 6-pin tail | L C1/C2 = GPIO16/20, R C1/C2 = GPIO21/26, +5V, GND | `pigpio` edge callbacks, x2 quadrature decode. Set `ENC_COUNTS_PER_WHEEL_REV` from `python -m src.robot.calibrate` (roll 1.00 m, read the count) and **freeze it**. |
 
 ## Swapping sensors (the experiment's one variable)
 

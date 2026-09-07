@@ -1,6 +1,6 @@
 # Fit verification report
 
-**31/31 checks passed** (ALL PASS)
+**37/37 checks passed** (ALL PASS)
 
 | ok | check | detail |
 |:--:|---|---|
@@ -10,12 +10,14 @@
 | PASS | [sonar_turret_rotor] watertight solid | watertight=True volume=20.7 cm^3 |
 | PASS | [sonar_encoder_gantry] watertight solid | watertight=True volume=48.0 cm^3 |
 | PASS | [battery_clip] watertight solid | watertight=True volume=19.0 cm^3 |
+| PASS | [imu_bracket] watertight solid | watertight=True volume=2.3 cm^3 |
 | PASS | [deck] fits 180x180x180 bed | bbox sorted 18.0 x 100.0 x 165.0 mm |
 | PASS | [lidar_mast] fits 180x180x180 bed | bbox sorted 22.0 x 47.9 x 58.8 mm |
 | PASS | [sonar_turret_base] fits 180x180x180 bed | bbox sorted 23.0 x 40.0 x 89.7 mm |
 | PASS | [sonar_turret_rotor] fits 180x180x180 bed | bbox sorted 27.0 x 54.0 x 61.0 mm |
 | PASS | [sonar_encoder_gantry] fits 180x180x180 bed | bbox sorted 26.0 x 69.5 x 84.0 mm |
 | PASS | [battery_clip] fits 180x180x180 bed | bbox sorted 15.6 x 46.0 x 84.0 mm |
+| PASS | [imu_bracket] fits 180x180x180 bed | bbox sorted 6.0 x 21.6 x 27.2 mm |
 | PASS | LiDAR scan plane at 95 mm (+-3) | 95.0 mm  (deck 49.0 + mast 22.0 + 24.0 base->window) |
 | PASS | HC-SR04 acoustic axis at 95 mm (+-3) | 95.0 mm  (rotor hub 81.0 + arm rise 14.0) |
 | PASS | both sensors within 3 mm of each other | LiDAR 95.0 vs ultrasonic 95.0 mm |
@@ -25,6 +27,9 @@
 | PASS | 'L298N (under chassis)' stays clear of the scan plane | top at 43.0 mm -> 52.0 mm below the 95 mm beam |
 | PASS | 'ballast tray' stays clear of the scan plane | top at 63.0 mm -> 32.0 mm below the 95 mm beam |
 | PASS | 'sonar_turret_base' stays clear of the scan plane | top at 72.0 mm -> 23.0 mm below the 95 mm beam |
+| PASS | 'imu_bracket' stays clear of the scan plane | top at 55.0 mm -> 40.0 mm below the 95 mm beam |
+| PASS | MPU-6050 within 40 mm of the rotation centre | IMU at r=32 mm from the z-axis |
+| PASS | imu_bracket has >=0.4 mm air to the Pi | IMU X[-4,24] Y[-41,-19] vs Pi X[-58,-2] Y[-42,42] |
 | PASS | encoder-gantry leg is outside the rotor's swept circle | leg at r=60 mm, swept circle r=55 mm |
 | PASS | encoder-gantry arm clears the spinning HC-SR04 vertically | arm underside 110.5 mm vs head top 106.0 mm -> 4.5 mm |
 | PASS | [LiDAR config] independent parts have >=0.4 mm air | clear |
@@ -35,6 +40,7 @@
 | PASS | 'ballast tray' footprint is within the deck outline | X [-82, -58]  Y [-39, 39]  vs deck +-82 x +-50 |
 | PASS | 'sonar_turret_base' footprint is within the deck outline | X [-11, 79]  Y [-20, 20]  vs deck +-82 x +-50 |
 | PASS | 'sonar_encoder_gantry' footprint is within the deck outline | X [-13, 71]  Y [-13, 13]  vs deck +-82 x +-50 |
+| PASS | 'imu_bracket' footprint is within the deck outline | X [-4, 24]  Y [-41, -19]  vs deck +-82 x +-50 |
 
 ## Key assembled heights (mm above the floor)
 

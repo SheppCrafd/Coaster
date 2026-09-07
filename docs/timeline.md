@@ -1,8 +1,13 @@
 # Timeline — 6 weeks
 
 Assumes ~6 weeks from start to board due. If you have closer to 4, compress
-Weeks 2–3 and skip the Gazebo companion (`docs/simulation.md`) — but keep the RL
-training (it's the controller, and it's only ~1 h of laptop time).
+Weeks 2–3 and skip the Gazebo companion (`docs/simulation.md`) — but keep the
+controller training (the localisation net is ~40 min/sensor of laptop time via
+`sim/rl/bc_pretrain.py`; the navigator is code, nothing to train).
+
+> **2026-09-06:** controller done — hybrid (loc net + classical navigator),
+> sim results lidar hero 100% / random 86%, ultrasonic hero 100% / random 93%.
+> `docs/how-it-works.md`, `docs/ITERATION_HISTORY.md`, `sim/rl/NIGHT_REPORT.md` SESSION 3.
 
 ## Week 1 — design locked, everything ordered, prints started
 - [ ] Read `experiment-design.md`; write the final question + hypotheses into your lab notebook

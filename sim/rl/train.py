@@ -58,16 +58,26 @@ def main() -> None:
     ap.add_argument("--threads", type=int, default=1,
                     help="pin torch CPU threads (default 1 -- this net is small enough that "
                          "1 thread trains ~35%% faster than all cores; pass 0 for torch's default)")
+    ap.add_argument("--rollout-workers", type=int, default=0,
+                    help="parallel actor-learner rollout: N single-threaded worker processes "
+                         "(each rolls an env slice with a policy copy). 0 = serial. ~cores-1.")
+    ap.add_argument("--lr", type=float, default=d.lr,
+                    help="Adam lr (default 3e-4 for from-scratch; use ~8e-5 to gently finetune a BC init)")
+    ap.add_argument("--epochs", type=int, default=d.epochs,
+                    help="PPO update epochs per rollout (default 4; use 2 for a gentle BC finetune)")
+    ap.add_argument("--freeze-backbone", action="store_true",
+                    help="finetune only pi+vf+log_std; hold the BC perception/SLAM backbone fixed")
     args = ap.parse_args()
 
     CKPT.mkdir(exist_ok=True)
     sen = "sonar" if args.sensor == "ultrasonic" else "lidar"   # env uses "sonar"
     out_pt = args.out or str(CKPT / f"policy_{args.sensor}.pt")
     cfg = PPOConfig(total_steps=args.steps, hidden=args.hidden, num_envs=args.envs,
-                    gamma=args.gamma, ent_coef=args.ent_coef,
+                    gamma=args.gamma, ent_coef=args.ent_coef, lr=args.lr, epochs=args.epochs,
                     aux_head_coef=args.aux_head_coef, pretrain_loc=args.pretrain_loc,
                     curriculum_steps=args.curriculum_steps,
-                    view=args.view, torch_threads=args.threads)
+                    view=args.view, torch_threads=args.threads,
+                    rollout_workers=args.rollout_workers, freeze_backbone=args.freeze_backbone)
 
     if args.resume and not os.path.exists(args.resume):
         sys.exit(f"--resume {args.resume} not found")

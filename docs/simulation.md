@@ -1,11 +1,18 @@
 # Simulation — which sim, and why
 
+> **2026-09-06:** all headline results (lidar hero 100% / random 86%, ultrasonic
+> hero 100% / random 93%) come from the **2-D trainer sim** running the full
+> deploy pipeline. The Gazebo package is an independent cross-check and is
+> **not** wired to the current hybrid controller (`avoider_node.py` builds a
+> stale obs). See `docs/how-it-works.md`, `docs/ITERATION_HISTORY.md`, and
+> `sim/rl/NIGHT_REPORT.md` SESSION 3.
+
 **There are two sims, with different jobs:**
 
 | Sim | File | Job |
 |---|---|---|
-| **2-D kinematic trainer** | `sim/rl/world2d.py` (+ `env.py`) | Fast (~575–750 steps/s, scalar hot path). Where the **RL policy is trained** — the frozen hero cone course (cone size + spawn band vary per episode), the non-farmable shaped reward + success/fail, millions of randomised steps on the laptop CPU. See `docs/rl.md` / `docs/course.md`. |
-| **Gazebo Harmonic + ROS 2** | `sim/ros2_ws/src/lekiwi_sim` | Slow, 3-D, real rigid-body physics + rendered `gpu_lidar`. An **independent transfer check** and the pre-registered *prediction* of the real result. |
+| **2-D kinematic trainer** | `sim/rl/world2d.py` (+ `env.py`) | Fast, scalar hot path. Where the **`loc` net is behaviour-cloned** (`bc_pretrain.py`), where the **full hybrid controller is evaluated** (`eval.py --pose-source loc`), and — via `view2d.py` / `view_web.py` — where you can *watch* the robot run with no hardware. Frozen hero cone course; full domain randomisation. See `docs/rl.md` / `docs/how-it-works.md`. |
+| **Gazebo Harmonic + ROS 2** | `sim/ros2_ws/src/lekiwi_sim` | Slow, 3-D, real rigid-body physics + rendered `gpu_lidar`. An **independent transfer check**. `avoider_node.py` currently builds a stale obs and needs rework before it can run the current hybrid. |
 
 Both roll the domain-randomisation factors from `sim/domain_randomization.py`
 (`python sim/domain_randomization.py --schema` prints the live table). The rest of
