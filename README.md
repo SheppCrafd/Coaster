@@ -87,7 +87,8 @@ hardware/
   generate.py                 builds all printable STLs -> hardware/stl/
   verify_fit.py               checks fit/clearance/heights -> hardware/FIT_REPORT.md
   wiring_diagram.py           renders docs/wiring_diagram.png (matplotlib, no deps)
-  stl/                        the printable parts
+  stl/                        the printable robot parts
+  cones/                      user-supplied cone STLs (not generated or fit-checked)
 data/
   runs.csv                    data-collection template (headers + example rows)
 analysis/

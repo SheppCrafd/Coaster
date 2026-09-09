@@ -38,6 +38,10 @@ Far end, centred laterally. Paint/tape it once.
 only; the real cones are all one colour. Place each base centre on its mark and
 **draw around it on tape** so it always goes back exactly.
 
+The cones are 3D-printed from your own design — STLs go in
+[`../hardware/cones/`](../hardware/cones/) (see the README there). The dimensions
+above are the spec; the shape above the base is not a controlled variable.
+
 | # | X | Y | | # | X | Y |
 |--:|--:|--:|---|--:|--:|--:|
 | 1 | 15′5″ (4.70) | 9′10″ (3.00) | | 8 | 3′9″ (1.14) | 8′0″ (2.44) |
