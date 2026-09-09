@@ -1,27 +1,47 @@
+# Python
 __pycache__/
 *.pyc
 .venv/
 .venv-rl/
+
+# Trained models and generated artifacts
 sim/rl/checkpoints/
 sim/rl/viewer.html
 sim/rl/live.html
 sim/rl/live-*.html
 sim/rl/live.json*
-.playwright-mcp/
-runs/
-runs/tb/
+sim/results/
 analysis/figures/
 analysis/summary.md
-docs/photos/
-docs/receipts/
-videos/
-*.mp4
-sim/results/
 sim/controllers/avoider/*.class
+
+# ROS 2 build output
 sim/ros2_ws/build/
 sim/ros2_ws/install/
 sim/ros2_ws/log/
 sim/ros2_ws/src/lekiwi_sim/description/
 
-# behaviour-cloning run logs (regenerated per run)
+# Behaviour-cloning run logs (regenerated per run)
 sim/rl/bc_logs/
+
+# Run data and media collected during the experiment
+docs/photos/
+docs/receipts/
+videos/
+*.mp4
+
+# Working notes and progress tracking (not part of the public record)
+progress.py
+sim/rl/ladder_log.md
+sim/rl/ladder_log_runs/
+sim/rl/NIGHT_REPORT.md
+sim/rl/*.local.md
+
+# Development screenshots
+range-live-*.png
+range-viewer-*.png
+
+# Tooling
+.playwright-mcp/
+runs/
+runs/tb/

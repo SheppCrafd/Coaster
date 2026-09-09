@@ -133,19 +133,19 @@ much more likely to finish on schedule.
 
 ## 3D-printed parts (≈ $4 of filament)
 
-Six printed parts mount the sensors and Pi — generated + fit-checked in
+Seven printed parts mount the sensors and Pi — generated and fit-checked in
 [`../hardware/`](../hardware/) (`python hardware/generate.py` then
-`python hardware/verify_fit.py`, 31/31). ~170 g of PLA/PETG, so ~$3–4 of filament
+`python hardware/verify_fit.py`, 37/37). ~174 g of PLA/PETG, so ~$3–4 of filament
 on the printer you already have. STLs: `deck`, `lidar_mast`, `sonar_turret_base`,
-`sonar_turret_rotor`, `sonar_encoder_gantry`, `battery_clip`.
+`sonar_turret_rotor`, `sonar_encoder_gantry`, `battery_clip`, `imu_bracket`.
 
 ## What you also need but probably already own (─ $0)
 
-- The **laptop** (Miryam) — flashes the SD card, SSHes into the robot, runs
-  `analysis/analyze.py`, **and trains the localisation net** (`sim/rl/`, PyTorch
-  CPU, ~35–50 min per sensor; the driving is classical code — see
-  `docs/ITERATION_HISTORY.md`). **No GPU, no cloud, no extra spend** — it adds
-  nothing to the BoM; the robot is unchanged.
+- The **laptop** — flashes the SD card, connects to the robot over SSH, runs
+  `analysis/analyze.py`, **and trains the localisation network** (`sim/rl/`,
+  PyTorch CPU, ~35–50 min per sensor; the driving is classical code — see
+  `docs/iteration-history.md`). **No GPU, no cloud, no extra spend** — it adds
+  nothing to the bill of materials; the robot is unchanged.
 - A **phone + tripod / high shelf** overlooking the whole course for the run video.
 - A **ruler or tape measure** placed in the camera frame as a scale reference.
 - **Painter's tape** (a lot — the course outline is 20 × 12 ft) + a permanent marker.

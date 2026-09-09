@@ -1,9 +1,0 @@
-[sonar] resumed from sim/rl/checkpoints/policy_ultrasonic_live.pt @ step 368,640 (optimiser state re-warms over the first few rollouts)
-[sonar] 2026-09-04 03:03:02  start  2,500,000 steps  hidden 384  envs 48  threads 1
-[sonar] localisation pre-train: aux-loss only for steps 368,640..500,000
-03:04:31 [sonar] step   380,928  ep_ret   36.08  success 33.3%  [clr 33% col 33% oob 33% to  0%]  locP 0.264 locH 0.675    4272 steps/s  eta 0:08:16  cur 0.46
-03:05:59 [sonar] step   393,216  ep_ret   36.08  success 33.3%  [clr 33% col 33% oob 33% to  0%]  locP 0.253 locH 0.650    2217 steps/s  eta 0:15:50  cur 0.48
-03:07:24 [sonar] step   405,504  ep_ret    8.11  success 20.0%  [clr 20% col 40% oob 40% to  0%]  locP 0.258 locH 0.683    1547 steps/s  eta 0:22:33  cur 0.49
-03:08:48 [sonar] step   417,792  ep_ret  -13.36  success 14.3%  [clr 14% col 29% oob 43% to 14%]  locP 0.246 locH 0.676    1209 steps/s  eta 0:28:41  cur 0.51
-03:10:17 [sonar] step   430,080  ep_ret  -46.34  success 11.8%  [clr 12% col 10% oob  6% to 73%]  locP 0.219 locH 0.653     988 steps/s  eta 0:34:55  cur 0.52
-03:11:45 [sonar] step   442,368  ep_ret  -44.79  success 13.1%  [clr 13% col 10% oob  5% to 72%]  locP 0.181 locH 0.639     846 steps/s  eta 0:40:31  cur 0.54

@@ -247,7 +247,7 @@ class RecurrentActorCritic(nn.Module):
         # is 100% non-privileged, so its output is injected into the latent the
         # policy/value heads read, AND it is kept in the ONNX export -- exactly
         # the conecls (Ch25) precedent. Only the LOSS TARGET (ppo.py b_pose)
-        # stays privileged/training-only. See ladder_log.md "Change 27".
+        # stays privileged/training-only. See docs/iteration-history.md, Change 27.
         self.loc_proj = nn.Linear(5, hidden)
         self.ln2 = nn.LayerNorm(hidden)
         self.log_std = nn.Parameter(torch.full((ACT_DIM,), -0.5))

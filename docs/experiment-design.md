@@ -1,11 +1,10 @@
-# Experiment Design
+# Experiment design
 
-> **2026-09-06:** the controlled "brain" is now a **hybrid** — a small
-> localisation neural net + a classical navigator — not an end-to-end learned
-> policy (that never converged). It is still one fixed controller, frozen for
-> all 60 runs, identical for both sensors; the experimental design is unchanged.
-> See `docs/how-it-works.md`; the full list of approaches tried is
-> `docs/ITERATION_HISTORY.md`.
+> The controller is a **hybrid** — a small localisation neural network plus a
+> classical navigator — not an end-to-end learned policy (that never converged).
+> It is still one fixed controller, frozen for all 60 runs and identical for both
+> sensors, so the experimental design is unchanged. See `docs/how-it-works.md`;
+> the full list of approaches tried is `docs/iteration-history.md`.
 
 ## 1. Question
 
@@ -70,9 +69,9 @@ Significance level **α = 0.05**, fixed before any data is collected.
 | Robot chassis, wheels, motors | One robot. The sensor module swaps on a shared 4-bolt mount; nothing else is touched |
 | Robot mass | Weighed after each swap; ballast (coins in the printed `battery_clip` well) added so LiDAR-build mass = ultrasonic-build mass within ±10 g |
 | Drive speed | Fixed PWM duty → target **0.25 m/s**; re-verified over a 1 m taped run at the start of every session |
-| Controller | One recurrent **RL policy** architecture, consuming the identical 2-number `(bearing, range)` stream at 50 Hz and emitting `(v, ω)` at 50 Hz (§7, `docs/rl.md`). A separate policy is trained per sensor, then **both `.onnx` files are frozen** at the pilot tag and never retrained. Only `sensors.py` differs between conditions. A frozen hand-coded reflex (`avoidance.py`, STOP = 30 cm) is retained as an optional out-of-competition reference |
-| Sensor height & aim | LiDAR scan plane **and** HC-SR04 acoustic axis both at **95 mm** above the floor (set by the printed mounts — see `hardware/`), on the robot centerline, facing straight ahead at rest |
-| **Obstacle course** | **ONE fixed layout** — the "hero" cone course: 20 × 12 ft footprint, **14 identical traffic cones** at generated positions, a fixed 3 ft goal disc at the far end. Built once, taped down, never moved. Ported from the original `lekiwi_isaacsim` task; full spec `docs/course.md`, machine copy `src/robot/course.py` |
+| Controller | One **hybrid** controller (localisation net + shared classical navigator, §7, `docs/rl.md`), consuming the identical 2-number `(bearing, range)` stream at 50 Hz and emitting `(v, ω)` at 50 Hz. A separate copy of the net is trained per sensor, then **both `.onnx` files are frozen** at the pilot tag and never retrained. Only `sensors.py` differs between conditions. A frozen hand-coded reflex (`avoidance.py`, STOP = 30 cm) is retained as an optional reference, scored separately |
+| Sensor height & aim | LiDAR scan plane **and** HC-SR04 acoustic axis both at **95 mm** above the floor (set by the printed mounts — see `hardware/`), on the robot centreline, facing straight ahead at rest |
+| **Obstacle course** | **ONE fixed layout** — the "hero" cone course: 20 × 12 ft footprint, **14 identical traffic cones** at generated positions, a fixed 3 ft goal disc at the far end. Built once, taped down, never moved. Ported from an existing Isaac Sim cone-navigation task; full spec `docs/course.md`, machine copy `src/robot/course.py` |
 | Arena | 20 × 12 ft (6.10 × 3.66 m), matte hard floor, **walled on all four sides with 12×20 ft plastic-cardboard (coroplast)** at the tape line, same room, same tape marks |
 | Lighting | 300–500 lux, measured every session; runs paused if outside the band |
 | Battery voltage | Motor pack **7.2–8.0 V**; measured before every run; recharge/swap when low |
@@ -83,7 +82,7 @@ Significance level **α = 0.05**, fixed before any data is collected.
 ## 5. The fixed course & run count
 
 The **hero cone course** — the same generator, geometry, reward and success/fail
-rules as the original `lekiwi_isaacsim` cone-nav task, built once and taped down,
+rules as an existing Isaac Sim cone-navigation task, built once and taped down,
 used for **every** run. Full spec + diagram: `docs/course.md`.
 
 - **Footprint** 20 ft × 12 ft (6.096 × 3.6576 m). Origin at the spawn-end corner,
@@ -100,8 +99,10 @@ property of the one course. The mechanism under test is beam **geometry**: the
 LD19's ~0.8° pencil resolves the gaps between cones and updates ~10×/s; the
 HC-SR04's ~20–30° cone reports only the nearest thing in a wide wedge and the
 turret sweeps far slower, so the same gap is much harder to see and commit to.
-The only thing that changes between runs is which sensor is bolted on (and the
-recorded spawn point, alternated so it can't favour a sensor).
+The only thing that changes between runs is which sensor is bolted on. Start pose
+is blind and uncontrolled — the robot is placed anywhere at any rotation — which
+is a controlled condition in its own right: neither sensor's run gets an easier
+starting pose.
 
 **Run count:** 30 runs per sensor, alternating sensor every run (§6) = **60 runs**.
 30 per group gives usable power for the large collision-rate difference H1
@@ -168,38 +169,43 @@ way:
 - **Ultrasonic** returns the real **AS5600** encoder angle of the rotor plus one
   HC-SR04 ping — the encoder gives the bearing the way the LD19 reports its own.
 
-### 7.1 The policy (graded controller)
+### 7.1 The controller (scored, and frozen for all 60 runs)
 
-A recurrent neural network — a scan-encoder (circular Conv1d over the range
-scan) + a learned wall/cone classifier + a cross-attention landmark matcher,
-fused with a proprioception MLP, into a **2-layer GRU-384** → policy/value
-heads, ~2.78M parameters — trained by PPO entirely on the laptop CPU
-(`docs/rl.md`, `sim/rl/`). Every control tick (~50 Hz) it receives a
-**235-number** observation — the spinning beam, the onboard dead-reckoned pose
-+ velocity, its last command, the fixed known goal + 14-cone map in room
-coordinates, and a **persistent 64-bin range scan** (not a point list) that
-never forgets a bearing once it's been swept. Nothing privileged reaches the
-observation — no true pose, no goal-relative bearing precomputed for it:
+The controller is a **hybrid**. A recurrent neural network is a localisation
+front end only: a scan encoder (circular Conv1d over the range scan) + a learned
+wall/cone classifier + a cross-attention landmark matcher, fused with a
+proprioception MLP into a **2-layer GRU-384**, ~2.78M parameters, trained by
+behaviour cloning on the laptop CPU (`docs/rl.md`, `sim/rl/`). A classical
+navigator then drives (startup self-localisation → continuous scan-match drift
+correction → A* on the known 14 cones → pure-pursuit). End-to-end learned
+navigation was tried and abandoned (`docs/iteration-history.md`).
+
+Every control tick (~50 Hz) the network receives a **238-number** observation —
+the spinning beam, the onboard odometry pose and velocity, its last command, the
+fixed known goal and 14-cone map in room coordinates, an egocentric polar goal,
+and a **persistent 64-bin range scan** (not a point list) that never forgets a
+bearing once it has been swept. Nothing privileged reaches the observation — no
+true pose:
 
 ```
-obs = [ bearing/180, range/BEAM_MAX, valid,   # the current spinning-beam sample
-        cos(dyaw), sin(dyaw),                  # turn since power-on
-        ox, oy, cos(oyaw), sin(oyaw),           # onboard dead-reckoned pose (odom frame, seeded (0,0,0))
-        v_est, w_est,                          # body velocity estimate
-        prev_v, prev_w,                        # own last command
-        goal_x, goal_y,                        # fixed known goal, room frame
-        (cone_x, cone_y) x 14,                 # fixed known cone map, room frame
-        (range, age, edge_score) x 64 ]        # persistent binned range scan, odom-world bearing
+obs = [ bearing/180, range/BEAM_MAX, valid,     # the current spinning-beam sample
+        cos(dyaw), sin(dyaw),                   # turn since power-on
+        ox, oy, cos(oyaw), sin(oyaw),           # onboard odometry pose (odom frame, seeded (0,0,0))
+        v_est, w_est,                           # body velocity estimate
+        prev_v, prev_w,                         # own last command
+        goal_x, goal_y,                         # fixed known goal, room frame
+        (cone_x, cone_y) x 14,                  # fixed known cone map, room frame
+        goal_dist, cos(gbear), sin(gbear),      # egocentric polar goal (body frame)
+        (range, age, edge_score) x 64 ]         # persistent binned range scan, odom-world bearing
 ```
 
-235 numbers total. It emits `action = [a₀, a₁] ∈ [-1,1]²`, mapped to
-`v = (a₀·0.5+0.5)·0.30 m/s` and `ω = a₁·2.2 rad/s`. **Deployment is blind**:
-the robot is plopped anywhere, any rotation, with no known start pose — its
-odometry starts from a fixed power-on reference `(0,0,0)`, and it has to
-recover where it actually is from matching its scan against the known cone
-map, using the same cross-attention mechanism at inference that a privileged,
-training-only auxiliary head helps shape during training (never exported —
-see `docs/rl.md`). **The architecture, the observation layout, the action
+238 numbers in total. The network emits `action = [a₀, a₁] ∈ [-1,1]²` (mapped to
+`v = (a₀·0.5+0.5)·0.30 m/s` and `ω = a₁·2.2 rad/s`) plus a `loc` output; only
+`loc` is used at deploy — `action` is exported but ignored. **Deployment is
+blind**: the robot is placed anywhere, at any rotation, with no known start pose.
+Its odometry starts from a fixed power-on reference `(0,0,0)`, and it recovers
+its true pose by matching its scan against the known cone map (see `docs/rl.md`).
+**The architecture, the observation layout, the action
 mapping and the 50 Hz rate are byte-identical for both sensors** — a separate
 copy of the *weights* is trained per sensor and then frozen. This is the core
 of the controlled-variables argument, and the board diagram: *same brain,
@@ -216,9 +222,9 @@ if front > 30 cm:  go forward
 else:              pivot toward the side with more room
 ```
 
-Frozen at the pilot like everything else. Used only for a handful of
-out-of-competition sanity runs ("does the learned policy beat three `if`s?"),
-logged separately from the 60 graded runs so the one-variable design stays clean.
+Frozen at the pilot like everything else. Used only for a handful of reference
+runs ("does the learned controller beat three `if` statements?"), logged
+separately from the 60 scored runs so the one-variable design stays clean.
 
 ### 7a. Same architecture, NOT the same field of view
 
@@ -232,7 +238,7 @@ independent variable acts through**, so equalising it would delete the experimen
 | Mount height | 95 mm | 95 mm | **yes (controlled)** |
 | Coverage | 360° | 360° | **yes (both spin)** |
 | Data handed to the controller | one `(bearing, range)` sample per 1/50 s | one `(bearing, range)` sample per 1/50 s | **yes (controlled)** |
-| Controller | frozen 2-layer GRU-384 RL policy (per-sensor weights) | frozen 2-layer GRU-384 RL policy (per-sensor weights) | **yes — same architecture** |
+| Controller | frozen hybrid: 2-layer GRU-384 localisation net (per-sensor weights) + shared classical navigator | frozen hybrid: 2-layer GRU-384 localisation net (per-sensor weights) + shared classical navigator | **yes — same architecture** |
 | Per-reading beam | ~0.1–0.5° pencil | ~±15° cone | no — this *is* the variable |
 | Angular resolution | ~1° (~450 pts/rev) | ~18–36° (~16 pts/rev: 20 Hz ping ÷ 1.25 rev/s) | no — this *is* the variable |
 | Full-scan time | ~0.1 s (10 Hz) | ~0.8 s (1.25 rev/s) | no — inherent to the sensor |
@@ -241,8 +247,7 @@ independent variable acts through**, so equalising it would delete the experimen
 The spinning turret makes the two sensors *architecturally identical* — the
 comparison is now cleanly "same spinning-scanner robot, laser vs. sonar
 transducer." Beam width, resolution, point density and scan latency are reported
-as measured sensor properties (§8, §9), never hidden. "We built a ~$25 spinning
-sonar and raced it against a $99 spinning LiDAR."
+as measured sensor properties (§8, §9), never hidden. "A ~$25 spinning sonar against a ~$99 spinning LiDAR."
 
 ## 8. Data analysis (decided in advance)
 
@@ -275,7 +280,7 @@ result is specific to **this one course**; a different obstacle mix could shift 
 | Experimenter unconsciously "helps" the better sensor | Fixed release jig, same operator, blind video scoring, alternating sensor order |
 | Result is tied to one specific course | Stated as a scope limit — the real experiment is deliberately one fixed course. The policy trains on that hero layout (random spawn + cone size every episode); a `--course heldout` eval on unseen *generated* layouts shows how course-specific the learned behaviour is |
 | Odometry drift (dead-reckoned pose, no encoders) | Present in sim too (same open-loop integration); the recurrent policy is trained to tolerate it, and the 30 s course is short. A gross drift shows up as the robot missing the goal disc on video |
-| Randomised spawn could favour a sensor | Each spawn point is run once per sensor (alternated); spawn is logged as a covariate |
+| Blind start pose could favour a sensor | Start pose is not chosen per run — the robot is placed anywhere, any rotation, for both conditions; the sensor is alternated every run, so no systematic pose advantage can accrue to either. The approximate start pose is noted from the overhead video as a covariate |
 | One robot, one unit of each sensor | Acknowledged; a stronger study repeats with several units |
 | RL policy overfits to the simulator | Random spawn + cone size + the full DR roll every episode; recurrent net does implicit online system-ID; the sim-to-real gap is driven to zero (shared obs builder + odometry integrator, measured-`dt` on both sides); weights frozen at the pilot; the `--pinned` vs. randomised sim gap is reported alongside the real result |
 | A better policy for one sensor could come from luck in training | Same architecture, hyperparameters, step budget and seed protocol for both sensors; report training curves for both on the board |
@@ -287,8 +292,10 @@ no contacts and reaches the goal disc most runs; the ultrasonic configuration
 loses echoes off the slanted cone faces (specular reflection) and off the wide
 beam catching two cones at once, so it clips cones more often and reaches the
 goal less reliably — a significantly higher collision rate and smaller mean
-clearance. A balanced conclusion also credits the ultrasonic sensor: ~15× cheaper,
-lower power, unaffected by lighting for this task. The `--pinned` sim is expected
+clearance. A balanced conclusion also credits the ultrasonic sensor: the spinning
+turret costs about a quarter of the LiDAR (~$25 against ~$99 — and the bare
+HC-SR04 is ~$3), it draws less power, and it is unaffected by lighting for this
+task. The `--pinned` sim is expected
 to over-predict the LiDAR's advantage (a clean sim has no smudged window, no
 wheel slip, no odometry drift) — quantifying that gap against the randomised sim
 and the real runs is part of the result.

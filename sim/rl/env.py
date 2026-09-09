@@ -219,7 +219,7 @@ class AvoidEnv(gym.Env):
         # recent hit in this bin a cone (1.0) or not (0.0, default -- wall/clutter/
         # no-hit). Never in the obs -- only a loss target for net.py's wall/cone
         # classifier, which itself only ever reads the scan (RTSG stays zero; see
-        # sim/rl/ladder_log.md Change 25).
+        # docs/iteration-history.md, Change 25).
         self._cone_gt = [0.0] * obs_spec.N_BINS
         self._prev = np.zeros(ACT_DIM, np.float32)
         self._prev_gd = 0.0

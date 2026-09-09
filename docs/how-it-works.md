@@ -1,4 +1,4 @@
-# How it all works — from one sentence to the guts
+# How it all works — from one sentence to the internals
 
 This explains the whole project in layers. Start at the top. Stop when you've
 gone as deep as you want. **No special vocabulary** — every idea is in plain
@@ -300,7 +300,7 @@ Two defences:
 
 ---
 
-## Layer 4 — the guts
+## Layer 4 — the internals
 
 ### Where the drift number comes from
 
@@ -471,7 +471,5 @@ i.e. slow and cautious, not unsafe.
 
 *Deeper still:* the exact reward terms and network shape are in
 [`rl.md`](rl.md); every approach tried across the whole effort, with results and
-what survived, is [`ITERATION_HISTORY.md`](ITERATION_HISTORY.md); the
-session-by-session blow-by-blow is
-[`../sim/rl/NIGHT_REPORT.md`](../sim/rl/NIGHT_REPORT.md) (start at "SESSION 3");
-the physical build is [`../BUILD.md`](../BUILD.md).
+what survived, is [`iteration-history.md`](iteration-history.md); the physical
+build is [`../BUILD.md`](../BUILD.md).

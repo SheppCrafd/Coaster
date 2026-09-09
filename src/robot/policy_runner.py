@@ -58,7 +58,7 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=(0.0, 0.0, 0.0),
                            TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
 
     # FULLY BLIND deploy (Change 28's human-supplied heading was REVERTED 9/5 --
-    # see sim/rl/ladder_log.md "PLAN LOCKED"). The robot is plopped ANYWHERE, any
+    # see docs/iteration-history.md). The robot is plopped ANYWHERE, any
     # rotation, no operator input. `spawn` is ignored except as the pre-localiser
     # odom origin (always (0,0,0)). On power-on the robot holds still ~SPIN_SECONDS
     # while the sensor head sweeps; SpinLocalizer scan-matches that sparse stream

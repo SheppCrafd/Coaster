@@ -2,7 +2,7 @@
 world2d.py  --  a fast, faithful 2-D simulator of the exact robot + course.
 
 The course, the reward, the success/fail rules and the randomised spawn are a
-straight port of the original lekiwi_isaacsim cone-nav task:
+straight port of an existing Isaac Sim cone-navigation task:
 
   * course        sim/course_generator.py  (the SAME pure-numpy generator) --
                   a footprint, 14 identical cones scattered + rejection-sampled +
@@ -263,7 +263,7 @@ class World:
         self.yaw = _wrap(L.spawn_heading_rad + math.radians(r.uniform(-yj, yj)))
         self.v = self.w = 0.0
         # Odom is seeded FULLY BLIND at power-on -- (0,0,0), no known start pose
-        # (Change 28's human-supplied heading was REVERTED 9/5, see ladder_log.md
+        # (Change 28's human-supplied heading was reverted, see docs/iteration-history.md
         # "PLAN LOCKED"). env.py runs the startup-spin geometric localiser
         # (src/robot/localize.py) right after reset() and overwrites ox/oy/oyaw
         # with the resolved room pose; policy_runner does the byte-identical thing

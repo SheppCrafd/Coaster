@@ -3,21 +3,21 @@
 Every command you need, in order. Detail lives in `docs/training.md`,
 `docs/rl.md`, `docs/procedure.md`. Plain-language overview: `docs/how-it-works.md`.
 
-> **2026-09-06 — the controller is a hybrid.** End-to-end PPO never converged
-> (0–5%). You now train only a small **localisation net** by behaviour cloning
-> (`bc_pretrain.py`, ~40 min/sensor); the drift-correcting scan-match tracker +
+> **The controller is a hybrid.** End-to-end PPO never converged (0–5%). You now
+> train only a small **localisation network** by behaviour cloning
+> (`bc_pretrain.py`, ~40 min/sensor); the drift-correcting scan-match tracker and
 > A* navigator are plain code. Train with:
 > `python sim/rl/bc_pretrain.py --sensor <lidar|ultrasonic> --rounds 700 --workers 8 --out sim/rl/checkpoints/policy_<sensor>_bc.pt`
-> (only `--sensor` differs; converged once `locP`<0.15 and `locH`<0.15, ~round 100).
-> Evaluate the full hybrid with `--pose-source loc --fast` (see below). The
-> `train.py` PPO block below is kept for the record — it never cleared >46%.
+> (only `--sensor` differs; converged once `locP` < 0.15 and `locH` < 0.15, around
+> round 100). Evaluate the full hybrid with `--pose-source loc --fast` (see
+> below). The `train.py` PPO block below is kept only for the record.
 
 ---
 
 ## Laptop setup (once)
 
 ```bash
-cd C:\Users\mwall\lidar-vs-ultrasonic
+cd path/to/lidar-vs-ultrasonic
 python -m venv .venv-rl
 .venv-rl\Scripts\activate
 pip install -r sim/rl/requirements-rl.txt
@@ -31,25 +31,24 @@ python sim/rl/bc_pretrain.py --sensor ultrasonic --rounds 700 --workers 8 --out 
 ```
 
 - Only `--sensor` differs. Behaviour-clones a privileged A* expert; trains the
-  `loc` head (pose + fore/aft sign). ~35–50 min each.
+  `loc` head (pose + front/back sign). ~35–50 min each.
 - A checkpoint saves every 40 rounds; it is **converged once `locP` < 0.15 and
   `locH` < 0.15** (usually by round ~100 — safe to stop early with Ctrl-C).
 - Run the two **in parallel** (`--workers 4` each if you do).
 - Output: `sim/rl/checkpoints/policy_<sensor>_bc.pt`. Then export and evaluate
   the full hybrid — see below.
 
-<details><summary><b>Superseded:</b> the old end-to-end PPO recipe (do NOT use — never cleared &gt;46%)</summary>
+<details><summary><b>Superseded:</b> the old end-to-end PPO recipe (do NOT use — every full-difficulty eval was 0–5%)</summary>
 
 ```bash
 python sim/rl/train.py --sensor lidar      --pretrain-loc 300000 --steps 4000000 --curriculum-steps 800000 --tb runs/tb
 python sim/rl/train.py --sensor ultrasonic --pretrain-loc 300000 --steps 4000000 --curriculum-steps 800000 --tb runs/tb
 ```
 
-Nine of these (R25–R33) plus behaviour cloning all plateaued 0–5% at full
-difficulty — sparse-reward obstacle nav is a known-hard RL problem. The net is
-now a **localisation front end only**; the driving is classical code. Every
-approach tried, with results: [`ITERATION_HISTORY.md`](ITERATION_HISTORY.md).
-Session narratives: `sim/rl/NIGHT_REPORT.md`.
+Nine of these (R25–R33) plus behaviour cloning all plateaued at 0–5% at full
+difficulty — sparse-reward obstacle navigation is a known-hard RL problem. The
+network is now a **localisation front end only**; the driving is classical code.
+Every approach tried, with results: [`iteration-history.md`](iteration-history.md).
 </details>
 
 ## Watch a policy

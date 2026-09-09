@@ -5,8 +5,9 @@
   <version>0.1.0</version>
   <description>
     LiDAR vs. ultrasonic obstacle-avoidance study in Gazebo Harmonic + ROS 2.
-    The robot + fixed course; the avoider node runs the real src/robot/avoidance.py
-    against /scan (LiDAR) or /sonar (ultrasonic) and logs episodes.
+    The robot and fixed course; the avoider node is intended to run the trained
+    ONNX policy against /scan (LiDAR) or /sonar (ultrasonic) and log episodes.
+    See ../../README.md and ../../docs/simulation.md for current status.
   </description>
   <maintainer email="aviwallis@outlook.com">micahnw</maintainer>
   <license>MIT</license>

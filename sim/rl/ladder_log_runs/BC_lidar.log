@@ -1,4 +1,0 @@
-[bc lidar] 130 rounds x 128 steps x 48 envs  -> sim/rl/checkpoints/policy_lidar_bc.pt
-[bc lidar] round   20/130  mse 0.0506  greedy-clear 0%  (97 env-steps/s)
-[bc lidar] round   40/130  mse 0.0197  greedy-clear 0%  (111 env-steps/s)
-[bc lidar] round   60/130  mse 0.0114  greedy-clear 0%  (122 env-steps/s)

@@ -9,7 +9,7 @@ it is far easier to find a wiring mistake in isolation.
 > **Hall wheel encoders** (left C1/C2 → GPIO16/20, right C1/C2 → GPIO21/26,
 > +5V/GND), needing `pigpiod` running. These feed the onboard motion estimate
 > (`src/robot/odometry.py`) the blind-deploy pipeline relies on
-> (`docs/how-it-works.md`; approaches tried: `docs/ITERATION_HISTORY.md`).
+> (`docs/how-it-works.md`; approaches tried: `docs/iteration-history.md`).
 
 > **Wiring diagram:** `docs/wiring_diagram.png` (two panels — power split + signal
 > wiring with every BCM pin). Regenerate with `python hardware/wiring_diagram.py`.
@@ -229,6 +229,6 @@ the sim runs.
    `    --policy sim/rl/checkpoints/policy_<sensor>.onnx --session N --run NN`
    -- prints a pre-check (angles returning, scan latency), then waits for ENTER,
    runs the 50 Hz policy loop, and appends one row to `data/runs.csv`.
-   (Drop `--controller policy` for an out-of-competition reflex run.)
+   (Drop `--controller policy` for a reference reflex run.)
 
 Copy `data/runs.csv` off the Pi after every session.

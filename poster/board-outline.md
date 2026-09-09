@@ -40,27 +40,30 @@ Your name · category · year
 
 ### 4. The controlled design
 - The "same brain, different eyes" flow:
-  `sensor.read_stream() → RL policy (scan encoder + landmark cross-attention +
-  GRU) → (v, ω) → drive`, at 50 Hz, with `read_stream()` boxed as the ONLY
-  swapped part — both sensors hand the policy the **same** `(bearing, range)`
-  stream.
+  `sensor.read_stream() → localisation net (scan encoder + landmark
+  cross-attention + GRU) → classical navigator → (v, ω) → drive`, at 50 Hz, with
+  `read_stream()` boxed as the ONLY swapped part — both sensors hand the
+  controller the **same** `(bearing, range)` stream.
 - Controlled-variables table (short version of experiment-design §4): mass (coin
-  ballast), speed cap, **the controller** (one GRU-384 RL policy, weights
-  frozen at the pilot), sensor height (95 mm), the one fixed course, lighting,
-  battery 7.2–8.0 V, operator. Deploy is **blind** — no start jig; that's a
-  controlled variable too (neither sensor gets an easier starting pose).
+  ballast), speed cap, **the controller** (one frozen hybrid: a GRU-384
+  localisation net + a shared classical navigator), sensor height (95 mm), the one
+  fixed course, lighting, battery 7.2–8.0 V, operator. Deploy is **blind** — no
+  start jig; that is a controlled variable too (neither sensor gets an easier
+  starting pose).
 
 ### 4b. The neural network  (small inset)
-- One diagram: `obs(235) → scan encoder + landmark cross-attention → MLP →
-  GRU(384) → (v, ω)`. "A recurrent policy trained by reinforcement learning
-  (PPO) — ~2.8M weights, entirely on a laptop CPU, no GPU. It has to localise
-  itself from the scan alone — no known start pose — by matching what it sees
-  against the known cone layout."
-- "Trained in a fast 2-D sim across dozens of randomised physics factors, on
-  the sealed hero-course arena, then frozen and exported to ONNX for the
-  Raspberry Pi. See `sim/rl/ladder_log.md` for the full training story — the
-  blind self-localisation problem took real iteration to crack."
-- Training-curve thumbnail: success rate vs. steps, both sensors on one axis.
+- One diagram: `obs(238) → scan encoder + landmark cross-attention → MLP →
+  GRU(384) → loc`. "A recurrent network, ~2.8M weights, trained by behaviour
+  cloning entirely on a laptop CPU, no GPU. It is a localisation front end only:
+  it works out where the robot is — from the scan alone, no known start pose — by
+  matching what it sees against the known cone layout. A classical navigator does
+  the driving."
+- "Trained in a fast 2-D sim across dozens of randomised physics factors, on the
+  sealed hero-course arena, then frozen and exported to ONNX for the Raspberry Pi.
+  See `docs/iteration-history.md` for the full training story — blind
+  self-localisation took real iteration to crack, and end-to-end learned
+  navigation was tried and abandoned."
+- Training-curve thumbnail: localisation error vs. rounds, both sensors on one axis.
 
 ### 5. The fixed course
 - `docs/course_map.png` + an overhead photo of the real 20 × 12 ft course: 14
@@ -81,8 +84,9 @@ Your name · category · year
 - One line + a Gazebo screenshot: "The same robot and course in Gazebo, run
   hundreds of times per sensor with randomised noise / obstacle jitter / friction,
   to predict the result and measure the real-to-sim gap."
-- Second line: "The RL policy is *trained* in a faster 2-D version of the same
-  course rolling the identical 30 factors — so it never learns a clean world."
+- Second line: "The localisation network is *trained* in a faster 2-D version of
+  the same course, rolling the identical randomisation factors — so it never
+  learns a clean world."
 
 ---
 
@@ -98,15 +102,16 @@ Your name · category · year
 ### 9. Conclusion
 - Accept / reject H0 in one sentence, with the numbers.
 - Which hypotheses held (H1 collisions, H2 clearance & reaction distance).
-- The honest other side: the ultrasonic turret is ~4x cheaper (~$25 vs $99), simpler, and
-  light-independent for this task. The Gazebo companion over-predicts the LiDAR — by how much, and why.
+- The other side: the ultrasonic turret costs about a quarter of the LiDAR (~$25
+  against ~$99), is simpler, and is light-independent for this task. The Gazebo
+  companion over-predicts the LiDAR — by how much, and why.
 
 ### 10. Limitations & next steps
 - 30 per group → only a large effect is detectable; result is tied to this one
   course; one robot, one unit of each sensor; spinning turret makes the ultrasonic
-  scan slower (report the ms); the RL policy is trained in simulation, so some of
-  the gap is the policy's own real-to-sim transfer (report the pinned-vs-random
-  sim spread next to the real number).
+  scan slower (report the ms); the localisation network is trained in simulation,
+  so some of the gap is the controller's own real-to-sim transfer (report the
+  pinned-vs-random sim spread next to the real number).
 - Next: sensor fusion, more courses, a matte-black obstacle (a fair LiDAR
   weakness), an outdoor / sunlight run.
 
@@ -118,7 +123,7 @@ Your name · category · year
 ## Bring to the table
 - The robot + a charged battery; both sensor modules to show the swap.
 - Laptop: one clean LiDAR run and one ultrasonic failure, side by side.
-- `data/runs.csv` printed; `analysis/summary.md`; `sim/rl/ladder_log.md` excerpt if asked "how hard was training, really?"
+- `data/runs.csv` printed; `analysis/summary.md`; a `docs/iteration-history.md` excerpt if asked "how hard was training, really?"
 - Rehearsed 30-second and 2-minute versions. Prep: "why not a camera?" (compute
   cost, lighting dependence — you chose to isolate two range sensors) and
   "why is one variable enough?" (it's the only thing you manipulated; the course

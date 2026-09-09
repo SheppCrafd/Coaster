@@ -1,11 +1,10 @@
 # Simulation — which sim, and why
 
-> **2026-09-06:** all headline results (lidar hero 100% / random 86%, ultrasonic
-> hero 100% / random 93%) come from the **2-D trainer sim** running the full
-> deploy pipeline. The Gazebo package is an independent cross-check and is
-> **not** wired to the current hybrid controller (`avoider_node.py` builds a
-> stale obs). See `docs/how-it-works.md`, `docs/ITERATION_HISTORY.md`, and
-> `sim/rl/NIGHT_REPORT.md` SESSION 3.
+> All headline results (LiDAR `hero` 100% / `random` 85.6%, ultrasonic `hero`
+> 100% / `random` 93.3%) come from the **2-D trainer sim** running the full deploy
+> pipeline. The Gazebo package is an independent cross-check and is **not** wired
+> to the current hybrid controller (`avoider_node.py` builds a stale observation).
+> See `docs/how-it-works.md` and `docs/iteration-history.md`.
 
 **There are two sims, with different jobs:**
 
@@ -26,15 +25,15 @@ This is the setup a robotics lab or company actually uses. Decided; the
 | Option | Verdict |
 |---|---|
 | **Gazebo Harmonic + ROS 2** — native dual-boot Ubuntu | ✅ **chosen.** Industry/academic default; `gpu_lidar` sensors; the whole thing driven from one `ros2 launch`. |
-| Gazebo — in **WSL2** instead of the dual-boot | Works **headless** (batch runs are headless anyway). GUI is sluggish through WSLg on Iris Xe. Use the dual-boot for anything visual; WSL2 is the on-the-go fallback. |
+| Gazebo — in **WSL2** instead of the dual-boot | Works **headless** (batch runs are headless anyway). The GUI is sluggish through WSLg on integrated graphics. Use the dual-boot for anything visual; WSL2 is the on-the-go fallback. |
 | Which Gazebo version | **Harmonic** (LTS to 2028, best docs). Not Ionic (non-LTS, EOLs ~2026), not Jetty (newer, needs a `ros_gz` source build on Jazzy), not Fortress (older). |
-| Webots | Kept as a **secondary cross-check** (`sim/worlds/arena.wbt`) — "validated in two independent simulators" is a nice board line, not required. |
-| NVIDIA Isaac Sim | Only if an **RTX machine** turns up (school lab). `sim/lekiwi_bot.usda` is ready. Not worth cloud-GPU money for a fair. |
-| MuJoCo / CARLA / PyBullet | MuJoCo = great for control/RL, weak on sensor sim. CARLA = full-size cars, overkill. PyBullet = trivial pip fallback if Gazebo won't cooperate. For RL we use a **custom 2-D numpy sim** (`sim/rl/world2d.py`) instead — no engine to fight, ~1–3k steps/s on the CPU, every physical number explicit so the real-to-sim gap is a question of values not hidden engine behaviour. |
+| Webots | Kept as a **secondary cross-check** (`sim/worlds/arena.wbt`) — "validated in two independent simulators" is a nice line to have, not required. |
+| NVIDIA Isaac Sim | Only worth it on an RTX machine. `sim/lekiwi_bot.usda` is ready. Not worth paying for a cloud GPU here. |
+| MuJoCo / CARLA / PyBullet | MuJoCo — great for control/RL, weak on sensor sim. CARLA — full-size cars, overkill. PyBullet — a trivial pip fallback if Gazebo will not cooperate. For RL, this project uses a **custom 2-D NumPy sim** (`sim/rl/world2d.py`) instead: no engine to fight, ~1–3k steps/s on the CPU, every physical number explicit, so the real-to-sim gap is a question of values, not hidden engine behaviour. |
 
 **Use the native dual-boot Ubuntu, not WSL2, for the real runs** — it talks to the
-Iris Xe GPU directly (real Mesa/i915 driver), so `ogre2` rendering and the
-`gpu_lidar` sensors are much happier. WSL2's WSLg path is virtualised and slow.
+host GPU directly, so `ogre2` rendering and the `gpu_lidar` sensors are much
+happier. WSL2's WSLg path is virtualised and slow.
 
 Everything consumes the **same** `hardware/params.py` (via `sim/gen_urdf.py`). The
 Gazebo node runs whichever controller the real robot runs — the frozen reflex
@@ -106,7 +105,7 @@ Boot into the native Ubuntu and run `cat /etc/os-release`. Then:
 | **24.04** | **Jazzy** | `ros-jazzy-ros-gz` |
 | **22.04** | **Humble** | `ros-humble-ros-gzharmonic` |
 
-(The WSL2 you have is 22.04 → Humble. Your dual-boot may differ — check it.)
+(Check yours — it may differ.)
 
 ### Step 1 — install (once)
 
@@ -124,8 +123,8 @@ sudo apt update && sudo apt install -y gz-harmonic
 # 22.04:  sudo apt install -y ros-humble-desktop ros-dev-tools ros-humble-ros-gzharmonic
 ```
 
-> **conda:** your shell shows `(base)` — Anaconda shadows the system Python that
-> `rclpy` needs. Run `conda config --set auto_activate_base false`, open a new
+> **conda:** if your shell shows `(base)`, Anaconda is shadowing the system Python
+> that `rclpy` needs. Run `conda config --set auto_activate_base false`, open a new
 > shell, and don't `conda activate` in the ROS terminal.
 
 ### Step 2 — build the package

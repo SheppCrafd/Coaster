@@ -5,9 +5,9 @@ Weeks 2–3 and skip the Gazebo companion (`docs/simulation.md`) — but keep th
 controller training (the localisation net is ~40 min/sensor of laptop time via
 `sim/rl/bc_pretrain.py`; the navigator is code, nothing to train).
 
-> **2026-09-06:** controller done — hybrid (loc net + classical navigator),
-> sim results lidar hero 100% / random 86%, ultrasonic hero 100% / random 93%.
-> `docs/how-it-works.md`, `docs/ITERATION_HISTORY.md`, `sim/rl/NIGHT_REPORT.md` SESSION 3.
+> Controller done — a hybrid (localisation network + classical navigator). Sim
+> results: LiDAR `hero` 100% / `random` 85.6%, ultrasonic `hero` 100% / `random`
+> 93.3%. See `docs/how-it-works.md` and `docs/iteration-history.md`.
 
 ## Week 1 — design locked, everything ordered, prints started
 - [ ] Read `experiment-design.md`; write the final question + hypotheses into your lab notebook

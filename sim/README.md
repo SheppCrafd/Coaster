@@ -5,13 +5,12 @@ Same robot, same fixed course, run hundreds of times per sensor with
 **real-to-sim gap**. Full rationale + install/run steps:
 [`../docs/simulation.md`](../docs/simulation.md).
 
-> **2026-09-06:** the working sim + controller is `sim/rl/` (2-D trainer +
-> hybrid deploy pipeline). Headline results: lidar hero 100% / random 86%,
-> ultrasonic hero 100% / random 93%. Plain-language overview:
+> The working sim and controller are in `sim/rl/` (the 2-D trainer plus the
+> hybrid deploy pipeline). Headline results: LiDAR `hero` 100% / `random` 85.6%,
+> ultrasonic `hero` 100% / `random` 93.3%. Plain-language overview:
 > [`../docs/how-it-works.md`](../docs/how-it-works.md) (and
-> [`../docs/ITERATION_HISTORY.md`](../docs/ITERATION_HISTORY.md) for every
-> approach tried). The Gazebo package below
-> is a not-yet-reconnected cross-check.
+> [`../docs/iteration-history.md`](../docs/iteration-history.md) for every
+> approach tried). The Gazebo package below is a not-yet-reconnected cross-check.
 
 **Simulator: Gazebo Harmonic + ROS 2**, on the native Ubuntu dual-boot
 (24.04 → Jazzy, 22.04 → Humble). WSL2 works headless as a fallback. Webots is

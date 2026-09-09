@@ -4,11 +4,11 @@ This is the run-day protocol. Follow it identically every run so the **only** th
 that ever changes is the sensor bolted on the front mount. The obstacle course is
 built once and never moved.
 
-> Arena and protocol are unchanged by the 2026-09-06 controller update (now a
-> hybrid: localisation net + classical navigator — `docs/how-it-works.md`,
-> `docs/ITERATION_HISTORY.md`).
-> Deploy is still fully blind: plop anywhere, any rotation, no marked spawn.
-> The run command still points at `sim/rl/checkpoints/policy_<sensor>.onnx`.
+> The controller is a hybrid — a localisation network plus a classical navigator
+> (`docs/how-it-works.md`, `docs/iteration-history.md`) — but the arena and
+> protocol here are unaffected. Deploy is fully blind: place the robot anywhere,
+> at any rotation, with no marked spawn. The run command points at
+> `sim/rl/checkpoints/policy_<sensor>.onnx`.
 
 ---
 
@@ -69,9 +69,9 @@ The **hero cone course** — full spec, feet-inches table and diagram in
 6. **Spawn:** plop the robot anywhere in the open area, any rotation — deploy
    is blind, no marked point or heading jig needed.
 7. Start the overhead video. Say the run ID out loud.
-8. Launch (RL policy = the graded controller):
+8. Launch (the hybrid controller is the scored one):
    `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy --policy sim/rl/checkpoints/policy_<sensor>.onnx --session N --run <NN>`
-   (the optional out-of-competition reflex runs drop `--controller policy`; log them separately)
+   (the optional reference reflex runs drop `--controller policy`; log them separately)
 9. Let it run until it (a) is fully inside the goal disc and holds ~0.5 s, (b)
    touches a cone, (c) drives off the taped footprint, or (d) hits the 30 s
    timeout. Kill switch to stop.

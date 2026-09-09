@@ -1,25 +1,23 @@
 # Training + deploying the controller
 
-Do this on the laptop (Miryam), CPU only. Background: `docs/rl.md` (what the net
-is and does), `docs/how-it-works.md` (the whole pipeline in plain words),
-`docs/course.md` (the course). Every command in one place:
-**[`docs/commands.md`](commands.md)**.
+Do this on the laptop, CPU only. Background: `docs/rl.md` (what the network is and
+does), `docs/how-it-works.md` (the whole pipeline in plain words), `docs/course.md`
+(the course). Every command in one place: **[`docs/commands.md`](commands.md)**.
 
-> **The controller is a hybrid** (2026-09-06). A neural net estimates pose and
-> resolves the room's 180° fore/aft flip; a classical navigator drives (startup
-> geometric self-locate → continuous scan-match drift correction → A* on the
-> known 14 cones → pure-pursuit). **You train only the net's `loc` head**, by
-> behaviour cloning. End-to-end PPO (`sim/rl/train.py`, `ppo.py`) never converged
-> — 9 runs, all 0–5% — and is kept only as history
-> ([`ITERATION_HISTORY.md`](ITERATION_HISTORY.md), `sim/rl/NIGHT_REPORT.md`,
-> `sim/rl/ladder_log.md`).
+> **The controller is a hybrid.** A neural network estimates pose and resolves the
+> room's 180° front/back flip; a classical navigator drives (startup geometric
+> self-locate → continuous scan-match drift correction → A* on the known 14 cones
+> → pure-pursuit). **You train only the network's `loc` head**, by behaviour
+> cloning. End-to-end PPO (`sim/rl/train.py`, `ppo.py`) never converged — nine
+> runs, all 0–5% — and is kept only as history
+> ([`iteration-history.md`](iteration-history.md)).
 
 ---
 
 ## 0. One-time setup
 
 ```bash
-cd C:\Users\mwall\lidar-vs-ultrasonic
+cd path/to/lidar-vs-ultrasonic
 python -m venv .venv-rl
 .venv-rl\Scripts\activate
 pip install -r sim/rl/requirements-rl.txt
@@ -37,7 +35,7 @@ python sim/rl/bc_pretrain.py --sensor ultrasonic --rounds 700 --workers 8 --out 
 - What it does: rolls a privileged A* + pure-pursuit expert (`sim/rl/expert.py`
   — true pose, training only, never exported) across `--workers` parallel sims
   and regresses the net's `action` mean onto the expert *plus* the
-  `loc` / wall-classifier / fore-aft-sign losses against the sim's ground truth.
+  `loc` / wall-classifier / front/back-sign losses against the sim's ground truth.
   The `action` clone just keeps the GRU seeing sensible trajectories; it is not
   used at deploy.
 - **~35–50 min each on the laptop CPU.** Run the two in parallel (`--workers 4`

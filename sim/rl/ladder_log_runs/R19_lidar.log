@@ -1,5 +1,0 @@
-[lidar] 2026-09-04 19:58:54  start  2,500,000 steps  hidden 384  envs 48  threads 1
-[lidar] localisation pre-train: aux-loss only for steps 0..300,000
-20:02:31 [lidar] step    12,288  ep_ret   31.01  success 33.3%  [clr 33% col  0% oob 67% to  0%]  locP 0.385 locH 0.721 locS 0.506      57 steps/s  eta 12:10:52  cur 0.00
-20:03:26 [lidar] step    24,576  ep_ret   -5.51  success 14.3%  [clr 14% col 57% oob 29% to  0%]  locP 0.266 locH 0.711 locS 0.536      90 steps/s  eta 7:36:30  cur 0.02
-20:07:27 [lidar] step    36,864  ep_ret  -26.30  success  6.2%  [clr  6% col 75% oob 19% to  0%]  locP 0.277 locH 0.711 locS 0.495      72 steps/s  eta 9:31:23  cur 0.03

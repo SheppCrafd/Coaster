@@ -1,19 +1,18 @@
 # Reinforcement-learning policy
 
-> ## Current deployment pipeline (2026-09-06) — READ FIRST
+> ## Current deployment pipeline — read first
 >
-> End-to-end learned navigation **does not converge here** (9 PPO runs + behaviour
-> cloning + finetunes, every full-difficulty eval 0–5%). The deployed system is a
-> **hybrid** and most of it is not learned. Plain-language walkthrough:
-> [`how-it-works.md`](how-it-works.md). Every approach tried, with results and
-> what survived: [`ITERATION_HISTORY.md`](ITERATION_HISTORY.md). Session
-> narratives: `sim/rl/NIGHT_REPORT.md` (SESSION 3).
+> End-to-end learned navigation **does not converge here** (nine PPO runs plus
+> behaviour cloning and fine-tunes, every full-difficulty evaluation 0–5%). The
+> deployed system is a **hybrid**, and most of it is not learned. Plain-language
+> walkthrough: [`how-it-works.md`](how-it-works.md). Every approach tried, with
+> results and what survived: [iteration history](iteration-history.md).
 >
 > | stage | where | learned? |
 > |---|---|---|
 > | build the obs from the raw beam | `src/robot/obs_spec.py` | no |
 > | startup spin → coarse global self-localise | `src/robot/localize.py` `SpinLocalizer` | no (Monte-Carlo scan match vs the known map) |
-> | resolve the room's 180° fore/aft **sign** | the net's `loc[4]` output | **yes** — this is the only learned thing in the loop |
+> | resolve the room's 180° front/back **sign** | the net's `loc[4]` output | **yes** — this is the only learned thing in the loop |
 > | continuous bounded local correction (kills the ~0.3 m traverse drift) | `src/robot/localize.py` `TrackingLocalizer` + `track_step` | no (small local scan match, ±0.25 m / ±3°) |
 > | A* path-plan on the known 14-cone map + pure-pursuit follow | `src/robot/navigator.py` | no |
 > | last-resort beam-reactive contact guard | `src/robot/navigator.py` | no |
@@ -50,22 +49,22 @@
 
 A recurrent neural-net policy is trained by RL. In the current pipeline it is a
 **localisation front end**: from the spinning `(bearing, range)` beam + the known
-room/cone map it estimates the robot's pose, and specifically the fore/aft sign
+room/cone map it estimates the robot's pose, and specifically the front/back sign
 (`loc[4]`) that geometric scan-matching cannot resolve on a near-rectangular
 room. A classical navigator (`src/robot/navigator.py`) drives. The hand-coded
-reflex (`src/robot/avoidance.py`) stays as an out-of-competition sanity
-reference.
+reflex (`src/robot/avoidance.py`) stays as a reference controller, scored
+separately.
 
 Everything trains on the laptop CPU — no GPU, no cloud. `sim/rl/`.
 
 Quick command reference: **[`docs/commands.md`](commands.md)**. Full runbook:
 **[`docs/training.md`](training.md)**.
 
-> **This doc tracks the code, not a fixed spec.** The obs layout, network, and
-> reward numbers below are pulled from `src/robot/obs_spec.py` / `sim/rl/net.py`
-> / `sim/rl/env.py` as they stand; the full history of *why* each piece is
-> shaped this way is `sim/rl/ladder_log.md`. If a run changes one of these
-> files, re-check this page before trusting it.
+> **This doc tracks the code, not a fixed spec.** The observation layout,
+> network, and reward numbers below are pulled from `src/robot/obs_spec.py` /
+> `sim/rl/net.py` / `sim/rl/env.py` as they stand; the full history of *why* each
+> piece is shaped this way is [`docs/iteration-history.md`](iteration-history.md).
+> If a run changes one of these files, re-check this page before trusting it.
 
 ---
 
@@ -74,7 +73,7 @@ Quick command reference: **[`docs/commands.md`](commands.md)**. Full runbook:
 Every control-loop tick (~50 Hz nominal) the net gets `obs` (**238 numbers**,
 `OBS_DIM` in `src/robot/obs_spec.py`) and emits `action` (2) + `loc` (5).
 **`action` is ignored at deploy** — the classical navigator drives. `loc` is what
-the deploy pipeline consumes (`loc[4]` = the fore/aft sign). Nothing privileged
+the deploy pipeline consumes (`loc[4]` = the front/back sign). Nothing privileged
 reaches the obs — just the sensor stream, its own onboard odometry, and the
 fixed, known course geometry, same as a human reading a floor plan.
 
@@ -82,7 +81,7 @@ fixed, known course geometry, same as a human reading a floor plan.
 |---|--:|---|
 | current beam sample | 3 | `bearing/180`, `range/BEAM_MAX_M`, `valid` (1.0 = echo) |
 | turn since power-on | 2 | `cos(dyaw)`, `sin(dyaw)` (`dyaw` = onboard heading estimate; slots `[3,4]` == `[7,8]`, kept for obs-shape stability) |
-| onboard pose | 4 | `ox/COURSE_LEN_X`, `oy/COURSE_WID_Y`, `cos(oyaw)`, `sin(oyaw)`. **Onboard odometry** — as of Change 35 it integrates the **measured IMU turn-rate + wheel-encoder speed** (`src/robot/odometry.py`), not the commanded `(v, ω)`. Seeded by the startup `SpinLocalizer`, then drift-corrected every step by `TrackingLocalizer` (Change 41). Not ground truth. |
+| onboard pose | 4 | `ox/COURSE_LEN_X`, `oy/COURSE_WID_Y`, `cos(oyaw)`, `sin(oyaw)`. **Onboard odometry** — as of Change 35 it integrates the **measured IMU turn-rate + wheel-encoder speed** (`src/robot/odometry.py`), not the commanded `(v, ω)`. Seeded by the startup `SpinLocalizer`, then drift-corrected every step by `TrackingLocalizer`. Not ground truth. |
 | body velocity | 2 | `v_est`, `omega_est` — measured (encoder speed + gyro rate) |
 | own last command | 2 | `prev_v`, `prev_omega` |
 | goal, room frame | 2 | fixed known constant (`GOAL_XY`, normalised) |
@@ -95,7 +94,7 @@ fixed, known course geometry, same as a human reading a floor plan.
 | out | slots | mapped to / used for |
 |---|--:|---|
 | `action` | 2 | `a₀→` speed `v = (a₀·0.5 + 0.5)·0.30 m/s`, `a₁→` turn `ω = a₁·2.2 rad/s`. **Exported but ignored at deploy.** |
-| `loc` | 5 | room↔odom transform estimate; `loc[4]` is the fore/aft **sign logit** (`< 0` ⇒ flipped ⇒ `pose_for_nav` rotates the odom frame 180° about the room centre). This is the one net output the deploy pipeline uses. |
+| `loc` | 5 | room↔odom transform estimate; `loc[4]` is the front/back **sign logit** (`< 0` ⇒ flipped ⇒ `pose_for_nav` rotates the odom frame 180° about the room centre). This is the one net output the deploy pipeline uses. |
 
 **Both sensors are single spinning beams**, and the scan-binning is the exact
 same function for both (`obs_spec.build_obs`) — the sonar's bearing is the real
@@ -107,7 +106,7 @@ refreshes every bin — which is the whole point of the comparison.
 
 `obs_spec.py` — `build_obs`, `new_scan` — is imported by **both** the training
 env (`sim/rl/env.py`) and the on-robot runner (`src/robot/policy_runner.py`),
-so the 235 numbers are built by the exact same code in sim and on hardware.
+so the 238 numbers are built by the exact same code in sim and on hardware.
 There is no separate obstacle-point-cloud slot any more — the binned scan
 carries that information directly.
 
@@ -116,8 +115,8 @@ carries that information directly.
 ## The network (`sim/rl/net.py`)
 
 ```
-obs(235) --split--> proprio[0:43] --> MLP[128,96] ---------------------------+
-                     scan[43:235]  --> ScanEncoder (3x circular Conv1d)      |
+obs(238) --split--> proprio[0:46] --> MLP[128,96] ---------------------------+
+                     scan[46:238]  --> ScanEncoder (3x circular Conv1d)      |
                                         |-> pooled(96) ----------------------+
                                         |-> per-token conv features           |
                                         |-> wall/cone classifier (LEARNED,   |
@@ -166,8 +165,8 @@ deploy.
 
 > **`sim/rl/ppo.py` (recurrent PPO with truncated BPTT, GAE, curriculum) still
 > exists** and is what nine end-to-end runs (R25–R33) used. Every full-difficulty
-> eval was 0–5%. It is not the current path. History: [`ITERATION_HISTORY.md`](ITERATION_HISTORY.md),
-> `sim/rl/NIGHT_REPORT.md`, `sim/rl/ladder_log.md`.
+> evaluation was 0–5%. It is not the current path. History:
+> [`docs/iteration-history.md`](iteration-history.md).
 
 ## Reward + success/fail (`sim/rl/env.py`)
 
@@ -243,7 +242,7 @@ against.
 `spawn=(0.0, 0.0, 0.0)` — no known start pose, any position, any rotation. On
 power-on the robot holds still ~1.6 s while the sensor sweeps; `SpinLocalizer`
 scan-matches that stream against the known room + cone map to seed the odom
-pose; the net's `loc[4]` resolves the fore/aft flip; `TrackingLocalizer` keeps
+pose; the net's `loc[4]` resolves the front/back flip; `TrackingLocalizer` keeps
 the estimate honest for the rest of the run. No spawn mark, no heading jig —
 see `docs/course.md`, `docs/how-it-works.md`.
 
@@ -254,14 +253,15 @@ see `docs/course.md`, `docs/how-it-works.md`.
 **One independent variable: sensor type.** The controller is fixed —
 `policy_lidar.onnx` and `policy_ultrasonic.onnx` (the localisation front end) +
 the shared classical navigator, frozen at the same moment (`git tag
-pilot-frozen`) and never retrained, run the graded runs with `--controller
+pilot-frozen`) and never retrained, run the scored runs with `--controller
 policy` (no `--spawn` needed).
 
-- Headline: **LiDAR vs. sonar** collision rate / clearance — can the same
-  controller on a $25 spinning sonar match one on a $99 LiDAR after transfer?
-  Sim prediction: `hero` 100% both; `random` (plopped anywhere) lidar ~86% /
-  sonar ~93%.
-- Report the **real-to-sim gap** per sensor: real result vs. the
-  randomised-sim distribution (`rl_eval.csv`) vs. the `--pinned` baseline.
-- Optional, clearly separate in your lab notebook: a few reflex runs per
+- Headline: **LiDAR against ultrasonic**, collision rate and clearance — can the
+  same controller on a ~$25 spinning sonar match one on a ~$99 LiDAR after
+  transfer? Sim prediction: `hero` 100% for both; `random` (placed anywhere)
+  LiDAR 85.6% / ultrasonic 93.3%.
+- Report the **real-to-sim gap** per sensor: the real result against the
+  randomised-sim distribution (`rl_eval.csv`) and against the `--pinned`
+  baseline.
+- Optional, kept clearly separate in the lab notebook: a few reflex runs per
   sensor — does the controller actually beat three `if` statements?

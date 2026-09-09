@@ -2,7 +2,7 @@
 
 Seven printable parts mount the sensors and electronics on a generic 4WD chassis
 (the 7th, `imu_bracket`, was added with the MPU-6050 IMU + wheel encoders —
-`docs/ITERATION_HISTORY.md`, Change 35). Everything is generated from one
+`docs/iteration-history.md`, Change 35). Everything is generated from one
 parameter file, and a script checks the fit (**37 checks**).
 
 ```
@@ -19,7 +19,7 @@ FIT_REPORT.md    latest verification result
 ```bash
 pip install trimesh manifold3d numpy-stl
 python hardware/generate.py
-python hardware/verify_fit.py        # must print "31/31 passed"
+python hardware/verify_fit.py        # must print "37/37 passed"
 ```
 
 Then, once you have the physical chassis:

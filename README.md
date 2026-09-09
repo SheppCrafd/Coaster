@@ -1,52 +1,55 @@
-# LiDAR vs. Ultrasonic — Autonomous Robot Obstacle Avoidance
+# LiDAR vs. ultrasonic — autonomous robot obstacle avoidance
 
-A physical science-fair project comparing two obstacle-detection sensors on **one
-identical robot**: a 360° spinning time-of-flight **LiDAR** vs. a
-**spinning HC-SR04 turret** (both are 360° spinning scanners).
+A physical experiment comparing two obstacle-detection sensors on **one identical
+robot**: a 360° spinning time-of-flight **LiDAR** against a **spinning HC-SR04
+ultrasonic turret**. Both are 360° spinning single-beam scanners; only the
+transducer changes.
 
-> **Research question.** How does sensor type (360° LiDAR vs. 360° spinning ultrasonic sonar
-> sonar) affect an autonomous robot's obstacle-avoidance performance?
+> **Research question.** How does sensor type — 360° LiDAR against a 360°
+> spinning ultrasonic sonar — affect an autonomous robot's obstacle-avoidance
+> performance?
 
-> **Hypothesis.** Because LiDAR uses a narrow (~1°) light beam that reflects off
-> almost any surface at almost any angle, while an ultrasonic sensor has a wide
-> (~20–30°) sound beam that glances off the slanted faces of a traffic cone
-> (specular reflection) and can straddle two cones at once, the LiDAR
-> configuration will thread the 14-cone course with **significantly more runs
-> without a collision** and a **larger clearance**.
+> **Hypothesis.** The LiDAR uses a narrow (~1°) light beam that reflects off
+> almost any surface at almost any angle. The ultrasonic sensor has a wide
+> (~20–30°) sound beam that glances off the slanted face of a traffic cone
+> (specular reflection) and can straddle two cones at once. So the LiDAR
+> configuration should thread the 14-cone course with **more collision-free runs**
+> and **larger clearances**.
 
 **One independent variable: sensor type.** The robot, the controller, speed, and
 the **hero cone course** — 20 × 12 ft, 14 identical traffic cones, a fixed
 far-end goal disc ([`docs/course.md`](docs/course.md)) — are identical for every
 run; only the sensor module bolted to the front mount changes. 30 runs per
-sensor = 60 total. The course, reward and success/fail rules are ported verbatim
-from the `lekiwi_isaacsim` cone-nav task. A **Gazebo Harmonic + ROS 2**
-simulation of the same robot + course adds domain randomisation to predict the
-result and measure the real-to-sim gap. See
+sensor, 60 in total. The course, reward, and success/fail rules are ported
+verbatim from an existing Isaac Sim cone-navigation task. A **Gazebo Harmonic +
+ROS 2** simulation of the same robot and course adds domain randomisation to
+predict the result and measure the real-to-sim gap. See
 [`docs/experiment-design.md`](docs/experiment-design.md) and
 [`docs/simulation.md`](docs/simulation.md).
 
 **The controller is a hybrid.** A recurrent neural net (trained on the laptop
 CPU) is a **localisation front end only** — from the spinning `(bearing, range)`
 beam and the known cone map it estimates the robot's pose and, critically,
-resolves the room's 180° fore/aft ambiguity. A classical navigator then drives:
+resolves the room's 180° front/back ambiguity. A classical navigator then drives:
 startup-spin self-localisation, a continuous bounded scan-match that removes the
-onboard-odometry drift, an A* path plan over the known 14 cones, and
-pure-pursuit steering. **Deployment is blind by design** — plopped anywhere in
-the arena, any rotation, no known start pose. It is the fixed controller for all
-60 graded runs — sensor type stays the only independent variable. Full
+onboard odometry drift, an A* path plan over the known 14 cones, and pure-pursuit
+steering. **Deployment is blind by design** — the robot is placed anywhere in the
+arena, at any rotation, with no known start pose. This is the fixed controller
+for all 60 scored runs; sensor type stays the only independent variable. Full
 plain-language walkthrough: [`docs/how-it-works.md`](docs/how-it-works.md);
 technical detail: [`docs/rl.md`](docs/rl.md). A frozen hand-coded reflex
-(`src/robot/avoidance.py`) is kept as an optional out-of-competition reference.
+(`src/robot/avoidance.py`) is kept as an optional reference controller, scored
+separately.
 
 **Simulator results** (deterministic, full domain randomisation): from the fixed
-build start position, **lidar and ultrasonic both clear ~100%**; plopped
-anywhere at any angle, **lidar ~86%, ultrasonic ~93%**.
+build start position, **LiDAR and ultrasonic both clear 100%**; placed anywhere
+at any angle, **LiDAR 85.6%, ultrasonic 93.3%**.
 
-> **End-to-end learned navigation was tried and abandoned** — 9 PPO runs +
-> behaviour cloning, every full-difficulty eval 0–5%. The net does one small
-> learned thing (the fore/aft sign); everything else is plain code. Every
+> **End-to-end learned navigation was tried and abandoned** — nine PPO runs plus
+> behaviour cloning, every full-difficulty evaluation 0–5%. The network does one
+> small learned thing (the front/back sign); everything else is plain code. Every
 > approach tried, with results and what survived:
-> [`docs/ITERATION_HISTORY.md`](docs/ITERATION_HISTORY.md).
+> [`docs/iteration-history.md`](docs/iteration-history.md).
 
 ## Budget
 
@@ -54,7 +57,7 @@ Target: **under $300 total, for everything.**
 
 | Cart | Delivered cost | Notes |
 |---|---|---|
-| Recommended ("safe under $300") | **~$260** | Raspberry Pi brain, LiDAR from AliExpress, ~$40 buffer for a failed part |
+| Recommended ("safe under $300") | **~$276** | Raspberry Pi brain, LiDAR from AliExpress, ~$24 buffer under the ceiling |
 | Lower-cost (Path B) | **~$185** | ESP32 instead of Pi — cheaper, harder, no on-robot data logging |
 
 Full line items, links, and alternates: [`docs/bill-of-materials.md`](docs/bill-of-materials.md).
@@ -73,8 +76,8 @@ docs/
   course.md                   the hero cone course: footprint, 14 cone positions, goal, spawn, reward, success/fail
   course_map.png              the course diagram (generated by sim/render_course_map.py --hero)
   simulation.md               which sim (Gazebo Harmonic + ROS 2), how to run it
-  how-it-works.md             plain-language onion explanation of the whole project (no jargon)
-  ITERATION_HISTORY.md        every approach tried for the controller, chronological, with results + what survived
+  how-it-works.md             layered plain-language explanation of the whole project
+  iteration-history.md        every approach tried for the controller, chronological, with results + what survived
   rl.md                       the RL policy: current hybrid pipeline, obs/action, network, real-to-sim checklist
   training.md                 step-by-step: train both policies, evaluate, run on the robot, freeze
   timeline.md                 6-week schedule with checkboxes
@@ -104,7 +107,7 @@ src/robot/                    complete Pi code (no skeletons)
   calibrate.py                interactive: speed, trims, LiDAR & sonar offsets, spin rate
   requirements-pi.txt         pyserial / gpiozero / lgpio / smbus2 / numpy / onnxruntime
 sim/
-  course_generator.py                  the SAME pure-numpy cone-course generator as lekiwi_isaacsim
+  course_generator.py                  the same pure-NumPy cone-course generator as the original Isaac Sim task
   render_course_map.py                 --hero -> docs/course_map.png + a tape-measure build spec
   gen_arena_sdf.py                     the 14-cone Gazebo world from the hero course
   gen_urdf.py / lekiwi_bot.urdf        robot model (URDF, with Gazebo sensor blocks)
@@ -116,7 +119,7 @@ sim/
     obs_spec.py (src/robot/)  the ONE shared obs builder — imported by env.py AND policy_runner.py, blind deploy (spawn=(0,0,0))
     net.py                    recurrent actor-critic: scan conv encoder + learned wall/cone classifier + cross-attention landmark matcher -> fuse -> 2-layer GRU-384 -> action/value/loc heads (~2.78M params); only the loc head is used at deploy
     bc_pretrain.py            behaviour-clone the A* expert -> trains the loc head (the current recipe; ~40 min/sensor)
-    ppo.py / train.py         recurrent PPO -- the ABANDONED end-to-end recipe (9 runs, all <=46%); kept as history
+    ppo.py / train.py         recurrent PPO -- the abandoned end-to-end recipe (9 runs, every full-difficulty eval 0-5%); kept as history
     rollout.py                shared episode driver: HybridDriver + step_frame(_hybrid) -- the real pipeline for the viewers
     range_scene.js            the one canvas renderer shared by both --view dashboards + the baked trace player
     view2d.py / view_web.py   WATCH the hybrid pipeline run with no hardware (--raw = the ignored net-drives path)
@@ -135,9 +138,9 @@ poster/
 
 ## Start here
 
-**[`BUILD.md`](BUILD.md)** — the full step-by-step checklist from nothing to a
-finished project at the fair (Phases 0–8). Everything below is reference detail
-that `BUILD.md` points into.
+**[`BUILD.md`](BUILD.md)** — the full step-by-step checklist from an empty repo to
+a finished, scored project (Phases 0–8). Everything below is reference detail that
+`BUILD.md` points into.
 
 First three actions:
 - [ ] Read `docs/experiment-design.md` and `docs/bill-of-materials.md`

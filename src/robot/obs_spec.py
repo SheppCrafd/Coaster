@@ -35,26 +35,30 @@ and the room frame, then drive the goal-in-room into its own frame and navigate
 there past the cones. A small privileged aux head (training only, never
 exported) predicts that transform to bootstrap it -- the real-to-sim gap stays
 ZERO. (Change 23's power-on compass fix was tried and REVERTED -- see
-sim/rl/ladder_log.md Change 24 -- in favour of this wall/cone-aware scan
+docs/iteration-history.md, Change 24 -- in favour of this wall/cone-aware scan
 feature, which needs no deploy-workflow change at all.)
 
-Layout (OBS_DIM = 15 + 28 + 3*N_BINS = 235):
+Layout (OBS_DIM = 15 + 28 + 3 + 3*N_BINS = 238):
     [0]        bearing / 180                 current spinning-beam sample
     [1]        range   / BEAM_MAX_M
     [2]        valid   (1.0 = echo, 0.0 = none)
-    [3,4]      cos(dyaw), sin(dyaw)          (Change 28) == [7,8], kept for obs-shape stability
-    [5,6]      ox / COURSE_LEN_X,            dead-reckoned POSITION, ROOM-normalised
-               oy / COURSE_WID_Y            (odom frame, seeded (0,0) at power-on -- position still blind)
-    [7,8]      cos(oyaw), sin(oyaw)          (Change 28) ABSOLUTE heading -- odom heading anchored to the
-                                            human-supplied power-on compass bearing; drifts only by small
-                                            open-loop error, NOT by the random spawn rotation
-    [9,10]     v_est, omega_est             dead-reckoned body velocity
+    [3,4]      cos(dyaw), sin(dyaw)          == [7,8], kept for obs-shape stability
+    [5,6]      ox / COURSE_LEN_X,            onboard-odometry POSITION, ROOM-normalised
+               oy / COURSE_WID_Y            (odom frame, seeded (0,0) at power-on -- blind)
+    [7,8]      cos(oyaw), sin(oyaw)          onboard-odometry heading (odom frame, seeded 0 at
+                                            power-on). Deploy is fully blind: the startup
+                                            SpinLocalizer seeds this pose and TrackingLocalizer
+                                            corrects it every step. No human heading input.
+    [9,10]     v_est, omega_est             measured body velocity (encoder speed + gyro rate)
     [11,12]    prev_v, prev_omega           own last command
     [13,14]    GOAL_X / COURSE_LEN_X,        the goal disc centre, ROOM frame, normalised
                GOAL_Y / COURSE_WID_Y
     [15..42]   14 x (cone_x / COURSE_LEN_X,  the 14 fixed cone centres, ROOM frame,
                cone_y / COURSE_WID_Y)        normalised -- a constant map
-    [43..234]  N_BINS x (range / BEAM_MAX_M, age / AGE_CAP, edge_score)
+    [43..45]   goal_dist / diag,            (Change 33) egocentric polar goal: distance to the
+               cos(gbear), sin(gbear)        goal and its bearing in the body frame, from the
+                                            localiser-seeded pose
+    [46..237]  N_BINS x (range / BEAM_MAX_M, age / AGE_CAP, edge_score)
                                              the rolling range scan. Bin b covers
                                              odom-world bearing [-pi + b*step, ...);
                                              each step every bin ages by 1 (clamped

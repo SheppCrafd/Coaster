@@ -1,6 +1,6 @@
 # The course — hero cone course
 
-Ported verbatim from the original `lekiwi_isaacsim` cone-nav task: the **same
+Ported verbatim from an existing Isaac Sim cone-navigation task: the **same
 generator** (`sim/course_generator.py`), the **same reward**, the **same
 success/fail rules**, the **same randomised spawn**. `--hero` (seed 0) is the one
 layout that gets physically built and that every real run uses.
@@ -9,7 +9,7 @@ layout that gets physically built and that every real run uses.
 > and scan-match tracker rely on (that's why a *different* layout, `--course
 > heldout`, scores ~5% — not a deploy condition). `--course random` keeps this
 > layout but randomises the spawn/rotation = the "plopped anywhere" test.
-> `docs/how-it-works.md` (and `docs/ITERATION_HISTORY.md` for why).
+> `docs/how-it-works.md` (and `docs/iteration-history.md` for why).
 
 ![course map](course_map.png)
 
