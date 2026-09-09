@@ -11,11 +11,19 @@ Run on the laptop (no GPU):
     pip install -r requirements.txt
     python analyze.py ../data/runs.csv
 
+    # smoke-test the whole pipeline before real data exists (uses the EXAMPLE
+    # rows; every output is stamped SYNTHETIC PREVIEW):
+    python analyze.py --demo ../data/runs.csv
+
+    # add a sim-vs-real panel from a frozen-policy eval CSV:
+    python analyze.py --sim-baseline ../sim/results/rl_eval.csv ../data/runs.csv
+
 Outputs: printed report, analysis/summary.md, analysis/figures/*.png
 """
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -26,6 +34,24 @@ from scipy import stats
 ALPHA = 0.05
 FIG_DIR = Path(__file__).parent / "figures"
 SUMMARY_MD = Path(__file__).parent / "summary.md"
+
+DEMO_BANNER = (
+    "> **SYNTHETIC PREVIEW - EXAMPLE DATA, NOT REAL RESULTS.**\n"
+    "> Generated with `--demo` from the placeholder rows in `data/runs.csv` to\n"
+    "> exercise the pipeline. Delete this file once real runs are scored.\n"
+)
+
+# Frozen-policy simulator result, from docs/iteration-history.md ("Result").
+# Deterministic eval, full domain randomisation, 6x sharded. Used for the
+# sim-vs-real panel when no --sim-baseline CSV is given. `sim/results/` is
+# gitignored, so refresh these by regenerating the eval CSV and reading it back.
+SIM_BASELINE = {
+    "note": "frozen hybrid policy, deterministic eval, full DR (docs/iteration-history.md)",
+    "clear_pct": {
+        "hero":   {"lidar": 100.0, "ultrasonic": 100.0},
+        "random": {"lidar": 85.6,  "ultrasonic": 93.3},
+    },
+}
 
 
 def md_table(df: pd.DataFrame, index: bool = True) -> str:
@@ -40,12 +66,14 @@ def md_table(df: pd.DataFrame, index: bool = True) -> str:
     return "\n".join(f"| {r} |" for r in rows)
 
 
-def load(path: str) -> pd.DataFrame:
+def load(path: str, demo: bool = False) -> pd.DataFrame:
     df = pd.read_csv(path)
-    df = df[df["session"].astype(str).str.strip() != "0"]
-    df = df[~df["notes"].fillna("").str.upper().str.contains("EXAMPLE")]
-    if df.empty:
-        sys.exit("No real data rows yet (only examples / session 0). Collect data first.")
+    if not demo:
+        df = df[df["session"].astype(str).str.strip() != "0"]
+        df = df[~df["notes"].fillna("").str.upper().str.contains("EXAMPLE")]
+        if df.empty:
+            sys.exit("No real data rows yet (only examples / session 0). "
+                     "Collect data first, or pass --demo to preview the pipeline.")
 
     for c in ["lighting_lux", "battery_v_start", "robot_mass_g", "collision",
               "min_clearance_cm", "reaction_dist_cm", "time_s", "scan_latency_ms"]:
@@ -121,11 +149,81 @@ def continuous_test(df, col, lines, label):
         f"Cohen's d = {cohen_d(a, b):.2f}\n")
 
 
+def _sim_clear_from_csv(path: Path) -> dict:
+    """Clear-% per (course, sensor) from a frozen-policy eval CSV.
+
+    `cleared` is taken from the `notes` column (`rl cleared` / `rl collision` /
+    `rl timeout` / `rl out_of_bounds`); `session` maps `rl_hero`->hero etc. Only
+    hero/random are deploy conditions. If the CSV mixes eval configs the numbers
+    will not match the published frozen result -- regenerate a clean eval first.
+    """
+    d = pd.read_csv(path)
+    d["course"] = d["session"].astype(str).str.replace("rl_", "", regex=False)
+    d["sensor"] = d["sensor"].str.strip().str.lower()
+    d["cleared"] = (d["notes"].fillna("").str.strip().str.lower() == "rl cleared")
+    out = {}
+    for course in ("hero", "random"):
+        sub = d[d["course"] == course]
+        if sub.empty:
+            continue
+        out[course] = {
+            s: 100.0 * g["cleared"].mean()
+            for s, g in sub.groupby("sensor") if s in ("lidar", "ultrasonic")
+        }
+    return out
+
+
+def sim_baseline_block(df: pd.DataFrame, sim_path: str | None, lines: list) -> None:
+    """Append a sim-vs-real panel: simulated clear-% next to the real clear-%."""
+    if sim_path:
+        p = Path(sim_path)
+        if not p.exists():
+            print(f"--sim-baseline: {p} not found; skipping the sim-vs-real panel\n")
+            return
+        sim = _sim_clear_from_csv(p)
+        src = f"`{p.name}`"
+    else:
+        sim = SIM_BASELINE["clear_pct"]
+        src = SIM_BASELINE["note"]
+
+    real = {s: 100.0 * (1.0 - g["collision"].mean())
+            for s, g in df.groupby("sensor")}
+
+    lines.append("\n## Sim vs. real\n")
+    lines.append(f"_Simulated: {src}. Real: this run, clear-% = 100 - collision rate._\n")
+    lines.append(
+        "| sensor | sim `hero` clear-% | sim `random` clear-% | real clear-% |\n"
+        "|---|--:|--:|--:|")
+    for s in ("lidar", "ultrasonic"):
+        hero = sim.get("hero", {}).get(s)
+        rand = sim.get("random", {}).get(s)
+        r = real.get(s)
+        lines.append(
+            f"| {s} | {hero:.1f} | {rand:.1f} | {r:.1f} |"
+            if None not in (hero, rand, r) else
+            f"| {s} | {hero if hero is None else f'{hero:.1f}'} | "
+            f"{rand if rand is None else f'{rand:.1f}'} | "
+            f"{r if r is None else f'{r:.1f}'} |")
+    lines.append("")
+
+
 def main() -> None:
-    path = sys.argv[1] if len(sys.argv) > 1 else "../data/runs.csv"
-    df = load(path)
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("csv", nargs="?", default="../data/runs.csv",
+                    help="runs CSV (default ../data/runs.csv)")
+    ap.add_argument("--demo", action="store_true",
+                    help="run on the EXAMPLE rows; stamp every output SYNTHETIC PREVIEW")
+    ap.add_argument("--sim-baseline", metavar="CSV", default=None,
+                    help="frozen-policy eval CSV for the sim-vs-real panel "
+                         "(else the published numbers baked into this script)")
+    args = ap.parse_args()
+
+    df = load(args.csv, demo=args.demo)
     n = df.groupby("sensor").size().to_dict()
-    lines = ["# Results summary\n", f"_n = {len(df)} runs - {n}_\n"]
+    lines = ["# Results summary\n"]
+    if args.demo:
+        lines.append(DEMO_BANNER)
+    lines.append(f"_n = {len(df)} runs - {n}_\n")
 
     # ---- H1: collisions --------------------------------------------------- #
     lines.append("## H1 - does sensor type change whether the robot hits something?\n")
@@ -156,6 +254,12 @@ def main() -> None:
     continuous_test(df, "min_clearance_cm", lines, "Minimum clearance")
     continuous_test(df, "reaction_dist_cm", lines, "Reaction distance to the first cone")
 
+    # ---- sim vs. real -------------------------------------------------- #
+    try:
+        sim_baseline_block(df, args.sim_baseline, lines)
+    except Exception as e:  # noqa: BLE001
+        print(f"sim-vs-real panel skipped: {e}")
+
     # ---- diagnostics --------------------------------------------------- #
     lines.append("\n## Diagnostics\n")
     diag = df.groupby("sensor")[["scan_latency_ms", "time_s", "battery_v_start",
@@ -164,20 +268,25 @@ def main() -> None:
     lines.append(md_table(diag) + "\n")
 
     report = "\n".join(lines)
-    print(report)
+    try:
+        print(report)
+    except UnicodeEncodeError:  # narrow console codepage (e.g. Windows cp1252)
+        print(report.encode("ascii", "replace").decode("ascii"))
     SUMMARY_MD.write_text(report, encoding="utf-8")
     print(f"\nwrote {SUMMARY_MD}")
 
     try:
-        make_figures(df)
+        make_figures(df, demo=args.demo)
     except Exception as e:  # noqa: BLE001
         print(f"figure step skipped: {e}")
 
 
-def make_figures(df: pd.DataFrame) -> None:
+def make_figures(df: pd.DataFrame, demo: bool = False) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+
+    suffix = "  [SYNTHETIC PREVIEW]" if demo else ""
 
     FIG_DIR.mkdir(exist_ok=True)
     order = ["lidar", "ultrasonic"]
@@ -188,7 +297,7 @@ def make_figures(df: pd.DataFrame) -> None:
     fig, ax = plt.subplots(figsize=(4.5, 4))
     ax.bar(order, rates, color=colors)
     ax.set_ylim(0, 1); ax.set_ylabel("collision rate")
-    ax.set_title("Collision rate on the fixed course")
+    ax.set_title("Collision rate on the fixed course" + suffix)
     for i, r in enumerate(rates):
         ax.text(i, r + 0.02, f"{r:.0%}", ha="center")
     fig.tight_layout(); fig.savefig(FIG_DIR / "collision_rate.png", dpi=150); plt.close(fig)
@@ -201,7 +310,7 @@ def make_figures(df: pd.DataFrame) -> None:
         ax.scatter(np.random.normal(i, 0.05, len(d)), d, alpha=0.5, s=18,
                    color=colors[i - 1])
     ax.set_ylabel("min clearance (cm)")
-    ax.set_title("Minimum clearance to any obstacle")
+    ax.set_title("Minimum clearance to any obstacle" + suffix)
     fig.tight_layout(); fig.savefig(FIG_DIR / "clearance.png", dpi=150); plt.close(fig)
 
     print(f"figures written to {FIG_DIR}")
