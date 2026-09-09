@@ -28,7 +28,7 @@ identical training recipe for the two sensors (only the `--sensor` flag differs)
 
 RTSG checks all pass: `check_obs_parity` (1e-6, both sensors), `check_reward`,
 `check_nav_parity` (shared driver byte-identical between sim and robot),
-`hardware/verify_fit` (37/37). Both `.onnx` files export with the I/O contract
+`hardware/verify_fit` (all checks pass). Both `.onnx` files export with the I/O contract
 `{obs, h_in} → {action, h_out, loc}` and no privileged tensors.
 
 ---
@@ -84,7 +84,7 @@ classical, and the pose estimate is kept honest.
 
 | Change | What | Result | Verdict |
 |---|---|---|---|
-| IMU + wheel encoders (Change 35) | `src/robot/odometry.py`: MPU-6050 gyro (I²C 0x68) + dual Hall quadrature encoders (BCM 16/20/21/26); heading from measured yaw-rate, position from measured encoder speed. `world2d` gains matching per-episode noise/scale randomisation; `imu_bracket` CAD, `verify_fit` 37/37. | Heading drift ~25° → ~2°, position drift ~0.7 m → ~0.1–0.4 m over an 18 s run | **Kept.** Replaces the open-loop command-model dead-reckon. |
+| IMU + wheel encoders (Change 35) | `src/robot/odometry.py`: MPU-6050 gyro (I²C 0x68) + dual Hall quadrature encoders (BCM 16/20/21/26); heading from measured yaw-rate, position from measured encoder speed. `world2d` gains matching per-episode noise/scale randomisation; `imu_bracket` CAD, `verify_fit` all-pass. | Heading drift ~25° → ~2°, position drift ~0.7 m → ~0.1–0.4 m over an 18 s run | **Kept.** Replaces the open-loop command-model dead-reckon. |
 | Odometry noise model → datasheet | `gyro_bias` σ 0.0020→0.0010, `gyro_noise` 0.005→0.0035, `enc_scale` ±1.5%→±0.8%, `enc_noise` 0.004→0.003 | Halves the between-refine drift | **Kept**, flagged as datasheet-derived pending real measurement (`BUILD.md` §3.2) |
 | `Navigator` (new, `src/robot/navigator.py`) | A* on the known 14 cones + a wall-margin band + pure-pursuit + a narrow last-resort beam-reactive guard | **100% on the true pose** (40/40 `hero`); ~37% on the drifted odometry pose | **Kept.** Wall margins of 0.30 / 0.15 m were tried and were worse (they squeezed the corridor and raised collisions); settled at 0.11 m. The beam guard was retuned narrow (30° / 0.26 / 0.13 m) — a wider 55° / 0.40 m co-pilot over-braked on every cone (96% timeout). |
 | Goal-region re-localise | A stationary `SpinLocalizer.solve()` partway down the course | **Catastrophic** — a partial sweep matches the wrong room end about three times in four (`odom_err` > 5 m, robot into a wall) | **Removed** (`Navigator.want_relocalize` kept as an inert always-false attribute) |

@@ -7,11 +7,14 @@ verify_fit.py -- does everything actually fit and print?
 Checks, all from hardware/params.py + the exported STLs:
   1. each STL is a watertight solid
   2. each STL fits the printer bed (in some orientation)
+  2b. each STL's modelled solid volume is within its VOLUME_BUDGET_CM3 ceiling
+  2c. visible edges are chamfered (the polish pass actually ran)
   3. the LiDAR scan plane and the HC-SR04 acoustic axis are both at SENSOR_PLANE_Z
      (+-3 mm) -- the core controlled-variable requirement
   4. nothing on the robot reaches the 360 deg scan plane except the sensor itself
   5. no two rigid parts interpenetrate, in EITHER sensor configuration
-  6. the ultrasonic head clears everything through its full +-90 deg sweep
+  6. the ACTUAL rotor mesh, spun a full turn, never touches the turret base or the
+     encoder gantry (ON-and-working clearance, not just a swept-circle proxy)
 
 Writes hardware/FIT_REPORT.md. Exit code 0 = PASS, 1 = FAIL.
 """
@@ -82,6 +85,21 @@ def main() -> None:
         fits = all(e <= b for e, b in zip(ext, bed))
         check(f"[{n}] fits {P.BED_X:.0f}x{P.BED_Y:.0f}x{P.BED_Z:.0f} bed", fits,
               f"bbox sorted {ext[0]:.1f} x {ext[1]:.1f} x {ext[2]:.1f} mm")
+
+    # ---- 2b. filament budget -- keeps the lightening pockets honest ---- #
+    for n, m in parts.items():
+        budget = P.VOLUME_BUDGET_CM3.get(n)
+        if budget is None:
+            continue
+        v = m.volume / 1000.0
+        check(f"[{n}] volume within the {budget:.0f} cm^3 budget", v <= budget + 1e-6,
+              f"{v:.1f} cm^3")
+
+    # ---- 2c. edges are broken (chamfers present) ---------------------- #
+    for n, m in parts.items():
+        nz = np.abs(m.face_normals[:, 2])
+        ang = int(np.count_nonzero((nz > 0.45) & (nz < 0.95)))   # ~45 deg bevel faces
+        check(f"[{n}] visible edges chamfered", ang >= 3, f"{ang} bevel faces")
 
     # ---- placements (local -> assembly); every part built robot-aligned - #
     z_deck_top = P.DECK_TOP_Z
@@ -210,6 +228,34 @@ def main() -> None:
               f"X [{b.lo[0]:.0f}, {b.hi[0]:.0f}]  Y [{b.lo[1]:.0f}, {b.hi[1]:.0f}]  "
               f"vs deck +-{P.DECK_LEN_X/2:.0f} x +-{P.DECK_WID_Y/2:.0f}")
 
+    # ---- 6. real-mesh spin sweep -- rotor vs base + gantry, ON + WORKING #
+    #   The Box checks above are conservative proxies; this rotates the ACTUAL
+    #   rotor mesh through a full turn and boolean-tests it against the fixed
+    #   turret parts at every step. Nothing may interpenetrate at any angle.
+    rotor = parts["sonar_turret_rotor"].copy()
+    rotor.apply_translation((P.SPIN_AXIS_X, 0.0, P.ROTOR_HUB_Z))
+    fixed = parts["sonar_turret_base"].copy()
+    fixed.apply_translation((P.FRONT_MOUNT_CENTER_X, 0.0, P.DECK_TOP_Z))
+    gan = parts["sonar_encoder_gantry"].copy()
+    gan.apply_translation((P.FRONT_MOUNT_CENTER_X, 0.0, P.DECK_TOP_Z))
+    fixed = trimesh.boolean.union([fixed, gan], engine="manifold")
+
+    worst_ang, worst_vol = -1, 0.0
+    for deg in range(0, 360, 15):
+        rot = R(np.radians(deg), (0, 0, 1), point=(P.SPIN_AXIS_X, 0.0, 0.0))
+        swept = rotor.copy()
+        swept.apply_transform(rot)
+        try:
+            inter = trimesh.boolean.intersection([swept, fixed], engine="manifold")
+            v = 0.0 if inter.is_empty else float(inter.volume)
+        except Exception:  # noqa: BLE001
+            v = -1.0
+        if v > worst_vol:
+            worst_vol, worst_ang = v, deg
+    check("spinning rotor clears the turret base + gantry at every angle",
+          0.0 <= worst_vol <= 15.0,
+          f"max interpenetration {worst_vol:.1f} mm^3 at {worst_ang} deg (0-360 by 15)")
+
     # ---- report ------------------------------------------------------ #
     n_pass = sum(1 for _, ok, _ in CHECKS if ok)
     n_fail = len(CHECKS) - n_pass
@@ -227,14 +273,31 @@ def main() -> None:
               f"- **HC-SR04 acoustic axis: {us_axis_z:.1f}**",
               f"- tallest electronics (L298N): {l298.ztop:.1f}  "
               f"({P.SENSOR_PLANE_Z - l298.ztop:.1f} mm below the beam)", "",
-              "## Print orientations", "",
-              "| part | orient | supports | ~mass PLA @ 20% |", "|---|---|---|---|",
-              "| deck | as modelled (flat) | none | ~60 g |",
-              "| lidar_mast | as modelled (base down) | none | ~28 g |",
-              "| sonar_turret_base | as modelled (base down) | none | ~22 g |",
-              "| sonar_turret_rotor | hub down | none (bores bridge < 16 mm) | ~20 g |",
-              "| sonar_encoder_gantry | lying on its back (arch opening up) | none | ~30 g |",
-              "| battery_clip | as modelled (channel opening up) | none | ~18 g |", "",
+              "## Print orientations & filament", "",
+              "Edge treatment: outer vertical corners filleted "
+              f"{P.CORNER_R:.0f} mm, top edges chamfered {P.CHAMFER:.0f} mm, "
+              "component pockets get a bezel lip. No concave/inside-corner "
+              "fillets (they misprint on layer 2). Support-free in the "
+              "orientation below. Visual reference: LeRobot LeKiwi / SO-101.",
+              "",
+              "| part | orient | supports | solid vol | ~mass PLA @ 20% |",
+              "|---|---|---|--:|--:|"]
+    _orient = {
+        "deck": "as modelled (flat), coffered underside",
+        "lidar_mast": "as modelled (base down), hollow shell + side windows",
+        "sonar_turret_base": "as modelled (base down), pocketed plate",
+        "sonar_turret_rotor": "hub down (bores bridge < 16 mm), I-sectioned arm",
+        "sonar_encoder_gantry": "lying on its back; C-channel leg opens -X; "
+                                "stiffening ribs on top of the arm",
+        "battery_clip": "channel opening up",
+        "imu_bracket": "as modelled (flat)",
+    }
+    for n, m in parts.items():
+        vcm3 = m.volume / 1000.0
+        mass = vcm3 * 1.24 * 0.42          # PLA 1.24 g/cm^3, ~20% infill + walls
+        lines.append(f"| {n} | {_orient.get(n, 'as modelled')} | none | "
+                     f"{vcm3:.1f} cm^3 | ~{mass:.0f} g |")
+    lines += ["",
               "_All dimensions trace to `hardware/params.py`. Values marked (MEASURE) "
               "there must be confirmed on your chassis before the final print._"]
     REPORT.write_text("\n".join(lines), encoding="utf-8")

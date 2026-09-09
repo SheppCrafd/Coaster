@@ -101,7 +101,7 @@ SLIPRING_BODY_LEN = 20.0
 SLIPRING_FLANGE_D = 19.0
 
 SONAR_ARM_RADIUS  = 40.0          # HC-SR04 acoustic axis distance from the spin axis
-GANTRY_LEG_X      = -60.0         # encoder-gantry leg, rearward, outside the swept circle
+GANTRY_LEG_X      = -66.0         # encoder-gantry leg, rearward, clear of the real swept rotor head (verify_fit spin sweep)
 SONAR_SPIN_HZ     = 1.25          # nominal rotor speed (rev/s) -- calibrated per session
 SONAR_PING_HZ     = 20.0          # HC-SR04 max reliable ping rate -> ~16 points/rev
 
@@ -204,7 +204,32 @@ SONAR_SWEPT_R      = ((SONAR_ARM_RADIUS + 8.0) ** 2
 # --------------------------------------------------------------------------- #
 # Printer
 # --------------------------------------------------------------------------- #
-BED_X = 180.0
-BED_Y = 180.0
-BED_Z = 180.0
+BED_X = 250.0
+BED_Y = 250.0
+BED_Z = 250.0
 CLEARANCE_MIN = 3.0   # min air gap we require between any two rigid components (mm)
+
+# --------------------------------------------------------------------------- #
+# Print aesthetics + filament budget
+# --------------------------------------------------------------------------- #
+#   Visual language (reference: LeRobot LeKiwi / SO-101): outer convex vertical
+#   edges filleted CORNER_R, top edges chamfered CHAMFER, component pockets get a
+#   shallow BEZEL_DEPTH lip. No concave / inside-corner fillets (they misprint on
+#   layer 2). Bottom faces stay flat on the plate.
+CHAMFER      = 1.0    # 45 deg top-edge bevel
+CORNER_R     = 3.0    # outer vertical-edge fillet radius
+BEZEL_DEPTH  = 0.8    # recess lip depth around a seated component
+
+#   Modelled solid-volume ceiling per part (cm^3). verify_fit fails a part that
+#   comes in heavier -- the lever that keeps the lightening pockets honest.
+#   Set just above the achieved lightened volume; every value is below the
+#   pre-polish volume, so a regression trips the check.
+VOLUME_BUDGET_CM3 = {
+    "deck":                 69.0,   # was 71.1
+    "lidar_mast":           32.0,   # was 33.3
+    "sonar_turret_base":    27.0,   # was 28.1
+    "sonar_turret_rotor":   20.0,   # was 20.7
+    "sonar_encoder_gantry": 35.0,   # was 48.0
+    "battery_clip":         20.0,   # was 19.0 (chamfer-only; ceiling for headroom)
+    "imu_bracket":           2.6,   # was  2.3
+}

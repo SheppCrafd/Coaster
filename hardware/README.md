@@ -3,13 +3,13 @@
 Seven printable parts mount the sensors and electronics on a generic 4WD chassis
 (the 7th, `imu_bracket`, was added with the MPU-6050 IMU + wheel encoders —
 `docs/iteration-history.md`, Change 35). Everything is generated from one
-parameter file, and a script checks the fit (**37 checks**).
+parameter file, and a script checks the fit, filament budget, and the spinning-rotor clearance.
 
 ```
 params.py        every dimension, one place. Values marked (MEASURE) depend on
                  YOUR chassis kit -- confirm them before the final print.
 generate.py      python hardware/generate.py   ->  hardware/stl/*.stl
-verify_fit.py    python hardware/verify_fit.py ->  hardware/FIT_REPORT.md  (37 checks)
+verify_fit.py    python hardware/verify_fit.py ->  hardware/FIT_REPORT.md
 stl/             the parts (regenerated, not hand-edited)
 FIT_REPORT.md    latest verification result
 ```
@@ -19,7 +19,7 @@ FIT_REPORT.md    latest verification result
 ```bash
 pip install trimesh manifold3d numpy-stl
 python hardware/generate.py
-python hardware/verify_fit.py        # must print "37/37 passed"
+python hardware/verify_fit.py        # every check must PASS
 ```
 
 Then, once you have the physical chassis:
@@ -34,13 +34,22 @@ Then, once you have the physical chassis:
 
 | Part | What it does | Print notes |
 |---|---|---|
-| `deck` | Main plate. Bolts to the chassis via 4 obround slots (fits any hole pattern) + VHB tape. Carries the Pi (printed standoffs), the shared front sensor mount (4× M3, 30 mm square), and a rear tray you fill with coins/washers to match the two build masses. | Flat, no supports. ~60 g, ~5 h. |
-| `lidar_mast` | Raises the LD19 so its scan plane sits at **95 mm**. 3× M2.5 to the LD19 base (46.8 × 31.92 mm pattern, from the datasheet), rear cable slot. Bolts to the front mount. | Base down, no supports. ~28 g. |
-| `sonar_turret_base` | Cradles the **continuous-rotation servo** (shaft up) on the front mount; a lid plate takes the **slip-ring** stator; two rear bosses take the gantry. Cable notch at the rear. | Base down, no supports. ~22 g. |
-| `sonar_turret_rotor` | Spins on the servo. A radial arm carries the HC-SR04 with its acoustic axis at **95 mm**; a magnet pocket in the crown faces the encoder. Rides in the slip-ring rotor so wires don't wind up. | Hub down; 16 mm bores bridge fine. ~20 g. |
-| `sonar_encoder_gantry` | A fixed arch that bolts to the base's rear bosses and reaches over the spin axis to hold the **AS5600** magnetic encoder face-down ~1.5 mm above the rotor magnet. Its leg is rearward of the swept circle; it occludes ~15° of the HC-SR04's rear view (a known dead zone, like the LD19's own housing). | Lying on its back, arch opening up, no supports. ~30 g. |
-| `battery_clip` | Under-chassis cradle: the 18650×2 holder drops in and two zip ties lash it to the chassis lower plate (heavy items low, short motor wires). | Channel opening up, no supports. ~18 g. |
-| `imu_bracket` | **(Change 35)** A short pedestal that lifts the **MPU-6050** breakout off deck flex and holds it flat (gyro chip up) near the wheel-axle plane, within 40 mm of the turn centre. 2× M2.5 self-tappers hold the board; 2× M3 through the foot bolt to the deck (or VHB + the tappers). Header hangs into a rear slot. | Flat, no supports. ~4 g. |
+| `deck` | Main plate. Bolts to the chassis via 4 obround slots (fits any hole pattern) + VHB tape. Carries the Pi (printed standoffs), the shared front sensor mount (4× M3, 30 mm square), and a rear tray you fill with coins/washers to match the two build masses. | Flat, no supports. |
+| `lidar_mast` | Raises the LD19 so its scan plane sits at **95 mm**. 3× M2.5 to the LD19 base (46.8 × 31.92 mm pattern, from the datasheet), rear cable slot. Bolts to the front mount. | Base down, no supports. |
+| `sonar_turret_base` | Cradles the **continuous-rotation servo** (shaft up) on the front mount; a lid plate takes the **slip-ring** stator; two rear bosses take the gantry. Cable notch at the rear. | Base down, no supports. |
+| `sonar_turret_rotor` | Spins on the servo. A radial arm carries the HC-SR04 with its acoustic axis at **95 mm**; a magnet pocket in the crown faces the encoder. Rides in the slip-ring rotor so wires don't wind up. | Hub down; 16 mm bores bridge fine. |
+| `sonar_encoder_gantry` | A fixed arch that bolts to the base's rear bosses and reaches over the spin axis to hold the **AS5600** magnetic encoder face-down ~1.5 mm above the rotor magnet. Its leg is rearward of the swept circle; it occludes ~15° of the HC-SR04's rear view (a known dead zone, like the LD19's own housing). | Lying on its back, arch opening up, no supports. |
+| `battery_clip` | Under-chassis cradle: the 18650×2 holder drops in and two zip ties lash it to the chassis lower plate (heavy items low, short motor wires). | Channel opening up, no supports. |
+| `imu_bracket` | **(Change 35)** A short pedestal that lifts the **MPU-6050** breakout off deck flex and holds it flat (gyro chip up) near the wheel-axle plane, within 40 mm of the turn centre. 2× M2.5 self-tappers hold the board; 2× M3 through the foot bolt to the deck (or VHB + the tappers). Header hangs into a rear slot. | Flat, no supports. |
+
+## Design language
+
+Reference: **LeRobot LeKiwi / SO-101**. Outer convex vertical edges are
+filleted (`CORNER_R`), top edges chamfered (`CHAMFER`), seated components get a
+bezel lip (`BEZEL_DEPTH`) — all set in `params.py`. No concave / inside-corner
+fillets: they misprint on the second layer. Bodies are shelled or coffered to a
+per-part `VOLUME_BUDGET_CM3` ceiling that `verify_fit.py` enforces. Everything
+prints support-free in the orientation `FIT_REPORT.md` lists.
 
 The **L298N** motor driver also mounts under the chassis next to the battery — no
 printed part needed (its own 37.5 mm hole pattern + M3 into the chassis, or hot
@@ -71,6 +80,7 @@ turret spins the HC-SR04. Same architecture, different transducer — the encode
 
 ## Material
 
-PLA or PETG, 0.2 mm layers, ≥3 perimeters, ≥25 % infill. Total ~170 g of
-filament (~$4). PETG for the `sonar_encoder_gantry` (long cantilever) and if the
-robot sits in a warm room. Assumed build volume ≥ 180 × 180 mm (`deck` is 165 × 100 mm).
+PLA or PETG, 0.2 mm layers, ≥3 perimeters, ≥25 % infill. ~110 g of filament
+total (~$4) — see `FIT_REPORT.md` for per-part mass and print orientation. PETG
+for the `sonar_encoder_gantry` (long cantilever) and if the robot sits in a warm
+room. Build volume **250 × 250 × 250 mm** (`deck`, the largest part, is 165 × 100 mm).

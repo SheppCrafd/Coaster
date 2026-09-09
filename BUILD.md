@@ -74,14 +74,14 @@ Use the buy links in `docs/bill-of-materials.md`.
 
 ### 1.3 🖥️ laptop dev environment
 - [ ] `cd` into the repo. `python hardware/generate.py` → prints 5 parts, no errors
-- [ ] `python hardware/verify_fit.py` → **"37/37 passed"** (else stop, fix params)
+- [ ] `python hardware/verify_fit.py` → **all checks pass** (else stop, fix params)
 - [ ] `python sim/gen_urdf.py` → "XML OK"
 - [ ] `python sim/gen_usd.py` → "USD opens clean"
 - [ ] `python sim/domain_randomization.py --schema` → prints the domain-randomisation factor table
 
 ### 1.4 🔩 Print the parts
 - [ ] Load `hardware/stl/*.stl` into the slicer. PLA or PETG, 0.2 mm, ≥3 walls, ≥25 % infill, **no supports** needed.
-- [ ] Print: `deck`, `lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_encoder_gantry`, `battery_clip`, `imu_bracket` (~174 g, ~11 h total)
+- [ ] Print: `deck`, `lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_encoder_gantry`, `battery_clip`, `imu_bracket` (~110 g of filament; see `hardware/FIT_REPORT.md` for per-part mass)
 - [ ] Test-fit an M3 bolt in a `deck` hole; test-fit an M2.5 in `lidar_mast`'s 3 holes. Ream lightly if tight.
 
 ### 1.5 🍓 Raspberry Pi — flash + first boot  (do while parts ship)
@@ -219,7 +219,7 @@ Ubuntu**; full detail in `docs/simulation.md`.
       (plopped anywhere — the deploy-conditions number). `--course heldout` (a
       *different* cone layout) is ~5% and is **not** a deploy condition.
 - [ ] 🖥️ RTSG gate — all must pass:
-      `python sim/rl/check_obs_parity.py` · `python sim/rl/check_reward.py` · `python hardware/verify_fit.py` (37/37)
+      `python sim/rl/check_obs_parity.py` · `python sim/rl/check_reward.py` · `python hardware/verify_fit.py` (all pass)
 - [ ] 🖥️ Export: `python sim/rl/export_onnx.py sim/rl/checkpoints/policy_lidar_bc.pt sim/rl/checkpoints/policy_lidar.onnx` (and `policy_ultrasonic_bc.pt` → `policy_ultrasonic.onnx`)
 - [ ] 🖥️ `python analysis/analyze.py sim/results/rl_eval.csv` → the **prediction**; paste into your lab notebook before real runs
 - [ ] 🍓 Copy `policy_lidar.onnx` + `policy_ultrasonic.onnx` to the Pi under `sim/rl/checkpoints/`
@@ -286,7 +286,7 @@ videos backed up, all battery voltages in band.
 
 ## Final acceptance checklist (the project is "done" when ALL are true)
 
-- [ ] `hardware/verify_fit.py` → 37/37, and the printed parts physically fit
+- [ ] `hardware/verify_fit.py` → all checks pass, and the printed parts physically fit
 - [ ] Robot drives the fixed course autonomously on both sensors, code frozen (`git tag pilot-frozen`)
 - [ ] LiDAR scan plane and HC-SR04 axis measured at 95 ± 3 mm; build masses within ±10 g
 - [ ] `data/runs.csv` has 60 real rows; every battery voltage 7.2–8.0 V

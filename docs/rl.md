@@ -35,7 +35,7 @@
 >
 > RTSG checks: `check_obs_parity` PASS (1e-6, both sensors), `check_reward` PASS,
 > **`check_nav_parity` PASS** (shared driver byte-identical eval↔robot),
-> `hardware/verify_fit` 37/37, both `.onnx` (`{obs,h_in}→{action,h_out,loc}`).
+> `hardware/verify_fit` all-pass, both `.onnx` (`{obs,h_in}→{action,h_out,loc}`).
 >
 > **Watch it with no hardware:** `python sim/rl/view2d.py --policy
 > sim/rl/checkpoints/policy_lidar_bc.pt` runs the real pipeline live (`--raw` =

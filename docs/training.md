@@ -97,7 +97,7 @@ python analysis/analyze.py sim/results/rl_eval.csv
 python sim/rl/check_obs_parity.py     # env obs == standalone build_obs, both sensors, 1e-6
 python sim/rl/check_reward.py          # reward non-farmable, spawn band monotone
 python sim/rl/check_nav_parity.py      # shared navigator/tracker/governor byte-identical eval<->robot
-python hardware/verify_fit.py          # 37/37
+python hardware/verify_fit.py          # all checks pass
 ```
 
 ## 3. Export + get onto the Pi
