@@ -50,7 +50,7 @@ it is far easier to find a wiring mistake in isolation.
  18650 x2 pack (~7.4V) ──► L298N  +12V / VMS terminal
                           L298N  GND ─────┬──────────────┐
                                           │              │
- USB power bank (5V/2.4A) ──► Pi USB-C    │              │
+ USB power bank (5V/2.4A) ──► Pi micro-USB│              │
                           Pi GND ─────────┘              │
                                                          │
                           (every ground tied together) ──┘

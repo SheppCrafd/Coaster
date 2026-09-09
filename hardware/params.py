@@ -170,17 +170,18 @@ BATT_H = 21.0
 BATT_XY = (-20.0, 0.0)    # (X, Y) holder centre, under the chassis
 
 # --------------------------------------------------------------------------- #
-# Raspberry Pi 4 Model B
+# Raspberry Pi 3 Model A+   (65 x 56 mm; shares the Pi 4 / HAT mounting-hole
+# rectangle 58 x 49 mm, so the deck standoff bosses are unchanged)
 # --------------------------------------------------------------------------- #
-PI_BOARD_L = 85.0
+PI_BOARD_L = 65.0
 PI_BOARD_W = 56.0
 PI_HOLE_RECT_X = 58.0
 PI_HOLE_RECT_Y = 49.0
 PI_HOLE_D = 2.7
 PI_STANDOFF_H = 8.0
-PI_COMPONENT_H = 20.0     # tallest part (RJ45/USB stack) above the PCB
+PI_COMPONENT_H = 16.0     # tallest part (single USB-A stack) above the PCB
 PI_XY  = (-30.0, 0.0)     # (X, Y) board centre on the deck
-PI_YAW = 90.0            # 90 -> Pi's 85 mm length runs along Y (across the robot)
+PI_YAW = 90.0            # 90 -> Pi's 65 mm length runs along Y (across the robot)
 
 # --------------------------------------------------------------------------- #
 # Derived / assembly reference values (used by verify_fit + sim)

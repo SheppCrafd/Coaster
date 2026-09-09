@@ -64,7 +64,7 @@ Legend: 🖥️ Windows · 🐧 Ubuntu · 🍓 Pi · 🔩 hands-on · 📄 read
 ### 1.2 Order parts — **LiDAR FIRST** (longest shipping)
 Use the buy links in `docs/bill-of-materials.md`.
 - [ ] LDROBOT **LD19 / D300** 360° LiDAR  ← order today
-- [ ] Raspberry Pi 4 (2 GB) + 32 GB microSD
+- [ ] Raspberry Pi 3 Model A+ + 32 GB microSD
 - [ ] 4WD chassis kit **with encoder motors** (TT gearmotor + Hall encoder variant) · L298N · HC-SR04 (3-pack) · FS90R continuous servo · AS5600 encoder · 6-wire slip ring · **MPU-6050 / GY-521 IMU**
 - [ ] USB power bank (5000 mAh, ≥2.4 A) · 2× 18650 + 2-bay charger
 - [ ] Jumper wires + mini breadboard + resistor kit (need 1 kΩ + 2 kΩ)
@@ -133,7 +133,7 @@ the arena + course are taped down and photographed (`docs/photos/`).
 ## Phase 3 — wiring · software · sensors working
 
 ### 3.1 🔩 Wire it (follow `docs/build-guide.md` §2–5)
-- [ ] Power: 18650 pack → L298N `+12V/GND`; USB power bank → Pi USB-C; **all grounds tied together**
+- [ ] Power: 18650 pack → L298N `+12V/GND`; USB power bank → Pi micro-USB (PWR); **all grounds tied together**
 - [ ] Motors: left pair → `OUT1/2`, right pair → `OUT3/4`
 - [ ] Pi ↔ L298N: ENA=GPIO12, IN1=5, IN2=6, IN3=13, IN4=19, ENB=GPIO18, GND shared
 - [ ] HC-SR04: VCC=5V, TRIG=GPIO23, **ECHO through the 1 kΩ/2 kΩ divider** → GPIO24, GND

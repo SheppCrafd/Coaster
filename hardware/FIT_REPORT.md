@@ -23,20 +23,20 @@
 | PASS | both sensors within 3 mm of each other | LiDAR 95.0 vs ultrasonic 95.0 mm |
 | PASS | sonar_turret_rotor arm reaches the sensor plane | rotor z-max 27.0 mm local |
 | PASS | AS5600 magnet gap in the 0.5-4 mm window (TUNE GANTRY_Z to your board) | nominal gap 2.5 mm |
-| PASS | 'Pi 4' stays clear of the scan plane | top at 78.5 mm -> 16.5 mm below the 95 mm beam |
+| PASS | 'Pi 3A+' stays clear of the scan plane | top at 74.5 mm -> 20.5 mm below the 95 mm beam |
 | PASS | 'L298N (under chassis)' stays clear of the scan plane | top at 43.0 mm -> 52.0 mm below the 95 mm beam |
 | PASS | 'ballast tray' stays clear of the scan plane | top at 63.0 mm -> 32.0 mm below the 95 mm beam |
 | PASS | 'sonar_turret_base' stays clear of the scan plane | top at 72.0 mm -> 23.0 mm below the 95 mm beam |
 | PASS | 'imu_bracket' stays clear of the scan plane | top at 55.0 mm -> 40.0 mm below the 95 mm beam |
 | PASS | MPU-6050 within 40 mm of the rotation centre | IMU at r=32 mm from the z-axis |
-| PASS | imu_bracket has >=0.4 mm air to the Pi | IMU X[-4,24] Y[-41,-19] vs Pi X[-58,-2] Y[-42,42] |
+| PASS | imu_bracket has >=0.4 mm air to the Pi | IMU X[-4,24] Y[-41,-19] vs Pi X[-58,-2] Y[-32,32] |
 | PASS | encoder-gantry leg is outside the rotor's swept circle | leg at r=60 mm, swept circle r=55 mm |
 | PASS | encoder-gantry arm clears the spinning HC-SR04 vertically | arm underside 110.5 mm vs head top 106.0 mm -> 4.5 mm |
 | PASS | [LiDAR config] independent parts have >=0.4 mm air | clear |
 | PASS | [ultrasonic config] independent parts have >=0.4 mm air | clear |
 | PASS | sonar_turret_base pocket + flange geometry fits the CR servo | pocket 23.4x12.8 mm; base height 23.0 mm |
 | PASS | 'lidar_mast' footprint is within the deck outline | X [31, 79]  Y [-29, 29]  vs deck +-82 x +-50 |
-| PASS | 'Pi 4' footprint is within the deck outline | X [-58, -2]  Y [-42, 42]  vs deck +-82 x +-50 |
+| PASS | 'Pi 3A+' footprint is within the deck outline | X [-58, -2]  Y [-32, 32]  vs deck +-82 x +-50 |
 | PASS | 'ballast tray' footprint is within the deck outline | X [-82, -58]  Y [-39, 39]  vs deck +-82 x +-50 |
 | PASS | 'sonar_turret_base' footprint is within the deck outline | X [-11, 79]  Y [-20, 20]  vs deck +-82 x +-50 |
 | PASS | 'sonar_encoder_gantry' footprint is within the deck outline | X [-13, 71]  Y [-13, 13]  vs deck +-82 x +-50 |

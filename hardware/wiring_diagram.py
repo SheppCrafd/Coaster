@@ -74,7 +74,7 @@ def panel_power(ax):
     block(ax, 6, 26, 26, 12, "18650 x2 pack", "~7.4 V   motors only")
     block(ax, 6, 5, 26, 12, "USB power bank", "5 V / 2.4 A   Pi only")
     block(ax, 64, 24, 26, 15, "L298N", "+12V / VMS  &  GND")
-    block(ax, 64, 4, 26, 13, "Raspberry Pi 4", "USB-C power in")
+    block(ax, 64, 4, 26, 13, "Raspberry Pi 3A+", "micro-USB power in")
 
     # V+ lead with an inline kill switch (broken wire + lever)
     wire(ax, (32, 32), (45, 32), color=C_VPLUS, arrow=False)
@@ -112,7 +112,7 @@ def panel_signal(ax):
     ax.set_aspect("equal")
     ax.axis("off")
 
-    block(ax, 8, 40, 28, 30, "Raspberry Pi 4", "40-pin header\n+ USB ports")
+    block(ax, 8, 40, 28, 30, "Raspberry Pi 3A+", "40-pin header\n+ USB-A port")
 
     # --- L298N + motors ------------------------------------------------
     block(ax, 58, 83, 26, 15, "L298N driver", "under the chassis")

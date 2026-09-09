@@ -133,9 +133,11 @@ z -> 2-layer GRU(H) + residual skip -> LayerNorm -> ┬─ policy head [H,H] -> 
                                                      └─ loc head [H,H,H] -> room<->odom transform (5)             [EXPORTED -- loc[4] is the deploy signal]
 ```
 
-Default `hidden = 384` → **~2.78M params**. A few ms of inference on a Pi 4 →
-holds 50 Hz. Exported to a deterministic **ONNX** (`policy_<sensor>.onnx`,
-inputs `obs`, `h_in` → outputs `action`, `h_out`, `loc`).
+Default `hidden = 384` → **~2.78M params**. A few ms of inference on a Pi 4;
+on the **Pi 3 Model A+** (the current BOM board — slower core, 512 MB) the
+50 Hz budget is plausible but unproven — confirm it with the `BUILD.md` Phase 4B
+dry-run before the freeze. Exported to a deterministic **ONNX**
+(`policy_<sensor>.onnx`, inputs `obs`, `h_in` → outputs `action`, `h_out`, `loc`).
 
 **The two heads that survive into the export:**
 - The **wall/cone classifier** (a small linear head on the scan-encoder's
