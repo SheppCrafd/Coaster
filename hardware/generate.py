@@ -66,58 +66,44 @@ def _add(parts):
 # Aesthetic primitives -- LeRobot LeKiwi / SO-101 language: filleted outer
 # vertical edges, chamfered top edges, no concave fillets, flat bottoms.
 # --------------------------------------------------------------------------- #
-def _rrect_prism(x, y, z, r, at=(0, 0, 0)):
-    """A rectangular prism with its four vertical edges rounded to radius r."""
-    r = min(r, x / 2 - 1e-3, y / 2 - 1e-3)
+def _rrect_pts(x, y, r, n_arc=10):
+    """XY points around a rounded-rectangle outline (radius r on the 4 corners)."""
+    r = max(min(r, x / 2 - 1e-3, y / 2 - 1e-3), 0.0)
     if r <= 0:
-        return _box(x, y, z, at)
-    parts = [_box(x - 2 * r, y, z, at), _box(x, y - 2 * r, z, at)]
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            parts.append(_cyl(2 * r, z, at=(at[0] + sx * (x / 2 - r),
-                                            at[1] + sy * (y / 2 - r), at[2])))
-    return trimesh.boolean.union(parts, engine=_ENGINE)
-
-
-def _cham_prism(length, ch, at, along, side):
-    """A 45 deg triangular cutter to bevel one TOP edge of a box.
-
-    `along` in {'x','y'} = the edge direction; `side` = (+1/-1) which face the
-    edge is on (the sign of the OTHER horizontal axis). Positioned so a
-    difference removes a right-triangle of leg `ch` in both that axis and z.
-    """
-    s = ch * 2.0                                   # box side; corner reaches ~ch*sqrt2
-    if along == "x":
-        b = _box(length, s, s, at=(at[0], at[1] + side * 0, at[2]))
-        rot = trimesh.transformations.rotation_matrix(np.pi / 4, (1, 0, 0),
-                                                      point=(at[0], at[1], at[2]))
-    else:
-        b = _box(s, length, s, at=(at[0], at[1], at[2]))
-        rot = trimesh.transformations.rotation_matrix(np.pi / 4, (0, 1, 0),
-                                                      point=(at[0], at[1], at[2]))
-    b.apply_transform(rot)
-    return b
+        return [(x / 2, y / 2), (x / 2, -y / 2), (-x / 2, -y / 2), (-x / 2, y / 2)]
+    centres = [(x / 2 - r, y / 2 - r, 0.0),
+               (x / 2 - r, -(y / 2 - r), -np.pi / 2),
+               (-(x / 2 - r), -(y / 2 - r), np.pi),
+               (-(x / 2 - r), y / 2 - r, np.pi / 2)]
+    pts = []
+    for ccx, ccy, a0 in centres:
+        for k in range(n_arc + 1):
+            a = a0 + (np.pi / 2) * k / n_arc
+            pts.append((ccx + r * np.cos(a), ccy + r * np.sin(a)))
+    return pts
 
 
 def _rbox(x, y, z, at=(0, 0, 0), r=None, ch=None, chamfer_top=True):
-    """Box with rounded outer vertical edges (r) and chamfered top edges (ch).
+    """Box with rounded outer vertical edges (r) and a chamfered top edge (ch)
+    that wraps continuously around the rounded corners -- built as ONE convex
+    hull of three stacked rounded-rect rings, so there is no pinwheel artefact
+    where straight-edge bevels would otherwise meet.
 
-    Bottom stays flat (build plate). Use for the VISIBLE outer shell of a part;
-    keep plain `_box` for internal cutters, bores and mating faces.
+    Bottom stays flat on the plate. Outer shell only -- keep plain `_box` for
+    internal cutters, bores and mating faces. The shell is convex by
+    construction; subtract features afterwards with `_sub`.
     """
     r = P.CORNER_R if r is None else r
     ch = P.CHAMFER if ch is None else ch
-    body = _rrect_prism(x, y, z, r, at)
-    if not chamfer_top or ch <= 0:
-        return body
-    ztop = at[2] + z / 2
-    cutters = [
-        _cham_prism(x + 4, ch, (at[0], at[1] + (y / 2 - r), ztop), "x", +1),
-        _cham_prism(x + 4, ch, (at[0], at[1] - (y / 2 - r), ztop), "x", -1),
-        _cham_prism(y + 4, ch, (at[0] + (x / 2 - r), at[1], ztop), "y", +1),
-        _cham_prism(y + 4, ch, (at[0] - (x / 2 - r), at[1], ztop), "y", -1),
-    ]
-    return _sub(body, cutters)
+    ch = 0.0 if not chamfer_top else min(ch, x / 2 - r - 1e-3, y / 2 - r - 1e-3, z * 0.49)
+    cx, cy, cz = at
+    z0, z1 = cz - z / 2, cz + z / 2
+    ring = _rrect_pts(x, y, r)
+    top = _rrect_pts(x - 2 * ch, y - 2 * ch, max(r - ch, 0.4)) if ch > 0 else ring
+    P3 = ([(cx + px, cy + py, z0) for px, py in ring] +          # sharp bottom on the plate
+          [(cx + px, cy + py, z1 - ch) for px, py in ring] +     # start of the chamfer
+          [(cx + px, cy + py, z1) for px, py in top])            # inset top face
+    return trimesh.convex.convex_hull(np.asarray(P3, float))
 
 
 def _bezel_cut(d, depth, at, box_wh=None):
