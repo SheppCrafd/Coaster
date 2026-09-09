@@ -6,19 +6,19 @@ detailed chronology is below them.
 
 **The through-line:** months of reward, curriculum, observation, and network
 work never got an end-to-end learned policy above roughly 5% clear-rate on the
-real evaluation. The project met its target only after the network was demoted to
-a single small job — resolving the room's 180° front/back ambiguity — with
-everything else done by classical code on a pose estimate that is kept honest by
-a continuous local scan-match.
+real evaluation. The success criterion was reached only after the network was
+demoted to a single small job — resolving the room's 180° front/back ambiguity —
+with everything else done by classical code on a pose estimate that is kept
+honest by a continuous local scan-match.
 
-## The bar
+## Success criterion
 
 A controller that clears **≥ 83–87%** of runs on the built `hero` course **and**
 under deploy conditions (`random` — placed anywhere in the arena, any rotation),
 for **both sensors**, with the real-to-sim gap (RTSG) at exactly zero and an
 identical training recipe for the two sensors (only the `--sensor` flag differs).
 
-## Final result (met)
+## Result (criterion reached)
 
 | Evaluation (deterministic, full domain randomisation, 6× sharded) | LiDAR | Ultrasonic |
 |---|---|---|
@@ -49,8 +49,8 @@ the onboard odometry, and the known map.
 | R23 | Feed the auxiliary pose/heading estimate back into the policy latent within the same timestep; it now reads only the observation, so it is part of the exported graph | Evaluation 0.0–0.3% — an explicit wrong heading is no better than an implicit one | RTSG rule clarified: the `loc` head is an *exported, non-privileged component*; only its *training loss target* is privileged. Carried forward. |
 | R24 | Deploy-spec change: the operator types the absolute start heading at power-on | First time heading error moved (→ ~0.33 LiDAR) — so heading ambiguity *was* the blocker; but the policy then collapsed to a total freeze (standing still is safe under the reward) | Rejected as a deploy contract — deploy must be fully blind. Reverted in Session 2. |
 
-**Session 1 outcome:** target missed. The finding on record: blind heading
-self-localisation is the structural wall.
+**Session 1 outcome:** criterion not reached. The finding on record: blind
+heading self-localisation is the structural wall.
 
 ---
 
@@ -71,13 +71,13 @@ front end instead of more learned SLAM.
 | Final uninterrupted runs (R32–R33) | Entropy 0.02 / 0.035, full curriculum | R33 reached full difficulty at ~3.5% in-training; `hero` 0.7% / `heldout` 0.7% / `random` 4.3% deterministic | — |
 | Behaviour-cloning attempt | A privileged A* + pure-pursuit expert (64% clear standalone) plus a recurrent MSE clone | Clone MSE 0.05 → 0.011, **closed loop still 0–5%** — the imitation is on the localiser-seeded observation, not the expert's true pose; ~20% of episodes the flip makes the polar goal point backward; no time to fine-tune | — |
 
-**Session 2 outcome:** target missed again, but end-to-end learned navigation is
-now a known-hard sparse-reward problem and is abandoned. Nine PPO runs plus
-behaviour cloning; every full-difficulty evaluation ≤ 5%.
+**Session 2 outcome:** criterion still not reached, but end-to-end learned
+navigation is now a known-hard sparse-reward problem and is abandoned. Nine PPO
+runs plus behaviour cloning; every full-difficulty evaluation ≤ 5%.
 
 ---
 
-## Session 3 — the hybrid pipeline — target met
+## Session 3 — the hybrid pipeline — criterion reached
 
 The network does **one** learned thing (the front/back sign). Everything else is
 classical, and the pose estimate is kept honest.
@@ -428,7 +428,7 @@ alone, so **it runs in the exported ONNX**. BCE loss, new standing check that
 the classifier tensors are present in the ONNX graph. **This survives to the
 end.**
 
-### Part 5 — Session 1 deadline (R21–R24)
+### Part 5 — end of session 1 (R21–R24)
 
 **5.1 — R21.** Ran the learned-classifier recipe to 4M steps, both sensors. New
 standing rule: a fixed 4M budget first; extend only if the trajectory plausibly
@@ -461,10 +461,10 @@ into a total freeze** — ~96% timeout, `eval.py` 0.0/0.0/0.0/100.0 on all four
 sensor×course combinations. Handing the policy a good heading made "do not move"
 strictly dominant. **Reverted at the start of Session 2** — deploy must be fully
 blind. *Split diagnosis:* localisation is solvable; navigation is a policy/reward
-freeze basin. Session 1 deadline reached, target not met (best real `eval.py`
+freeze basin. End of session 1, criterion not reached (best real `eval.py`
 across R21–R24: 1.7%).
 
-### Part 6 — Session 2 deadline (R25–R33 + behaviour cloning)
+### Part 6 — session 2 (R25–R33 + behaviour cloning)
 
 **6.1 — `W_FAR` (R25).** From the R24 curve: the policy *can* drive at low
 difficulty but progressively freezes as the curriculum ramps, because
@@ -559,7 +559,7 @@ deterministic):
 | `heldout` | 0.7% | 28.7% | 70.7% | 0.0% |
 | `random` (placed anywhere) | 4.3% | 46.0% | 49.7% | 0.0% |
 
-Target missed (0.7% vs 85%). Failure mode at full difficulty: collision +
+Criterion not reached (0.7% vs 85%). Failure mode at full difficulty: collision +
 out-of-bounds ≈ 95–99%, timeout ~0% — the policy drives decisively at the goal
 and into a cone or the wall. No ultrasonic policy was trained (the CPU budget
 went to the localiser, nine LiDAR runs, and behaviour cloning).

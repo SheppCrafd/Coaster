@@ -41,16 +41,21 @@ Legend: 🖥️ Windows · 🐧 Ubuntu · 🍓 Pi · 🔩 hands-on · 📄 read
 - [ ] 🔩 Phone + tripod (or a stack of books) for the overhead video
 - [ ] 🔩 Painter's tape, a 30 cm ruler, a permanent marker
 
-### 0.4 Set the schedule
-- [ ] Put the 6 phase deadlines in a calendar. Board due date minus 6 weeks = today.
-- [ ] 📄 Skim `docs/timeline.md` and adjust if you have <6 weeks.
+### 0.4 Sequence the work
+- [ ] Work the phases in order; each one gates the next.
+- [ ] **If time is short, cut in this order:** (1) skip the Gazebo cross-check
+      (Phase 4A); (2) drop to 20 runs per sensor (40 total), and note the lower
+      power in the write-up; (3) drop to 15 per sensor (30 total) — the floor for
+      a believable result. **Never cut:** the single fixed cone course, the pilot
+      gate, blind scoring, the battery-voltage and mass controls, or the code
+      freeze.
 
 **Phase 0 done when:** you can run `python --version`, `git --version`, and
 `python -c "import trimesh"` with no error, and you know your Ubuntu version.
 
 ---
 
-## Phase 1 — Week 1: design lock · orders · computer setup · start printing
+## Phase 1 — design lock · orders · computer setup · start printing
 
 ### 1.1 Lock the design
 - [ ] Open your lab notebook, fill in the first entry: final question, hypothesis (H1/H2), H0.
@@ -107,7 +112,7 @@ Pi answers SSH, `gz sim --version` works on Ubuntu.
 
 ---
 
-## Phase 2 — Week 2: mechanical build
+## Phase 2 — mechanical build
 
 - [ ] 🔩 Assemble the 4WD chassis (motors, wheels, plate) per its own instructions
 - [ ] 🔩 If motor wires aren't attached: solder ~20 cm leads to each motor
@@ -125,7 +130,7 @@ the arena + course are taped down and photographed (`docs/photos/`).
 
 ---
 
-## Phase 3 — Week 3: wiring · software · sensors working
+## Phase 3 — wiring · software · sensors working
 
 ### 3.1 🔩 Wire it (follow `docs/build-guide.md` §2–5)
 - [ ] Power: 18650 pack → L298N `+12V/GND`; USB power bank → Pi USB-C; **all grounds tied together**
@@ -168,10 +173,13 @@ sensors, sensor heights are 95 ± 3 mm, masses match, speed is repeatable to ±0
 
 ---
 
-## Phase 4 — Week 3–4: simulation (Gazebo Harmonic + ROS 2) + RL training
+## Phase 4 — simulation (Gazebo Harmonic + ROS 2) + RL training
 
-### 4A — Gazebo transfer sim
-On the **native Ubuntu**. Full detail in `docs/simulation.md`.
+### 4A — Gazebo transfer sim  _(optional cross-check, future work)_
+The headline numbers come from the 2-D trainer sim in 4B, so this step is not
+required. `avoider_node.py` still builds a stale observation and needs rework
+before it can drive the current hybrid controller. Run it on the **native
+Ubuntu**; full detail in `docs/simulation.md`.
 - [ ] 🖥️ `python sim/gen_urdf.py` (regenerate after any `params.py` change), copy the repo to Ubuntu (or share it)
 - [ ] 🐧 `source /opt/ros/$ROS_DISTRO/setup.bash`
 - [ ] 🐧 `cd sim/ros2_ws && colcon build --packages-select lekiwi_sim && source install/setup.bash`
@@ -217,13 +225,14 @@ On the **native Ubuntu**. Full detail in `docs/simulation.md`.
 - [ ] 🍓 Copy `policy_lidar.onnx` + `policy_ultrasonic.onnx` to the Pi under `sim/rl/checkpoints/`
 - [ ] 🍓 Dry-run on the robot: `python -m src.robot.run_trial --sensor lidar --controller policy --policy sim/rl/checkpoints/policy_lidar.onnx --session 0 --run 00` — confirm it prints ~50 Hz and drives smoothly
 
-**Phase 4 done when:** `sim/results/sim_runs.csv` has ~500 rows, `analyze.py`
-produces a predicted collision-rate gap + the pinned-vs-randomised comparison,
-**and** both `policy_<sensor>.onnx` exist and run on the Pi at ~50 Hz.
+**Phase 4 done when:** `sim/results/rl_eval.csv` gives the pre-registered
+prediction (`hero` / `random` clear-rate, both sensors) **and** both
+`policy_<sensor>.onnx` exist and run on the Pi at ~50 Hz. _(The Gazebo
+`sim_runs.csv` in 4A is optional / future work.)_
 
 ---
 
-## Phase 5 — Week 4: pilot + FREEZE
+## Phase 5 — pilot + FREEZE
 
 - [ ] 🔩 5 pilot runs per sensor on the real course — no code changes needed to finish a run
 - [ ] Re-check speed and mass parity after a sensor swap
@@ -237,7 +246,7 @@ produces a predicted collision-rate gap + the pinned-vs-randomised comparison,
 
 ---
 
-## Phase 6 — Week 5: data collection — 60 runs
+## Phase 6 — data collection — 60 runs
 
 Follow the **per-run checklist** in `docs/procedure.md` exactly, every run.
 - [ ] Session 1 — 10 runs (5 LiDAR + 5 ultrasonic, alternating)
@@ -255,7 +264,7 @@ videos backed up, all battery voltages in band.
 
 ---
 
-## Phase 7 — Week 6: analysis + write-up + board
+## Phase 7 — analysis + write-up
 
 ### 7.1 Score (blind)
 - [ ] For every `run_<id>.mp4`: fill `collision`, `min_clearance_cm`, `reaction_dist_cm` in `data/runs.csv` — **without** knowing which sensor it was
@@ -266,25 +275,12 @@ videos backed up, all battery voltages in band.
 - [ ] `python analyze.py ../data/runs.csv` → reads `summary.md` + `figures/*.png`
 - [ ] Compare real vs. sim: put the real numbers next to the Phase 4 prediction and the pinned baseline. Name the one randomised factor that most closes the gap.
 
-### 7.3 Write-up + board
+### 7.3 Write-up
 - [ ] Results + discussion. State **every** limitation (30/group power, one course, one unit each, the turret spins slower than the LiDAR).
-- [ ] Build the tri-fold from `poster/board-outline.md`. Charts: `collision_rate.png`, `clearance.png`.
-- [ ] Bring the lab notebook; print `data/runs.csv`, `analysis/summary.md` for the table.
-- [ ] Rehearse a 30-second and a 2-minute version. Prep answers: "why one variable?" and "why not a camera?"
+- [ ] Charts for the write-up: `analysis/figures/collision_rate.png`, `clearance.png`.
+- [ ] Keep `data/runs.csv` and `analysis/summary.md` alongside the write-up as the underlying data.
 
-**Phase 7 done when:** the board is built, `summary.md` has real numbers, and you
-can explain the result in 2 minutes without notes.
-
----
-
-## Phase 8 — fair day
-
-- [ ] Robot + a **charged** 18650 pair + the charger
-- [ ] Both sensor modules (show the swap = the one variable)
-- [ ] Laptop with one clean LiDAR run and one ultrasonic failure video queued
-- [ ] Printed `runs.csv`, `summary.md`
-- [ ] Tape, a spare box obstacle (in case they want a live demo)
-- [ ] Arrive early, set up, do one dry run of your explanation
+**Phase 7 done when:** the write-up is complete and `summary.md` holds real numbers.
 
 ---
 
@@ -296,10 +292,9 @@ can explain the result in 2 minutes without notes.
 - [ ] `data/runs.csv` has 60 real rows; every battery voltage 7.2–8.0 V
 - [ ] Videos scored blind, then labelled
 - [ ] `analysis/analyze.py` runs clean and produces the two charts + `summary.md`
-- [ ] Gazebo produced a prediction that was recorded **before** the real runs
-- [ ] Board built from `poster/board-outline.md`; limitations stated honestly
+- [ ] _(optional, future work)_ Gazebo produced a prediction recorded **before** the real runs
+- [ ] Write-up complete; every limitation stated honestly
 - [ ] Total spend logged in `bill-of-materials.md` and **≤ $300**
-- [ ] You can explain "one independent variable" and the result in 2 minutes
 
 ---
 

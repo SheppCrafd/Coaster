@@ -22,8 +22,9 @@ far-end goal disc ([`docs/course.md`](docs/course.md)) — are identical for eve
 run; only the sensor module bolted to the front mount changes. 30 runs per
 sensor, 60 in total. The course, reward, and success/fail rules are ported
 verbatim from an existing Isaac Sim cone-navigation task. A **Gazebo Harmonic +
-ROS 2** simulation of the same robot and course adds domain randomisation to
-predict the result and measure the real-to-sim gap. See
+ROS 2** package models the same robot and course as an optional cross-check; it
+is not yet wired to the hybrid controller (future work), so the headline numbers
+come from the 2-D trainer sim. See
 [`docs/experiment-design.md`](docs/experiment-design.md) and
 [`docs/simulation.md`](docs/simulation.md).
 
@@ -80,7 +81,6 @@ docs/
   iteration-history.md        every approach tried for the controller, chronological, with results + what survived
   rl.md                       the RL policy: current hybrid pipeline, obs/action, network, real-to-sim checklist
   training.md                 step-by-step: train both policies, evaluate, run on the robot, freeze
-  timeline.md                 6-week schedule with checkboxes
   safety.md                   laser class, battery handling, moving-robot safety
 hardware/
   params.py                   ONE source of truth for every dimension (datasheet-backed)
@@ -132,14 +132,12 @@ sim/
     worlds/arena.sdf                     the 14-cone hero course (generated)
     lekiwi_sim/avoider_node.py           intended to run the SAME policy_<sensor>.onnx the robot runs (needs onnxruntime) -- NOT YET obs-compatible with the current net.py (still builds an older, smaller obs array); never run in a live session. Needs rework before use.
   worlds/arena.wbt + controllers/      Webots -- LEGACY (pre-cone-course, not maintained)
-poster/
-  board-outline.md            tri-fold board section-by-section
 ```
 
 ## Start here
 
 **[`BUILD.md`](BUILD.md)** — the full step-by-step checklist from an empty repo to
-a finished, scored project (Phases 0–8). Everything below is reference detail that
+a finished experiment (Phases 0–7). Everything below is reference detail that
 `BUILD.md` points into.
 
 First three actions:

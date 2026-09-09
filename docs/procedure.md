@@ -116,7 +116,7 @@ For each run record:
 Score **every** video first. Only after all scoring is done, join the
 sensor↔run-ID key and add the `sensor` column. Then run `analysis/analyze.py`.
 
-## Pilot gate (end of Week 4)
+## Pilot gate (end of Phase 5)
 
 Before real data collection you must have:
 - [ ] Both `policy_<sensor>.onnx` trained, evaluated in sim, copied to the Pi; `run_trial --controller policy` holds ~50 Hz

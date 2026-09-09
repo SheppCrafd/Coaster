@@ -2,9 +2,10 @@
 
 > All headline results (LiDAR `hero` 100% / `random` 85.6%, ultrasonic `hero`
 > 100% / `random` 93.3%) come from the **2-D trainer sim** running the full deploy
-> pipeline. The Gazebo package is an independent cross-check and is **not** wired
-> to the current hybrid controller (`avoider_node.py` builds a stale observation).
-> See `docs/how-it-works.md` and `docs/iteration-history.md`.
+> pipeline. The Gazebo package is an **optional cross-check (future work)**, not
+> yet wired to the hybrid controller (`avoider_node.py` builds a stale
+> observation). Nothing in the experiment depends on it. See
+> `docs/how-it-works.md` and `docs/iteration-history.md`.
 
 **There are two sims, with different jobs:**
 
@@ -19,8 +20,9 @@ this file is mostly about Gazebo; the trainer sim is documented in `docs/rl.md`.
 
 ## The choice: **Gazebo Harmonic + ROS 2**, on the native Ubuntu dual-boot
 
-This is the setup a robotics lab or company actually uses. Decided; the
-`sim/ros2_ws/src/lekiwi_sim` package is built for it.
+This is the setup a robotics lab or company uses, and the
+`sim/ros2_ws/src/lekiwi_sim` package targets it — but wiring it to the current
+hybrid controller is still future work (see the top note).
 
 | Option | Verdict |
 |---|---|

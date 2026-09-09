@@ -19,7 +19,7 @@ spinning "ping" sensor, to see which kind of eye does the job better.
 
 ## Layer 1 — the short version
 
-This is a science-fair experiment with a real robot. The robot has one spinning
+This is a physical experiment with a real robot. The robot has one spinning
 sensor on top that keeps measuring the distance to whatever it is pointed at as
 it turns, so over a second or so it collects a rough ring of "how far is the
 nearest thing in that direction" readings all the way around.
@@ -153,8 +153,8 @@ a second.
   **skids off sideways** and never comes back, so the cone reads as "nothing
   there" or as farther than it is. It can also hear two cones as one blob.
 
-The science-fair question is: does that difference in "eye quality" actually
-change how well the robot avoids obstacles, or can good software close the gap?
+The question is: does that difference in "eye quality" change how well the robot
+avoids obstacles, or can good software close the gap?
 
 ### "Where am I," part one: the opening spin
 

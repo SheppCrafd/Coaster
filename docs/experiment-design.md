@@ -110,9 +110,15 @@ predicts (e.g. detecting a shift from ~15% to ~55% at power ≈ 0.8).
 
 ### Simulation companion (see `docs/simulation.md`)
 
-The same robot and course are rebuilt in **Gazebo Harmonic + ROS 2**. There the
-experiment is run hundreds of times per sensor while **domain-randomising the
-factors** that are pinned in the physical test — sensor noise & dropout, LiDAR
+_Optional / future work: the Gazebo package is not yet wired to the hybrid
+controller. The pre-registered prediction below comes from the 2-D trainer sim
+(`sim/results/rl_eval.csv`); the Gazebo cross-check is a separate 3-D
+confirmation, and can be added later._
+
+The same robot and course are also modelled in **Gazebo Harmonic + ROS 2**. Once
+wired, the experiment would run hundreds of times per sensor while
+**domain-randomising the factors** that are pinned in the physical test — sensor
+noise & dropout, LiDAR
 multipath misreads (falsely-close) & faint cone grazing loss & rotor-speed
 latency & mast tilt, ultrasonic beam width (min-of-cone) / multipath / ringing
 dead-zone / servo speed wobble / encoder angle error /
@@ -123,9 +129,10 @@ mount-height tolerance, and within-session battery/friction drift
 (Pi brown-outs, EMI from a bad ground, dead sensors) — and things that only exist
 as sim artifacts (an odometry clock that doesn't match the physics clock,
 specular dropout off a *curved* cone) — are deliberately left out.
-Purpose: (1) a pre-registered prediction of the physical result, and (2) a
-measured **real-to-sim gap** — how far the real 60 runs land from the simulated
-distribution, and which randomised factor most moves the sim toward reality.
+Purpose, once wired: an independent 3-D check on the prediction and a second
+estimate of the **real-to-sim gap** — how far the real 60 runs land from the
+simulated distribution, and which randomised factor most moves the sim toward
+reality.
 
 The RL policy is **trained** in a faster 2-D version of the same course
 (`sim/rl/world2d.py`) that rolls the same DR factors every episode (varying one
@@ -145,7 +152,7 @@ recorded in your lab notebook before the real runs.
   *not* in the filename. A helper (or a lookup table you don't look at until
   scoring is done) holds the sensor↔id mapping. Score every video for
   collision / clearance / reaction distance, *then* join the sensor labels.
-- **Frozen code + frozen weights.** After the Week 4 pilot, tag the repo
+- **Frozen code + frozen weights.** After the pilot (Phase 5), tag the repo
   (`git tag pilot-frozen`) and do not touch `avoidance.py`, the training code, or
   the two `policy_<sensor>.onnx` files again. Any retrain or edit = restart data
   collection.

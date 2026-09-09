@@ -88,8 +88,8 @@ python analysis/analyze.py sim/results/rl_eval.csv
   deploy condition — the navigator + tracker use the known 14-cone map by design.
 - Each run prints `cleared / collision / out-of-bounds / timeout`. **Paste those
   into your lab notebook before any real runs** — that is the pre-registration.
-- The bar: `hero` ≥ 83% and `random` ≥ 83%, **both sensors**. (Measured, 6×
-  sharded: hero 100% / 100%, random 85.6% / 93.3%.)
+- Success criterion: `hero` ≥ 83% and `random` ≥ 83%, **both sensors**.
+  (Measured, 6× sharded: hero 100% / 100%, random 85.6% / 93.3%.)
 
 ### RTSG gate — all must pass before the freeze
 

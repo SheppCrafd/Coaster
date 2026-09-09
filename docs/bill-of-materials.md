@@ -166,7 +166,7 @@ on the printer you already have. STLs: `deck`, `lidar_mast`, `sonar_turret_base`
 
 ---
 
-## Buying order (do this in Week 1)
+## Buying order (do this first)
 
 1. **LiDAR** — longest lead time. Order the day you start.
 2. **Raspberry Pi + microSD** — so you can set up the OS while other parts ship.
@@ -174,8 +174,8 @@ on the printer you already have. STLs: `deck`, `lidar_mast`, `sonar_turret_base`
 4. **HC-SR04 3-pack + FS90R servo + AS5600 + slip ring + wiring kit + standoffs/zip ties** — one Amazon
    order.
 
-Keep every receipt in `docs/` (a `receipts/` folder) — a real project logs its
-actual spend, and the fair may ask.
+Keep every receipt in `docs/` (a `receipts/` folder) so the running spend log
+below reflects actual cost against the $300 budget.
 
 ## Running spend log
 
