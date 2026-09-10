@@ -16,8 +16,19 @@ record:
 
 The simulator models each cone as a circle of the base diameter; the physical
 shape above the base is not a controlled variable, so a standard traffic-cone
-taper is fine. Keep the base flat and weighted enough not to tip in a light
-draught.
+taper is fine.
+
+## Filament-conservative — required
+
+14 cones at 457 mm tall is the biggest print on the project; a solid or
+high-infill design would be ~kg of plastic. Design them lean:
+
+- **Hollow shell**, 2 perimeters (or vase / spiralize mode), **0 % infill**.
+- **No solid base slab** — an open base, or a thin cross-rib, or a shallow tray.
+- **Stability by ballast, not by plastic**: a pocket or lip in the base to drop
+  in washers / sand / a bolt so the cone doesn't tip in a draught. Add the same
+  ballast to every cone so they stay identical in mass as well as shape.
+- Budget: **≤ ~50 g of filament per cone** (≤ ~700 g for all 14).
 
 ## Files
 

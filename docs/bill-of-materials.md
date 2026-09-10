@@ -2,9 +2,9 @@
 
 **Goal: the whole build — robot (chassis + sensors + brain + power) plus every
 consumable — under $300 delivered.** The 14 cones are not in this budget: they
-are 3D-printed by you (~$2 of filament; STLs live in
-[`../hardware/cones/`](../hardware/cones/), dimensions in
-[`course.md`](course.md)).
+are 3D-printed by you (~$10–15 of filament for all 14 — hollow, ≤ ~50 g each;
+STLs live in [`../hardware/cones/`](../hardware/cones/), dimensions and the
+filament rules in [`course.md`](course.md) / `hardware/cones/README.md`).
 
 Every line below is an **Amazon** purchase. Prices are US, mid-2026, and *will*
 drift — treat them as estimates and re-check before ordering. Amazon Prime =
