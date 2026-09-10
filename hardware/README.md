@@ -36,9 +36,9 @@ Then, once you have the physical chassis:
 |---|---|---|
 | `deck` | Main plate. Bolts to the chassis via 4 obround slots (fits any hole pattern) + VHB tape. Carries the Pi (printed standoffs), the shared front sensor mount (4× M3, 30 mm square), and a rear tray you fill with coins/washers to match the two build masses. | Flat, no supports. |
 | `lidar_mast` | Raises the LD19 so its scan plane sits at **95 mm**. 3× M2.5 to the LD19 base (46.8 × 31.92 mm pattern, from the datasheet), rear cable slot. Bolts to the front mount. | Base down, no supports. |
-| `sonar_turret_base` | Cradles the **continuous-rotation servo** (shaft up) on the front mount; a lid plate takes the **slip-ring** stator; two rear bosses take the gantry. Cable notch at the rear. | Base down, no supports. |
+| `sonar_turret_base` | Cradles the **continuous-rotation servo** (shaft up) on the front mount; a lid plate takes the **slip-ring** stator; two rear bosses take the encoder post. Cable notch at the rear. | Base down, no supports. |
 | `sonar_turret_rotor` | Spins on the servo. A radial arm carries the HC-SR04 with its acoustic axis at **95 mm**; a magnet pocket in the crown faces the encoder. Rides in the slip-ring rotor so wires don't wind up. | Hub down; 16 mm bores bridge fine. |
-| `sonar_encoder_gantry` | A fixed arch that bolts to the base's rear bosses and reaches over the spin axis to hold the **AS5600** magnetic encoder face-down ~1.5 mm above the rotor magnet. Its leg is rearward of the swept circle; it occludes ~15° of the HC-SR04's rear view (a known dead zone, like the LD19's own housing). | Lying on its back, arch opening up, no supports. |
+| `sonar_encoder_post` | A **thin lens-section pillar** (wide radially = stiff, ~4 mm tangentially = small shadow) rearward of the swept circle, with a short top arm reaching in over the spin axis to hold the **AS5600** face-down ~1.5 mm above the rotor magnet. Bolts to the base's two rear bosses. Its acoustic shadow is a **~7.5° rear dead-zone** — modelled 1:1 in the sim (`SONAR_BLIND_HALF_DEG`, see below) so RTSG stays zero. | L lying flat, ribs up, no supports. |
 | `battery_clip` | Under-chassis cradle: the 18650×2 holder drops in and two zip ties lash it to the chassis lower plate (heavy items low, short motor wires). | Channel opening up, no supports. |
 | `imu_bracket` | **(Change 35)** A short pedestal that lifts the **MPU-6050** breakout off deck flex and holds it flat (gyro chip up) near the wheel-axle plane, within 40 mm of the turn centre. 2× M2.5 self-tappers hold the board; 2× M3 through the foot bolt to the deck (or VHB + the tappers). Header hangs into a rear slot. | Flat, no supports. |
 
@@ -82,5 +82,5 @@ turret spins the HC-SR04. Same architecture, different transducer — the encode
 
 PLA or PETG, 0.2 mm layers, ≥3 perimeters, ≥25 % infill. ~110 g of filament
 total (~$4) — see `FIT_REPORT.md` for per-part mass and print orientation. PETG
-for the `sonar_encoder_gantry` (long cantilever) and if the robot sits in a warm
+for the `sonar_encoder_post` (long cantilever) and if the robot sits in a warm
 room. Build volume **250 × 250 × 250 mm** (`deck`, the largest part, is 165 × 100 mm).

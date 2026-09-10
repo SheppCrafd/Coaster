@@ -11,9 +11,9 @@ places each part on the robot lives in hardware/verify_fit.py.
 Parts:
     deck.stl                  main plate: front sensor mount + Pi standoffs + ballast tray
     lidar_mast.stl            raises the LD19 so its scan plane is at SENSOR_PLANE_Z
-    sonar_turret_base.stl     cradles the continuous servo + slip-ring stator + gantry bosses
+    sonar_turret_base.stl     cradles the continuous servo + slip-ring stator + post bosses
     sonar_turret_rotor.stl    spinning arm: HC-SR04 at SENSOR_PLANE_Z + magnet crown
-    sonar_encoder_gantry.stl  fixed arch holding the AS5600 over the rotor magnet
+    sonar_encoder_post.stl    thin pillar holding the AS5600 over the rotor magnet
     battery_clip.stl          under-chassis 18650-holder cradle
 """
 
@@ -233,8 +233,8 @@ def build_sonar_turret_base() -> trimesh.Trimesh:
     """
     Bolts to the shared front mount. Cradles the continuous-rotation servo
     (shaft up), a shelf clamps the slip-ring stator concentric with the shaft,
-    and two rear bosses take `sonar_encoder_gantry`. Local +X points toward the
-    robot; the gantry leg sits rearward so it occludes only the rear of the
+    and two rear bosses take `sonar_encoder_post`. Local +X points toward the
+    robot; the post sits rearward so it occludes only a thin arc of the
     HC-SR04's spin.
     """
     base_t = 4.0
@@ -243,8 +243,8 @@ def build_sonar_turret_base() -> trimesh.Trimesh:
     inner_w = P.CRSERVO_BODY_W + 0.6
     inner_l = P.CRSERVO_BODY_L + 0.6
     outer_w = max(inner_w + 2 * wall + 10.0, 40.0)
-    leg_x = P.GANTRY_LEG_X                                   # gantry leg foot (rearward)
-    plate_x0, plate_x1 = leg_x - 6.0, inner_l / 2 + 12.0
+    post_x = P.POST_R                                        # encoder-post foot (rearward)
+    plate_x0, plate_x1 = post_x - 8.0, inner_l / 2 + 12.0
 
     base = _rbox(plate_x1 - plate_x0, outer_w, base_t,
                  at=((plate_x0 + plate_x1) / 2, 0, base_t / 2))
@@ -257,8 +257,8 @@ def build_sonar_turret_base() -> trimesh.Trimesh:
     # slip-ring / cradle lid: a plate across the cradle top with a bore for the ring
     lid_z = base_t + wall_h + 1.5
     lid = _box(inner_l + 12.0, outer_w, 3.0, at=(0, 0, lid_z))
-    # two gantry bosses at the rear foot
-    bosses = [_cyl(8.0, 10.0, at=(leg_x, s * 12.0, base_t + 5.0)) for s in (-1, 1)]
+    # two encoder-post bosses at the rear foot
+    bosses = [_cyl(8.0, 10.0, at=(post_x, s * 10.0, base_t + 5.0)) for s in (-1, 1)]
     body = _add([base, *walls, lid, *bosses])
 
     cut = []
@@ -271,15 +271,16 @@ def build_sonar_turret_base() -> trimesh.Trimesh:
     cut.append(_cyl(P.SLIPRING_BODY_D + 0.8, 8.0, at=(0, 0, lid_z)))                   # slip-ring bore
     cut.append(_bezel_cut(P.SLIPRING_BODY_D + 0.8, P.BEZEL_DEPTH,                       # slip-ring bezel
                           at=(0, 0, lid_z + 1.5 - P.BEZEL_DEPTH / 2)))
-    for s in (-1, 1):                                                                  # gantry M3
-        cut.append(_cyl(P.FRONT_MOUNT_BOLT_D, 14.0, at=(leg_x, s * 12.0, base_t + 4.0)))
+    for s in (-1, 1):                                                                  # encoder-post M3
+        cut.append(_cyl(P.FRONT_MOUNT_BOLT_D, 14.0, at=(post_x, s * 10.0, base_t + 4.0)))
     # (bug fix) was `-plate_x0 * 0 + leg_x + 3` -- the plate_x0 term always
     # evaluated to zero (dead arithmetic, no geometry change); simplified to
     # what it already computed.
-    cut.append(_box(8.0, 6.0, 10.0, at=(leg_x + 3, 0, base_t + wall_h - 4)))  # cable notch
-    # base-plate underside lightening (clear rear + forward zones)
-    cut.append(_box(26.0, 30.0, base_t - 1.5, at=(-40.0, 0, (base_t - 1.5) / 2 - 0.5)))
+    cut.append(_box(8.0, 6.0, 10.0, at=(post_x + 3, 0, base_t + wall_h - 4)))  # cable notch
+    # base-plate underside lightening (clear rear + forward zones + the new spar)
+    cut.append(_box(24.0, 30.0, base_t - 1.5, at=(-40.0, 0, (base_t - 1.5) / 2 - 0.5)))
     cut.append(_box(10.0, 30.0, base_t - 1.5, at=(16.0, 0, (base_t - 1.5) / 2 - 0.5)))
+    cut.append(_box(16.0, 26.0, base_t - 1.5, at=(post_x + 20.0, 0, (base_t - 1.5) / 2 - 0.5)))
     return _sub(body, cut)
 
 
@@ -288,7 +289,7 @@ def build_sonar_turret_rotor() -> trimesh.Trimesh:
     """
     Presses onto the CR-servo horn, rides in the slip-ring rotor. A radial arm
     carries the HC-SR04 so the acoustic axis sits at SENSOR_PLANE_Z; a magnet
-    pocket in the crown faces up at the AS5600 on the gantry. Local z = 0 is the
+    pocket in the crown faces up at the AS5600 on the post. Local z = 0 is the
     horn interface.
     """
     hub_r = 11.0
@@ -311,7 +312,7 @@ def build_sonar_turret_rotor() -> trimesh.Trimesh:
     # horn capture (single-arm) + centre screw
     cut.append(_box(5.2, 24.0, 2.6, at=(0, 0, 1.3)))
     cut.append(_cyl(5.5, 8.0, at=(0, 0, 4.0)))
-    # magnet pocket in the crown, opening UP toward the gantry
+    # magnet pocket in the crown, opening UP toward the encoder post
     cut.append(_cyl(P.MAGNET_D, P.MAGNET_H + 0.3, at=(0, 0, crown_z - P.MAGNET_H / 2)))
     # transducer bores through the +X face of the head, axis along X
     rotY = trimesh.transformations.rotation_matrix(np.pi / 2, (0, 1, 0))
@@ -326,38 +327,41 @@ def build_sonar_turret_rotor() -> trimesh.Trimesh:
 
 
 # --------------------------------------------------------------------------- #
-def build_sonar_encoder_gantry() -> trimesh.Trimesh:
+def build_sonar_encoder_post() -> trimesh.Trimesh:
     """
-    An L: a leg that bolts to the turret base's two rear bosses, and an arm that
-    reaches over the spin axis holding the AS5600 board face-down at
-    AS5600_MAGNET_GAP above the rotor crown magnet. Prints lying on its back, no
-    supports. Local frame matches the base (z 0 = base underside, x -46 = leg).
+    A thin lens-section PILLAR (not a blocking beam) rearward of the swept
+    circle, and a short top arm reaching in over the spin axis to hold the
+    AS5600 face-down AS5600_MAGNET_GAP above the rotor magnet.
+
+    The pillar is POST_RAD deep (radial -> stiff cantilever) but only POST_TANG
+    wide (tangential -> the only thing the transducer sees). Its rearward shadow
+    is modelled 1:1 by SONAR_BLIND_HALF_DEG so the sim matches (RTSG zero).
+    Prints as an L lying flat, ribs up, support-free. Local x0 = spin axis.
     """
-    leg_x = P.GANTRY_LEG_X
-    top_z = P.GANTRY_Z - P.DECK_TOP_Z                # local: base underside = 0 (= assembly GANTRY_Z)
-    arm_t = P.GANTRY_ARM_T
-    leg = _rbox(16.0, 26.0, top_z, at=(leg_x, 0, top_z / 2))
-    arm = _rbox(abs(leg_x) + 16.0, 26.0, arm_t, at=(leg_x / 2 + 8.0, 0, top_z - arm_t / 2))
-    # two ribs ON TOP of the arm at its Y edges make it an open channel -- stiff
-    # in bending, and entirely clear of the spinning rotor below (which was the
-    # bug with the old downward centre web).
-    rib_len = abs(leg_x) + 12.0
-    ribs = [_box(rib_len, 3.0, 9.0, at=(leg_x / 2 + 8.0, s * 11.0, top_z + 4.5))
-            for s in (-1, 1)]
-    body = _add([leg, arm, *ribs])
+    px = P.POST_R                                    # local X of the pillar centreline (rearward)
+    top_z = P.POST_Z - P.DECK_TOP_Z                  # local: base underside 0 = assembly POST_Z
+    arm_t = P.POST_ARM_T
+
+    pillar = _rbox(P.POST_RAD, P.POST_TANG, top_z, at=(px, 0, top_z / 2))
+    foot = _rbox(P.POST_RAD + 6.0, 24.0, 5.0, at=(px, 0, 2.5))          # bolt pad, below the beam
+    blend = _box(P.POST_RAD, 10.0, 16.0, at=(px, 0, 3.0))              # foot -> pillar fillet-ish
+    arm_len = P.POST_RAD / 2 - px                                       # pillar to just past axis
+    arm = _rbox(arm_len, 20.0, arm_t, at=(px / 2 + P.POST_RAD / 4, 0, top_z - arm_t / 2))
+    gusset = _box(P.POST_RAD + 4.0, P.POST_TANG, 22.0, at=(px, 0, top_z - 12.0))  # -X corner, behind the pillar
+    ribs = [_box(arm_len - 8.0, 3.0, 10.0, at=(px / 2 + P.POST_RAD / 4, s * 8.0, top_z + 5.0))
+            for s in (-1, 1)]                        # arm-edge ribs, clear of the rotor below
+    body = _add([pillar, foot, blend, arm, gusset, *ribs])
+
     cut = []
-    # C-channel the leg -- pocket opens through the -X (rear) face so it is
-    # printable (no sealed void); 3 mm walls, 12 mm solid at each end for bolts.
-    cut.append(_box(20.0, 20.0, top_z - 24.0, at=(leg_x - 5.0, 0, top_z / 2)))
-    # lighten the arm top around the AS5600 recess (shallow -- keep it stiff)
-    cut.append(_box(40.0, 16.0, 3.0, at=(leg_x / 2 + 16.0, 0, top_z - 1.5)))
-    for s in (-1, 1):                                             # bolts to the base bosses
-        cut.append(_cyl(P.FRONT_MOUNT_BOLT_D, 20.0, at=(leg_x, s * 12.0, 10.0)))
+    for s in (-1, 1):                                                  # bolts to the base rear bosses
+        cut.append(_cyl(P.FRONT_MOUNT_BOLT_D, 14.0, at=(px, s * 10.0, 3.0)))
     # AS5600 board recess in the arm UNDERSIDE (chip faces down at the rotor magnet)
     cut.append(_cyl(P.AS5600_PCB_D + 0.6, 2.0, at=(0, 0, top_z - arm_t + 1.0)))
     for s in (-1, 1):
         cut.append(_cyl(P.AS5600_MOUNT_HOLE_D, arm_t + 2, at=(0, s * P.AS5600_MOUNT_PITCH / 2, top_z - arm_t / 2)))
-    cut.append(_cyl(8.0, arm_t + 2, at=(0, 0, top_z - arm_t / 2)))  # field / wire clearance
+    cut.append(_cyl(8.0, arm_t + 2, at=(0, 0, top_z - arm_t / 2)))     # field / wire clearance
+    # wire channel down the -X face of the pillar (behind it -- no added shadow)
+    cut.append(_box(3.0, 2.4, top_z, at=(px - P.POST_RAD / 2 + 1.5, 0, top_z / 2)))
     return _sub(body, cut)
 
 
@@ -423,7 +427,7 @@ PARTS = {
     "lidar_mast": build_lidar_mast,
     "sonar_turret_base": build_sonar_turret_base,
     "sonar_turret_rotor": build_sonar_turret_rotor,
-    "sonar_encoder_gantry": build_sonar_encoder_gantry,
+    "sonar_encoder_post": build_sonar_encoder_post,
     "battery_clip": build_battery_clip,
     "imu_bracket": build_imu_bracket,
 }

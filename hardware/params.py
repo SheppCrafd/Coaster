@@ -75,7 +75,7 @@ LIDAR_HOLES_XY = [(+LIDAR_HOLE_SPAN_FWD / 2, +LIDAR_HOLE_SPAN_LAT / 2),
 # Ultrasonic: 360-degree spinning sonar
 # --------------------------------------------------------------------------- #
 #   A continuous-rotation micro servo (shaft up) spins a rotor arm carrying the
-#   HC-SR04. An AS5600 magnetic encoder on a fixed gantry over the top reads a
+#   HC-SR04. An AS5600 magnetic encoder on a fixed thin post over the top reads a
 #   diametric magnet in the rotor's crown -> true absolute rotor angle. A 6-wire
 #   12 mm capsule slip ring carries the HC-SR04's 4 wires so nothing winds up.
 #   Same footprint / flange as an SG90 -- an FS90R or a continuous SG90 fits.
@@ -101,9 +101,26 @@ SLIPRING_BODY_LEN = 20.0
 SLIPRING_FLANGE_D = 19.0
 
 SONAR_ARM_RADIUS  = 40.0          # HC-SR04 acoustic axis distance from the spin axis
-GANTRY_LEG_X      = -66.0         # encoder-gantry leg, rearward, clear of the real swept rotor head (verify_fit spin sweep)
 SONAR_SPIN_HZ     = 1.25          # nominal rotor speed (rev/s) -- calibrated per session
 SONAR_PING_HZ     = 20.0          # HC-SR04 max reliable ping rate -> ~16 points/rev
+
+# Encoder POST -- a thin lens-section pillar (NOT a blocking beam). It carries
+# the AS5600 over the spin axis; its only obstruction of the sonar is a narrow
+# rearward shadow, modelled 1:1 in the sim (SONAR_BLIND_* below) so RTSG stays
+# zero. Wide radially (stiff cantilever), thin tangentially (small shadow).
+POST_R      = -80.0               # post centreline, local X (rearward, toward the robot body)
+POST_TANG   = 4.0                # tangential width -- what the transducer sees
+POST_RAD    = 13.0               # radial depth -- cantilever stiffness
+POST_ARM_T  = 8.0                # top arm thickness (holds the AS5600)
+
+# Sonar self-occlusion arc, body frame. Centre 180 deg = dead astern (nearest
+# real obstacle is farthest there). SONAR_BLIND_HALF_DEG is set to the CAD
+# shadow that hardware/verify_fit.py measures from the real meshes, and the sim
+# (sim/rl/world2d.py + env.py + domain_randomization.py) nulls the sonar return
+# inside +-SONAR_BLIND_HALF_DEG of the centre -- identical to src/robot/sensors.py.
+SONAR_BLIND_CENTER_DEG = 180.0
+SONAR_BLIND_HALF_DEG   = 3.75    # verify_fit asserts this == the measured CAD shadow
+LIDAR_BLIND_HALF_DEG   = 0.0     # LD19 ribbon-exit sector -- small; DR-ranged 0-3 deg in the sim
 
 # --------------------------------------------------------------------------- #
 # HC-SR04 ultrasonic
@@ -195,8 +212,7 @@ SONAR_ARM_RISE     = SENSOR_PLANE_Z - ROTOR_HUB_Z                  # arm lifts t
 SPIN_AXIS_X        = FRONT_MOUNT_CENTER_X                          # servo shaft on the mount centre
 SONAR_HEAD_H       = HCSR04_CAN_D + 6.0                            # rotor head vertical extent
 ROTOR_TOP_Z        = SENSOR_PLANE_Z + SONAR_HEAD_H / 2 + 2.0       # magnet crown top
-GANTRY_ARM_T       = 8.0
-GANTRY_Z           = ROTOR_TOP_Z + GANTRY_ARM_T + AS5600_MAGNET_GAP + 1.0   # gantry arm TOP (chip ~1 mm proud)
+POST_Z             = ROTOR_TOP_Z + POST_ARM_T + AS5600_MAGNET_GAP + 1.0   # encoder-post arm TOP (chip ~1 mm proud)
 # rotor swept radius = worst-case corner of the HC-SR04 head as it spins
 SONAR_SWEPT_R      = ((SONAR_ARM_RADIUS + 8.0) ** 2
                      + ((HCSR04_CAN_PITCH + HCSR04_CAN_D + 12.0) / 2) ** 2) ** 0.5
@@ -227,9 +243,9 @@ BEZEL_DEPTH  = 0.8    # recess lip depth around a seated component
 VOLUME_BUDGET_CM3 = {
     "deck":                 69.0,   # was 71.1
     "lidar_mast":           32.0,   # was 33.3
-    "sonar_turret_base":    27.0,   # was 28.1
+    "sonar_turret_base":    29.5,   # was 28.1; +spar reach to the rearward encoder post
     "sonar_turret_rotor":   20.0,   # was 20.7
-    "sonar_encoder_gantry": 35.0,   # was 48.0
+    "sonar_encoder_post":   24.0,   # thin post replaces the old 48 cm^3 gantry
     "battery_clip":         20.0,   # was 19.0 (chamfer-only; ceiling for headroom)
     "imu_bracket":           2.6,   # was  2.3
 }

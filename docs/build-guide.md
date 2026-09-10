@@ -99,7 +99,7 @@ time in your lab notebook; re-check every run session.
 
 The HC-SR04 rides on the `sonar_turret_rotor`, which the **continuous-rotation
 servo** spins forever. Its 4 wires run **through the slip ring** so nothing winds
-up. The **AS5600** on the `sonar_encoder_gantry` reads a magnet in the rotor crown
+up. The **AS5600** on the `sonar_encoder_post` reads a magnet in the rotor crown
 and reports the angle over I2C.
 
 ### HC-SR04 → through the slip ring → the Pi
@@ -121,7 +121,7 @@ matching 4 **stator** wires go to the Pi. **ECHO is 5 V — use the divider**
 | + | 5 V |
 | − | GND |
 
-### AS5600 encoder (on the fixed gantry — no slip ring)
+### AS5600 encoder (on the fixed encoder post — no slip ring)
 | AS5600 pin | To |
 |---|---|
 | VCC | 3.3 V (Pi pin 1) |
@@ -136,7 +136,7 @@ Enable I2C: `sudo raspi-config nointeractive do_i2c 0 && sudo reboot`, then
 1. CR servo into `sonar_turret_base`, shaft up, flange screwed to the ledges.
 2. Slip-ring stator into the base lid bore; rotor coupled to the printed
    `sonar_turret_rotor`; rotor pressed onto the servo horn.
-3. Diametric magnet into the rotor-crown pocket. `sonar_encoder_gantry` bolts to
+3. Diametric magnet into the rotor-crown pocket. `sonar_encoder_post` bolts to
    the base's two rear bosses; AS5600 in its face-down recess, **~1.5 mm** above
    the magnet (`i2cdetect` must still see 0x36 when you spin it by hand).
 4. HC-SR04 in the rotor arm, acoustic axis **95 mm** above the floor

@@ -124,7 +124,7 @@ def panel_signal(ax):
     wire(ax, (84, 88), (114, 77), color=C_CTRL); tag(ax, 99, 80, "OUT3/4")
 
     # --- AS5600 -----------------------------------------------------
-    block(ax, 58, 61, 26, 13, "AS5600 encoder", "fixed gantry\nno slip ring", ec=C_I2C)
+    block(ax, 58, 61, 26, 13, "AS5600 encoder", "fixed post\nno slip ring", ec=C_I2C)
     wire(ax, (36, 60), (58, 67), color=C_I2C)
     tag(ax, 47, 64, "I2C . SDA 2 . SCL 3 . 3V3 . GND   (0x36)", color=C_I2C)
 

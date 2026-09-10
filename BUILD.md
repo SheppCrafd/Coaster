@@ -81,7 +81,7 @@ Use the buy links in `docs/bill-of-materials.md`.
 
 ### 1.4 🔩 Print the parts
 - [ ] Load `hardware/stl/*.stl` into the slicer. PLA or PETG, 0.2 mm, ≥3 walls, ≥25 % infill, **no supports** needed.
-- [ ] Print: `deck`, `lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_encoder_gantry`, `battery_clip`, `imu_bracket` (~110 g of filament; see `hardware/FIT_REPORT.md` for per-part mass)
+- [ ] Print: `deck`, `lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_encoder_post`, `battery_clip`, `imu_bracket` (~105 g of filament; see `hardware/FIT_REPORT.md` for per-part mass)
 - [ ] Test-fit an M3 bolt in a `deck` hole; test-fit an M2.5 in `lidar_mast`'s 3 holes. Ream lightly if tight.
 
 ### 1.5 🍓 Raspberry Pi — flash + first boot  (do while parts ship)
@@ -159,7 +159,7 @@ the arena + course are taped down and photographed (`docs/photos/`).
 
 ### 3.3 🔩 Mount the sensors
 - [ ] Bolt the LD19 to `lidar_mast` (3× M2.5), mast to the deck's front mount (4× M3)
-- [ ] Assemble the sonar turret (CR servo in `sonar_turret_base`, `sonar_turret_rotor` on the horn + slip ring, magnet in the crown, `sonar_encoder_gantry` holding the AS5600 ~1.5 mm above it, HC-SR04 in the arm); bolt to the **same** front mount
+- [ ] Assemble the sonar turret (CR servo in `sonar_turret_base`, `sonar_turret_rotor` on the horn + slip ring, magnet in the crown, `sonar_encoder_post` holding the AS5600 ~1.5 mm above it, HC-SR04 in the rotor arm); bolt to the **same** front mount
 - [ ] 🔩 **Measure with a ruler:** LiDAR scan plane and HC-SR04 axis are both **95 ± 3 mm** off the floor
 - [ ] Weigh the robot in each config; add coins to the `battery_clip`/deck tray so the two masses match within ±10 g. Record both in your lab notebook.
 

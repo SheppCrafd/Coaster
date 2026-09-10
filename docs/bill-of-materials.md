@@ -108,7 +108,7 @@ Seven printed parts mount the sensors and Pi, generated and fit-checked in
 [`../hardware/`](../hardware/) (`python hardware/generate.py` then
 `python hardware/verify_fit.py`). ~PLA/PETG at ≥3 walls, 0.2 mm layers, no
 supports; ~$3–4 of filament on the printer you already have. STLs: `deck`,
-`lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_encoder_gantry`,
+`lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_encoder_post`,
 `battery_clip`, `imu_bracket`. See `hardware/FIT_REPORT.md` for per-part mass and
 print orientation.
 

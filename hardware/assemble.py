@@ -100,7 +100,7 @@ def build(y_shift=0.0, config="lidar") -> list[trimesh.Trimesh]:
     else:
         add(_load("sonar_turret_base", _PRINT), (fm, 0, z_deck_top))
         add(_load("sonar_turret_rotor", _SPIN), (fm, 0, P.ROTOR_HUB_Z))
-        add(_load("sonar_encoder_gantry", _PRINT), (fm, 0, z_deck_top))
+        add(_load("sonar_encoder_post", _PRINT), (fm, 0, z_deck_top))
         add(_box(P.HCSR04_PCB_L, P.HCSR04_PCB_W + P.HCSR04_CAN_D, P.HCSR04_CAN_D + 6,
                  (fm + P.SONAR_ARM_RADIUS, 0, P.SENSOR_PLANE_Z), _SPIN), (0, 0, 0))
     return parts

@@ -14,7 +14,7 @@ Checks, all from hardware/params.py + the exported STLs:
   4. nothing on the robot reaches the 360 deg scan plane except the sensor itself
   5. no two rigid parts interpenetrate, in EITHER sensor configuration
   6. the ACTUAL rotor mesh, spun a full turn, never touches the turret base or the
-     encoder gantry (ON-and-working clearance, not just a swept-circle proxy)
+     encoder post (ON-and-working clearance, not just a swept-circle proxy)
 
 Writes hardware/FIT_REPORT.md. Exit code 0 = PASS, 1 = FAIL.
 """
@@ -70,7 +70,7 @@ def main() -> None:
 
     parts = {n: load_stl(n) for n in
              ["deck", "lidar_mast", "sonar_turret_base", "sonar_turret_rotor",
-              "sonar_encoder_gantry", "battery_clip", "imu_bracket"]}
+              "sonar_encoder_post", "battery_clip", "imu_bracket"]}
 
     # ---- 1. watertight solids ------------------------------------------- #
     for n, m in parts.items():
@@ -109,8 +109,8 @@ def main() -> None:
 
     rotor_hub_z = P.ROTOR_HUB_Z
     us_axis_z = rotor_hub_z + P.SONAR_ARM_RISE
-    enc_gap = (P.GANTRY_Z - P.GANTRY_ARM_T) - P.ROTOR_TOP_Z        # arm underside -> magnet crown
-    gantry_arm_underside = P.GANTRY_Z - P.GANTRY_ARM_T
+    enc_gap = (P.POST_Z - P.POST_ARM_T) - P.ROTOR_TOP_Z            # arm underside -> magnet crown
+    post_arm_underside = P.POST_Z - P.POST_ARM_T
     rotor_head_top = P.SENSOR_PLANE_Z + P.SONAR_HEAD_H / 2
 
     # ---- 3. sensor heights ------------------------------------------------ #
@@ -126,7 +126,7 @@ def main() -> None:
           float(parts["sonar_turret_rotor"].bounds[1][2]) >=
           P.SONAR_ARM_RISE + P.HCSR04_CAN_D / 2,
           f"rotor z-max {float(parts['sonar_turret_rotor'].bounds[1][2]):.1f} mm local")
-    check("AS5600 magnet gap in the 0.5-4 mm window (TUNE GANTRY_Z to your board)",
+    check("AS5600 magnet gap in the 0.5-4 mm window (TUNE POST_Z to your board)",
           0.5 <= enc_gap <= 4.0, f"nominal gap {enc_gap:.1f} mm")
 
     # ---- component proxies (assembly frame) ---------------------------- #
@@ -164,7 +164,7 @@ def main() -> None:
 
     mast_box = part_box("lidar_mast", "lidar_mast")
     turret_base_box = part_box("sonar_turret_base", "sonar_turret_base")
-    gantry_box = part_box("sonar_encoder_gantry", "sonar_encoder_gantry")
+    post_box = part_box("sonar_encoder_post", "sonar_encoder_post")
 
     # (Change 35) imu_bracket -- built origin-centred, placed at P.IMU_XY on the deck
     _im = parts["imu_bracket"]
@@ -188,16 +188,16 @@ def main() -> None:
           f"IMU X[{imu_box.lo[0]:.0f},{imu_box.hi[0]:.0f}] Y[{imu_box.lo[1]:.0f},{imu_box.hi[1]:.0f}] "
           f"vs Pi X[{pi.lo[0]:.0f},{pi.hi[0]:.0f}] Y[{pi.lo[1]:.0f},{pi.hi[1]:.0f}]")
 
-    # the encoder gantry must clear the spinning HC-SR04 -- leg outside the swept
-    # circle, arm above the head
-    leg_r = abs(P.GANTRY_LEG_X)
-    check("encoder-gantry leg is outside the rotor's swept circle",
-          leg_r >= P.SONAR_SWEPT_R + P.CLEARANCE_MIN,
-          f"leg at r={leg_r:.0f} mm, swept circle r={P.SONAR_SWEPT_R:.0f} mm")
-    check("encoder-gantry arm clears the spinning HC-SR04 vertically",
-          gantry_arm_underside - rotor_head_top >= P.CLEARANCE_MIN,
-          f"arm underside {gantry_arm_underside:.1f} mm vs head top {rotor_head_top:.1f} mm "
-          f"-> {gantry_arm_underside - rotor_head_top:.1f} mm")
+    # the encoder POST must clear the spinning HC-SR04 -- pillar outside the
+    # swept circle, arm above the head
+    post_r = abs(P.POST_R)
+    check("encoder-post pillar is outside the rotor's swept circle",
+          post_r - P.POST_RAD / 2 >= P.SONAR_SWEPT_R + P.CLEARANCE_MIN,
+          f"pillar inner face r={post_r - P.POST_RAD/2:.0f} mm, swept circle r={P.SONAR_SWEPT_R:.0f} mm")
+    check("encoder-post arm clears the spinning HC-SR04 vertically",
+          post_arm_underside - rotor_head_top >= P.CLEARANCE_MIN,
+          f"arm underside {post_arm_underside:.1f} mm vs head top {rotor_head_top:.1f} mm "
+          f"-> {post_arm_underside - rotor_head_top:.1f} mm")
 
     # ---- 5. interpenetration, per configuration ----------------------- #
     cfg_lidar = [mast_box, lidar_body, pi, tray_box]
@@ -221,14 +221,14 @@ def main() -> None:
           f"base height {float(parts['sonar_turret_base'].bounds[1][2]):.1f} mm")
 
     # deck spans every deck-mounted part's footprint
-    for b in (mast_box, pi, tray_box, turret_base_box, gantry_box, imu_box):
+    for b in (mast_box, pi, tray_box, turret_base_box, post_box, imu_box):
         inside = (b.lo[0] >= deck_box.lo[0] - 0.5 and b.hi[0] <= deck_box.hi[0] + 0.5
                   and b.lo[1] >= deck_box.lo[1] - 0.5 and b.hi[1] <= deck_box.hi[1] + 0.5)
         check(f"'{b.label}' footprint is within the deck outline", inside,
               f"X [{b.lo[0]:.0f}, {b.hi[0]:.0f}]  Y [{b.lo[1]:.0f}, {b.hi[1]:.0f}]  "
               f"vs deck +-{P.DECK_LEN_X/2:.0f} x +-{P.DECK_WID_Y/2:.0f}")
 
-    # ---- 6. real-mesh spin sweep -- rotor vs base + gantry, ON + WORKING #
+    # ---- 6. real-mesh spin sweep -- rotor vs base + post, ON + WORKING - #
     #   The Box checks above are conservative proxies; this rotates the ACTUAL
     #   rotor mesh through a full turn and boolean-tests it against the fixed
     #   turret parts at every step. Nothing may interpenetrate at any angle.
@@ -236,7 +236,7 @@ def main() -> None:
     rotor.apply_translation((P.SPIN_AXIS_X, 0.0, P.ROTOR_HUB_Z))
     fixed = parts["sonar_turret_base"].copy()
     fixed.apply_translation((P.FRONT_MOUNT_CENTER_X, 0.0, P.DECK_TOP_Z))
-    gan = parts["sonar_encoder_gantry"].copy()
+    gan = parts["sonar_encoder_post"].copy()
     gan.apply_translation((P.FRONT_MOUNT_CENTER_X, 0.0, P.DECK_TOP_Z))
     fixed = trimesh.boolean.union([fixed, gan], engine="manifold")
 
@@ -252,9 +252,34 @@ def main() -> None:
             v = -1.0
         if v > worst_vol:
             worst_vol, worst_ang = v, deg
-    check("spinning rotor clears the turret base + gantry at every angle",
+    check("spinning rotor clears the turret base + encoder post at every angle",
           0.0 <= worst_vol <= 15.0,
           f"max interpenetration {worst_vol:.1f} mm^3 at {worst_ang} deg (0-360 by 15)")
+
+    # ---- 6b. sonar self-occlusion shadow: CAD == the sim's blind arc -- #
+    #   Cast the HC-SR04 beam from its orbit point toward the rear and find the
+    #   angular span the encoder-post mesh occludes. The sim (sim/rl/world2d.py,
+    #   env.py, domain_randomization.py) nulls the sonar return inside
+    #   +-SONAR_BLIND_HALF_DEG of SONAR_BLIND_CENTER_DEG -- this asserts that
+    #   constant equals the real shadow, so RTSG for the sonar stays zero.
+    post_m = parts["sonar_encoder_post"].copy()
+    post_m.apply_translation((P.FRONT_MOUNT_CENTER_X, 0.0, P.DECK_TOP_Z))
+    tx = np.array([P.SPIN_AXIS_X - P.SONAR_ARM_RADIUS, 0.0, P.SENSOR_PLANE_Z])
+    hit_ang = []
+    for dz in (-4.0, 0.0, 4.0):                    # beam vertical spread near the post
+        for a_deg in np.arange(-20.0, 20.001, 0.25):
+            a = np.radians(P.SONAR_BLIND_CENTER_DEG + a_deg)   # 180 deg = dead astern
+            d = np.array([np.cos(a), np.sin(a), dz / 60.0])
+            d /= np.linalg.norm(d)
+            if post_m.ray.intersects_any([tx], [d])[0]:
+                hit_ang.append(a_deg)
+    shadow_half = ((max(hit_ang) - min(hit_ang)) / 2.0 + 0.25) if hit_ang else 0.0
+    check("sonar shadow from the encoder post stays small", shadow_half <= 8.0,
+          f"CAD shadow half-angle {shadow_half:.2f} deg (transducer at r={P.SONAR_ARM_RADIUS:.0f} mm)")
+    check("SONAR_BLIND_HALF_DEG equals the measured CAD shadow (RTSG)",
+          abs(shadow_half - P.SONAR_BLIND_HALF_DEG) <= 0.75,
+          f"CAD {shadow_half:.2f} deg vs params {P.SONAR_BLIND_HALF_DEG:.2f} deg "
+          f"-- sim/rl/world2d.beam_reading nulls +-this")
 
     # ---- report ------------------------------------------------------ #
     n_pass = sum(1 for _, ok, _ in CHECKS if ok)
@@ -287,8 +312,8 @@ def main() -> None:
         "lidar_mast": "as modelled (base down), hollow shell + side windows",
         "sonar_turret_base": "as modelled (base down), pocketed plate",
         "sonar_turret_rotor": "hub down (bores bridge < 16 mm), I-sectioned arm",
-        "sonar_encoder_gantry": "lying on its back; C-channel leg opens -X; "
-                                "stiffening ribs on top of the arm",
+        "sonar_encoder_post": "L lying flat, ribs up; thin lens-section pillar "
+                              "outside the swept circle",
         "battery_clip": "channel opening up",
         "imu_bracket": "as modelled (flat)",
     }
