@@ -122,7 +122,9 @@ noise & dropout, LiDAR
 multipath misreads (falsely-close) & faint cone grazing loss & rotor-speed
 latency & mast tilt, ultrasonic beam width (min-of-cone) / multipath / ringing
 dead-zone / servo speed wobble / encoder angle error /
-speed-of-sound-vs-temperature, chassis vibration (spin folded in), motor
+speed-of-sound-vs-temperature, each sensor's small **self-occlusion arc** (the
+sonar's AS5600 post ~7.5°, the LD19's ribbon sector — CAD-measured and nulled
+identically in sim and on the robot), chassis vibration (spin folded in), motor
 gain/lag, residual veer, the differential wheel-duty clip, latency spikes,
 mount-height tolerance, and within-session battery/friction drift
 (`docs/simulation.md`). Things that would only happen on a *broken* build

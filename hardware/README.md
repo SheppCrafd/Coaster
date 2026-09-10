@@ -42,6 +42,23 @@ Then, once you have the physical chassis:
 | `battery_clip` | Under-chassis cradle: the 18650×2 holder drops in and two zip ties lash it to the chassis lower plate (heavy items low, short motor wires). | Channel opening up, no supports. |
 | `imu_bracket` | **(Change 35)** A short pedestal that lifts the **MPU-6050** breakout off deck flex and holds it flat (gyro chip up) near the wheel-axle plane, within 40 mm of the turn centre. 2× M2.5 self-tappers hold the board; 2× M3 through the foot bolt to the deck (or VHB + the tappers). Header hangs into a rear slot. | Flat, no supports. |
 
+## Sensor self-occlusion (RTSG)
+
+Each spinning sensor sees a little of its own structure once per revolution:
+
+- **sonar** — the `sonar_encoder_post`. `verify_fit.py` casts the HC-SR04 beam
+  from its orbit point at the real post mesh and measures the shadow
+  (**~3.75° half-angle**, dead astern); it asserts `params.SONAR_BLIND_HALF_DEG`
+  equals that, and that `sim/domain_randomization.py` and `src/robot/sensors.py`
+  carry the same number.
+- **lidar** — the LD19's own ribbon-exit sector (`LIDAR_BLIND_HALF_DEG`, ~0–3°,
+  DR-ranged).
+
+The sim (`sim/rl/world2d.py::beam_reading`, via `env.py`) and the robot
+(`src/robot/sensors.py`) null the return inside `±HALF` of `180°` (body frame)
+by the identical rule — so the real-to-sim gap for the occlusion is **zero by
+construction**, not by hoping the beam misses.
+
 ## Design language
 
 Reference: **LeRobot LeKiwi / SO-101**. Outer convex vertical edges are

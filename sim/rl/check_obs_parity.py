@@ -52,11 +52,17 @@ def _run(sensor: str) -> int:
     # env pinned has act_delay_steps=1 -> deque(maxlen=1) -> ZERO delay: da == a
     rng = np.random.default_rng(0)
     fails = 0
+    blind_hits = 0
     for k in range(STEPS):
         a = rng.uniform(-1.0, 1.0, 2).astype(np.float32)
 
         # --- the beam sample env is about to use: capture world.beam_reading ---
         b_deg, r_cm = e.world.beam_reading()
+        # self-occlusion arc: when the bearing is in it, BOTH obs paths must see
+        # the same no-echo (they share this (b_deg, r_cm), so parity is automatic
+        # -- this just confirms the arc is actually exercised in the run)
+        if abs((b_deg - 180.0 + 180.0) % 360.0 - 180.0) <= e.world.sen.blind_half_deg:
+            blind_hits += 1
         # undo the RNG side effect isn't possible; instead build BOTH obs from this
         # same (b_deg, r_cm) -- env._obs would call beam_reading again, so patch it
         e.world.beam_reading = lambda _b=b_deg, _r=r_cm: (_b, _r)
@@ -94,7 +100,11 @@ def _run(sensor: str) -> int:
     if fails:
         print(f"  {sensor}: {fails}/{STEPS} steps over tol {TOL}")
     else:
-        print(f"  {sensor}: all {STEPS} steps within {TOL}")
+        note = f"  ({blind_hits} in the self-occlusion arc)" if blind_hits else ""
+        print(f"  {sensor}: all {STEPS} steps within {TOL}{note}")
+    if sensor == "sonar" and blind_hits == 0:
+        print("  sonar: WARNING -- the self-occlusion arc was never hit this run")
+        fails += 1
     return fails
 
 

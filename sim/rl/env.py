@@ -361,6 +361,12 @@ class AvoidEnv(gym.Env):
                               jitter_moving_deg=0.1 if z else r.uniform(0.8, 2.5),
                               ring_min_cm=0.0 if z else cfg.sonar_ring_min_cm,
                               phantom_prob=0.0 if z else cfg.sonar_multipath_prob,
+                              # self-occlusion: the AS5600 encoder post -- STRUCTURAL,
+                              # stays on in pinned mode. RTSG: src/robot/sensors.py
+                              # nulls the identical arc; hardware/verify_fit.py asserts
+                              # the half-angle == the CAD shadow.
+                              blind_half_deg=cfg.sonar_blind_half_deg,
+                              blind_center_deg=dr.SONAR_BLIND_CENTER_DEG,
                               jitter_v_ref=0.2, **common)
         else:
             sen = SensorModel(kind="lidar",
@@ -378,6 +384,8 @@ class AvoidEnv(gym.Env):
                               # low-reflectivity obstacles -- the 14-cone course has none.
                               dark_dropout=0.0 if z else r.uniform(0.0, 0.06),
                               jitter_moving_deg=0.1 if z else r.uniform(0.3, 1.3),
+                              blind_half_deg=cfg.lidar_blind_half_deg,   # LD19 ribbon-exit sector (small)
+                              blind_center_deg=dr.LIDAR_BLIND_CENTER_DEG,
                               jitter_v_ref=0.2, **common)
 
         # The arena is a sealed 12x20 ft box built from coroplast: a wall on all

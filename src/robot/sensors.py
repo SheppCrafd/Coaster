@@ -45,6 +45,22 @@ BIG_CM = 1200.0     # >= world2d.BEAM_MAX_M*100 -> maps to "no echo" (LD19 rated
 STREAM_SWEEP_DPS = 450.0     # virtual single-beam sweep rate (deg/s); 9 deg/step at 50 Hz.
                             # MUST match sim/rl/world2d.LIDAR_STREAM_SWEEP_DPS
 
+# ---- self-occlusion: a fixed body-frame arc where the sensor sees its own
+# structure (sonar: the AS5600 encoder post; lidar: the LD19 ribbon sector), not
+# the room -> report "no echo". RTSG: these MUST equal hardware/params.py
+# (SONAR_BLIND_*) and sim/domain_randomization.py's PINNED values -- the sim
+# (sim/rl/world2d.beam_reading) nulls the identical arc. hardware/verify_fit.py
+# asserts SONAR_BLIND_HALF_DEG == the CAD shadow; check_obs_parity asserts this
+# file matches the sim.
+SONAR_BLIND_HALF_DEG = 3.75
+SONAR_BLIND_CENTER_DEG = 180.0      # dead astern, in the raw AS5600 (rotor-vs-base) frame
+LIDAR_BLIND_HALF_DEG = 0.0
+LIDAR_BLIND_CENTER_DEG = 180.0
+
+
+def _in_blind_arc(deg: float, center: float, half: float) -> bool:
+    return half > 0.0 and abs((deg - center + 180.0) % 360.0 - 180.0) <= half
+
 
 # --------------------------------------------------------------------------- #
 class LidarSensor:
@@ -65,8 +81,12 @@ class LidarSensor:
         t0 = time.perf_counter()
         self._dev.poll(6.0)
         self._vbear = (self._vbear + STREAM_SWEEP_DPS * dt + 180.0) % 360.0 - 180.0
-        r = self._dev.sample(self._vbear)
         self.last_scan_latency_ms = (time.perf_counter() - t0) * 1000.0
+        # self-occlusion: the LD19's own ribbon-exit sector -> no return (RTSG:
+        # sim/rl/world2d.beam_reading nulls the identical arc)
+        if _in_blind_arc(self._vbear, LIDAR_BLIND_CENTER_DEG, LIDAR_BLIND_HALF_DEG):
+            return self._vbear, BIG_CM
+        r = self._dev.sample(self._vbear)
         return self._vbear, (BIG_CM if r >= BIG_CM else r)
 
     def close(self) -> None:
@@ -101,7 +121,7 @@ class UltrasonicSensor:
         while abs(unwrapped) < 362.0 and (time.perf_counter() - t0) < 3.0:
             d_cm = self._us.distance * 100.0
             a = self.angle_deg()
-            if 2.0 < d_cm < 395.0:
+            if 2.0 < d_cm < 395.0 and not _in_blind_arc(a, SONAR_BLIND_CENTER_DEG, SONAR_BLIND_HALF_DEG):
                 if -FRONT_ARC <= a <= FRONT_ARC:
                     f = min(f, d_cm)
                 elif SIDE_MIN <= a <= SIDE_MAX:
@@ -119,6 +139,10 @@ class UltrasonicSensor:
         d_cm = self._us.distance * 100.0
         a = self.angle_deg()
         self.last_scan_latency_ms = (time.perf_counter() - t0) * 1000.0
+        # self-occlusion: the AS5600 encoder post -> no echo in a fixed rear arc
+        # (RTSG: sim/rl/world2d.beam_reading nulls the identical arc)
+        if _in_blind_arc(a, SONAR_BLIND_CENTER_DEG, SONAR_BLIND_HALF_DEG):
+            return a, BIG_CM
         return a, (d_cm if 2.0 < d_cm < 395.0 else BIG_CM)
 
     def close(self) -> None:

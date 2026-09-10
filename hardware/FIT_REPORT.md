@@ -1,6 +1,6 @@
 # Fit verification report
 
-**54/54 checks passed** (ALL PASS)
+**56/56 checks passed** (ALL PASS)
 
 | ok | check | detail |
 |:--:|---|---|
@@ -58,6 +58,8 @@
 | PASS | spinning rotor clears the turret base + encoder post at every angle | max interpenetration 0.0 mm^3 at -1 deg (0-360 by 15) |
 | PASS | sonar shadow from the encoder post stays small | CAD shadow half-angle 3.75 deg (transducer at r=40 mm) |
 | PASS | SONAR_BLIND_HALF_DEG equals the measured CAD shadow (RTSG) | CAD 3.75 deg vs params 3.75 deg -- sim/rl/world2d.beam_reading nulls +-this |
+| PASS | sim/domain_randomization.py SONAR_BLIND_HALF_DEG == params (3.75) | found [3.75] |
+| PASS | src/robot/sensors.py SONAR_BLIND_HALF_DEG == params (3.75) | found [3.75] |
 
 ## Key assembled heights (mm above the floor)
 

@@ -151,6 +151,13 @@ class SensorModel:
     specular_dropout: float = 0.0     # sonar: echo glances off a slanted cone
     absorb_dropout: float = 0.0       # kept for API compat (no soft targets on this course)
     dark_dropout: float = 0.0         # lidar: faint dropout off a cone
+    # self-occlusion: a FIXED body-frame arc where the sensor sees its own
+    # structure (sonar: the AS5600 encoder post; lidar: the LD19 ribbon-exit
+    # sector) instead of the room -> no echo. RTSG: src/robot/sensors.py nulls
+    # the identical arc on the reported angle. Half-angle is the CAD shadow
+    # measured by hardware/verify_fit.py (== hardware/params.SONAR_BLIND_HALF_DEG).
+    blind_half_deg: float = 0.0
+    blind_center_deg: float = 180.0   # 180 = dead astern (nearest real obstacle farthest there)
     omega_shake: float = 0.15         # rad/s -> m/s equivalence when folding spin into the vibration metric
 
 
@@ -397,6 +404,11 @@ class World:
                    + _g(self.rng, jit) + _g(self.rng, s.bearing_read_err_deg))
         sox, soy = self._scan_origin(bearing)
         rng_m = self._cast_cone(sox, soy, bearing, s.beam_half_deg)
+        # self-occlusion: a fixed body-frame arc where the sensor sees its own
+        # support structure -> no echo (RTSG: identical null in src/robot/sensors.py)
+        if s.blind_half_deg and abs(((bearing - s.blind_center_deg + 180.0) % 360.0)
+                                    - 180.0) <= s.blind_half_deg:
+            rng_m = BEAM_MAX_M
         hit = self._last_hit_name
         if s.kind == "lidar" and hit == "cone" and self.rng.random() < s.dark_dropout:
             rng_m = BEAM_MAX_M

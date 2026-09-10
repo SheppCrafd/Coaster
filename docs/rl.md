@@ -104,6 +104,14 @@ nearest return within ±4° (matching `lidar_ld19.sample()`). What differs is
 transduction physics (light vs. sound) and how fast a full sweep actually
 refreshes every bin — which is the whole point of the comparison.
 
+**Self-occlusion.** Each sensor sees a little of its own structure once per
+turn: the sonar's AS5600 post casts a **~7.5° shadow dead astern**
+(`SONAR_BLIND_HALF_DEG`, the CAD value `hardware/verify_fit.py` measures), the
+LD19 its own ribbon sector (~0–3°). `sim/rl/world2d.py` and `src/robot/sensors.py`
+null the beam inside that arc by the identical rule, so the stream just carries a
+no-echo there — `OBS_DIM` is unchanged, and the real-to-sim gap for the
+occlusion is zero.
+
 `obs_spec.py` — `build_obs`, `new_scan` — is imported by **both** the training
 env (`sim/rl/env.py`) and the on-robot runner (`src/robot/policy_runner.py`),
 so the 238 numbers are built by the exact same code in sim and on hardware.

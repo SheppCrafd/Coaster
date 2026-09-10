@@ -77,6 +77,10 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "sonar_spin_wobble":       (0.00,  0.15,  "run",   "fractional rev-to-rev period jitter of the CR servo"),
     "encoder_angle_err_deg":   (0.3,   3.0,   "run",   "AS5600 read + slip-ring wobble + latency -> rotor-angle error"),
     "sos_temp_scale":          (0.982, 1.018, "build", "speed-of-sound scale vs room temp (10-28 C); HC-SR04 assumes 20 C"),
+    "sonar_blind_half_deg":    (3.2,   4.3,   "build", "encoder-post acoustic shadow, dead astern (deg, half-angle); CAD nominal 3.75, hardware/params.SONAR_BLIND_HALF_DEG + verify_fit"),
+
+    # ---- LiDAR self-occlusion ----
+    "lidar_blind_half_deg":    (0.0,   3.0,   "build", "LD19 ribbon-exit blind sector (deg, half-angle); small"),
 
     # ---- vibration: both sensors, only while the robot is moving ----
     "vib_range_noise_m":       (0.000, 0.010, "run",   "extra range jitter from chassis vibration when driving/turning"),
@@ -124,6 +128,9 @@ _PINNED = {
     "sonar_multipath_prob": 0.0, "sonar_ring_min_cm": 2.0,
     "sonar_spin_hz": 1.25, "sonar_spin_wobble": 0.0, "encoder_angle_err_deg": 0.0,
     "sos_temp_scale": 1.0,
+    # self-occlusion is STRUCTURAL, not noise -> the nominal shadow stays ON even
+    # in the "perfect sim" baseline (the encoder post physically exists in every run).
+    "sonar_blind_half_deg": 3.75, "lidar_blind_half_deg": 0.0,
     "vib_range_noise_m": 0.0, "vib_angle_noise_deg": 0.0,
     "motor_gain": 1.0, "motor_cog_noise": 0.0, "heading_bias_deg_per_s": 0.0,
     "floor_friction": 0.9,
@@ -136,6 +143,13 @@ _PINNED = {
     "drift_battery": 0.0, "drift_friction": 0.0,
 }
 PINNED = SimpleNamespace(**_PINNED)
+
+# Body-frame centre of each sensor's self-occlusion arc. 180 deg = dead astern
+# (toward the robot body, where the nearest real obstacle is farthest). The
+# half-angle is a DR factor above; env.py + world2d.py null the beam inside it,
+# and src/robot/sensors.py nulls the identical arc on hardware (RTSG).
+SONAR_BLIND_CENTER_DEG = 180.0
+LIDAR_BLIND_CENTER_DEG = 180.0
 
 
 def sample(seed: int | None = None, run_idx: int = 0, n_runs: int = 10,
@@ -197,7 +211,12 @@ def lidar_postprocess(pairs, cfg, moving: bool, rng: random.Random,
     Returns a new list with realistic noise / dropout / jitter applied."""
     out = []
     pitch = math.radians(cfg.lidar_pitch_err_deg)
+    blind = getattr(cfg, "lidar_blind_half_deg", 0.0)
     for a, d in pairs:
+        # self-occlusion: the LD19's own ribbon-exit sector -> no return
+        if blind and abs((a - LIDAR_BLIND_CENTER_DEG + 180) % 360 - 180) <= blind:
+            out.append((a, CLEAR_CM))
+            continue
         clear = d >= CLEAR_CM
         # dropped return
         p_drop = cfg.lidar_dropout_frac
@@ -236,9 +255,12 @@ def sonar_postprocess(angle_meas_deg: float, dist_m, cfg, moving: bool,
     if moving:
         eff_angle += _g(rng, cfg.vib_angle_noise_deg)
 
+    _blind = getattr(cfg, "sonar_blind_half_deg", 0.0)
     lost = (no_echo or dist_m is None or dist_m >= 3.99
             or (hard_angled and rng.random() < getattr(cfg, "sonar_specular_dropout", 0.0))
-            or (soft and rng.random() < cfg.sonar_absorb_dropout))
+            or (soft and rng.random() < cfg.sonar_absorb_dropout)
+            # self-occlusion: the encoder post, a fixed rear body-frame arc
+            or (_blind and abs((angle_meas_deg - SONAR_BLIND_CENTER_DEG + 180) % 360 - 180) <= _blind))
     if lost:
         # ringing can still throw a bogus near reading right after firing
         if rng.random() < cfg.sonar_multipath_prob * 0.4:

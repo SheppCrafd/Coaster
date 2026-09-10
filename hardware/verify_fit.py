@@ -281,6 +281,16 @@ def main() -> None:
           f"CAD {shadow_half:.2f} deg vs params {P.SONAR_BLIND_HALF_DEG:.2f} deg "
           f"-- sim/rl/world2d.beam_reading nulls +-this")
 
+    # the sim and the robot must use the SAME blind-arc constant (RTSG). Grep it
+    # out of both files and check it against params (== the CAD shadow above).
+    root = Path(__file__).resolve().parents[1]
+    for rel, pat in [("sim/domain_randomization.py", r'"sonar_blind_half_deg":\s*([0-9.]+)'),
+                     ("src/robot/sensors.py", r'SONAR_BLIND_HALF_DEG\s*=\s*([0-9.]+)')]:
+        src = (root / rel).read_text(encoding="utf-8")
+        vals = {float(v) for v in __import__("re").findall(pat, src)}
+        check(f"{rel} SONAR_BLIND_HALF_DEG == params ({P.SONAR_BLIND_HALF_DEG})",
+              vals == {P.SONAR_BLIND_HALF_DEG}, f"found {sorted(vals)}")
+
     # ---- report ------------------------------------------------------ #
     n_pass = sum(1 for _, ok, _ in CHECKS if ok)
     n_fail = len(CHECKS) - n_pass

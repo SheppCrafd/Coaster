@@ -156,6 +156,12 @@ a second.
 The question is: does that difference in "eye quality" change how well the robot
 avoids obstacles, or can good software close the gap?
 
+Each spinning sensor also has a small blind spot pointing straight back at its
+own mount — about 7½° for the sonar (the little post that holds its angle
+encoder), a degree or two for the laser (where its own cable exits). The
+simulator blanks the exact same slice of each turn, so the robot and the sim are
+blind in the same place — nothing to "transfer wrong."
+
 ### "Where am I," part one: the opening spin
 
 When the robot is switched on it **does not move for about 1.5 seconds**. It
