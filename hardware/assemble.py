@@ -67,12 +67,16 @@ def build(y_shift=0.0, config="lidar") -> list[trimesh.Trimesh]:
         m.apply_translation(np.array(tr, float) + S)
         parts.append(m)
 
-    # ---- chassis + wheels (shared) ----
-    add(_box(P.DECK_LEN_X + 10, P.DECK_WID_Y + 10, P.CHASSIS_PLATE_THICKNESS,
-             (0, 0, P.CHASSIS_TOP_Z - P.CHASSIS_PLATE_THICKNESS / 2), _GREY, "chassis"), (0, 0, 0))
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            add(_wheel((sx * P.WHEELBASE / 2, sy * P.TRACK_WIDTH / 2, P.WHEEL_DIAMETER / 2)), (0, 0, 0))
+    # ---- chassis + drivetrain (shared): 2 driven wheels on the rear axle
+    #      (origin), 1 free caster forward ----
+    add(_box(P.CASTER_X + 90, P.DECK_WID_Y + 10, P.CHASSIS_PLATE_THICKNESS,
+             (P.CASTER_X / 2 - 20, 0, P.CHASSIS_TOP_Z - P.CHASSIS_PLATE_THICKNESS / 2),
+             _GREY, "chassis"), (0, 0, 0))
+    for sy in (-1, 1):
+        add(_wheel((0.0, sy * P.TRACK_WIDTH / 2, P.WHEEL_DIAMETER / 2)), (0, 0, 0))
+    _cast = trimesh.creation.icosphere(radius=P.CASTER_BALL_D / 2)   # caster ball proxy
+    _cast.visual.face_colors = [90, 90, 95, 255]
+    add(_cast, (P.CASTER_X, 0, P.CASTER_BALL_D / 2))
 
     # ---- printed: deck, imu_bracket ----
     add(_load("deck", _PRINT), (0, 0, z_deck0))

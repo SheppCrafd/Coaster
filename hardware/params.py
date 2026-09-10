@@ -10,6 +10,8 @@ All units millimetres, degrees. Imported by:
 Assembly coordinate frame:
     +X = robot forward,  +Y = robot left,  +Z = up
     origin = robot rotation centre, projected onto the FLOOR (z = 0)
+             -- for this 2WD + front-caster drivetrain that is the DRIVEN
+                (rear) AXLE midpoint, which is also what odometry.py integrates
 
 Numbers marked (DATASHEET) are from the manufacturer's drawing.
 Numbers marked (MEASURE) you must confirm on your actual hardware before the
@@ -17,40 +19,45 @@ final print -- they depend on the exact chassis kit you buy.
 """
 
 # --------------------------------------------------------------------------- #
-# Chassis  (typical 4WD acrylic-plate "smart car" kit -- MEASURE yours)
+# Chassis  (typical 2WD acrylic-plate "smart car" kit: 2 driven rear wheels +
+#           1 free front caster / universal wheel -- MEASURE yours)
 # --------------------------------------------------------------------------- #
 CHASSIS_PLATE_THICKNESS = 4.0
 CHASSIS_TOP_Z           = 45.0   # (MEASURE) floor -> top face of the chassis plate
 WHEEL_DIAMETER          = 66.0   # (MEASURE)
 WHEEL_WIDTH             = 26.0
-TRACK_WIDTH             = 150.0  # (MEASURE) left wheel centre <-> right wheel centre
-WHEELBASE               = 150.0  # (MEASURE) front axle <-> rear axle
+TRACK_WIDTH             = 150.0  # (MEASURE) left driven wheel centre <-> right driven wheel centre
+CASTER_X                = 130.0  # (MEASURE) driven axle (origin) -> front caster contact, forward
+CASTER_BALL_D           = 12.0   # (MEASURE) caster ball / roller diameter
 
 # --------------------------------------------------------------------------- #
 # Printed deck  (bolts on top of the chassis plate)
 # --------------------------------------------------------------------------- #
-DECK_LEN_X  = 165.0
+# The deck spans from behind the driven axle (ballast + battery/Pi mass over the
+# drive wheels for traction) forward to the sensor mount near the caster end.
+DECK_CX     = 25.0                     # deck-plate centre, forward of the driven axle
+DECK_LEN_X  = 185.0
 DECK_WID_Y  = 100.0
 DECK_THICK  = 4.0
 DECK_Z0     = CHASSIS_TOP_Z            # deck underside rests on the chassis plate
 DECK_TOP_Z  = DECK_Z0 + DECK_THICK     # 49.0
 
-# deck -> chassis: 4 obround slots (bolt to whatever holes the plate has) + VHB tape
+# deck -> chassis: 4 obround slots (bolt to whatever holes the 2WD plate has) + VHB tape
 FOOT_SLOT_LEN = 22.0
 FOOT_SLOT_WID = 4.5
-FOOT_XY = [(+62, +38), (+62, -38), (-62, +38), (-62, -38)]   # (X, Y) on the deck
+FOOT_XY = [(+92, +38), (+92, -38), (-46, +38), (-46, -38)]   # (X, Y) on the deck (MEASURE the plate)
 
-# rear ballast tray -- an open-top walled box moulded into the deck itself.
-# Fill with coins-on-edge / M5 washers / lead shot to match the two build masses.
-BALLAST_TRAY_X0 = -82.0
-BALLAST_TRAY_X1 = -58.0
+# rear ballast tray -- an open-top walled box moulded into the deck itself, BEHIND
+# the driven axle. Fill with coins/washers/shot to match the two build masses.
+BALLAST_TRAY_X0 = -64.0
+BALLAST_TRAY_X1 = -40.0
 BALLAST_TRAY_Y  = 78.0
 BALLAST_WALL_H  = 14.0
 
 # --------------------------------------------------------------------------- #
 # Shared front sensor mount -- BOTH lidar_mast and sonar_turret_base bolt to this
 # --------------------------------------------------------------------------- #
-FRONT_MOUNT_CENTER_X    = 55.0    # forward of the rotation centre
+FRONT_MOUNT_CENTER_X    = 88.0    # forward of the rotation centre (= driven axle), toward the caster end
 FRONT_MOUNT_BOLT_SQUARE = 30.0    # 4x M3 on a 30 mm square
 FRONT_MOUNT_BOLT_D      = 3.4     # M3 clearance
 SENSOR_PLANE_Z          = 95.0    # floor -> LiDAR scan plane AND HC-SR04 acoustic axis
@@ -147,7 +154,7 @@ IMU_HOLE_PITCH_X = 15.2   # (DATASHEET GY-521) 2x M2.5, along the long edge
 IMU_HOLE_PITCH_Y = 0.0    # single row (2 holes) offset to one side
 IMU_HOLE_OFFSET_Y = 5.6   # hole row this far from the board centreline
 IMU_MOUNT_HOLE_D = 2.8    # M2.5 clearance
-IMU_XY           = (10.0, -30.0)   # (X, Y) board centre on the deck -- near the axle, clear of the Pi
+IMU_XY           = (0.0, -28.0)    # (X, Y) board centre -- ON the driven axle (= turn centre), offset in Y clear of the Pi
 IMU_YAW          = 0.0
 IMU_BRACKET_H    = 6.0    # deck top -> IMU PCB underside (keeps it off deck-flex, near axle plane)
 IMU_BRACKET_WALL = 3.0
@@ -175,7 +182,7 @@ L298N_HOLE_PITCH = 37.5   # square
 L298N_HOLE_D = 3.4
 # The L298N mounts on the chassis LOWER plate next to the battery (short motor
 # wires, heavy/low). Not on the printed deck. Kept here for the sim model.
-L298N_XY = (-10.0, 0.0)   # (X, Y) under the chassis
+L298N_XY = (-25.0, 0.0)   # (X, Y) under the chassis, behind the driven axle
 
 # --------------------------------------------------------------------------- #
 # 18650 x2 holder -- mounts UNDER the chassis plate (zip ties), NOT on the deck.
@@ -184,7 +191,7 @@ L298N_XY = (-10.0, 0.0)   # (X, Y) under the chassis
 BATT_L = 76.0
 BATT_W = 38.0
 BATT_H = 21.0
-BATT_XY = (-20.0, 0.0)    # (X, Y) holder centre, under the chassis
+BATT_XY = (-32.0, 0.0)    # (X, Y) holder centre, under the chassis -- mass over/behind the driven axle for traction
 
 # --------------------------------------------------------------------------- #
 # Raspberry Pi 3 Model A+   (65 x 56 mm; shares the Pi 4 / HAT mounting-hole
@@ -197,7 +204,7 @@ PI_HOLE_RECT_Y = 49.0
 PI_HOLE_D = 2.7
 PI_STANDOFF_H = 8.0
 PI_COMPONENT_H = 16.0     # tallest part (single USB-A stack) above the PCB
-PI_XY  = (-30.0, 0.0)     # (X, Y) board centre on the deck
+PI_XY  = (-4.0, 0.0)      # (X, Y) board centre -- over the driven axle (weight on the drive wheels)
 PI_YAW = 90.0            # 90 -> Pi's 65 mm length runs along Y (across the robot)
 
 # --------------------------------------------------------------------------- #
@@ -241,7 +248,7 @@ BEZEL_DEPTH  = 0.8    # recess lip depth around a seated component
 #   Set just above the achieved lightened volume; every value is below the
 #   pre-polish volume, so a regression trips the check.
 VOLUME_BUDGET_CM3 = {
-    "deck":                 69.0,   # was 71.1
+    "deck":                 72.0,   # 185 mm long for the 2WD layout (sensor forward, ballast aft)
     "lidar_mast":           32.0,   # was 33.3
     "sonar_turret_base":    29.5,   # was 28.1; +spar reach to the rearward encoder post
     "sonar_turret_rotor":   20.0,   # was 20.7

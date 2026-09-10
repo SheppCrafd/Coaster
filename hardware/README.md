@@ -1,7 +1,7 @@
 # hardware/ — printed parts
 
-Seven printable parts mount the sensors and electronics on a generic 4WD chassis
-(the 7th, `imu_bracket`, was added with the MPU-6050 IMU + wheel encoders —
+Seven printable parts mount the sensors and electronics on a generic 2WD + front-caster
+chassis (the 7th, `imu_bracket`, was added with the MPU-6050 IMU + wheel encoders —
 `docs/iteration-history.md`, Change 35). Everything is generated from one
 parameter file, and a script checks the fit, filament budget, and the spinning-rotor clearance.
 
@@ -25,7 +25,8 @@ python hardware/verify_fit.py        # every check must PASS
 Then, once you have the physical chassis:
 
 1. Measure `CHASSIS_TOP_Z` (floor to the top of the chassis plate),
-   `WHEEL_DIAMETER`, `TRACK_WIDTH`, `WHEELBASE`. Put them in `params.py`.
+   `WHEEL_DIAMETER`, `TRACK_WIDTH` (driven wheels), `CASTER_X` (axle → caster).
+   Put them in `params.py`.
 2. When the LiDAR arrives, measure the height of its optical window centre above
    the module base and set `LIDAR_BASE_TO_SCANPLANE` (datasheet says ~24 mm).
 3. Re-run both scripts. If `verify_fit.py` still passes, print.
@@ -100,4 +101,4 @@ turret spins the HC-SR04. Same architecture, different transducer — the encode
 PLA or PETG, 0.2 mm layers, ≥3 perimeters, ≥25 % infill. ~110 g of filament
 total (~$4) — see `FIT_REPORT.md` for per-part mass and print orientation. PETG
 for the `sonar_encoder_post` (long cantilever) and if the robot sits in a warm
-room. Build volume **250 × 250 × 250 mm** (`deck`, the largest part, is 165 × 100 mm).
+room. Build volume **250 × 250 × 250 mm** (`deck`, the largest part, is 185 × 100 mm).

@@ -69,18 +69,17 @@ def main() -> None:
         UsdGeom.Xformable(prim).AddTranslateOp().Set(Gf.Vec3d(*xyz))
         return prim
 
-    # base
-    body_l, body_w, body_h = m(P.WHEELBASE + 70), m(P.TRACK_WIDTH - 34), m(0.028 * 1000)
+    # base -- origin = driven (rear) axle midpoint; body reaches forward to the caster
+    body_cx = m(P.CASTER_X / 2 - 20)
+    body_l, body_w, body_h = m(P.CASTER_X + 90), m(P.TRACK_WIDTH - 34), m(0.028 * 1000)
     rigid(f"{root}/base_link", 1.15, (body_l, body_w, body_h),
-          (0, 0, m(P.CHASSIS_TOP_Z - 14)), (0.20, 0.22, 0.25))
+          (body_cx, 0, m(P.CHASSIS_TOP_Z - 14)), (0.20, 0.22, 0.25))
 
-    # wheels + revolute joints
+    # 2 driven rear wheels on the axle (x=0) + revolute joints
     wr, wl = m(P.WHEEL_DIAMETER / 2), m(P.WHEEL_WIDTH)
     wheels = {
-        "wheel_fl": (+P.WHEELBASE / 2, +P.TRACK_WIDTH / 2),
-        "wheel_fr": (+P.WHEELBASE / 2, -P.TRACK_WIDTH / 2),
-        "wheel_rl": (-P.WHEELBASE / 2, +P.TRACK_WIDTH / 2),
-        "wheel_rr": (-P.WHEELBASE / 2, -P.TRACK_WIDTH / 2),
+        "wheel_l": (0.0, +P.TRACK_WIDTH / 2),
+        "wheel_r": (0.0, -P.TRACK_WIDTH / 2),
     }
     for name, (x, y) in wheels.items():
         rigid(f"{root}/{name}", 0.05, (wr, wl), (m(x), m(y), wr),
@@ -91,6 +90,14 @@ def main() -> None:
         j.CreateAxisAttr().Set("Y")
         j.CreateLocalPos0Attr().Set(Gf.Vec3f(m(x), m(y), wr - m(P.CHASSIS_TOP_Z - 14)))
         j.CreateLocalPos1Attr().Set(Gf.Vec3f(0, 0, 0))
+
+    # free front caster -- a small low-friction body, fixed to the base
+    cr = m(P.CASTER_BALL_D / 2)
+    rigid(f"{root}/caster", 0.01, (2 * cr, 2 * cr, 2 * cr), (m(P.CASTER_X), 0, cr),
+          (0.35, 0.35, 0.38), shape="Cube")
+    jc = UsdPhysics.FixedJoint.Define(stage, f"{root}/caster_joint")
+    jc.CreateBody0Rel().SetTargets([f"{root}/base_link"])
+    jc.CreateBody1Rel().SetTargets([f"{root}/caster"])
 
     # sensor frames (RTX sensors attach here in Isaac Sim)
     frame(f"{root}/lidar_link", (m(P.FRONT_MOUNT_CENTER_X), 0, m(P.SENSOR_PLANE_Z)))

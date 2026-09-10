@@ -89,11 +89,11 @@ MAP_MERGE_M = 0.12
 MAP_MAX = 600
 _CELL = MAP_MERGE_M
 
-# scan origin ahead of robot centre -- NOMINAL (hardware/FIT_REPORT.md). Not used
-# by build_obs any more (the scan bins by bearing only), but env viewers +
-# policy_runner still import them for the true-frame map they draw.
-LIDAR_FWD_M = 0.055
-SONAR_FWD_M = 0.034
+# scan origin ahead of the driven (rear) axle -- NOMINAL, must match
+# sim/domain_randomization.py's lidar_fwd_offset_m / sonar_fwd_offset_m pinned
+# values (RTSG). Reference only: build_obs bins by bearing, not by origin.
+LIDAR_FWD_M = 0.088
+SONAR_FWD_M = 0.051
 SONAR_ARM_M = 0.055
 
 # The room + goal are FIXED and known (frozen hero build). MUST match

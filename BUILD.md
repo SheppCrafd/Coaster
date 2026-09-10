@@ -65,7 +65,7 @@ Legend: 🖥️ Windows · 🐧 Ubuntu · 🍓 Pi · 🔩 hands-on · 📄 read
 Use the buy links in `docs/bill-of-materials.md`.
 - [ ] LDROBOT **LD19 / D300** 360° LiDAR  ← order today
 - [ ] Raspberry Pi 3 Model A+ + 32 GB microSD
-- [ ] 4WD chassis kit **with encoder motors** (TT gearmotor + Hall encoder variant) · L298N · HC-SR04 (3-pack) · FS90R continuous servo · AS5600 encoder · 6-wire slip ring · **MPU-6050 / GY-521 IMU**
+- [ ] 2WD chassis kit **with encoder motors** (TT gearmotor + Hall encoder variant) + front caster · L298N · HC-SR04 (3-pack) · FS90R continuous servo · AS5600 encoder · 6-wire slip ring · **MPU-6050 / GY-521 IMU**
 - [ ] USB power bank (5000 mAh, ≥2.4 A) · 2× 18650 + 2-bay charger
 - [ ] Jumper wires + mini breadboard + resistor kit (need 1 kΩ + 2 kΩ)
 - [ ] Zip ties, double-sided foam tape, M3 nylon standoff kit
@@ -114,7 +114,7 @@ Pi answers SSH, `gz sim --version` works on Ubuntu.
 
 ## Phase 2 — mechanical build
 
-- [ ] 🔩 Assemble the 4WD chassis (motors, wheels, plate) per its own instructions
+- [ ] 🔩 Assemble the 2WD chassis (2 motors, 2 rear wheels, front caster, plate) per its own instructions
 - [ ] 🔩 If motor wires aren't attached: solder ~20 cm leads to each motor
 - [ ] 🔩 Mount the `deck` on the chassis: 4 bolts through the obround slots + 2 strips of VHB tape
 - [ ] 🔩 Mount the `battery_clip` under the chassis, 18650 holder in it, zip-tie it down
@@ -134,7 +134,7 @@ the arena + course are taped down and photographed (`docs/photos/`).
 
 ### 3.1 🔩 Wire it (follow `docs/build-guide.md` §2–5)
 - [ ] Power: 18650 pack → L298N `+12V/GND`; USB power bank → Pi micro-USB (PWR); **all grounds tied together**
-- [ ] Motors: left pair → `OUT1/2`, right pair → `OUT3/4`
+- [ ] Motors: left → `OUT1/2`, right → `OUT3/4` (front caster is free-rolling)
 - [ ] Pi ↔ L298N: ENA=GPIO12, IN1=5, IN2=6, IN3=13, IN4=19, ENB=GPIO18, GND shared
 - [ ] HC-SR04: VCC=5V, TRIG=GPIO23, **ECHO through the 1 kΩ/2 kΩ divider** → GPIO24, GND
 - [ ] CR servo: signal=GPIO25, +=5V, −=GND.  AS5600: SDA=GPIO2, SCL=GPIO3, 3V3, GND (enable I2C; `i2cdetect -y 1` -> 0x36).  HC-SR04 4 wires via the slip ring

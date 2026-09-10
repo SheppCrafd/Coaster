@@ -124,8 +124,9 @@ learning in it at all.
 
 ### The body
 
-A four-wheel-drive toy-scale chassis. Two motors (left side, right side); it
-turns like a tank, by driving one side faster than the other. On top: the
+A small differential-drive chassis: two driven rear wheels and a free
+rolling caster up front. It turns about the rear axle by driving one wheel
+faster than the other. On top: the
 spinning sensor, a small computer (a Raspberry Pi — a credit-card-sized
 computer), a battery, and a coin taped on as ballast so the weight is the same
 whichever sensor is fitted.

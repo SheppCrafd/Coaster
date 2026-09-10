@@ -133,7 +133,8 @@ def _pi_holes():
 
 def build_deck() -> trimesh.Trimesh:
     t = P.DECK_THICK
-    plate = _rbox(P.DECK_LEN_X, P.DECK_WID_Y, t, at=(0, 0, t / 2))
+    dcx = P.DECK_CX                                  # deck-plate centre, ahead of the driven axle
+    plate = _rbox(P.DECK_LEN_X, P.DECK_WID_Y, t, at=(dcx, 0, t / 2))
     add = [plate]
 
     # Pi standoff bosses
@@ -160,22 +161,24 @@ def build_deck() -> trimesh.Trimesh:
     for (x, y) in _pi_holes():
         cut.append(_cyl(P.PI_HOLE_D, t + P.PI_STANDOFF_H + 2,
                         at=(x, y, (t + P.PI_STANDOFF_H) / 2)))
-    # wiring pass-throughs
-    cut.append(_obround(26, 8, t + 2, at=(P.FRONT_MOUNT_CENTER_X - 30, 0, t / 2)))
-    cut.append(_obround(30, 9, t + 2, at=(6, 0, t / 2)))
-    cut.append(_obround(20, 8, t + 2, at=(tx1 + 8, 0, t / 2)))    # feed to under-chassis L298N
+    # wiring pass-throughs: one under the sensor mount, one over the Pi, one at
+    # the rear feeding the under-chassis L298N
+    wp = [(P.FRONT_MOUNT_CENTER_X - 34, 26, 8),
+          (P.PI_XY[0] + 22, 30, 9),
+          (tx1 + 8, 20, 8)]
+    for (wx, wl, ww) in wp:
+        cut.append(_obround(wl, ww, t + 2, at=(wx, 0, t / 2)))
 
     # underside lightening -- a dense grid of blind pockets from the deck
     # UNDERSIDE, leaving a >=1.5 mm top skin and ~3 mm ribs. Only cells fully
     # clear of every hole / boss / wall / cutout keep-out survive.
     m = 3.0                                          # keep-out margin
     keepout = [
-        (34 - m, 76 + m, -21 - m, 21 + m),          # front sensor mount
-        (P.BALLAST_TRAY_X0 - m, P.BALLAST_TRAY_X1 + m, -42 - m, 42 + m),  # ballast tray
-        (8 - m, 42 + m, -8 - m, 8 + m),             # wiring pass-throughs
-        (-13 - m, 25 + m, -8 - m, 8 + m),
-        (P.BALLAST_TRAY_X1 - 2, P.BALLAST_TRAY_X1 + 18, -8 - m, 8 + m),
+        (P.FRONT_MOUNT_CENTER_X - 22 - m, P.FRONT_MOUNT_CENTER_X + 22 + m, -22 - m, 22 + m),  # front sensor mount
+        (P.BALLAST_TRAY_X0 - m, P.BALLAST_TRAY_X1 + m, -42 - m, 42 + m),                      # ballast tray
     ]
+    for (wx, wl, ww) in wp:                          # wiring pass-throughs
+        keepout.append((wx - wl / 2 - m, wx + wl / 2 + m, -ww / 2 - m, ww / 2 + m))
     for (fx, fy) in P.FOOT_XY:                       # 4 foot slots
         keepout.append((fx - 15, fx + 15, fy - 6, fy + 6))
     for (hx, hy) in _pi_holes():                     # 4 Pi standoff bosses only
@@ -186,7 +189,7 @@ def build_deck() -> trimesh.Trimesh:
     ny = int((P.DECK_WID_Y - 16) // pitch)
     for ix in range(-(nx // 2), nx // 2 + 1):
         for iy in range(-(ny // 2), ny // 2 + 1):
-            cx, cy = ix * pitch, iy * pitch
+            cx, cy = dcx + ix * pitch, iy * pitch
             x0, x1, y0, y1 = cx - cell / 2, cx + cell / 2, cy - cell / 2, cy + cell / 2
             if any(x1 > kx0 and x0 < kx1 and y1 > ky0 and y0 < ky1
                    for kx0, kx1, ky0, ky1 in keepout):

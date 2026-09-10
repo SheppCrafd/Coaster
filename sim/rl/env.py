@@ -318,8 +318,6 @@ class AvoidEnv(gym.Env):
             latency_spike_prob=0.0 if z else cfg.latency_tail_prob,
             gain_sag=0.0 if z else cfg.drift_battery,
             motor_deadband=0.0 if z else cfg.motor_deadband,
-            turn_stiction=0.0 if z else cfg.turn_stiction_radps,
-            turn_scrub=0.0 if z else cfg.turn_scrub_s_per_rad,
             # (Change 35) IMU gyro error -- MPU-6050 class after a power-on bias
             # cal: ~1% scale, ~0.02 rad/s residual bias, ~0.01 rad/s white noise.
             # MPU-6050 after a 1 s power-on still-calibration (odometry.calibrate):
@@ -349,7 +347,7 @@ class AvoidEnv(gym.Env):
             sen = SensorModel(kind="sonar",
                               sweep_dps=cfg.sonar_spin_hz * 360.0,
                               max_range_m=4.0,               # HC-SR04 reliable ceiling (== sensors.py 395 cm reject)
-                              fwd_offset_m=0.034 if z else cfg.sonar_fwd_offset_m,
+                              fwd_offset_m=0.051 if z else cfg.sonar_fwd_offset_m,
                               arm_m=0.055 if z else cfg.sonar_arm_m,
                               sweep_wobble=0.0 if z else cfg.sonar_spin_wobble,
                               beam_half_deg=14.0 if z else cfg.sonar_half_angle_deg,
@@ -372,7 +370,7 @@ class AvoidEnv(gym.Env):
             sen = SensorModel(kind="lidar",
                               sweep_dps=LIDAR_STREAM_SWEEP_DPS,
                               max_range_m=12.0,              # LD19 rated range
-                              fwd_offset_m=0.055 if z else cfg.lidar_fwd_offset_m,
+                              fwd_offset_m=0.088 if z else cfg.lidar_fwd_offset_m,
                               beam_half_deg=LIDAR_BEAM_HALFWIDTH_DEG,
                               range_noise_m=cfg.lidar_range_noise_m,
                               range_quant_m=0.0 if z else 0.015,      # LD19 ~15 mm resolution
@@ -510,7 +508,13 @@ class AvoidEnv(gym.Env):
         self._scan = new_scan()         # fresh rolling range scan (odom-world frame -> obs)
         self._omap_true = new_map()     # fresh episode map (true frame -> viewers)
         self._cone_gt = [0.0] * obs_spec.N_BINS   # (Change 25) fresh privileged wall/cone ground truth
-        return self._obs(), {}
+        _ret = self._obs()
+        # policy_runner's `scan` is EMPTY until its first control-loop step -- the
+        # startup spin never calls build_obs. self._obs() above stamped one sample
+        # for the returned reset obs; clear it so step 0 stamps into a fresh scan,
+        # exactly as on the robot (RTSG: check_obs_parity).
+        self._scan = new_scan()
+        return _ret, {}
 
     def step(self, action):
         a = np.clip(np.asarray(action, np.float32), -1.0, 1.0)

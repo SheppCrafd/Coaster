@@ -12,7 +12,7 @@ free shipping; add ~8 % sales tax.
 
 ---
 
-## Cart — all Amazon, under $300 (~$286 delivered)
+## Cart — all Amazon, under $300 (~$284 delivered)
 
 A **Raspberry Pi 3 Model A+** is the brain: it reads the LiDAR over USB, reads
 the ultrasonic over GPIO, drives the motors, **and logs every run to CSV on the
@@ -28,7 +28,7 @@ instead of USB.
 | 1 | **LDROBOT LD19 / D300** 360° DTOF LiDAR kit (incl. USB-UART adapter board) | 1 | The LiDAR condition | **$99** |
 | 2 | **Raspberry Pi 3 Model A+** (512 MB, quad-core, USB-A, Wi-Fi) | 1 | Robot brain + on-board CSV logging | **$40** |
 | 3 | microSD 32 GB, A1/C10 (SanDisk/Samsung) | 1 | Pi OS | **$8** |
-| 4 | 4WD robot car chassis kit — acrylic plate, 4× TT gear motors, 4 wheels, 18650×2 holder. **Get the variant with speed/Hall encoders** (Change 35 — onboard odometry needs them) | 1 | Rolling platform | **$20** |
+| 4 | **2WD** smart-car chassis kit — acrylic plate, **2× TT gear motors + 2 rear wheels, 1 free front caster** / universal wheel, 18650×2 holder. **Get the variant with speed/Hall encoders** (Change 35 — onboard odometry needs them) | 1 | Rolling platform | **$18** |
 | 5 | **MPU-6050 / GY-521 IMU** breakout (2-pack) | 1 | Blind-deploy odometry (I²C 0x68) | **$5** |
 | 6 | L298N dual H-bridge motor driver (2-pack) | 1 | Pi GPIO → motor power | **$7** |
 | 7 | HC-SR04 ultrasonic sensor (3-pack) | 1 | The ultrasonic condition (1 on the turret, 2 spare) | **$7** |
@@ -40,9 +40,9 @@ instead of USB.
 | 13 | 18650 charger, 2-bay smart | 1 | Recharge between run blocks | **$10** |
 | 14 | Jumper wires (M-M/M-F/F-F) + mini breadboard + resistor assortment (need 1 kΩ + 2 kΩ) | 1 kit | Wiring; ECHO divider (5 V → 3.3 V) | **$10** |
 | 15 | M2/M2.5/M3 nylon standoff kit + zip ties + double-sided foam tape | 1 | Mounting the Pi, LiDAR, turret, breadboard | **$10** |
-| | **Parts subtotal** | | | **~$265** |
+| | **Parts subtotal** | | | **~$263** |
 | | Est. tax (~8 %; Prime shipping $0) | | | **~$21** |
-| | **Delivered total** | | | **~$286** — ~$14 under the $300 ceiling |
+| | **Delivered total** | | | **~$284** — ~$16 under the $300 ceiling |
 
 The two prices that move the total most: the **LiDAR listing** (Amazon LD19 kits
 run $96–130 depending on seller/stock) and any **markup on the Pi 3A+**. If both
@@ -60,9 +60,10 @@ pick one.
    - [WayPonDEV FHL-LD19 kit — #B0B1V8D36H](https://www.amazon.com/DTOF-D300-Distance-Obstacle-Education/dp/B0B1V8D36H)
 2. **Raspberry Pi 3 Model A+** — [#B07KKBCXLY](https://www.amazon.com/Raspberry-Pi-3-Computer-Board/dp/B07KKBCXLY) · 🔎 [search](https://www.amazon.com/s?k=raspberry+pi+3+model+a%2B) · fallback: 🔎 [Pi Zero 2 W](https://www.amazon.com/s?k=raspberry+pi+zero+2+w)
 3. **microSD 32 GB A1** — 🔎 [SanDisk 32GB Ultra microSDHC A1](https://www.amazon.com/s?k=sandisk+32gb+ultra+microsdhc+a1)
-4. **4WD chassis kit with encoders**
-   - [EMOZNY 4-wheel chassis with speed encoder — #B06VTP8XBQ](https://www.amazon.com/wheel-layer-Chassis-Encoder-Arduino/dp/B06VTP8XBQ)
-   - 🔎 [4WD robot car chassis kit TT motor encoder](https://www.amazon.com/s?k=4WD+robot+car+chassis+kit+TT+motor+encoder)
+4. **2WD chassis kit with encoders** (2 driven wheels + a front caster)
+   - [EMOZNY Emo 2WD — chassis + 2 motors + 2 tyres + 2 encoders + universal wheel, #B01LXY7CM3](https://www.amazon.com/Smart-Chassis-Motors-Encoder-Battery/dp/B01LXY7CM3)
+   - [diymore 2WD with speed encoder — #B01LWYUQPH](https://www.amazon.com/Diymore-Chassis-Encoder-Battery-Arduino/dp/B01LWYUQPH)
+   - 🔎 [2WD smart robot car chassis encoder](https://www.amazon.com/s?k=2WD+smart+robot+car+chassis+encoder)
 5. **MPU-6050 / GY-521 (2-pack)** — 🔎 [HiLetgo GY-521 MPU-6050 2 pack](https://www.amazon.com/s?k=hiletgo+gy-521+mpu6050+2+pack)
 6. **L298N motor driver (2-pack)** — [#B07PFC4RRB](https://www.amazon.com/Controller-Stepper-Arduino-Electric-Projects/dp/B07PFC4RRB)
 7. **HC-SR04 (3–5 pack)** — 🔎 [HC-SR04 ultrasonic sensor 5 pack](https://www.amazon.com/s?k=HC-SR04+ultrasonic+sensor+5+pack)
@@ -95,7 +96,7 @@ Reference datasheets (for the write-up, not for buying):
 - **LiDAR first.** Amazon LD19 kits ship from overseas sellers and can take
   1–3 weeks. Order it the day you start.
 - The chassis kit's **18650×2 holder** feeds the L298N directly (~7.4 V nominal).
-  If your kit ships with a 4×AA holder instead, buy an 18650×2 holder (~$3) —
+  If your 2WD kit ships with a 4×AA holder instead, buy an 18650×2 holder (~$3) —
   alkaline AAs sag too hard under four motors for repeatable speed.
 - **RPLIDAR C1** (~$85–95) is a fine substitute for the LD19 if you find a better
   price — same idea, well supported.

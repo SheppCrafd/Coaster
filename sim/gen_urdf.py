@@ -31,10 +31,12 @@ M = 1e-3                                # mm -> m
 def m(x): return x * M
 
 
-# derived chassis/body numbers (metres)
-BODY_L = m(P.WHEELBASE + 70)
+# derived chassis/body numbers (metres). Origin = driven (rear) axle midpoint;
+# the body reaches forward to the caster.
+BODY_L = m(P.CASTER_X + 90)
 BODY_W = m(P.TRACK_WIDTH - 34)
 BODY_H = m(28)
+BODY_CX = m(P.CASTER_X / 2 - 20)       # body centre, forward of the driven axle
 BODY_CZ = m(P.CHASSIS_TOP_Z - 14)      # body centre height
 WHEEL_R = m(P.WHEEL_DIAMETER / 2)
 WHEEL_L = m(P.WHEEL_WIDTH)
@@ -78,6 +80,29 @@ def wheel(name, x, y):
   </joint>"""
 
 
+def caster(name, x, y):
+    """A free front caster, modelled as a low-friction sphere contact."""
+    r = m(P.CASTER_BALL_D / 2)
+    return f"""
+  <link name="{name}">
+    <visual>
+      <geometry><sphere radius="{r:.4f}"/></geometry>
+      <material name="caster"><color rgba="0.35 0.35 0.38 1"/></material>
+    </visual>
+    <collision>
+      <geometry><sphere radius="{r:.4f}"/></geometry>
+      <surface><friction><ode><mu>0.05</mu><mu2>0.05</mu2></ode></friction></surface>
+    </collision>
+    <inertial><mass value="0.01"/>
+      <inertia ixx="1e-7" iyy="1e-7" izz="1e-7" ixy="0" ixz="0" iyz="0"/></inertial>
+  </link>
+  <joint name="{name}_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="{name}"/>
+    <origin xyz="{m(x):.4f} {m(y):.4f} {r:.4f}"/>
+  </joint>"""
+
+
 def main() -> None:
     bxx, byy, bzz = box_inertia(1.15, BODY_L, BODY_W, BODY_H)
     half = P.SENSOR_PLANE_Z  # for comments
@@ -88,29 +113,28 @@ def main() -> None:
 
   <link name="base_link">
     <visual>
-      <origin xyz="0 0 {BODY_CZ:.4f}"/>
+      <origin xyz="{BODY_CX:.4f} 0 {BODY_CZ:.4f}"/>
       <geometry><box size="{BODY_L:.4f} {BODY_W:.4f} {BODY_H:.4f}"/></geometry>
       <material name="chassis"><color rgba="0.20 0.22 0.25 1"/></material>
     </visual>
     <visual>
-      <origin xyz="0 0 {DECK_CZ:.4f}"/>
+      <origin xyz="{m(P.DECK_CX):.4f} 0 {DECK_CZ:.4f}"/>
       <geometry><box size="{m(P.DECK_LEN_X):.4f} {m(P.DECK_WID_Y):.4f} {m(P.DECK_THICK):.4f}"/></geometry>
       <material name="deck"><color rgba="0.85 0.85 0.88 1"/></material>
     </visual>
     <collision>
-      <origin xyz="0 0 {BODY_CZ:.4f}"/>
+      <origin xyz="{BODY_CX:.4f} 0 {BODY_CZ:.4f}"/>
       <geometry><box size="{BODY_L:.4f} {BODY_W:.4f} {BODY_H:.4f}"/></geometry>
     </collision>
     <inertial>
-      <origin xyz="0 0 {BODY_CZ:.4f}"/>
+      <origin xyz="{BODY_CX:.4f} 0 {BODY_CZ:.4f}"/>
       <mass value="1.15"/>
       <inertia ixx="{bxx:.6f}" iyy="{byy:.6f}" izz="{bzz:.6f}" ixy="0" ixz="0" iyz="0"/>
     </inertial>
   </link>
-{wheel("wheel_fl", +P.WHEELBASE / 2, +P.TRACK_WIDTH / 2)}
-{wheel("wheel_fr", +P.WHEELBASE / 2, -P.TRACK_WIDTH / 2)}
-{wheel("wheel_rl", -P.WHEELBASE / 2, +P.TRACK_WIDTH / 2)}
-{wheel("wheel_rr", -P.WHEELBASE / 2, -P.TRACK_WIDTH / 2)}
+{wheel("wheel_l", 0.0, +P.TRACK_WIDTH / 2)}
+{wheel("wheel_r", 0.0, -P.TRACK_WIDTH / 2)}
+{caster("caster", P.CASTER_X, 0.0)}
 
   <!-- LiDAR: scan plane at {half:.0f} mm above the floor -->
   <link name="lidar_link">
@@ -201,14 +225,13 @@ def main() -> None:
     </sensor>
   </gazebo>
 
-  <!-- 4-wheel differential drive; subscribes gz Twist on /cmd_vel,
-       publishes odometry on /model/lekiwi_bot/odometry -->
+  <!-- 2WD differential drive (2 driven rear wheels + free front caster);
+       subscribes gz Twist on /cmd_vel, publishes odometry on
+       /model/lekiwi_bot/odometry -->
   <gazebo>
     <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
-      <left_joint>wheel_fl_joint</left_joint>
-      <left_joint>wheel_rl_joint</left_joint>
-      <right_joint>wheel_fr_joint</right_joint>
-      <right_joint>wheel_rr_joint</right_joint>
+      <left_joint>wheel_l_joint</left_joint>
+      <right_joint>wheel_r_joint</right_joint>
       <wheel_separation>{m(P.TRACK_WIDTH):.4f}</wheel_separation>
       <wheel_radius>{WHEEL_R:.4f}</wheel_radius>
       <max_linear_acceleration>2.0</max_linear_acceleration>

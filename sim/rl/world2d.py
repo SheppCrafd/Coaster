@@ -105,8 +105,8 @@ class Dynamics:
     latency_spike_prob: float = 0.0    # P(this step's dt is 2-4x)
     gain_sag: float = 0.0             # motor_gain *= (1 - gain_sag * t/T) over the episode
     motor_deadband: float = 0.0       # per-wheel PWM duty the gearbox stiction eats (0..1)
-    turn_stiction: float = 0.0        # |yaw rate| below this can't scrub the tyres -> no rotation
-    turn_scrub: float = 0.0           # forward speed lost per rad/s of turn (s/rad), skid-steer
+    # No skid-steer scrub terms: this is a 2WD + free-front-caster diff-drive
+    # robot -- it rotates about the driven axle without scrubbing the tyres.
     # (Change 35) IMU (MPU-6050 gyro) on the deploy spec: onboard heading now
     # integrates the MEASURED yaw rate, not the drivetrain model. A MEMS gyro after
     # a power-on bias calibration holds ~1-3 deg over an 18 s traverse vs the
@@ -348,9 +348,8 @@ class World:
             if -db < rw < db: rw = 0.0
         v_eff = (lw + rw) / 2.0 * V_REF
         w_eff = (rw - lw) / max(d.wheel_base, 1e-3) * V_REF
-        if abs(w_eff) < d.turn_stiction:          # skid-steer: tyres won't scrub -> no rotation
-            w_eff = 0.0
-        v_eff *= max(0.0, 1.0 - d.turn_scrub * abs(w_eff))   # turning scrubs off forward speed
+        # 2WD + caster: no tyre-scrub loss and no yaw-rate stiction floor
+        # (a free-rolling caster doesn't fight a turn the way skid-steer does).
 
         v_tgt = v_eff * gain
         w_tgt = w_eff * gain * (1.0 - d.friction_slip)

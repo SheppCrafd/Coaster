@@ -56,7 +56,7 @@ it is far easier to find a wiring mistake in isolation.
                           (every ground tied together) ──┘
 ```
 
-- **Do not** power the Pi from the L298N 5 V regulator — under four-motor load it
+- **Do not** power the Pi from the L298N 5 V regulator — under motor load it
   browns out and resets the Pi mid-run.
 - Remove the L298N's `5V-EN` jumper only if you are feeding it a separate 5 V;
   with a 7.4 V pack and the jumper **on**, its onboard regulator is fine for the
@@ -68,8 +68,8 @@ it is far easier to find a wiring mistake in isolation.
 
 ## 3. Motors + L298N
 
-Chassis has 4 TT motors. Wire left pair in parallel to `OUT1/OUT2`, right pair in
-parallel to `OUT3/OUT4`.
+Chassis has 2 TT drive motors. Wire the left motor to `OUT1/OUT2`, the right
+motor to `OUT3/OUT4`. The front caster is free-rolling -- nothing to wire.
 
 | L298N pin | Pi (BCM) | Notes |
 |---|---|---|

@@ -110,7 +110,6 @@ def scene(env: AvoidEnv) -> dict:
             "heading_bias_dps": round(math.degrees(w.dyn.heading_bias), 2),
             "friction_slip": round(w.dyn.friction_slip, 3),
             "motor_deadband": round(w.dyn.motor_deadband, 3),
-            "turn_scrub": round(w.dyn.turn_scrub, 3),
             "act_delay_steps": int(w.dyn.act_delay_steps),
             "gain_sag": round(w.dyn.gain_sag, 3),
             "beam_half_deg": round(w.sen.beam_half_deg, 2),

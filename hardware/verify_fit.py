@@ -151,7 +151,7 @@ def main() -> None:
                       (P.SPIN_AXIS_X, 0, us_axis_z), "rotor swept circle")
 
     deck_box = Box((P.DECK_LEN_X, P.DECK_WID_Y, P.DECK_THICK),
-                   (0, 0, z_deck_top - P.DECK_THICK / 2), "deck plate")
+                   (P.DECK_CX, 0, z_deck_top - P.DECK_THICK / 2), "deck plate")
     tray_box = Box((P.BALLAST_TRAY_X1 - P.BALLAST_TRAY_X0, P.BALLAST_TRAY_Y, P.BALLAST_WALL_H),
                    ((P.BALLAST_TRAY_X0 + P.BALLAST_TRAY_X1) / 2, 0, z_deck_top + P.BALLAST_WALL_H / 2),
                    "ballast tray")
@@ -226,7 +226,7 @@ def main() -> None:
                   and b.lo[1] >= deck_box.lo[1] - 0.5 and b.hi[1] <= deck_box.hi[1] + 0.5)
         check(f"'{b.label}' footprint is within the deck outline", inside,
               f"X [{b.lo[0]:.0f}, {b.hi[0]:.0f}]  Y [{b.lo[1]:.0f}, {b.hi[1]:.0f}]  "
-              f"vs deck +-{P.DECK_LEN_X/2:.0f} x +-{P.DECK_WID_Y/2:.0f}")
+              f"vs deck X [{deck_box.lo[0]:.0f}, {deck_box.hi[0]:.0f}] x +-{P.DECK_WID_Y/2:.0f}")
 
     # ---- 6. real-mesh spin sweep -- rotor vs base + post, ON + WORKING - #
     #   The Box checks above are conservative proxies; this rotates the ACTUAL

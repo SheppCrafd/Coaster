@@ -232,7 +232,7 @@ behaviour.
   the `(v, ω)` the robot computes == the `(v, ω)` the sim scores.
 - **Real drivetrain.** `motors.Drive.velocity`'s differential wheel-duty clip
   is ported verbatim (`V_REF = 0.25`, `WHEEL_BASE = 0.15`), plus motor
-  deadband, skid-steer turn stiction and turn scrub.
+  deadband. No skid-steer scrub terms -- 2WD + free front caster.
 - **The arena is a sealed 12×20 ft coroplast box** — a wall on all four sides
   at the taped boundary, no openings, nothing inside but the 14 cones.
   `out_of_bounds` is the chassis **rectangle** touching a wall plane, scored

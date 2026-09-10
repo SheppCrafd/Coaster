@@ -116,12 +116,12 @@ def panel_signal(ax):
 
     # --- L298N + motors ------------------------------------------------
     block(ax, 58, 83, 26, 15, "L298N driver", "under the chassis")
-    block(ax, 114, 87, 32, 10, "Left motors x2")
-    block(ax, 114, 72, 32, 10, "Right motors x2")
+    block(ax, 114, 87, 32, 10, "Left drive motor")
+    block(ax, 114, 72, 32, 10, "Right drive motor")
     wire(ax, (36, 66), (58, 88), color=C_CTRL)
     tag(ax, 47, 80, "ENA 12 . IN1 5 . IN2 6\nIN3 13 . IN4 19 . ENB 18   (+GND)")
-    wire(ax, (84, 93), (114, 92), color=C_CTRL); tag(ax, 99, 95, "OUT1/2")
-    wire(ax, (84, 88), (114, 77), color=C_CTRL); tag(ax, 99, 80, "OUT3/4")
+    wire(ax, (84, 93), (114, 92), color=C_CTRL); tag(ax, 99, 95, "OUT1/2  L")
+    wire(ax, (84, 88), (114, 77), color=C_CTRL); tag(ax, 99, 80, "OUT3/4  R")
 
     # --- AS5600 -----------------------------------------------------
     block(ax, 58, 61, 26, 13, "AS5600 encoder", "fixed post\nno slip ring", ec=C_I2C)
