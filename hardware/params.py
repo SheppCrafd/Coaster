@@ -269,9 +269,9 @@ VOLUME_BUDGET_CM3 = {
     "sonar_encoder_post":   24.0,   # thin post replaces the old 48 cm^3 gantry
     "battery_clip":         20.0,   # was 19.0 (chamfer-only; ceiling for headroom)
     "imu_bracket":           2.6,   # was  2.3
-    "wall_corner_bracket":  26.0,   # arena accessory, not robot -- solid on purpose (it's a
-                                    # standalone floor jig under paper tension, not a lightened
-                                    # robot part); not swept/collision-checked against anything
+    "wall_corner_bracket":  75.0,   # arena accessory, not robot -- 200mm tall post, solid on
+                                    # purpose (a standalone floor jig under paper tension, not a
+                                    # lightened robot part); not swept/collision-checked against anything
 }
 
 # --------------------------------------------------------------------------- #
@@ -283,6 +283,8 @@ VOLUME_BUDGET_CM3 = {
 WALL_BRACKET_ARM_LEN   = 34.0   # each arm's reach from the corner, along the wall run
 WALL_BRACKET_WALL_T    = 2.6    # thickness of each slot-gripping wall
 WALL_BRACKET_SLOT_GAP  = 3.0    # gap the paper sits in -- clearance over typical paper thickness
-WALL_BRACKET_POST_H    = 60.0   # how tall the bracket stands -- paper continues up beyond this
+WALL_BRACKET_POST_H    = 197.0  # total bracket height (+ FOOT_T) = 200 mm -- comfortably under the
+                                # 250 mm bed limit; grips the paper along its full height instead
+                                # of just the base
 WALL_BRACKET_FOOT_T    = 3.0    # base-plate thickness (tapes to the floor)
 WALL_BRACKET_FOOT_MARGIN = 7.0  # how far the foot extends past the post, for tape contact
