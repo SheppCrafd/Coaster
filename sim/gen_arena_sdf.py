@@ -23,8 +23,8 @@ from render_course_map import build_hero_course        # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "ros2_ws" / "src" / "lekiwi_sim" / "worlds" / "arena.sdf"
 
-CONE_R = 0.127
-CONE_H = 0.4572
+CONE_R = 0.0508  # 4in diameter (shrunk from the original 10in build 2026-09-11)
+CONE_H = 0.2286  # 9in tall (was 18in)
 
 
 def _cone(i: int, x: float, y: float) -> str:

@@ -272,6 +272,8 @@ VOLUME_BUDGET_CM3 = {
     "wall_corner_bracket":  75.0,   # arena accessory, not robot -- 200mm tall post, solid on
                                     # purpose (a standalone floor jig under paper tension, not a
                                     # lightened robot part); not swept/collision-checked against anything
+    "cone":                 40.0,   # course prop, not robot -- 37.9 cm^3 modelled = ~47g PLA,
+                                    # under the docs/course.md 50g/cone budget; not collision-checked
 }
 
 # --------------------------------------------------------------------------- #
@@ -288,3 +290,15 @@ WALL_BRACKET_POST_H    = 197.0  # total bracket height (+ FOOT_T) = 200 mm -- co
                                 # of just the base
 WALL_BRACKET_FOOT_T    = 3.0    # base-plate thickness (tapes to the floor)
 WALL_BRACKET_FOOT_MARGIN = 7.0  # how far the foot extends past the post, for tape contact
+
+# --------------------------------------------------------------------------- #
+# Course cone -- NOT a robot part, not swept/collision-checked. 14 needed
+# (print x14). MUST match docs/course.md, src/robot/course.py CONE_RADIUS_M/
+# CONE_HEIGHT_M, and src/robot/obs_spec.py's CONES_XY layout (the sim's
+# course_generator.py freezes the hero course at this exact size). See
+# hardware/cones/README.md for the full re-freeze procedure if these change.
+CONE_BASE_D  = 101.6  # 4 in -- overall max width, < the 127 mm (5 in) limit
+CONE_TOP_D   = 30.0   # open top diameter -- a standard tapered shape, not a sharp point
+CONE_HEIGHT  = 228.6  # 9 in -- < the 240 mm limit; clears a 250 mm bed in one piece
+CONE_WALL_T  = 0.8    # side-wall thickness -- ~2 perimeters at a 0.4 mm nozzle (2x0.4mm)
+CONE_FLOOR_T = 1.2    # solid floor -- structural base + keeps dropped-in ballast from falling through

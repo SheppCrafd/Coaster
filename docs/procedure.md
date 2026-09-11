@@ -40,7 +40,7 @@ The **hero cone course** — full spec, feet-inches table and diagram in
 `src/robot/course.py`. Regenerate the diagram with
 `python sim/render_course_map.py --hero --out docs/course_map.png`.
 
-- **14 identical traffic cones** — 10 in base diameter, 18 in tall — one colour.
+- **14 identical traffic cones** — 4 in base diameter, 9 in tall — one colour.
   Place each base centre on its marked X/Y and **draw around the base on tape** so
   it always returns exactly.
 - Photograph the whole course from a corner and from above, ruler in frame, into

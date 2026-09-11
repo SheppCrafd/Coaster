@@ -34,23 +34,27 @@ Far end, centred laterally. Paint/tape it once.
 
 ## Cones — 14 identical traffic cones
 
-10 in (0.254 m) base diameter, 18 in (0.4572 m) tall. Colours on the map are IDs
-only; the real cones are all one colour. Place each base centre on its mark and
-**draw around it on tape** so it always goes back exactly.
+4 in (0.1016 m) base diameter, 9 in (0.2286 m) tall (shrunk 2026-09-11 from the
+original 10in/18in build so a cone prints in one piece on a 250mm bed and stays
+under 5in wide / 240mm tall; both the old and new sizes are inside the sim's
+trained cone-size randomization range, so the policy didn't need retraining).
+Colours on the map are IDs only; the real cones are all one colour. Place each
+base centre on its mark and **draw around it on tape** so it always goes back
+exactly.
 
-The cones are 3D-printed from your own design — STLs go in
-[`../hardware/cones/`](../hardware/cones/) (see the README there). The dimensions
+The cones are 3D-printed — `hardware/generate.py` builds `hardware/stl/cone.stl`
+(print × 14). The dimensions
 above are the spec; the shape above the base is not a controlled variable.
 
 | # | X | Y | | # | X | Y |
 |--:|--:|--:|---|--:|--:|--:|
-| 1 | 15′5″ (4.70) | 9′10″ (3.00) | | 8 | 3′9″ (1.14) | 8′0″ (2.44) |
-| 2 | 10′9″ (3.28) | 10′0″ (3.05) | | 9 | 17′6″ (5.33) | 4′8″ (1.42) |
-| 3 | 16′2″ (4.93) | 1′9″ (0.53) | | 10 | 8′2″ (2.49) | 9′7″ (2.92) |
-| 4 | 16′3″ (4.95) | 6′5″ (1.96) | | 11 | 14′11″ (4.55) | 3′7″ (1.09) |
-| 5 | 1′11″ (0.58) | 2′7″ (0.79) | | 12 | 7′2″ (2.18) | 2′9″ (0.84) |
-| 6 | 12′0″ (3.66) | 4′11″ (1.50) | | 13 | 5′4″ (1.63) | 1′11″ (0.58) |
-| 7 | 13′2″ (4.01) | 7′5″ (2.26) | | 14 | 6′6″ (1.98) | 7′7″ (2.31) |
+| 1 | 15′6″ (4.72) | 10′0″ (3.05) | | 8 | 3′7″ (1.09) | 8′2″ (2.49) |
+| 2 | 10′9″ (3.28) | 10′2″ (3.10) | | 9 | 17′8″ (5.39) | 4′7″ (1.40) |
+| 3 | 16′4″ (4.98) | 1′6″ (0.46) | | 10 | 8′1″ (2.46) | 9′9″ (2.97) |
+| 4 | 16′5″ (5.00) | 6′5″ (1.96) | | 11 | 15′1″ (4.60) | 3′6″ (1.07) |
+| 5 | 1′8″ (0.51) | 2′4″ (0.71) | | 12 | 7′1″ (2.16) | 2′7″ (0.79) |
+| 6 | 12′0″ (3.66) | 4′11″ (1.50) | | 13 | 5′3″ (1.60) | 1′8″ (0.51) |
+| 7 | 13′3″ (4.04) | 7′5″ (2.26) | | 14 | 6′5″ (1.96) | 7′8″ (2.34) |
 
 (metres in parentheses). Machine-readable copy: `src/robot/course.py`.
 

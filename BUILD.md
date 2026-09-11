@@ -104,7 +104,7 @@ Follow `docs/simulation.md` "Step 1". In short:
 ### 1.7 🔩 Collect the course + arena supplies
 Per `docs/course.md` (`python sim/render_course_map.py --hero` prints the tape-measure spec).
 - [ ] **~240 sq ft** of flat matte indoor floor, 20 × 12 ft clear (not carpet)
-- [ ] **14 identical traffic cones** (18 in / ~10 in base — or 14 matched weighted cups)
+- [ ] **14 identical traffic cones** (9 in / ~4 in base — printed, see `hardware/cones/README.md`)
 - [ ] Lots of painter's tape, a permanent marker, a 30 cm ruler, a long tape measure
 
 **Phase 1 done when:** all parts ordered, 6 parts printed, `verify_fit.py` passes,

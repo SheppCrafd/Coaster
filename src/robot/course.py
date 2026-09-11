@@ -34,16 +34,22 @@ ROBOT_HALF_L = 0.150 / 2 + 0.066 / 2   # 0.108  fore-aft (wheel reach)
 ROBOT_HALF_W = 0.150 / 2 + 0.026 / 2   # 0.088  lateral (wheel outer face)
 HOLD_S = 0.5                # whole chassis inside the goal disc, held this long = success
 
-# 14 identical traffic cones -- 10 in (0.254 m) base diameter, 18 in (0.4572 m) tall.
+# 14 identical traffic cones -- 4 in (0.1016 m) base diameter, 9 in (0.2286 m) tall.
+# Shrunk 2026-09-11 from the original 10in/18in build (still archived in git
+# history) to fit the user's <5in-wide/<240mm-tall constraint and print in one
+# piece on a 250mm bed. Both sizes are inside the sim's trained DR range
+# (course_generator.py CONE_SIZE_RANGE_M: 19-152mm radius, 76-610mm height), so
+# no retrain was needed -- just a re-freeze of the hero course at the new size
+# (`sim/render_course_map.py --hero`, seed 0).
 # (x, y) centres, metres. Diagram + feet-inches spec: docs/course_map.png / docs/course.md
 CONES_XY = [
-    (4.699, 2.997), (3.277, 3.048), (4.928, 0.533), (4.953, 1.956),
-    (0.584, 0.787), (3.658, 1.499), (4.013, 2.261), (1.143, 2.438),
-    (5.334, 1.422), (2.489, 2.921), (4.547, 1.092), (2.184, 0.838),
-    (1.626, 0.584), (1.981, 2.311),
+    (4.724, 3.048), (3.277, 3.099), (4.978, 0.457), (5.004, 1.956),
+    (0.508, 0.711), (3.658, 1.499), (4.039, 2.261), (1.092, 2.489),
+    (5.385, 1.397), (2.464, 2.972), (4.597, 1.067), (2.159, 0.787),
+    (1.600, 0.508), (1.956, 2.337),
 ]
-CONE_RADIUS_M = 0.127
-CONE_HEIGHT_M = 0.4572
+CONE_RADIUS_M = 0.0508
+CONE_HEIGHT_M = 0.2286
 
 # Example spawn from the build spec -- NOT the only legal one. Any point in the
 # open area >= 0.2 m clear of a cone or the goal works; the run-order sheet

@@ -72,8 +72,8 @@ def build_hero_course(seed: int = 0) -> tuple[CourseLayout, CourseGeneratorCfg]:
     for the physical build any point in the shaded safe zone on the map works, not just
     the one marked.
     """
-    fixed_cone_radius = 0.127  # 5in radius = 10in diameter base
-    fixed_cone_height = 0.4572  # 18in tall
+    fixed_cone_radius = 0.055  # 55mm radius = 110mm diameter base (< the 127mm/5in limit)
+    fixed_cone_height = 0.22   # 220mm tall (< the 240mm limit) -- prints in one piece, <250mm bed
     cfg = CourseGeneratorCfg(
         width_range_m=(3.6576, 3.6576),  # 12 ft, fixed (min==max => deterministic footprint)
         length_range_m=(6.096, 6.096),  # 20 ft, fixed

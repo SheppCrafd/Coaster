@@ -63,114 +63,114 @@
     </model>
 
     <model name="cone_01">
-      <static>true</static><pose>1.651 1.168 0.229 0 0 0</pose>
+      <static>true</static><pose>1.676 1.219 0.114 0 0 0</pose>
       <link name="l">
-        <collision name="c"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry></collision>
-        <visual name="v"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry>
+        <collision name="c"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry>
           <material><ambient>0.90 0.35 0.10 1</ambient><diffuse>0.95 0.40 0.12 1</diffuse></material></visual>
       </link>
     </model>
     <model name="cone_02">
-      <static>true</static><pose>0.229 1.219 0.229 0 0 0</pose>
+      <static>true</static><pose>0.229 1.270 0.114 0 0 0</pose>
       <link name="l">
-        <collision name="c"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry></collision>
-        <visual name="v"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry>
+        <collision name="c"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry>
           <material><ambient>0.90 0.35 0.10 1</ambient><diffuse>0.95 0.40 0.12 1</diffuse></material></visual>
       </link>
     </model>
     <model name="cone_03">
-      <static>true</static><pose>1.880 -1.295 0.229 0 0 0</pose>
+      <static>true</static><pose>1.930 -1.372 0.114 0 0 0</pose>
       <link name="l">
-        <collision name="c"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry></collision>
-        <visual name="v"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry>
+        <collision name="c"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry>
           <material><ambient>0.90 0.35 0.10 1</ambient><diffuse>0.95 0.40 0.12 1</diffuse></material></visual>
       </link>
     </model>
     <model name="cone_04">
-      <static>true</static><pose>1.905 0.127 0.229 0 0 0</pose>
+      <static>true</static><pose>1.956 0.127 0.114 0 0 0</pose>
       <link name="l">
-        <collision name="c"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry></collision>
-        <visual name="v"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry>
+        <collision name="c"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry>
           <material><ambient>0.90 0.35 0.10 1</ambient><diffuse>0.95 0.40 0.12 1</diffuse></material></visual>
       </link>
     </model>
     <model name="cone_05">
-      <static>true</static><pose>-2.464 -1.041 0.229 0 0 0</pose>
+      <static>true</static><pose>-2.540 -1.118 0.114 0 0 0</pose>
       <link name="l">
-        <collision name="c"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry></collision>
-        <visual name="v"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry>
+        <collision name="c"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry>
           <material><ambient>0.90 0.35 0.10 1</ambient><diffuse>0.95 0.40 0.12 1</diffuse></material></visual>
       </link>
     </model>
     <model name="cone_06">
-      <static>true</static><pose>0.610 -0.330 0.229 0 0 0</pose>
+      <static>true</static><pose>0.610 -0.330 0.114 0 0 0</pose>
       <link name="l">
-        <collision name="c"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry></collision>
-        <visual name="v"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry>
+        <collision name="c"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry>
           <material><ambient>0.90 0.35 0.10 1</ambient><diffuse>0.95 0.40 0.12 1</diffuse></material></visual>
       </link>
     </model>
     <model name="cone_07">
-      <static>true</static><pose>0.965 0.432 0.229 0 0 0</pose>
+      <static>true</static><pose>0.991 0.432 0.114 0 0 0</pose>
       <link name="l">
-        <collision name="c"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry></collision>
-        <visual name="v"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry>
+        <collision name="c"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry>
           <material><ambient>0.90 0.35 0.10 1</ambient><diffuse>0.95 0.40 0.12 1</diffuse></material></visual>
       </link>
     </model>
     <model name="cone_08">
-      <static>true</static><pose>-1.905 0.610 0.229 0 0 0</pose>
+      <static>true</static><pose>-1.956 0.660 0.114 0 0 0</pose>
       <link name="l">
-        <collision name="c"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry></collision>
-        <visual name="v"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry>
+        <collision name="c"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry>
           <material><ambient>0.90 0.35 0.10 1</ambient><diffuse>0.95 0.40 0.12 1</diffuse></material></visual>
       </link>
     </model>
     <model name="cone_09">
-      <static>true</static><pose>2.286 -0.406 0.229 0 0 0</pose>
+      <static>true</static><pose>2.337 -0.432 0.114 0 0 0</pose>
       <link name="l">
-        <collision name="c"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry></collision>
-        <visual name="v"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry>
+        <collision name="c"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry>
           <material><ambient>0.90 0.35 0.10 1</ambient><diffuse>0.95 0.40 0.12 1</diffuse></material></visual>
       </link>
     </model>
     <model name="cone_10">
-      <static>true</static><pose>-0.559 1.092 0.229 0 0 0</pose>
+      <static>true</static><pose>-0.584 1.143 0.114 0 0 0</pose>
       <link name="l">
-        <collision name="c"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry></collision>
-        <visual name="v"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry>
+        <collision name="c"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry>
           <material><ambient>0.90 0.35 0.10 1</ambient><diffuse>0.95 0.40 0.12 1</diffuse></material></visual>
       </link>
     </model>
     <model name="cone_11">
-      <static>true</static><pose>1.499 -0.737 0.229 0 0 0</pose>
+      <static>true</static><pose>1.549 -0.762 0.114 0 0 0</pose>
       <link name="l">
-        <collision name="c"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry></collision>
-        <visual name="v"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry>
+        <collision name="c"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry>
           <material><ambient>0.90 0.35 0.10 1</ambient><diffuse>0.95 0.40 0.12 1</diffuse></material></visual>
       </link>
     </model>
     <model name="cone_12">
-      <static>true</static><pose>-0.864 -0.991 0.229 0 0 0</pose>
+      <static>true</static><pose>-0.889 -1.041 0.114 0 0 0</pose>
       <link name="l">
-        <collision name="c"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry></collision>
-        <visual name="v"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry>
+        <collision name="c"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry>
           <material><ambient>0.90 0.35 0.10 1</ambient><diffuse>0.95 0.40 0.12 1</diffuse></material></visual>
       </link>
     </model>
     <model name="cone_13">
-      <static>true</static><pose>-1.422 -1.245 0.229 0 0 0</pose>
+      <static>true</static><pose>-1.448 -1.321 0.114 0 0 0</pose>
       <link name="l">
-        <collision name="c"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry></collision>
-        <visual name="v"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry>
+        <collision name="c"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry>
           <material><ambient>0.90 0.35 0.10 1</ambient><diffuse>0.95 0.40 0.12 1</diffuse></material></visual>
       </link>
     </model>
     <model name="cone_14">
-      <static>true</static><pose>-1.067 0.483 0.229 0 0 0</pose>
+      <static>true</static><pose>-1.092 0.508 0.114 0 0 0</pose>
       <link name="l">
-        <collision name="c"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry></collision>
-        <visual name="v"><geometry><cylinder><radius>0.127</radius><length>0.4572</length></cylinder></geometry>
+        <collision name="c"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.0508</radius><length>0.2286</length></cylinder></geometry>
           <material><ambient>0.90 0.35 0.10 1</ambient><diffuse>0.95 0.40 0.12 1</diffuse></material></visual>
       </link>
     </model>

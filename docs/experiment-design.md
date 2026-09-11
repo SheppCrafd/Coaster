@@ -87,7 +87,7 @@ used for **every** run. Full spec + diagram: `docs/course.md`.
 
 - **Footprint** 20 ft × 12 ft (6.096 × 3.6576 m). Origin at the spawn-end corner,
   +X down the length toward the goal.
-- **14 identical traffic cones** (10 in base dia, 18 in tall) at fixed generated
+- **14 identical traffic cones** (4 in base dia, 9 in tall) at fixed generated
   positions — every cone base drawn around on tape so it returns exactly.
 - **Goal disc** — fixed, far end, centred: X = 5.84 m, Y = 1.83 m, 3 ft diameter.
   Never moves.

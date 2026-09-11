@@ -130,6 +130,21 @@ def _dovetail(length, base_w, top_w, h, at=(0, 0, 0), axis="y"):
     return trimesh.convex.convex_hull(np.asarray(pts, float))
 
 
+def _frustum(r0, r1, h, at=(0, 0, 0), sections=48):
+    """Truncated cone: convex hull of two circular rings, radius r0 at z=at[2]
+    widening/narrowing to r1 at z=at[2]+h. Same construction as `_rbox`/
+    `_dovetail` -- always a clean convex solid, no boolean needed for the
+    base shape.
+    """
+    cx, cy, cz = at
+    pts = []
+    for r, z in ((r0, 0.0), (r1, h)):
+        for k in range(sections):
+            a = 2 * np.pi * k / sections
+            pts.append((cx + r * np.cos(a), cy + r * np.sin(a), cz + z))
+    return trimesh.convex.convex_hull(np.asarray(pts, float))
+
+
 def _bezel_cut(d, depth, at, box_wh=None):
     """A shallow lip recess around a seated component: a cutter slightly wider
     than the pocket, `depth` deep, opening at the surface. Add to a `cut` list.
@@ -500,6 +515,32 @@ def build_wall_corner_bracket() -> trimesh.Trimesh:
     return _sub(body, [slot])
 
 
+def build_cone() -> trimesh.Trimesh:
+    """
+    COURSE PROP -- not a robot part, not swept/collision-checked. Print x14.
+    A simple tapered shell (open top, no flared flange -- stays inside
+    CONE_BASE_D the whole way up, per the "less than 5in wide" constraint) with
+    a solid floor and a hollow interior that doubles as the ballast pocket
+    (drop in washers/sand after printing). Prints base-down, no supports --
+    the whole outer surface is a single continuous taper.
+    """
+    R0, R1 = P.CONE_BASE_D / 2, P.CONE_TOP_D / 2
+    H = P.CONE_HEIGHT
+    wall, floor = P.CONE_WALL_T, P.CONE_FLOOR_T
+
+    def r_at(z):
+        return R0 + (R1 - R0) * z / H
+
+    outer = _frustum(R0, R1, H)
+    # inner cavity: the same taper line offset inward by `wall`, starting
+    # above the solid floor and extended a few mm past the real top so the
+    # cut perforates it cleanly (a true open top, not a thin membrane cap)
+    r_in0 = r_at(floor) - wall
+    r_in1 = r_at(H) - wall
+    cavity = _frustum(r_in0, r_in1, H - floor + 3.0, at=(0, 0, floor))
+    return _sub(outer, [cavity])
+
+
 PARTS = {
     "deck": build_deck,
     "lidar_mast": build_lidar_mast,
@@ -509,6 +550,7 @@ PARTS = {
     "battery_clip": build_battery_clip,
     "imu_bracket": build_imu_bracket,
     "wall_corner_bracket": build_wall_corner_bracket,
+    "cone": build_cone,
 }
 
 

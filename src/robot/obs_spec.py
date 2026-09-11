@@ -109,10 +109,10 @@ _COURSE_DIAG = math.hypot(COURSE_LEN_X, COURSE_WID_Y)                 # ~7.11 m 
 # ROOM coords, normalised. On the real robot these are the same literals, so the
 # obs is byte-identical (RTSG stays zero). MUST match src/robot/course.CONES_XY.
 CONES_XY = (
-    (4.699, 2.997), (3.277, 3.048), (4.928, 0.533), (4.953, 1.956),
-    (0.584, 0.787), (3.658, 1.499), (4.013, 2.261), (1.143, 2.438),
-    (5.334, 1.422), (2.489, 2.921), (4.547, 1.092), (2.184, 0.838),
-    (1.626, 0.584), (1.981, 2.311),
+    (4.724, 3.048), (3.277, 3.099), (4.978, 0.457), (5.004, 1.956),
+    (0.508, 0.711), (3.658, 1.499), (4.039, 2.261), (1.092, 2.489),
+    (5.385, 1.397), (2.464, 2.972), (4.597, 1.067), (2.159, 0.787),
+    (1.600, 0.508), (1.956, 2.337),
 )
 _CONES_ROOM = tuple(v for cx, cy in CONES_XY
                     for v in (cx / COURSE_LEN_X, cy / COURSE_WID_Y))   # 28 constants
