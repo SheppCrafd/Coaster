@@ -73,7 +73,7 @@ confirm it's still live and the price hasn't moved before buying.
 1. **LD19 / D300 LiDAR kit** — order first, longest shipping — [youyeetoo FHL-LD19 "Kit with Adapter", #B0B1QCV4XR](https://www.amazon.com/youyeetoo-D300-Resistant-Raspberry-Tutorial/dp/B0B1QCV4XR)
 2. **Raspberry Pi Zero 2 W** — [#B09NDBJ9QM](https://www.amazon.com/Raspberry-Pi-Zero-2W/dp/B09NDBJ9QM)
 3. **microSD 32 GB A1** — [SanDisk 32GB Ultra microSDHC A1, #B08GY9NYRM](https://www.amazon.com/SanDisk-Ultra-microSDHC-Memory-Adapter/dp/B08GY9NYRM)
-4. **2WD chassis kit with encoders** (2 driven wheels + a front caster) — [Lheng 2WD — chassis + 2 motors + 2 tyres + 2 speed encoders + universal wheel, #B07RZFKS1J](https://www.amazon.com/Lheng-Chassis-Encoder-Wheels-Arduino/dp/B07RZFKS1J)
+4. **2WD chassis kit with encoders** (2 driven wheels + a front caster) — [diymore 2WD — chassis + 2 motors + 2 tyres + 2 speed encoders + universal caster wheel, #B01LWYUQPH](https://www.amazon.com/Diymore-Chassis-Encoder-Battery-Arduino/dp/B01LWYUQPH) (in stock, sold + shipped by Amazon; a few reviews note the caster mounting holes need minor adjustment — expected anyway since `hardware/params.py`'s chassis dimensions are marked `(MEASURE)` regardless of kit)
 5. **MPU-6050 / GY-521 (2-pack)** — [Ximimark 2Pcs GY-521 MPU-6050, #B07MMZ37PT](https://www.amazon.com/Ximimark-MPU-6050-Accelerometer-Gyroscope-Converter/dp/B07MMZ37PT)
 6. **L298N motor driver (2-pack)** — [#B07PFC4RRB](https://www.amazon.com/Controller-Stepper-Arduino-Electric-Projects/dp/B07PFC4RRB)
 7. **HC-SR04 (3–5 pack)** — [ELEGOO 5PCS HC-SR04, #B01COSN7O6](https://www.amazon.com/ELEGOO-HC-SR04-Ultrasonic-Distance-MEGA2560/dp/B01COSN7O6)
