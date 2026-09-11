@@ -7,18 +7,21 @@ owned — trains the network, flashes the SD card), the 3D printer (already
 owned), and the filament for the 14 cones (~$10–15, a consumable you already
 have a supply of, not a new purchase).
 
-**Honest status: the robot alone (~$248) fits comfortably under $300 — the
-coroplast walls, priced for real (not estimated), push the combined total
-to ~$341.** See "Grand total" after the arena section for the real numbers
-and the options for closing that gap.
+**Status: the robot alone (~$248) fits comfortably under $300.** For the
+arena walls, use printed corner brackets + a paper roll you already own
+(~$0, see "Arena — walls" below) to keep the combined total there too —
+coroplast, priced for real, would push it to ~$341+; paper needs one
+ultrasonic-reflectivity test before committing the whole arena to it. See
+"Grand total" after the arena section.
 
 The 14 cones themselves are 3D-printed by you — STLs live in
 [`../hardware/cones/`](../hardware/cones/), dimensions and the filament rules
 in [`course.md`](course.md) / `hardware/cones/README.md`.
 
-Every line below is an **Amazon** purchase. Prices are US, mid-2026, and *will*
-drift — treat them as estimates and re-check before ordering. Amazon Prime =
-free shipping; add ~8 % sales tax.
+Every robot-cart line below is an **Amazon** purchase (the arena section uses
+Home Depot for the coroplast fallback — not Amazon). Prices are US, mid-2026,
+and *will* drift — treat them as estimates and re-check before ordering.
+Amazon Prime = free shipping; add ~8 % sales tax.
 
 ---
 
@@ -134,40 +137,56 @@ props, not robot parts, so `verify_fit.py` does not touch them.
 
 ---
 
-## Arena — coroplast walls
+## Arena — walls: rolled paper + printed corner brackets ($0 material)
 
-The course is a sealed box: coroplast (corrugated plastic) walls on all four
-sides of the 20 × 12 ft tape outline (`docs/course.md`,
-`docs/experiment-design.md`). Perimeter = 64 linear ft. Sheet area is fixed
-(24"×36" = 864 sq in) regardless of how it's cut, so **sheets needed =
-768" ÷ (864 ÷ wall-height-in)** — height is the only real lever on cost.
+The course is a sealed box: opaque walls on all four sides of the 20 × 12 ft
+tape outline (`docs/course.md`, `docs/experiment-design.md`). **Recommended:
+a roll of paper you already own (kraft/butcher paper or similar), unrolled
+around the whole 64 ft perimeter and held at each of the 4 corners by a
+printed bracket.**
 
-**Not Amazon — Home Depot, in-store or delivered, real verified prices.**
-Full 4×8 ft sheets are priced for sign shops even at Home Depot ($28.91+ per
-sheet in a 10-pack); their **single 24"×36" sheet, real price $10.78/sheet**,
-is the actual best per-dollar option in small quantity.
+- `hardware/wall_corner_bracket.stl` — tapes to the floor (painter's tape,
+  already owned — see below), grips the paper through a 90° turn in a
+  narrow slot (two thin walls sandwich the paper by friction). Print **4**,
+  one per course corner. Real price: **$0** — filament and the printer are
+  already outside this budget. `python hardware/generate.py` builds it;
+  re-check `WALL_BRACKET_SLOT_GAP` in `hardware/params.py` (3 mm default)
+  against your actual paper's thickness before printing all 4.
+- The paper spans freely between corners — no support needed along the
+  straight runs if the roll has reasonable body (most kraft/butcher paper
+  does over the arena's straight-run lengths of ≤20 ft); if it sags in
+  practice, weight the bottom edge or add a couple more taped-down anchor
+  points along the run — no extra bracket needed for that, just tape.
 
-| Wall height | Sheets (halve the 24" side → two 12"-run strips/sheet, or match the height) | Real cost + tax |
+**Required validation before committing to this for the whole arena:**
+ultrasonic (HC-SR04) works by reflecting sound pressure off a surface;
+coroplast is rigid and reflects it reliably, but thin paper is a much
+weaker acoustic reflector — it may absorb more than it reflects,
+especially if it's not held taut. **Test one paper panel against both
+sensors before building the whole 64 ft run** — if the ultrasonic reading
+comes back solid and consistent, you're set; if it's flaky/absorbed, that's
+not just a wall problem, it would bias the actual lidar-vs-ultrasonic
+comparison (one condition's walls behaving differently than the other's).
+LiDAR (IR laser) reflects fine off paper — no concern on that side.
+
+### Fallback — coroplast (tested, known-good acoustic behavior, real cost)
+
+If paper's ultrasonic reflectivity doesn't hold up, coroplast is the
+proven fallback (this is what `docs/procedure.md` / `docs/experiment-design.md`
+assume by default). **Not Amazon — Home Depot has the best real, verified
+per-sheet price**: single 24"×36"×4mm sheet, **$10.78/sheet** (their 4×8 ft
+sheets are priced for sign shops, $28.91+/sheet even in bulk). Sheet area is
+fixed (864 sq in) regardless of cut, so sheets needed = 768" ÷ (864 ÷
+wall-height-in):
+
+| Wall height | Sheets | Real cost + tax |
 |--:|--:|--:|
 | 12" (30 cm) — 3.2× the 95 mm sensor plane | 11 | **~$128** |
 | 9" (23 cm) — 2.4× margin | 8 | **~$93** |
-| 6" (15 cm) — 1.6× margin, thin | 6 | **~$70** |
 
-**None of these fit under $300 combined with the robot cart at any
-reasonable margin** — this is a real, corrected finding (an earlier pass
-through this math had an arithmetic error; these numbers are checked twice).
-Real Coroplast pricing is simply higher than a from-scratch build like this
-can absorb inside $300 total while keeping a genuine wall. Options, most to
-least preferred:
-1. **Accept a total over $300** for the arena piece specifically — walls are
-   a one-time cost, not per-build; ~$93 (9") or ~$128 (12") on top of the
-   ~$248 robot is the honest number.
-2. **Reuse/scrounge material** — real cardboard moving boxes taped into
-   panels, an existing appliance box, storm-window plastic sheeting — cuts
-   this line to near $0 but isn't coroplast-grade rigid or reusable.
-3. **A local sign/hardware store's loose 4×8 sheets**, cash/in-person —
-   often beats even Home Depot's per-sheet price, just not a linkable "add
-   to cart."
+Combined with the ~$248 robot, coroplast pushes the total to **~$341-376** —
+over $300 at any real margin. The paper+bracket route above is what makes
+the whole build fit under $300, **provided the ultrasonic test passes.**
 
 **The floor is assumed already-owned** (a garage, gym, or basement hard
 floor) — not a purchase. The course needs a **hard** floor, not cardboard or
@@ -179,14 +198,13 @@ tape so it doesn't wrinkle, snag a wheel, or bias odometry.
 | | Est. |
 |---|--:|
 | Robot, delivered (cart above) | ~$248 |
-| Arena walls, 9" (real price, Home Depot, 8 sheets) | ~$93 |
-| **Everything, delivered** | **~$341** |
+| Arena walls — paper + 4× printed brackets, **if the ultrasonic test passes** | ~$0 |
+| **Everything, delivered** | **~$248** |
+| *(Fallback: coroplast walls instead, 9")* | *~$341* |
 
-**Over $300** — see the options above. The robot alone (~$248) fits well
-under budget on its own; it's specifically the coroplast walls that push the
-combined total past $300 once priced for real, not the robot build. Excluded
-from every number here (already owned, not a purchase): the laptop
-(Miryam), the 3D printer, and the filament for the 14 cones.
+Under $300 with real margin on the recommended path. Excluded from every
+number here (already owned, not a purchase): the laptop (Miryam), the 3D
+printer, and the filament for the 14 cones and the wall brackets.
 
 ---
 

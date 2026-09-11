@@ -15,6 +15,8 @@ Parts:
     sonar_turret_rotor.stl    spinning arm: HC-SR04 at SENSOR_PLANE_Z + magnet crown
     sonar_encoder_post.stl    thin pillar holding the AS5600 over the rotor magnet
     battery_clip.stl          under-chassis 18650-holder cradle
+    wall_corner_bracket.stl   ARENA accessory (not robot): tapes down, grips a
+                              rolled-paper wall through a 90-deg corner turn
 """
 
 from __future__ import annotations
@@ -425,6 +427,39 @@ def build_imu_bracket() -> trimesh.Trimesh:
     return _sub(body, cut)
 
 
+def build_wall_corner_bracket() -> trimesh.Trimesh:
+    """
+    ARENA ACCESSORY -- not a robot part, not swept/collision-checked against
+    anything on the robot. One per course corner (4x): tapes to the floor and
+    grips a rolled-paper wall through a 90-deg turn via a narrow L-shaped slot
+    (two thin walls "sandwich" the paper by friction). The paper continues up
+    past the bracket for the rest of the wall height; the bracket only needs
+    to hold the base and set the corner turn. Prints flat (corner down), no
+    supports. Re-check WALL_BRACKET_SLOT_GAP against your actual paper's
+    thickness before printing all 4 -- too tight won't accept the paper, too
+    loose won't grip it.
+    """
+    arm = P.WALL_BRACKET_ARM_LEN
+    wall = P.WALL_BRACKET_WALL_T
+    gap = P.WALL_BRACKET_SLOT_GAP
+    post_h = P.WALL_BRACKET_POST_H
+    foot_t = P.WALL_BRACKET_FOOT_T
+    margin = P.WALL_BRACKET_FOOT_MARGIN
+    arm_w = 2 * wall + gap                                  # cross-section width of each arm
+
+    def _l_shape(long_extra, cross_w, h, z0):
+        """Union of two arms (+X, +Y) meeting at the origin corner."""
+        a = _box(arm + long_extra, cross_w, h, at=((arm + long_extra) / 2, 0, z0 + h / 2))
+        b = _box(cross_w, arm + long_extra, h, at=(0, (arm + long_extra) / 2, z0 + h / 2))
+        return _add([a, b])
+
+    foot = _l_shape(margin, arm_w + 2 * margin, foot_t, 0.0)
+    post = _l_shape(0.0, arm_w, post_h, foot_t)
+    slot = _l_shape(4.0, gap, post_h + 2.0, foot_t - 1.0)    # open top+ends, stops on the foot
+    body = _add([foot, post])
+    return _sub(body, [slot])
+
+
 PARTS = {
     "deck": build_deck,
     "lidar_mast": build_lidar_mast,
@@ -433,6 +468,7 @@ PARTS = {
     "sonar_encoder_post": build_sonar_encoder_post,
     "battery_clip": build_battery_clip,
     "imu_bracket": build_imu_bracket,
+    "wall_corner_bracket": build_wall_corner_bracket,
 }
 
 

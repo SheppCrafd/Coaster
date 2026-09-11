@@ -256,4 +256,20 @@ VOLUME_BUDGET_CM3 = {
     "sonar_encoder_post":   24.0,   # thin post replaces the old 48 cm^3 gantry
     "battery_clip":         20.0,   # was 19.0 (chamfer-only; ceiling for headroom)
     "imu_bracket":           2.6,   # was  2.3
+    "wall_corner_bracket":  26.0,   # arena accessory, not robot -- solid on purpose (it's a
+                                    # standalone floor jig under paper tension, not a lightened
+                                    # robot part); not swept/collision-checked against anything
 }
+
+# --------------------------------------------------------------------------- #
+# Arena wall corner bracket -- NOT a robot part. Free-standing jig, one per
+# course corner (4x), that tapes to the floor and grips a rolled-paper wall at
+# a 90-degree turn (see docs/bill-of-materials.md "Arena -- walls"). Prints
+# flat, no supports. Sized for ordinary kraft/butcher paper; re-check
+# WALL_SLOT_GAP against your actual roll's thickness before printing all 4.
+WALL_BRACKET_ARM_LEN   = 34.0   # each arm's reach from the corner, along the wall run
+WALL_BRACKET_WALL_T    = 2.6    # thickness of each slot-gripping wall
+WALL_BRACKET_SLOT_GAP  = 3.0    # gap the paper sits in -- clearance over typical paper thickness
+WALL_BRACKET_POST_H    = 60.0   # how tall the bracket stands -- paper continues up beyond this
+WALL_BRACKET_FOOT_T    = 3.0    # base-plate thickness (tapes to the floor)
+WALL_BRACKET_FOOT_MARGIN = 7.0  # how far the foot extends past the post, for tape contact

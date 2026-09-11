@@ -42,6 +42,7 @@ Then, once you have the physical chassis:
 | `sonar_encoder_post` | A **thin lens-section pillar** (wide radially = stiff, ~4 mm tangentially = small shadow) rearward of the swept circle, with a short top arm reaching in over the spin axis to hold the **AS5600** face-down ~1.5 mm above the rotor magnet. Bolts to the base's two rear bosses. Its acoustic shadow is a **~7.5° rear dead-zone** — modelled 1:1 in the sim (`SONAR_BLIND_HALF_DEG`, see below) so RTSG stays zero. | L lying flat, ribs up, no supports. |
 | `battery_clip` | Under-chassis cradle: the 18650×2 holder drops in and two zip ties lash it to the chassis lower plate (heavy items low, short motor wires). | Channel opening up, no supports. |
 | `imu_bracket` | **(Change 35)** A short pedestal that lifts the **MPU-6050** breakout off deck flex and holds it flat (gyro chip up) near the wheel-axle plane, within 40 mm of the turn centre. 2× M2.5 self-tappers hold the board; 2× M3 through the foot bolt to the deck (or VHB + the tappers). Header hangs into a rear slot. | Flat, no supports. |
+| `wall_corner_bracket` | **Arena accessory, not a robot part** — not swept/collision-checked. Tapes to the floor, grips a rolled-paper arena wall through a 90° corner turn in a narrow L-shaped slot (two thin walls sandwich the paper by friction). Print 4 (one per course corner) — see `docs/bill-of-materials.md` "Arena — walls". | Corner down, no supports. |
 
 ## Sensor self-occlusion (RTSG)
 
