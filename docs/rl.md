@@ -33,14 +33,20 @@
 > | `hero` (fixed physical build — predicts the 60 real runs) | **100.0%** (150 ep) | **100.0%** (150 ep) |
 > | `random` (plopped anywhere / any rotation — deploy conditions) | **83.3%** (150 ep) | **94.0%** (150 ep) |
 >
-> **The `random` gap did not close on retrain.** Lidar's BC training uses a
-> *fixed* env-seed base (`bc_pretrain.py` `base = 1234`) and a deterministic
-> expert — two full independent 700-round retrains (different network init,
-> same recipe) landed on the **identical** result to the decimal (83.3% /
-> 2.7% collision / 4.7% oob / 9.3% timeout, both times; pooled with a 300-ep
-> recheck at a different seed: 374/450 = 83.1%). That rules out an unlucky
-> draw — under this recipe, lidar's `random` ceiling is a real, reproducible
-> ~83%. Ultrasonic reaches 94.0% from an *early, partial* checkpoint (stopped
+> **The `random` gap did not close on retrain, or on a bigger network.**
+> Lidar's BC training uses a *fixed* env-seed base (`bc_pretrain.py`
+> `base = 1234`) and a deterministic expert — two full independent 700-round
+> retrains at `hidden=384` (different network init, same recipe) landed on
+> the **identical** result to the decimal (83.3% / 2.7% collision / 4.7% oob
+> / 9.3% timeout, both times; pooled with a 300-ep recheck at a different
+> seed: 374/450 = 83.1%). To test whether the net was simply too small to
+> represent the harder `random`-course generalisation, a third run at
+> `hidden=512` (33% more GRU capacity, otherwise identical recipe, full 700
+> rounds) landed on the **exact same number again** — 83.3%, 2.7%/4.7%/9.3%,
+> matching to the decimal a third time. That rules out both an unlucky draw
+> and undercapacity — under this recipe, lidar's `random` ceiling is a real,
+> reproducible ~83%, and the bottleneck is somewhere other than network size.
+> Ultrasonic reaches 94.0% from an *early, partial* checkpoint (stopped
 > at round 80/700 once it had already cleared 93% — training it further only
 > risks overshooting, not a fairer comparison). **Per the identical-recipe
 > law, this asymmetry is reported as the finding, not tuned away**: sonar's
