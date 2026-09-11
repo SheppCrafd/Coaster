@@ -60,30 +60,30 @@ once the robot is bought.
 ### Buy links
 
 **Re-check price and stock before ordering** — Amazon listings and sellers
-rotate. `🔎` = interchangeable commodity part; open the search, sort by reviews,
-pick one.
+rotate; every line below is a real product page (no search links), but always
+confirm it's still live and the price hasn't moved before buying.
 
 1. **LD19 / D300 LiDAR kit** — order first, longest shipping
    - [youyeetoo FHL-LD19 "Kit with Adapter" — #B0B1QCV4XR](https://www.amazon.com/youyeetoo-D300-Resistant-Raspberry-Tutorial/dp/B0B1QCV4XR)
    - [Waveshare D300 Developer Kit (DTOF LD19) — #B0B3RWKJ1P](https://www.amazon.com/Waveshare-DTOF-LIDAR-LD19-Omni-Directional/dp/B0B3RWKJ1P)
    - [WayPonDEV FHL-LD19 kit — #B0B1V8D36H](https://www.amazon.com/DTOF-D300-Distance-Obstacle-Education/dp/B0B1V8D36H)
-2. **Raspberry Pi Zero 2 W** — 🔎 [search](https://www.amazon.com/s?k=raspberry+pi+zero+2+w)
-3. **microSD 32 GB A1** — 🔎 [SanDisk 32GB Ultra microSDHC A1](https://www.amazon.com/s?k=sandisk+32gb+ultra+microsdhc+a1)
+2. **Raspberry Pi Zero 2 W** — [#B09NDBJ9QM](https://www.amazon.com/Raspberry-Pi-Zero-2W/dp/B09NDBJ9QM) · alt [#B0C9TW4BNK](https://www.amazon.com/Raspberry-Pi-Zero-2W-Bluetooth/dp/B0C9TW4BNK)
+3. **microSD 32 GB A1** — [SanDisk 32GB Ultra microSDHC A1, #B08GY9NYRM](https://www.amazon.com/SanDisk-Ultra-microSDHC-Memory-Adapter/dp/B08GY9NYRM)
 4. **2WD chassis kit with encoders** (2 driven wheels + a front caster)
-   - [EMOZNY Emo 2WD — chassis + 2 motors + 2 tyres + 2 encoders + universal wheel, #B01LXY7CM3](https://www.amazon.com/Smart-Chassis-Motors-Encoder-Battery/dp/B01LXY7CM3)
+   - [Lheng 2WD — chassis + 2 motors + 2 tyres + 2 speed encoders + universal wheel, #B07RZFKS1J](https://www.amazon.com/Lheng-Chassis-Encoder-Wheels-Arduino/dp/B07RZFKS1J)
    - [diymore 2WD with speed encoder — #B01LWYUQPH](https://www.amazon.com/Diymore-Chassis-Encoder-Battery-Arduino/dp/B01LWYUQPH)
-   - 🔎 [2WD smart robot car chassis encoder](https://www.amazon.com/s?k=2WD+smart+robot+car+chassis+encoder)
-5. **MPU-6050 / GY-521 (2-pack)** — 🔎 [HiLetgo GY-521 MPU-6050 2 pack](https://www.amazon.com/s?k=hiletgo+gy-521+mpu6050+2+pack)
+5. **MPU-6050 / GY-521 (2-pack)** — [Ximimark 2Pcs GY-521 MPU-6050, #B07MMZ37PT](https://www.amazon.com/Ximimark-MPU-6050-Accelerometer-Gyroscope-Converter/dp/B07MMZ37PT)
 6. **L298N motor driver (2-pack)** — [#B07PFC4RRB](https://www.amazon.com/Controller-Stepper-Arduino-Electric-Projects/dp/B07PFC4RRB)
-7. **HC-SR04 (3–5 pack)** — 🔎 [HC-SR04 ultrasonic sensor 5 pack](https://www.amazon.com/s?k=HC-SR04+ultrasonic+sensor+5+pack)
-8. **FEETECH FS90R continuous servo** — [5-pack #B07FVLQ94C](https://www.amazon.com/FEETECH-FS90R-Pack-Continuous-Helicopter/dp/B07FVLQ94C) · 🔎 [single FS90R](https://www.amazon.com/s?k=FEETECH+FS90R+continuous+rotation+servo)
+7. **HC-SR04 (3–5 pack)** — [ELEGOO 5PCS HC-SR04, #B01COSN7O6](https://www.amazon.com/ELEGOO-HC-SR04-Ultrasonic-Distance-MEGA2560/dp/B01COSN7O6)
+8. **FEETECH FS90R continuous servo** — [5-pack #B07FVLQ94C](https://www.amazon.com/FEETECH-FS90R-Pack-Continuous-Helicopter/dp/B07FVLQ94C)
 9. **AS5600 magnetic encoder + magnet (2-pack)** — [HiLetgo #B09KGWC1PT](https://www.amazon.com/HiLetgo-Magnetic-Encoder-Measurement-Precision/dp/B09KGWC1PT) · [DUTTY #B0DD7B64FB](https://www.amazon.com/AS5600-Magnetic-Encoder-Measurement-Precision/dp/B0DD7B64FB) — get the ~23 × 23 mm board; set `AS5600_MOUNT_PITCH` to its real hole spacing
 10. **6-wire 12.5 mm capsule slip ring** — [#B07KNTXYHP](https://www.amazon.com/12-5mm-CIRCUITSx2A-Capsule-Monitor-Robotic/dp/B07KNTXYHP) · [#B0F266B4FZ](https://www.amazon.com/Capsule-Slip-Ring-12-5-Wires/dp/B0F266B4FZ)
-11. **USB power bank (5000 mAh, ≥2.4 A)** — 🔎 [slim 5000mAh USB-C power bank](https://www.amazon.com/s?k=5000mAh+slim+power+bank+usb+c)
-12. **18650 ×2, protected button-top** — 🔎 [protected button-top 3000mAh 2 pack](https://www.amazon.com/s?k=18650+protected+button+top+3000mah+2+pack). ⚠ reviewed seller only — counterfeits are common (`safety.md`)
-13. **18650 charger (2-bay)** — [XTAR official store](https://www.amazon.com/stores/XTARUSOfficial/page/0A3642B2-ADA4-42EA-8EAF-2A2A1FF393B1) · 🔎 [2-bay 18650 smart charger](https://www.amazon.com/s?k=18650+battery+charger+2+bay+smart)
-14. **Jumper wire + breadboard + resistor kit** — 🔎 [breadboard jumper wires resistor kit](https://www.amazon.com/s?k=breadboard+jumper+wires+resistor+kit) (any ~1:2 divider, 1–20 kΩ, works)
-15. **Standoffs / zip ties / tape** — 🔎 [M2 M2.5 M3 nylon standoff assortment kit](https://www.amazon.com/s?k=m2+m2.5+m3+nylon+standoff+assortment+kit) · 🔎 [zip ties + double-sided foam tape](https://www.amazon.com/s?k=double+sided+foam+mounting+tape)
+11. **USB power bank (5000 mAh, ≥2.4 A)** — ["The Smallest" 5000mAh 2.4A slim power bank, #B083CWSXPW](https://www.amazon.com/Smallest-5000mAh-Portable-Charger-Compatible/dp/B083CWSXPW)
+12. **18650 ×2, protected button-top** — [QOJH 2-Pack 3.7V 3000mAh button-top, #B0D7ZXS6V2](https://www.amazon.com/QOJH-18650-Rechargeable-Headlamp-Flashlight/dp/B0D7ZXS6V2) — confirm "protected" (built-in PCB) at checkout; reviewed seller only, counterfeits are common (`safety.md`)
+13. **18650 charger (2-bay)** — [XTAR official store](https://www.amazon.com/stores/XTARUSOfficial/page/0A3642B2-ADA4-42EA-8EAF-2A2A1FF393B1) · alt [Universal 2-Bay Smart Charger, #B09PL3PFMP](https://www.amazon.com/Battery-Universal-Rechargeable-Batteries-Compatible/dp/B09PL3PFMP)
+14. **Jumper wire + breadboard + resistor kit** — [REXQualis Electronics Basic Kit, #B078XV3RK2](https://www.amazon.com/REXQualis-Electronics-Breadboard-Resistor-Raspberry/dp/B078XV3RK2) (any ~1:2 divider, 1–20 kΩ, works)
+15. **Standoffs** — [Glarks 400pcs M2/M2.5/M3/M4 nylon+brass standoff kit, #B0B3LWQLS2](https://www.amazon.com/Glarks-Standoffs-Assortment-Motherboard-Standoff/dp/B0B3LWQLS2) — this design actually uses all three: M2 (AS5600/servo), M2.5 (Pi/IMU), M3 (LiDAR mount/L298N/front mount); a kit missing M2.5 (like most M2/M3/M4-only kits) won't cover it
+16. **Zip ties + double-sided foam tape** — [LASUS zip tie mounts, #B000BSJHLE](https://www.amazon.com/LASUS-Zip-Tie-Mount-Pack/dp/B000BSJHLE) · [XFasten foam mounting tape, #B01MA529B0](https://www.amazon.com/XFasten-Double-Mounting-1-Inch-150-Inch/dp/B01MA529B0)
 
 Reference datasheets (for the write-up, not for buying):
 [LD19 datasheet + manual (Elecrow PDF)](https://www.elecrow.com/download/product/SLD06360F/LD19_Datasheet_V1.0.pdf) ·
