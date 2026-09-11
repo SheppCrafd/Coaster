@@ -64,7 +64,7 @@ Legend: 🖥️ Windows · 🐧 Ubuntu · 🍓 Pi · 🔩 hands-on · 📄 read
 ### 1.2 Order parts — **LiDAR FIRST** (longest shipping)
 Use the buy links in `docs/bill-of-materials.md`.
 - [ ] LDROBOT **LD19 / D300** 360° LiDAR  ← order today
-- [ ] Raspberry Pi 3 Model A+ + 32 GB microSD
+- [ ] Raspberry Pi Zero 2 W + 32 GB microSD
 - [ ] 2WD chassis kit **with encoder motors** (TT gearmotor + Hall encoder variant) + front caster · L298N · HC-SR04 (3-pack) · FS90R continuous servo · AS5600 encoder · 6-wire slip ring · **MPU-6050 / GY-521 IMU**
 - [ ] USB power bank (5000 mAh, ≥2.4 A) · 2× 18650 + 2-bay charger
 - [ ] Jumper wires + mini breadboard + resistor kit (need 1 kΩ + 2 kΩ)
@@ -140,11 +140,11 @@ the arena + course are taped down and photographed (`docs/photos/`).
 - [ ] CR servo: signal=GPIO25, +=5V, −=GND.  AS5600: SDA=GPIO2, SCL=GPIO3, 3V3, GND (enable I2C; `i2cdetect -y 1` -> 0x36).  HC-SR04 4 wires via the slip ring
 - [ ] **MPU-6050 IMU** (Change 35): SDA=GPIO2, SCL=GPIO3, 3V3, GND — same bus, `i2cdetect -y 1` also shows **0x68**. Mount on `imu_bracket`, rigid, near the axle.
 - [ ] **Wheel encoders** (Change 35): left C1/C2 → GPIO16/20, right C1/C2 → GPIO21/26, encoder +5V/GND. `pigpiod` must be running (`sudo systemctl enable --now pigpiod`).
-- [ ] LiDAR: ribbon → USB-UART adapter → a Pi USB port
+- [ ] LiDAR: ribbon → GPIO UART direct (no USB-A on the Zero 2 W): TX→GPIO15, RX→GPIO14, 5V, GND
 
 ### 3.2 🍓 Bring up each subsystem
 - [ ] `pip install -r src/robot/requirements-pi.txt`; `sudo raspi-config nointeractive do_i2c 0`; `sudo usermod -aG dialout $USER`; re-login
-- [ ] `i2cdetect -y 1` shows **0x36** (AS5600); `ls /dev/ttyUSB*` shows the LiDAR
+- [ ] `i2cdetect -y 1` shows **0x36** (AS5600); `ls /dev/serial0` shows the LiDAR UART
 - [ ] **`python -m src.robot.calibrate`** — walk the 4 steps; paste the printed constants into `motors.py` (`DRIVE_SPEED`, trims) and `sensors.py` (`LIDAR_FORWARD_OFFSET_DEG`, `SONAR_SPIN_VALUE`, `SONAR_SPIN_SIGN`, `SONAR_FORWARD_OFFSET_DEG`)
 - [ ] `python -m src.robot.sensors --selftest lidar` — clear minimum toward a box 50 cm ahead
 - [ ] `python -m src.robot.sensors --selftest ultrasonic` — clear minimum near 0°, refreshing ~1/s as the turret spins

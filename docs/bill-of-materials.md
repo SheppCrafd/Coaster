@@ -12,21 +12,21 @@ free shipping; add ~8 % sales tax.
 
 ---
 
-## Cart — all Amazon, under $300 (~$284 delivered)
+## Cart — all Amazon, under $300 (~$262 delivered)
 
-A **Raspberry Pi 3 Model A+** is the brain: it reads the LiDAR over USB, reads
-the ultrasonic over GPIO, drives the motors, **and logs every run to CSV on the
-robot**. It keeps a full-size USB-A port (so the LD19's bundled USB-UART adapter
-plugs straight in) at a fraction of a Pi 4's street price. Trade-off: 512 MB RAM
-and a slower core — **confirm the deploy loop holds ~50 Hz early** (`BUILD.md`
-Phase 4B). If the 3A+ can't be had near list price, a **Pi Zero 2 W** (~$18) is
-the fallback — but it needs the LD19 wired to the GPIO UART (`/dev/serial0`)
-instead of USB.
+A **Raspberry Pi Zero 2 W** is the brain: it reads the LiDAR, reads the
+ultrasonic over GPIO, drives the motors, **and logs every run to CSV on the
+robot** — cheapest board that still holds the job. Trade-off: it has **no
+USB-A**, so the LD19 wires direct to the Pi's GPIO UART (`/dev/serial0`,
+`src/robot/sensors.py` `LIDAR_PORT`) instead of through its bundled USB-UART
+adapter — see `docs/build-guide.md` §5. Same 512 MB RAM and quad-core A53 @
+1 GHz as the Pi 3A+ it replaces, just smaller and cheaper — **confirm the
+deploy loop holds ~50 Hz early** (`BUILD.md` Phase 4B).
 
 | # | Item | Qty | Purpose | Est. |
 |--:|---|--:|---|--:|
-| 1 | **LDROBOT LD19 / D300** 360° DTOF LiDAR kit (incl. USB-UART adapter board) | 1 | The LiDAR condition | **$99** |
-| 2 | **Raspberry Pi 3 Model A+** (512 MB, quad-core, USB-A, Wi-Fi) | 1 | Robot brain + on-board CSV logging | **$40** |
+| 1 | **LDROBOT LD19 / D300** 360° DTOF LiDAR kit (incl. USB-UART adapter board, unused) | 1 | The LiDAR condition | **$99** |
+| 2 | **Raspberry Pi Zero 2 W** (512 MB, quad-core, Wi-Fi, no USB-A) | 1 | Robot brain + on-board CSV logging | **$18** |
 | 3 | microSD 32 GB, A1/C10 (SanDisk/Samsung) | 1 | Pi OS | **$8** |
 | 4 | **2WD** smart-car chassis kit — acrylic plate, **2× TT gear motors + 2 rear wheels, 1 free front caster** / universal wheel, 18650×2 holder. **Get the variant with speed/Hall encoders** (Change 35 — onboard odometry needs them) | 1 | Rolling platform | **$18** |
 | 5 | **MPU-6050 / GY-521 IMU** breakout (2-pack) | 1 | Blind-deploy odometry (I²C 0x68) | **$5** |
@@ -40,13 +40,13 @@ instead of USB.
 | 13 | 18650 charger, 2-bay smart | 1 | Recharge between run blocks | **$10** |
 | 14 | Jumper wires (M-M/M-F/F-F) + mini breadboard + resistor assortment (need 1 kΩ + 2 kΩ) | 1 kit | Wiring; ECHO divider (5 V → 3.3 V) | **$10** |
 | 15 | M2/M2.5/M3 nylon standoff kit + zip ties + double-sided foam tape | 1 | Mounting the Pi, LiDAR, turret, breadboard | **$10** |
-| | **Parts subtotal** | | | **~$263** |
-| | Est. tax (~8 %; Prime shipping $0) | | | **~$21** |
-| | **Delivered total** | | | **~$284** — ~$16 under the $300 ceiling |
+| | **Parts subtotal** | | | **~$241** |
+| | Est. tax (~8 %; Prime shipping $0) | | | **~$19** |
+| | **Delivered total** | | | **~$262** — ~$38 under the $300 ceiling |
 
-The two prices that move the total most: the **LiDAR listing** (Amazon LD19 kits
-run $96–130 depending on seller/stock) and any **markup on the Pi 3A+**. If both
-come in high, drop to the Pi Zero 2 W (line 2) to stay under $300.
+The price that moves the total most: the **LiDAR listing** (Amazon LD19 kits
+run $96–130 depending on seller/stock). Even at the high end, the total stays
+under $300.
 
 ### Buy links
 
@@ -58,7 +58,7 @@ pick one.
    - [youyeetoo FHL-LD19 "Kit with Adapter" — #B0B1QCV4XR](https://www.amazon.com/youyeetoo-D300-Resistant-Raspberry-Tutorial/dp/B0B1QCV4XR)
    - [Waveshare D300 Developer Kit (DTOF LD19) — #B0B3RWKJ1P](https://www.amazon.com/Waveshare-DTOF-LIDAR-LD19-Omni-Directional/dp/B0B3RWKJ1P)
    - [WayPonDEV FHL-LD19 kit — #B0B1V8D36H](https://www.amazon.com/DTOF-D300-Distance-Obstacle-Education/dp/B0B1V8D36H)
-2. **Raspberry Pi 3 Model A+** — [#B07KKBCXLY](https://www.amazon.com/Raspberry-Pi-3-Computer-Board/dp/B07KKBCXLY) · 🔎 [search](https://www.amazon.com/s?k=raspberry+pi+3+model+a%2B) · fallback: 🔎 [Pi Zero 2 W](https://www.amazon.com/s?k=raspberry+pi+zero+2+w)
+2. **Raspberry Pi Zero 2 W** — 🔎 [search](https://www.amazon.com/s?k=raspberry+pi+zero+2+w)
 3. **microSD 32 GB A1** — 🔎 [SanDisk 32GB Ultra microSDHC A1](https://www.amazon.com/s?k=sandisk+32gb+ultra+microsdhc+a1)
 4. **2WD chassis kit with encoders** (2 driven wheels + a front caster)
    - [EMOZNY Emo 2WD — chassis + 2 motors + 2 tyres + 2 encoders + universal wheel, #B01LXY7CM3](https://www.amazon.com/Smart-Chassis-Motors-Encoder-Battery/dp/B01LXY7CM3)
@@ -87,12 +87,13 @@ Reference datasheets (for the write-up, not for buying):
   brown-out will reset the Pi mid-run. Pi runs off the USB power bank; motors run
   off the 18650 pack through the L298N. **Tie all grounds together** (Pi GND ↔
   L298N GND ↔ battery −).
-- **Raspberry Pi 3 Model A+, not a Pi 4.** It keeps a real USB-A port (LD19
-  adapter plugs straight in — no wiring change) and runs full Raspberry Pi OS
-  with SD-card logging. 512 MB RAM and a 1.4 GHz core are the cost: run the
-  `BUILD.md` Phase 4B "holds ~50 Hz on the Pi" dry-run before committing to it.
-  Multi-packs (IMU, L298N, HC-SR04, AS5600) are cheaper per unit than singles and
-  give spares — that's why they're in the cart.
+- **Raspberry Pi Zero 2 W, not a Pi 4.** Cheapest board that still runs full
+  Raspberry Pi OS with SD-card logging. No USB-A, so the LD19 wires straight to
+  the GPIO UART instead of through its bundled adapter (`docs/build-guide.md`
+  §5) — no extra part, just different wiring. 512 MB RAM and a 1 GHz quad-core
+  are the cost: run the `BUILD.md` Phase 4B "holds ~50 Hz on the Pi" dry-run
+  before committing to it. Multi-packs (IMU, L298N, HC-SR04, AS5600) are cheaper
+  per unit than singles and give spares — that's why they're in the cart.
 - **LiDAR first.** Amazon LD19 kits ship from overseas sellers and can take
   1–3 weeks. Order it the day you start.
 - The chassis kit's **18650×2 holder** feeds the L298N directly (~7.4 V nominal).
@@ -144,7 +145,7 @@ props, not robot parts, so `verify_fit.py` does not touch them.
 ## Buying order
 
 1. **LiDAR** — longest lead time. Order the day you start.
-2. **Pi 3A+ + microSD** — so you can set up the OS while other parts ship.
+2. **Pi Zero 2 W + microSD** — so you can set up the OS while other parts ship.
 3. **Chassis kit + L298N + power** — the mechanical build.
 4. **HC-SR04 + FS90R + AS5600 + slip ring + IMU + wiring kit + standoffs** — one order.
 

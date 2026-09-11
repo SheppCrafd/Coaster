@@ -9,7 +9,7 @@ The LD19 streams 47-byte packets at 230400 8N1 with no handshake: header, 12
 (distance_mm, intensity) samples, a start and end angle (0.01 deg), a timestamp,
 and a CRC-8 over the first 46 bytes (LDROBOT's table, same on LD06/LD19/D300).
 
-    dev = LD19("/dev/ttyUSB0", forward_offset_deg=OFFSET)
+    dev = LD19("/dev/serial0", forward_offset_deg=OFFSET)
     front, left, right, rpm = dev.read_sectors()   # cm, cm, cm, rev/min
     dev.close()
 """
@@ -58,7 +58,7 @@ def crc8(data: bytes) -> int:
 
 
 class LD19:
-    def __init__(self, port: str = "/dev/ttyUSB0", baud: int = 230400,
+    def __init__(self, port: str = "/dev/serial0", baud: int = 230400,
                  forward_offset_deg: float = 0.0):
         import serial
         self._ser = serial.Serial(port, baud, timeout=0.1)

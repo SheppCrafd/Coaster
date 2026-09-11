@@ -135,7 +135,7 @@ def main() -> None:
         pi_x, pi_y = pi_y, pi_x
     pi = Box((pi_x, pi_y, P.PI_COMPONENT_H + 1.5),
              (P.PI_XY[0], P.PI_XY[1],
-              z_deck_top + P.PI_STANDOFF_H + (P.PI_COMPONENT_H + 1.5) / 2), "Pi 3A+")
+              z_deck_top + P.PI_STANDOFF_H + (P.PI_COMPONENT_H + 1.5) / 2), "Pi Zero 2 W")
     l298 = Box((P.L298N_PCB_L, P.L298N_PCB_W, P.L298N_HEIGHT),
                (P.L298N_XY[0], P.L298N_XY[1], P.CHASSIS_TOP_Z - P.L298N_HEIGHT / 2 - 2),
                "L298N (under chassis)")

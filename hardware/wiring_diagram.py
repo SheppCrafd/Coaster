@@ -74,7 +74,7 @@ def panel_power(ax):
     block(ax, 6, 26, 26, 12, "18650 x2 pack", "~7.4 V   motors only")
     block(ax, 6, 5, 26, 12, "USB power bank", "5 V / 2.4 A   Pi only")
     block(ax, 64, 24, 26, 15, "L298N", "+12V / VMS  &  GND")
-    block(ax, 64, 4, 26, 13, "Raspberry Pi 3A+", "micro-USB power in")
+    block(ax, 64, 4, 26, 13, "Raspberry Pi Zero 2 W", "micro-USB power in")
 
     # V+ lead with an inline kill switch (broken wire + lever)
     wire(ax, (32, 32), (45, 32), color=C_VPLUS, arrow=False)
@@ -112,7 +112,7 @@ def panel_signal(ax):
     ax.set_aspect("equal")
     ax.axis("off")
 
-    block(ax, 8, 40, 28, 30, "Raspberry Pi 3A+", "40-pin header\n+ USB-A port")
+    block(ax, 8, 40, 28, 30, "Raspberry Pi Zero 2 W", "40-pin header\n(no USB-A)")
 
     # --- L298N + motors ------------------------------------------------
     block(ax, 58, 83, 26, 15, "L298N driver", "under the chassis")
@@ -180,10 +180,10 @@ def panel_signal(ax):
     wire(ax, (dx + dw, dy + dh - 9), (110, 25), color=C_SHIFT)
     tag(ax, 95, 30, "* level-shifted", color=C_SHIFT)
 
-    # --- LD19 over USB ------------------------------------------
+    # --- LD19 direct to the GPIO UART (no USB-A on this board) --
     block(ax, 8, 12, 28, 13, "LD19 LiDAR", "360 deg DTOF")
     wire(ax, (22, 25), (22, 40), color=C_USB)
-    tag(ax, 25, 33, "ribbon -> USB-UART\n-> USB port (not GPIO)\n230400 8N1",
+    tag(ax, 25, 33, "ribbon -> GPIO UART\nTX 14 . RX 15 . 5V . GND\n230400 8N1",
         color=C_USB, ha="left")
 
     handles = [

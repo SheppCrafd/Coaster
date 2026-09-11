@@ -194,16 +194,17 @@ BATT_H = 21.0
 BATT_XY = (-32.0, 0.0)    # (X, Y) holder centre, under the chassis -- mass over/behind the driven axle for traction
 
 # --------------------------------------------------------------------------- #
-# Raspberry Pi 3 Model A+   (65 x 56 mm; shares the Pi 4 / HAT mounting-hole
-# rectangle 58 x 49 mm, so the deck standoff bosses are unchanged)
+# Raspberry Pi Zero 2 W   (65 x 30 mm; mounting holes 58 x 23 mm. NO USB-A --
+# the LD19 wires direct to the GPIO UART instead of through its USB adapter;
+# see src/robot/sensors.py LIDAR_PORT and docs/build-guide.md sec.5)
 # --------------------------------------------------------------------------- #
 PI_BOARD_L = 65.0
-PI_BOARD_W = 56.0
+PI_BOARD_W = 30.0
 PI_HOLE_RECT_X = 58.0
-PI_HOLE_RECT_Y = 49.0
+PI_HOLE_RECT_Y = 23.0
 PI_HOLE_D = 2.7
 PI_STANDOFF_H = 8.0
-PI_COMPONENT_H = 16.0     # tallest part (single USB-A stack) above the PCB
+PI_COMPONENT_H = 10.0     # tallest part (populated GPIO header) above the PCB
 PI_XY  = (-4.0, 0.0)      # (X, Y) board centre -- over the driven axle (weight on the drive wheels)
 PI_YAW = 90.0            # 90 -> Pi's 65 mm length runs along Y (across the robot)
 

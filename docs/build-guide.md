@@ -161,8 +161,16 @@ Wave a book at 10 / 30 / 60 cm; the printed table should show a clear minimum ne
 
 ## 5. LiDAR (LD19 / D300)
 
-1. Plug the LiDAR's ribbon into its USB-UART adapter, adapter into a Pi USB port.
-2. Find the device: `ls /dev/ttyUSB*` → usually `/dev/ttyUSB0`.
+The Pi Zero 2 W has no USB-A, so the LD19 wires **direct to the GPIO UART** —
+skip the bundled USB-UART adapter entirely.
+
+1. Wire the LD19's 4-wire pigtail straight to the Pi header: **VCC → 5 V**,
+   **GND → GND**, **TX → Pi RX** (GPIO15 / pin 10), **RX → Pi TX** (GPIO14 /
+   pin 8, unused by the driver but wire it anyway). Confirm your module's TX
+   is 3.3 V logic (LD19/D300 datasheet) before wiring it straight into a 3.3 V
+   Pi input.
+2. The device is `/dev/serial0` (`LIDAR_PORT` in `src/robot/sensors.py`) — the
+   primary UART, already enabled in §1 (`do_serial_hw 0` / `do_serial_cons 1`).
    Give yourself permission: `sudo usermod -aG dialout pi` then re-login.
 3. `src/robot/lidar_ld19.py` is the **complete** driver — a threaded reader that
    parses the 47-byte packets (230400 8N1), **CRC-8-checks each one** with

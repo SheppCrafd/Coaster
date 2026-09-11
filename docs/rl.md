@@ -142,9 +142,10 @@ z -> 2-layer GRU(H) + residual skip -> LayerNorm -> ┬─ policy head [H,H] -> 
 ```
 
 Default `hidden = 384` → **~2.78M params**. A few ms of inference on a Pi 4;
-on the **Pi 3 Model A+** (the current BOM board — slower core, 512 MB) the
-50 Hz budget is plausible but unproven — confirm it with the `BUILD.md` Phase 4B
-dry-run before the freeze. Exported to a deterministic **ONNX**
+on the **Pi Zero 2 W** (the current BOM board — quad-core Cortex-A53 @ 1 GHz,
+512 MB, no USB-A) the 50 Hz budget is tighter than on the Pi 3A+ this project
+used earlier — confirm it with the `BUILD.md` Phase 4B dry-run before the
+freeze, and drop `hidden` if it can't hold. Exported to a deterministic **ONNX**
 (`policy_<sensor>.onnx`, inputs `obs`, `h_in` → outputs `action`, `h_out`, `loc`).
 
 **The two heads that survive into the export:**
