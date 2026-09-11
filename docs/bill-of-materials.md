@@ -5,8 +5,12 @@ consumable) AND the arena walls — under $300 delivered, one total.** Not two
 budgets. The only things this number excludes: the laptop (Miryam, already
 owned — trains the network, flashes the SD card), the 3D printer (already
 owned), and the filament for the 14 cones (~$10–15, a consumable you already
-have a supply of, not a new purchase). See "Grand total" at the bottom of the
-cart, and again after the arena section.
+have a supply of, not a new purchase).
+
+**Honest status: the robot alone (~$248) fits comfortably under $300 — the
+coroplast walls, priced for real (not estimated), push the combined total
+to ~$341.** See "Grand total" after the arena section for the real numbers
+and the options for closing that gap.
 
 The 14 cones themselves are 3D-printed by you — STLs live in
 [`../hardware/cones/`](../hardware/cones/), dimensions and the filament rules
@@ -18,7 +22,7 @@ free shipping; add ~8 % sales tax.
 
 ---
 
-## Cart — all Amazon, under $300 (~$262 delivered)
+## Cart — mostly Amazon, ~$248 delivered (the robot alone fits under $300)
 
 A **Raspberry Pi Zero 2 W** is the brain: it reads the LiDAR, reads the
 ultrasonic over GPIO, drives the motors, **and logs every run to CSV on the
@@ -41,14 +45,14 @@ deploy loop holds ~50 Hz early** (`BUILD.md` Phase 4B).
 | 8 | **FEETECH FS90R** continuous-rotation micro servo | 1 | Spins the HC-SR04 turret 360° | **$6** |
 | 9 | **AS5600** magnetic encoder breakout + diametric magnet (2-pack) | 1 | True rotor angle | **$8** |
 | 10 | **6-wire 12.5 mm capsule slip ring** | 1 | Carries the HC-SR04's 4 wires across the spin joint | **$10** |
-| 11 | USB power bank, 5000 mAh, ≥2.4 A, + short USB cable | 1 | Powers the Pi (separate from motors) | **$8** |
-| 12 | 2× 18650 Li-ion cells, protected button-top (~3000 mAh) — reviewed seller only | 1 pr | Motor power (kit holder → L298N) | **$13** |
-| 13 | 18650 charger, 2-bay smart | 1 | Recharge between run blocks | **$10** |
-| 14 | Jumper wires (M-M/M-F/F-F) + mini breadboard + resistor assortment (need 1 kΩ + 2 kΩ) | 1 kit | Wiring; ECHO divider (5 V → 3.3 V) | **$10** |
-| 15 | M2/M2.5/M3 nylon standoff kit + zip ties + double-sided foam tape | 1 | Mounting the Pi, LiDAR, turret, breadboard | **$10** |
-| | **Robot parts subtotal** | | | **~$237** |
-| | Est. tax (~8 %; Prime shipping $0) | | | **~$19** |
-| | **Robot delivered total** | | | **~$256** |
+| 11 | USB power bank, 5000 mAh, ≥2.4 A, + short USB cable | 1 | Powers the Pi (separate from motors) | **$7** |
+| 12 | 2× 18650 Li-ion cells, protected button-top (~3000 mAh) — reviewed seller only | 1 pr | Motor power (kit holder → L298N) | **$11** |
+| 13 | 18650 charger, 2-bay smart | 1 | Recharge between run blocks | **$9** |
+| 14 | Jumper wires (M-M/M-F/F-F) + mini breadboard + resistor assortment (need 1 kΩ + 2 kΩ) | 1 kit | Wiring; ECHO divider (5 V → 3.3 V) | **$8** |
+| 15 | M2/M2.5/M3/M4 nylon+brass standoff kit + zip ties + double-sided foam tape | 1 | Mounting the Pi, LiDAR, turret, breadboard | **$9** |
+| | **Robot parts subtotal** | | | **~$230** |
+| | Est. tax (~8 %; Prime shipping $0) | | | **~$18** |
+| | **Robot delivered total** | | | **~$248** |
 
 The price that moves the total most: the **LiDAR listing** (Amazon LD19 kits
 run $96–130 depending on seller/stock).
@@ -134,43 +138,36 @@ props, not robot parts, so `verify_fit.py` does not touch them.
 
 The course is a sealed box: coroplast (corrugated plastic) walls on all four
 sides of the 20 × 12 ft tape outline (`docs/course.md`,
-`docs/experiment-design.md`). **9" (23 cm) tall** — comfortably above the
-95 mm sensor plane (2.4×) and the ≥20 cm minimum, sized down from an earlier
-12" plan specifically so the whole run fits one 10-pack instead of needing a
-bigger, pricier multi-pack. **4mm thick** — thin enough to cut with
-scissors/a utility knife, thick enough to stand on its own. Perimeter =
-64 linear ft. No tape needed if you already have some (painter's or packing
-tape both work for the seams).
+`docs/experiment-design.md`). Perimeter = 64 linear ft. Sheet area is fixed
+(24"×36" = 864 sq in) regardless of how it's cut, so **sheets needed =
+768" ÷ (864 ÷ wall-height-in)** — height is the only real lever on cost.
 
-Full 4×8 ft (48"×96") sheets aren't a normal small-quantity Amazon item — the
-only 4×8 listings found are sign-shop 10-packs at business-supply prices. A
-24"×36" multi-pack is the practical buy: each sheet cut into **four 9"×24"
-strips** (cut the 36" side into quarters) gives 96" of wall per sheet.
-768" ÷ 96" = **exactly 8 sheets** — one 10-pack, 2 sheets spare for mistakes.
+**Not Amazon — Home Depot, in-store or delivered, real verified prices.**
+Full 4×8 ft sheets are priced for sign shops even at Home Depot ($28.91+ per
+sheet in a 10-pack); their **single 24"×36" sheet, real price $10.78/sheet**,
+is the actual best per-dollar option in small quantity.
 
-| # | Item | Qty | Est. |
-|--:|---|--:|--:|
-| A1 | **BOX USA Plastic Corrugated Sheets, 24"×36", Black, Pack of 10** — [#B01D27AXAY](https://www.amazon.com/BOX-USA-BPCS2436B-Plastic-Sheets/dp/B01D27AXAY) | 1 (10 sheets, 8 needed) | **unverified — see below** |
+| Wall height | Sheets (halve the 24" side → two 12"-run strips/sheet, or match the height) | Real cost + tax |
+|--:|--:|--:|
+| 12" (30 cm) — 3.2× the 95 mm sensor plane | 11 | **~$128** |
+| 9" (23 cm) — 2.4× margin | 8 | **~$93** |
+| 6" (15 cm) — 1.6× margin, thin | 6 | **~$70** |
 
-**I could not get a live Amazon price for this listing** — Amazon blocks
-automated price lookups from here, and search results don't surface it
-either. Real, working ASIN (industrial packaging brand, not a novelty
-"yard sign" pack, so it should undercut consumer-branded multi-packs like
-VAIIGO/Aneco on a per-sheet basis) — but **check the price the moment you
-open it**, before adding to cart. Budget math below assumes this line comes
-in at or under the ~$44 of headroom left after the robot cart.
-
-**If it's over ~$44**, in order of preference:
-1. Cut wall height again, to 6" (36 ÷ 6 = 6 strips/sheet × 24" = 144"/sheet →
-   only **6 sheets** needed) — still 63 mm above the sensor plane, thinner
-   margin but workable, and 6 sheets is cheaper than 8 from most multi-packs.
-2. Check a local hardware/sign store for loose 4×8 sheets — often a few
-   dollars a sheet, cheaper per-sqft than any Amazon multi-pack, just not an
-   "add to cart" link.
-3. Drop [robot cart](#cart--all-amazon-under-300) line 12 (18650 cells) to a
-   single reviewed 2-pack instead of a spare-inclusive one, or line 14/15
-   (wiring kit / standoffs) to whatever's already in a parts drawer — a few
-   more dollars of headroom each.
+**None of these fit under $300 combined with the robot cart at any
+reasonable margin** — this is a real, corrected finding (an earlier pass
+through this math had an arithmetic error; these numbers are checked twice).
+Real Coroplast pricing is simply higher than a from-scratch build like this
+can absorb inside $300 total while keeping a genuine wall. Options, most to
+least preferred:
+1. **Accept a total over $300** for the arena piece specifically — walls are
+   a one-time cost, not per-build; ~$93 (9") or ~$128 (12") on top of the
+   ~$248 robot is the honest number.
+2. **Reuse/scrounge material** — real cardboard moving boxes taped into
+   panels, an existing appliance box, storm-window plastic sheeting — cuts
+   this line to near $0 but isn't coroplast-grade rigid or reusable.
+3. **A local sign/hardware store's loose 4×8 sheets**, cash/in-person —
+   often beats even Home Depot's per-sheet price, just not a linkable "add
+   to cart."
 
 **The floor is assumed already-owned** (a garage, gym, or basement hard
 floor) — not a purchase. The course needs a **hard** floor, not cardboard or
@@ -181,11 +178,14 @@ tape so it doesn't wrinkle, snag a wheel, or bias odometry.
 
 | | Est. |
 |---|--:|
-| Robot, delivered (cart above) | ~$256 |
-| Arena walls (A1, unverified — see above) | ≤ ~$44 to stay in budget |
-| **Everything, delivered** | **≤ $300** |
+| Robot, delivered (cart above) | ~$248 |
+| Arena walls, 9" (real price, Home Depot, 8 sheets) | ~$93 |
+| **Everything, delivered** | **~$341** |
 
-Excluded from this number (already owned, not a purchase): the laptop
+**Over $300** — see the options above. The robot alone (~$248) fits well
+under budget on its own; it's specifically the coroplast walls that push the
+combined total past $300 once priced for real, not the robot build. Excluded
+from every number here (already owned, not a purchase): the laptop
 (Miryam), the 3D printer, and the filament for the 14 cones.
 
 ---
