@@ -108,6 +108,28 @@ def _rbox(x, y, z, at=(0, 0, 0), r=None, ch=None, chamfer_top=True):
     return trimesh.convex.convex_hull(np.asarray(P3, float))
 
 
+def _dovetail(length, base_w, top_w, h, at=(0, 0, 0), axis="y"):
+    """Trapezoidal-prism dovetail: base_w wide at z=at[2] (the mating face),
+    narrowing to top_w at z=at[2]+h, extruded `length` along `axis`. base_w >
+    top_w locks the joint against pulling straight off in z; it still slides
+    freely along `axis`. Convex hull of 8 points, same trick as `_rbox` -- no
+    boolean needed for the base shape. Cut a second one with `base_w`/`top_w`/
+    `h` each grown by 2*DOVETAIL_CLEARANCE for the mating socket.
+    """
+    cx, cy, cz = at
+    half = length / 2
+
+    def face(w, z):
+        if axis == "y":
+            return [(cx - w / 2, cy - half, cz + z), (cx + w / 2, cy - half, cz + z),
+                    (cx - w / 2, cy + half, cz + z), (cx + w / 2, cy + half, cz + z)]
+        return [(cx - half, cy - w / 2, cz + z), (cx - half, cy + w / 2, cz + z),
+                (cx + half, cy - w / 2, cz + z), (cx + half, cy + w / 2, cz + z)]
+
+    pts = face(base_w, 0.0) + face(top_w, h)
+    return trimesh.convex.convex_hull(np.asarray(pts, float))
+
+
 def _bezel_cut(d, depth, at, box_wh=None):
     """A shallow lip recess around a seated component: a cutter slightly wider
     than the pocket, `depth` deep, opening at the surface. Add to a `cut` list.
@@ -153,13 +175,23 @@ def build_deck() -> trimesh.Trimesh:
         _box(tw, ty, th, at=(tx0 + tw / 2, 0, t + th / 2)),
         _box(tw, ty, th, at=(tx1 - tw / 2, 0, t + th / 2)),
     ]
+    # shared front sensor mount: a dovetail rail (module slides on along Y) --
+    # base_w > top_w locks the joint against lifting straight off; the rail's
+    # own material also doubles as the retention screw's boss (see cut below).
+    add.append(_dovetail(P.DOVETAIL_LEN, P.DOVETAIL_BASE_W, P.DOVETAIL_TOP_W,
+                         P.DOVETAIL_H, at=(P.FRONT_MOUNT_CENTER_X, 0, t)))
     body = _add(add)
 
     cut = []
     for (x, y) in P.FOOT_XY:
         cut.append(_obround(P.FOOT_SLOT_LEN, P.FOOT_SLOT_WID, t + 2, at=(x, y, t / 2)))
-    cut += _square_holes(P.FRONT_MOUNT_BOLT_SQUARE, P.FRONT_MOUNT_BOLT_SQUARE,
-                         P.FRONT_MOUNT_BOLT_D, t + 4, at=(P.FRONT_MOUNT_CENTER_X, 0, t / 2))
+    # retention screw pilot -- through the rail's own material + the deck, so
+    # the slid-on module can't walk off under vibration. Self-tapping M3:
+    # DOVETAIL_SCREW_PILOT_D here (undersized, so it bites), the module's own
+    # hole is the larger DOVETAIL_SCREW_D clearance size (see the mast/turret
+    # builders) so the screw's head clamps the module down, not just itself.
+    cut.append(_cyl(P.DOVETAIL_SCREW_PILOT_D, t + P.DOVETAIL_H + 2,
+                    at=(P.FRONT_MOUNT_CENTER_X, 0, (t + P.DOVETAIL_H) / 2)))
     for (x, y) in _pi_holes():
         cut.append(_cyl(P.PI_HOLE_D, t + P.PI_STANDOFF_H + 2,
                         at=(x, y, (t + P.PI_STANDOFF_H) / 2)))
@@ -217,9 +249,13 @@ def build_lidar_mast() -> trimesh.Trimesh:
     for sy in (-1, 1):
         cut.append(_box(outer_x - 22, wall + 2, H - 12,
                         at=(-4.0, sy * (outer_y / 2 - wall / 2), H / 2)))
-    # front sensor-mount bolts (into the deck)
-    cut += _square_holes(P.FRONT_MOUNT_BOLT_SQUARE, P.FRONT_MOUNT_BOLT_SQUARE,
-                         P.FRONT_MOUNT_BOLT_D, wall + 2, at=(0, 0, wall / 2))
+    # front sensor mount: dovetail socket in the base, slides onto the deck's
+    # rail (open at both +/-Y ends so it can slide on/off), + one retention
+    # screw clearance hole through the socket floor into the deck's pilot.
+    cut.append(_dovetail(P.DOVETAIL_LEN + 4.0, P.DOVETAIL_BASE_W + 2 * P.DOVETAIL_CLEARANCE,
+                         P.DOVETAIL_TOP_W + 2 * P.DOVETAIL_CLEARANCE,
+                         P.DOVETAIL_H + P.DOVETAIL_CLEARANCE, at=(0, 0, 0)))
+    cut.append(_cyl(P.DOVETAIL_SCREW_D, wall + 2, at=(0, 0, wall / 2)))
     # LD19's 3 mounting holes in the top platform (robot frame, +X forward)
     for (hx, hy) in P.LIDAR_HOLES_XY:
         cut.append(_cyl(P.LIDAR_MOUNT_HOLE_D, wall + 2, at=(hx, hy, H - wall / 2)))
@@ -267,8 +303,12 @@ def build_sonar_turret_base() -> trimesh.Trimesh:
     body = _add([base, *walls, lid, *bosses])
 
     cut = []
-    cut += _square_holes(P.FRONT_MOUNT_BOLT_SQUARE, P.FRONT_MOUNT_BOLT_SQUARE,
-                         P.FRONT_MOUNT_BOLT_D, base_t + 4, at=(0, 0, base_t / 2))
+    # front sensor mount: dovetail socket, same interface as lidar_mast --
+    # slides onto the deck's rail, one retention screw through the floor.
+    cut.append(_dovetail(P.DOVETAIL_LEN + 4.0, P.DOVETAIL_BASE_W + 2 * P.DOVETAIL_CLEARANCE,
+                         P.DOVETAIL_TOP_W + 2 * P.DOVETAIL_CLEARANCE,
+                         P.DOVETAIL_H + P.DOVETAIL_CLEARANCE, at=(0, 0, 0)))
+    cut.append(_cyl(P.DOVETAIL_SCREW_D, base_t + 4, at=(0, 0, base_t / 2)))
     cut.append(_box(inner_l, inner_w, wall_h + 6, at=(0, 0, base_t + wall_h / 2 + 3)))  # servo pocket
     for s in (-1, 1):                                                                  # flange pilots
         cut.append(_cyl(P.CRSERVO_FLANGE_HOLE_D, wall_h + 8,

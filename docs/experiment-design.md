@@ -66,7 +66,7 @@ Significance level **α = 0.05**, fixed before any data is collected.
 
 | Controlled | Value / method |
 |---|---|
-| Robot chassis, wheels, motors | One robot (2WD + front caster). The sensor module swaps on a shared 4-bolt mount; nothing else is touched |
+| Robot chassis, wheels, motors | One robot (2WD + front caster). The sensor module swaps on a shared dovetail mount (slide + 1 retention screw); nothing else is touched |
 | Robot mass | Weighed after each swap; ballast (coins in the printed `battery_clip` well) added so LiDAR-build mass = ultrasonic-build mass within ±10 g |
 | Drive speed | Fixed PWM duty → target **0.25 m/s**; re-verified over a 1 m taped run at the start of every session |
 | Controller | One **hybrid** controller (localisation net + shared classical navigator, §7, `docs/rl.md`), consuming the identical 2-number `(bearing, range)` stream at 50 Hz and emitting `(v, ω)` at 50 Hz. A separate copy of the net is trained per sensor, then **both `.onnx` files are frozen** at the pilot tag and never retrained. Only `sensors.py` differs between conditions. A frozen hand-coded reflex (`avoidance.py`, STOP = 30 cm) is retained as an optional reference, scored separately |

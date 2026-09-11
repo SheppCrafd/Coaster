@@ -55,11 +55,24 @@ BALLAST_TRAY_Y  = 78.0
 BALLAST_WALL_H  = 14.0
 
 # --------------------------------------------------------------------------- #
-# Shared front sensor mount -- BOTH lidar_mast and sonar_turret_base bolt to this
+# Shared front sensor mount -- BOTH lidar_mast and sonar_turret_base slide onto
+# this. A dovetail rail (deck) + matching socket (module) for tool-free
+# alignment, plus ONE M3 retention screw so it can't walk out under vibration.
+# Swap = undo 1 screw, slide the module off sideways (+/-Y), slide the other
+# one on, re-tighten. FRONT_MOUNT_BOLT_D is also reused (unrelated bolt) by
+# the sonar encoder-post screws -- do not repurpose it.
 # --------------------------------------------------------------------------- #
 FRONT_MOUNT_CENTER_X    = 88.0    # forward of the rotation centre (= driven axle), toward the caster end
-FRONT_MOUNT_BOLT_SQUARE = 30.0    # 4x M3 on a 30 mm square
-FRONT_MOUNT_BOLT_D      = 3.4     # M3 clearance
+FRONT_MOUNT_BOLT_D      = 3.4     # M3 clearance (encoder-post screws; unrelated to the dovetail)
+DOVETAIL_LEN       = 30.0   # rail length along the slide axis (Y) -- module footprint sets the limit
+DOVETAIL_BASE_W    = 10.0   # rail width at the deck surface (wide end)
+DOVETAIL_TOP_W     = 6.0    # rail width at its outer face (narrow end) -- base > top locks it in Z
+DOVETAIL_H         = 3.0    # rail height above the deck -- must stay under the 4 mm base wall
+                            # thickness of both lidar_mast and sonar_turret_base (socket depth =
+                            # DOVETAIL_H + DOVETAIL_CLEARANCE must fit inside that wall, not poke through)
+DOVETAIL_CLEARANCE = 0.3    # socket oversize per side for a snug slip fit, not a press fit
+DOVETAIL_SCREW_D       = 3.4    # M3 clearance -- the module's through-hole (screw passes freely)
+DOVETAIL_SCREW_PILOT_D = 2.6    # M3 self-tap pilot -- smaller, into the deck+rail so it actually bites
 SENSOR_PLANE_Z          = 95.0    # floor -> LiDAR scan plane AND HC-SR04 acoustic axis
 
 # --------------------------------------------------------------------------- #

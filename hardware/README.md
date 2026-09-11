@@ -35,7 +35,7 @@ Then, once you have the physical chassis:
 
 | Part | What it does | Print notes |
 |---|---|---|
-| `deck` | Main plate. Bolts to the chassis via 4 obround slots (fits any hole pattern) + VHB tape. Carries the Pi (printed standoffs), the shared front sensor mount (4× M3, 30 mm square), and a rear tray you fill with coins/washers to match the two build masses. | Flat, no supports. |
+| `deck` | Main plate. Bolts to the chassis via 4 obround slots (fits any hole pattern) + VHB tape. Carries the Pi (printed standoffs), the shared front sensor mount (a **dovetail rail** + 1 retention screw — see below), and a rear tray you fill with coins/washers to match the two build masses. | Flat, no supports. |
 | `lidar_mast` | Raises the LD19 so its scan plane sits at **95 mm**. 3× M2.5 to the LD19 base (46.8 × 31.92 mm pattern, from the datasheet), rear cable slot. Bolts to the front mount. | Base down, no supports. |
 | `sonar_turret_base` | Cradles the **continuous-rotation servo** (shaft up) on the front mount; a lid plate takes the **slip-ring** stator; two rear bosses take the encoder post. Cable notch at the rear. | Base down, no supports. |
 | `sonar_turret_rotor` | Spins on the servo. A radial arm carries the HC-SR04 with its acoustic axis at **95 mm**; a magnet pocket in the crown faces the encoder. Rides in the slip-ring rotor so wires don't wind up. | Hub down; 16 mm bores bridge fine. |
@@ -88,10 +88,23 @@ identical (`sim/rl/check_obs_parity.py` proves it):
 
 ## Swapping sensors (the experiment's one variable)
 
-`lidar_mast` and the `sonar_turret_base` share the **same 4-bolt front mount**. To
-change the experimental condition you undo 4 bolts, swap the module, re-check the
-robot mass (coins in the deck tray), and re-measure the sensor height. Nothing
-else on the robot changes — that is the whole point.
+`lidar_mast` and the `sonar_turret_base` share the **same dovetail front
+mount**: a trapezoidal rail printed onto the `deck` (base 10 mm narrowing to
+6 mm, 3 mm tall — the taper locks the module down against lifting off, not
+just friction), and each module has a matching socket in its base (0.3 mm
+oversized per side for a snug slide, not a press fit) that slides on sideways
+(±Y) and seats flush. **One M3 self-tapping screw** through the module's
+centre and into the rail's own material (which doubles as the screw boss)
+stops it walking off under vibration — that's the only fastener.
+
+To change the experimental condition: back out the 1 screw, slide the module
+off sideways, slide the other one on (it can only seat one way — the taper
+makes misalignment obvious before the screw goes in), re-tighten, re-check
+the robot mass (coins in the deck tray), and re-measure the sensor height.
+Nothing else on the robot changes — that is the whole point. If you print a
+new module, re-run `python hardware/verify_fit.py` first — the dovetail
+dimensions live in `hardware/params.py` (`DOVETAIL_*`) and both sockets must
+track any change to the rail together.
 
 Both sensors are now **360° spinning scanners**: the LD19 spins its laser, the
 turret spins the HC-SR04. Same architecture, different transducer — the encoder

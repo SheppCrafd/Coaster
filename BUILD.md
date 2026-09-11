@@ -158,8 +158,8 @@ the arena + course are taped down and photographed (`docs/photos/`).
       currently hold datasheet estimates (`docs/rl.md` Phase 2 note).
 
 ### 3.3 🔩 Mount the sensors
-- [ ] Bolt the LD19 to `lidar_mast` (3× M2.5), mast to the deck's front mount (4× M3)
-- [ ] Assemble the sonar turret (CR servo in `sonar_turret_base`, `sonar_turret_rotor` on the horn + slip ring, magnet in the crown, `sonar_encoder_post` holding the AS5600 ~1.5 mm above it, HC-SR04 in the rotor arm); bolt to the **same** front mount
+- [ ] Bolt the LD19 to `lidar_mast` (3× M2.5), slide the mast onto the deck's dovetail front mount (from the side), 1× M3 retention screw through the centre
+- [ ] Assemble the sonar turret (CR servo in `sonar_turret_base`, `sonar_turret_rotor` on the horn + slip ring, magnet in the crown, `sonar_encoder_post` holding the AS5600 ~1.5 mm above it, HC-SR04 in the rotor arm); slide onto the **same** dovetail mount, 1× M3 retention screw
 - [ ] 🔩 **Measure with a ruler:** LiDAR scan plane and HC-SR04 axis are both **95 ± 3 mm** off the floor
 - [ ] Weigh the robot in each config; add coins to the `battery_clip`/deck tray so the two masses match within ±10 g. Record both in your lab notebook.
 
