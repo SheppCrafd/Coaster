@@ -520,6 +520,19 @@ def main() -> None:
             m.fill_holes()
             m.remove_degenerate_faces()
         m.process(validate=True)
+        # boolean cuts can leave a stray disconnected sliver where two cuts
+        # nearly meet (found by inspection in sonar_turret_rotor: a 0.17 cm^3
+        # shard, <1% of the part's volume, that would print as a separate
+        # floating fragment). Keep only the dominant connected body -- a real
+        # multi-body part would fail this loudly (huge volume drop), so it's
+        # safe across every part, not just the one it was caught in.
+        bodies = m.split(only_watertight=False)
+        if len(bodies) > 1:
+            bodies = sorted(bodies, key=lambda b: b.volume, reverse=True)
+            dropped = sum(b.volume for b in bodies[1:])
+            print(f"  [{name}] dropped {len(bodies) - 1} stray fragment(s), "
+                  f"{dropped/1000:.3f} cm^3 ({100*dropped/m.volume:.2f}% of the part)")
+            m = bodies[0]
         out = STL_DIR / f"{name}.stl"
         m.export(out)
         bb = m.bounding_box.extents

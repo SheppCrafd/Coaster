@@ -7,28 +7,28 @@
 | PASS | [deck] watertight solid | watertight=True volume=71.6 cm^3 |
 | PASS | [lidar_mast] watertight solid | watertight=True volume=30.1 cm^3 |
 | PASS | [sonar_turret_base] watertight solid | watertight=True volume=27.8 cm^3 |
-| PASS | [sonar_turret_rotor] watertight solid | watertight=True volume=19.4 cm^3 |
+| PASS | [sonar_turret_rotor] watertight solid | watertight=True volume=19.3 cm^3 |
 | PASS | [sonar_encoder_post] watertight solid | watertight=True volume=23.5 cm^3 |
 | PASS | [battery_clip] watertight solid | watertight=True volume=18.8 cm^3 |
 | PASS | [imu_bracket] watertight solid | watertight=True volume=2.3 cm^3 |
 | PASS | [deck] fits 250x250x250 bed | bbox sorted 18.0 x 100.0 x 185.0 mm |
 | PASS | [lidar_mast] fits 250x250x250 bed | bbox sorted 22.0 x 47.9 x 58.8 mm |
 | PASS | [sonar_turret_base] fits 250x250x250 bed | bbox sorted 23.0 x 40.0 x 111.7 mm |
-| PASS | [sonar_turret_rotor] fits 250x250x250 bed | bbox sorted 27.0 x 54.0 x 61.0 mm |
+| PASS | [sonar_turret_rotor] fits 250x250x250 bed | bbox sorted 27.0 x 54.0 x 59.0 mm |
 | PASS | [sonar_encoder_post] fits 250x250x250 bed | bbox sorted 24.0 x 84.5 x 96.0 mm |
 | PASS | [battery_clip] fits 250x250x250 bed | bbox sorted 15.6 x 46.0 x 84.0 mm |
 | PASS | [imu_bracket] fits 250x250x250 bed | bbox sorted 6.0 x 21.6 x 27.2 mm |
 | PASS | [deck] volume within the 72 cm^3 budget | 71.6 cm^3 |
 | PASS | [lidar_mast] volume within the 32 cm^3 budget | 30.1 cm^3 |
 | PASS | [sonar_turret_base] volume within the 30 cm^3 budget | 27.8 cm^3 |
-| PASS | [sonar_turret_rotor] volume within the 20 cm^3 budget | 19.4 cm^3 |
+| PASS | [sonar_turret_rotor] volume within the 20 cm^3 budget | 19.3 cm^3 |
 | PASS | [sonar_encoder_post] volume within the 24 cm^3 budget | 23.5 cm^3 |
 | PASS | [battery_clip] volume within the 20 cm^3 budget | 18.8 cm^3 |
 | PASS | [imu_bracket] volume within the 3 cm^3 budget | 2.3 cm^3 |
 | PASS | [deck] visible edges chamfered | 92 bevel faces |
 | PASS | [lidar_mast] visible edges chamfered | 94 bevel faces |
 | PASS | [sonar_turret_base] visible edges chamfered | 100 bevel faces |
-| PASS | [sonar_turret_rotor] visible edges chamfered | 260 bevel faces |
+| PASS | [sonar_turret_rotor] visible edges chamfered | 202 bevel faces |
 | PASS | [sonar_encoder_post] visible edges chamfered | 268 bevel faces |
 | PASS | [battery_clip] visible edges chamfered | 108 bevel faces |
 | PASS | [imu_bracket] visible edges chamfered | 58 bevel faces |
@@ -78,7 +78,7 @@ Edge treatment: outer vertical corners filleted 3 mm, top edges chamfered 1 mm, 
 | deck | as modelled (flat), coffered underside | none | 71.6 cm^3 | ~37 g |
 | lidar_mast | as modelled (base down), hollow shell + side windows | none | 30.1 cm^3 | ~16 g |
 | sonar_turret_base | as modelled (base down), pocketed plate | none | 27.8 cm^3 | ~14 g |
-| sonar_turret_rotor | hub down (bores bridge < 16 mm), I-sectioned arm | none | 19.4 cm^3 | ~10 g |
+| sonar_turret_rotor | hub down (bores bridge < 16 mm), I-sectioned arm | none | 19.3 cm^3 | ~10 g |
 | sonar_encoder_post | L lying flat, ribs up; thin lens-section pillar outside the swept circle | none | 23.5 cm^3 | ~12 g |
 | battery_clip | channel opening up | none | 18.8 cm^3 | ~10 g |
 | imu_bracket | as modelled (flat) | none | 2.3 cm^3 | ~1 g |
