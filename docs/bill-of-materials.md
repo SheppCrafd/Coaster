@@ -1,13 +1,16 @@
 # Bill of Materials
 
-**Goal: the robot itself — chassis + sensors + brain + power + every small
-consumable — under $300 delivered** (currently ~$262, see the cart below). The
-14 cones are not in this budget: they are 3D-printed by you (~$10–15 of
-filament for all 14 — hollow, ≤ ~50 g each; STLs live in
+**Goal: EVERYTHING — robot (chassis + sensors + brain + power + every small
+consumable) AND the arena walls — under $300 delivered, one total.** Not two
+budgets. The only things this number excludes: the laptop (Miryam, already
+owned — trains the network, flashes the SD card), the 3D printer (already
+owned), and the filament for the 14 cones (~$10–15, a consumable you already
+have a supply of, not a new purchase). See "Grand total" at the bottom of the
+cart, and again after the arena section.
+
+The 14 cones themselves are 3D-printed by you — STLs live in
 [`../hardware/cones/`](../hardware/cones/), dimensions and the filament rules
-in [`course.md`](course.md) / `hardware/cones/README.md`). The **arena walls**
-(coroplast, ~$45–65) are a separate one-time purchase, outside the $300 robot
-ceiling — see "Arena — coroplast walls" below.
+in [`course.md`](course.md) / `hardware/cones/README.md`.
 
 Every line below is an **Amazon** purchase. Prices are US, mid-2026, and *will*
 drift — treat them as estimates and re-check before ordering. Amazon Prime =
@@ -38,18 +41,21 @@ deploy loop holds ~50 Hz early** (`BUILD.md` Phase 4B).
 | 8 | **FEETECH FS90R** continuous-rotation micro servo | 1 | Spins the HC-SR04 turret 360° | **$6** |
 | 9 | **AS5600** magnetic encoder breakout + diametric magnet (2-pack) | 1 | True rotor angle | **$8** |
 | 10 | **6-wire 12.5 mm capsule slip ring** | 1 | Carries the HC-SR04's 4 wires across the spin joint | **$10** |
-| 11 | USB power bank, 10000 mAh, ≥2.4 A, + short USB cable | 1 | Powers the Pi (separate from motors) | **$12** |
+| 11 | USB power bank, 5000 mAh, ≥2.4 A, + short USB cable | 1 | Powers the Pi (separate from motors) | **$8** |
 | 12 | 2× 18650 Li-ion cells, protected button-top (~3000 mAh) — reviewed seller only | 1 pr | Motor power (kit holder → L298N) | **$13** |
 | 13 | 18650 charger, 2-bay smart | 1 | Recharge between run blocks | **$10** |
 | 14 | Jumper wires (M-M/M-F/F-F) + mini breadboard + resistor assortment (need 1 kΩ + 2 kΩ) | 1 kit | Wiring; ECHO divider (5 V → 3.3 V) | **$10** |
 | 15 | M2/M2.5/M3 nylon standoff kit + zip ties + double-sided foam tape | 1 | Mounting the Pi, LiDAR, turret, breadboard | **$10** |
-| | **Parts subtotal** | | | **~$241** |
+| | **Robot parts subtotal** | | | **~$237** |
 | | Est. tax (~8 %; Prime shipping $0) | | | **~$19** |
-| | **Delivered total** | | | **~$262** — ~$38 under the $300 ceiling |
+| | **Robot delivered total** | | | **~$256** |
 
 The price that moves the total most: the **LiDAR listing** (Amazon LD19 kits
-run $96–130 depending on seller/stock). Even at the high end, the total stays
-under $300.
+run $96–130 depending on seller/stock).
+
+**This is not the whole budget** — the arena walls (below) come out of the
+same $300, and they're the tight part: **~$44 of headroom** is what's left
+once the robot is bought.
 
 ### Buy links
 
@@ -73,7 +79,7 @@ pick one.
 8. **FEETECH FS90R continuous servo** — [5-pack #B07FVLQ94C](https://www.amazon.com/FEETECH-FS90R-Pack-Continuous-Helicopter/dp/B07FVLQ94C) · 🔎 [single FS90R](https://www.amazon.com/s?k=FEETECH+FS90R+continuous+rotation+servo)
 9. **AS5600 magnetic encoder + magnet (2-pack)** — [HiLetgo #B09KGWC1PT](https://www.amazon.com/HiLetgo-Magnetic-Encoder-Measurement-Precision/dp/B09KGWC1PT) · [DUTTY #B0DD7B64FB](https://www.amazon.com/AS5600-Magnetic-Encoder-Measurement-Precision/dp/B0DD7B64FB) — get the ~23 × 23 mm board; set `AS5600_MOUNT_PITCH` to its real hole spacing
 10. **6-wire 12.5 mm capsule slip ring** — [#B07KNTXYHP](https://www.amazon.com/12-5mm-CIRCUITSx2A-Capsule-Monitor-Robotic/dp/B07KNTXYHP) · [#B0F266B4FZ](https://www.amazon.com/Capsule-Slip-Ring-12-5-Wires/dp/B0F266B4FZ)
-11. **USB power bank (10000 mAh, ≥2.4 A)** — 🔎 [slim 10000mAh USB-C power bank](https://www.amazon.com/s?k=10000mAh+slim+power+bank+usb+c)
+11. **USB power bank (5000 mAh, ≥2.4 A)** — 🔎 [slim 5000mAh USB-C power bank](https://www.amazon.com/s?k=5000mAh+slim+power+bank+usb+c)
 12. **18650 ×2, protected button-top** — 🔎 [protected button-top 3000mAh 2 pack](https://www.amazon.com/s?k=18650+protected+button+top+3000mah+2+pack). ⚠ reviewed seller only — counterfeits are common (`safety.md`)
 13. **18650 charger (2-bay)** — [XTAR official store](https://www.amazon.com/stores/XTARUSOfficial/page/0A3642B2-ADA4-42EA-8EAF-2A2A1FF393B1) · 🔎 [2-bay 18650 smart charger](https://www.amazon.com/s?k=18650+battery+charger+2+bay+smart)
 14. **Jumper wire + breadboard + resistor kit** — 🔎 [breadboard jumper wires resistor kit](https://www.amazon.com/s?k=breadboard+jumper+wires+resistor+kit) (any ~1:2 divider, 1–20 kΩ, works)
@@ -126,37 +132,61 @@ props, not robot parts, so `verify_fit.py` does not touch them.
 
 ## Arena — coroplast walls
 
-The course is a sealed box: **12" (30 cm) tall coroplast (corrugated plastic)
-walls on all four sides** of the 20 × 12 ft tape outline (`docs/course.md`,
-`docs/experiment-design.md`) — clears the ≥20 cm spec with room to spare for
-the 95 mm sensor plane. **4mm thick** — thin enough to cut with scissors/a
-utility knife, thick enough to stand on its own without external bracing.
-Perimeter = 64 linear ft of wall. No tape needed if you already have some
-(painter's tape or packing tape both work for the seams).
+The course is a sealed box: coroplast (corrugated plastic) walls on all four
+sides of the 20 × 12 ft tape outline (`docs/course.md`,
+`docs/experiment-design.md`). **9" (23 cm) tall** — comfortably above the
+95 mm sensor plane (2.4×) and the ≥20 cm minimum, sized down from an earlier
+12" plan specifically so the whole run fits one 10-pack instead of needing a
+bigger, pricier multi-pack. **4mm thick** — thin enough to cut with
+scissors/a utility knife, thick enough to stand on its own. Perimeter =
+64 linear ft. No tape needed if you already have some (painter's or packing
+tape both work for the seams).
 
-Full 4×8 ft (48"×96") coroplast sheets aren't a normal small-quantity Amazon
-item — the only 4×8 listings found are business sign-supply 10-packs, priced
-for sign shops, not a 2-sheet hobby order. A smaller 24"×36" multi-pack is the
-practical Amazon buy instead: cut each sheet in half (along the 24" side) into
-two 12"×36" strips, tape the strips edge-to-edge into the 64 ft perimeter.
-21.3 strips needed → round up to 22 → **11 sheets**, so one 12-pack covers it
-with one spare sheet.
+Full 4×8 ft (48"×96") sheets aren't a normal small-quantity Amazon item — the
+only 4×8 listings found are sign-shop 10-packs at business-supply prices. A
+24"×36" multi-pack is the practical buy: each sheet cut into **four 9"×24"
+strips** (cut the 36" side into quarters) gives 96" of wall per sheet.
+768" ÷ 96" = **exactly 8 sheets** — one 10-pack, 2 sheets spare for mistakes.
 
 | # | Item | Qty | Est. |
 |--:|---|--:|--:|
-| A1 | **VAIIGO 12-Pack 24"×36" 4mm corrugated plastic sheets (black)** — [#B0H4F36BQ3](https://www.amazon.com/VAIIGO-Corrugated-Plastic-Coroplast-Sheets/dp/B0H4F36BQ3) | 1 (12 sheets, 1 spare) | **~$45–65** |
+| A1 | **BOX USA Plastic Corrugated Sheets, 24"×36", Black, Pack of 10** — [#B01D27AXAY](https://www.amazon.com/BOX-USA-BPCS2436B-Plastic-Sheets/dp/B01D27AXAY) | 1 (10 sheets, 8 needed) | **unverified — see below** |
 
-Prefer a lighter wall for the run-video lighting? Swap in the white 4-pack,
-3× (12 sheets, same cut plan): [#B0B5WD1VTD](https://www.amazon.com/VAIIGO-Corrugated-Plastic-Coroplast-Warnings/dp/B0B5WD1VTD).
-**Re-check price before ordering** — multi-pack sign-supply pricing moves more
-than the small parts above, and a local hardware/sign store often beats either
-Amazon listing per sheet if 4×8 sheets are in stock there (cut to the same 22
-strips, no seams needed).
+**I could not get a live Amazon price for this listing** — Amazon blocks
+automated price lookups from here, and search results don't surface it
+either. Real, working ASIN (industrial packaging brand, not a novelty
+"yard sign" pack, so it should undercut consumer-branded multi-packs like
+VAIIGO/Aneco on a per-sheet basis) — but **check the price the moment you
+open it**, before adding to cart. Budget math below assumes this line comes
+in at or under the ~$44 of headroom left after the robot cart.
 
-**The floor is assumed already-owned** (a garage, gym, or basement hard floor)
-— not a purchase. The course explicitly needs a **hard** floor, not cardboard
-or paper: `docs/procedure.md` calls for a rigid or thin-hard flooring surface
-under the tape so it doesn't wrinkle, snag a wheel, or bias odometry.
+**If it's over ~$44**, in order of preference:
+1. Cut wall height again, to 6" (36 ÷ 6 = 6 strips/sheet × 24" = 144"/sheet →
+   only **6 sheets** needed) — still 63 mm above the sensor plane, thinner
+   margin but workable, and 6 sheets is cheaper than 8 from most multi-packs.
+2. Check a local hardware/sign store for loose 4×8 sheets — often a few
+   dollars a sheet, cheaper per-sqft than any Amazon multi-pack, just not an
+   "add to cart" link.
+3. Drop [robot cart](#cart--all-amazon-under-300) line 12 (18650 cells) to a
+   single reviewed 2-pack instead of a spare-inclusive one, or line 14/15
+   (wiring kit / standoffs) to whatever's already in a parts drawer — a few
+   more dollars of headroom each.
+
+**The floor is assumed already-owned** (a garage, gym, or basement hard
+floor) — not a purchase. The course needs a **hard** floor, not cardboard or
+paper: `docs/procedure.md` calls for a rigid or thin-hard surface under the
+tape so it doesn't wrinkle, snag a wheel, or bias odometry.
+
+## Grand total
+
+| | Est. |
+|---|--:|
+| Robot, delivered (cart above) | ~$256 |
+| Arena walls (A1, unverified — see above) | ≤ ~$44 to stay in budget |
+| **Everything, delivered** | **≤ $300** |
+
+Excluded from this number (already owned, not a purchase): the laptop
+(Miryam), the 3D printer, and the filament for the 14 cones.
 
 ---
 
