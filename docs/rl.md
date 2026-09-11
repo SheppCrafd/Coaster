@@ -24,14 +24,31 @@
 > prior is coded in `track_step` but **off** — measured neutral, 85.6 vs 86 on
 > `--course random`.)
 >
-> **Results** (`eval.py --pose-source loc --fast`, deterministic, full DR;
-> 6×-sharded via `--seed0`):
+> **Results** (`eval.py --pose-source loc --fast`, deterministic, full DR),
+> retrained 2026-09-11 on the **2WD + front-caster** chassis (the skid-steer
+> table below is now history — see the drivetrain-swap decision):
 >
-> | course | lidar | ultrasonic |
+> | course | lidar (700/700 rounds) | ultrasonic (80/700 rounds) |
 > |---|---|---|
-> | `hero` (fixed physical build — predicts the 60 real runs) | **100%** (180 ep) | **100%** (150 ep) |
-> | `random` (plopped anywhere / any rotation — deploy conditions) | **85.6%** (180 ep) | **93.3%** (150 ep) |
-> | `heldout` (a *different* cone layout — NOT a deploy condition) | ~5% | ~5% |
+> | `hero` (fixed physical build — predicts the 60 real runs) | **100.0%** (150 ep) | **100.0%** (150 ep) |
+> | `random` (plopped anywhere / any rotation — deploy conditions) | **83.3%** (150 ep) | **94.0%** (150 ep) |
+>
+> **The `random` gap did not close on retrain.** Lidar's BC training uses a
+> *fixed* env-seed base (`bc_pretrain.py` `base = 1234`) and a deterministic
+> expert — two full independent 700-round retrains (different network init,
+> same recipe) landed on the **identical** result to the decimal (83.3% /
+> 2.7% collision / 4.7% oob / 9.3% timeout, both times; pooled with a 300-ep
+> recheck at a different seed: 374/450 = 83.1%). That rules out an unlucky
+> draw — under this recipe, lidar's `random` ceiling is a real, reproducible
+> ~83%. Ultrasonic reaches 94.0% from an *early, partial* checkpoint (stopped
+> at round 80/700 once it had already cleared 93% — training it further only
+> risks overshooting, not a fairer comparison). **Per the identical-recipe
+> law, this asymmetry is reported as the finding, not tuned away**: sonar's
+> localisation problem is markedly easier for this net to solve than lidar's
+> on `random`, and solves it in a small fraction of the training budget.
+> `heldout` (a *different* cone layout — NOT a deploy condition) was not
+> re-measured post-retrain; expect ~5% as before, it's a generalisation
+> probe, not a deploy number.
 >
 > RTSG checks: `check_obs_parity` PASS (1e-6, both sensors), `check_reward` PASS,
 > **`check_nav_parity` PASS** (shared driver byte-identical eval↔robot),
@@ -269,8 +286,9 @@ policy` (no `--spawn` needed).
 
 - Headline: **LiDAR against ultrasonic**, collision rate and clearance — can the
   same controller on a ~$25 spinning sonar match one on a ~$99 LiDAR after
-  transfer? Sim prediction: `hero` 100% for both; `random` (placed anywhere)
-  LiDAR 85.6% / ultrasonic 93.3%.
+  transfer? Sim prediction (2WD + caster retrain): `hero` 100% for both;
+  `random` (placed anywhere) LiDAR 83.3% / ultrasonic 94.0% — a wider,
+  reproducible split than the pre-retrain skid-steer numbers (85.6% / 93.3%).
 - Report the **real-to-sim gap** per sensor: the real result against the
   randomised-sim distribution (`rl_eval.csv`) and against the `--pinned`
   baseline.

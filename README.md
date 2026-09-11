@@ -44,7 +44,9 @@ separately.
 
 **Simulator results** (deterministic, full domain randomisation): from the fixed
 build start position, **LiDAR and ultrasonic both clear 100%**; placed anywhere
-at any angle, **LiDAR 85.6%, ultrasonic 93.3%**.
+at any angle, **LiDAR 83.3%, ultrasonic 94.0%** — a real, reproducible gap
+(two independent full lidar retrains landed on the identical number; see
+[`docs/rl.md`](docs/rl.md) for the finding).
 
 > **End-to-end learned navigation was tried and abandoned** — nine PPO runs plus
 > behaviour cloning, every full-difficulty evaluation 0–5%. The network does one
