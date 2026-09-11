@@ -1,10 +1,13 @@
 # Bill of Materials
 
-**Goal: the whole build — robot (chassis + sensors + brain + power) plus every
-consumable — under $300 delivered.** The 14 cones are not in this budget: they
-are 3D-printed by you (~$10–15 of filament for all 14 — hollow, ≤ ~50 g each;
-STLs live in [`../hardware/cones/`](../hardware/cones/), dimensions and the
-filament rules in [`course.md`](course.md) / `hardware/cones/README.md`).
+**Goal: the robot itself — chassis + sensors + brain + power + every small
+consumable — under $300 delivered** (currently ~$262, see the cart below). The
+14 cones are not in this budget: they are 3D-printed by you (~$10–15 of
+filament for all 14 — hollow, ≤ ~50 g each; STLs live in
+[`../hardware/cones/`](../hardware/cones/), dimensions and the filament rules
+in [`course.md`](course.md) / `hardware/cones/README.md`). The **arena walls**
+(coroplast, ~$45–65) are a separate one-time purchase, outside the $300 robot
+ceiling — see "Arena — coroplast walls" below.
 
 Every line below is an **Amazon** purchase. Prices are US, mid-2026, and *will*
 drift — treat them as estimates and re-check before ordering. Amazon Prime =
@@ -118,6 +121,44 @@ print orientation.
 you deliver, in [`../hardware/cones/`](../hardware/cones/). They must all be
 identical and hit the dimensions in [`course.md`](course.md); they are course
 props, not robot parts, so `verify_fit.py` does not touch them.
+
+---
+
+## Arena — coroplast walls
+
+The course is a sealed box: **12" (30 cm) tall coroplast (corrugated plastic)
+walls on all four sides** of the 20 × 12 ft tape outline (`docs/course.md`,
+`docs/experiment-design.md`) — clears the ≥20 cm spec with room to spare for
+the 95 mm sensor plane. **4mm thick** — thin enough to cut with scissors/a
+utility knife, thick enough to stand on its own without external bracing.
+Perimeter = 64 linear ft of wall. No tape needed if you already have some
+(painter's tape or packing tape both work for the seams).
+
+Full 4×8 ft (48"×96") coroplast sheets aren't a normal small-quantity Amazon
+item — the only 4×8 listings found are business sign-supply 10-packs, priced
+for sign shops, not a 2-sheet hobby order. A smaller 24"×36" multi-pack is the
+practical Amazon buy instead: cut each sheet in half (along the 24" side) into
+two 12"×36" strips, tape the strips edge-to-edge into the 64 ft perimeter.
+21.3 strips needed → round up to 22 → **11 sheets**, so one 12-pack covers it
+with one spare sheet.
+
+| # | Item | Qty | Est. |
+|--:|---|--:|--:|
+| A1 | **VAIIGO 12-Pack 24"×36" 4mm corrugated plastic sheets (black)** — [#B0H4F36BQ3](https://www.amazon.com/VAIIGO-Corrugated-Plastic-Coroplast-Sheets/dp/B0H4F36BQ3) | 1 (12 sheets, 1 spare) | **~$45–65** |
+
+Prefer a lighter wall for the run-video lighting? Swap in the white 4-pack,
+3× (12 sheets, same cut plan): [#B0B5WD1VTD](https://www.amazon.com/VAIIGO-Corrugated-Plastic-Coroplast-Warnings/dp/B0B5WD1VTD).
+**Re-check price before ordering** — multi-pack sign-supply pricing moves more
+than the small parts above, and a local hardware/sign store often beats either
+Amazon listing per sheet if 4×8 sheets are in stock there (cut to the same 22
+strips, no seams needed).
+
+**The floor is assumed already-owned** (a garage, gym, or basement hard floor)
+— not a purchase. The course explicitly needs a **hard** floor, not cardboard
+or paper: `docs/procedure.md` calls for a rigid or thin-hard flooring surface
+under the tape so it doesn't wrinkle, snag a wheel, or bias odometry.
+
+---
 
 ## What you also need but probably already own (─ $0)
 
