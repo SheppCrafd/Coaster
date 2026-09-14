@@ -231,6 +231,30 @@ LIDAR_MAST_HEIGHT  = LIDAR_BASE_Z - DECK_TOP_Z                     # 22.0
 CRSERVO_FLANGE_Z   = DECK_TOP_Z + 4.0 + CRSERVO_FLANGE_FROM_BASE   # base plate + walls
 ROTOR_HUB_Z        = CRSERVO_FLANGE_Z + CRSERVO_TOP_ABOVE_FLANGE + CRSERVO_HORN_STACK
 SONAR_ARM_RISE     = SENSOR_PLANE_Z - ROTOR_HUB_Z                  # arm lifts the HC-SR04 this far
+
+# --- rotor thrust bearing --------------------------------------------------- #
+#   The rotor used to hang from the servo horn alone (a "hook"), with the only
+#   other contact a light electrical slip-ring coupling never meant to carry
+#   mechanical load. That's an unsupported cantilevered arm spinning at speed
+#   -- a real wobble/vibration risk, not just a look. Fix: a printed thrust-
+#   bearing ring on the rotor's underside rides on the turret base's lid (its
+#   own flat top, already there) so the rotor's weight sits on a real bearing
+#   surface, with the horn only driving rotation -- not doing double duty as
+#   the sole structural support.
+TURRET_LID_TOP_Z        = CRSERVO_FLANGE_Z + 3.0     # world Z of the base's lid top (bearing landing)
+ROTOR_BEARING_CLEARANCE = 0.3                        # operating gap, ring bottom -> lid top
+ROTOR_BEARING_OD        = 22.0                        # matches the hub diameter -- one continuous
+                                                       # cylinder from the bed up, no printed step
+ROTOR_BEARING_ID        = 15.0                        # clears the slip-ring body (12.5mm) + wiring
+# printed ring height: the full hub-to-lid gap, minus the clearance (the ring
+# is part of the same rigid rotor body as the hub -- no internal gap; the
+# clearance is realized by placing the whole mesh ROTOR_BEARING_CLEARANCE
+# higher than the lid, not by a gap inside the print)
+ROTOR_BEARING_DROP = ROTOR_HUB_Z - TURRET_LID_TOP_Z - ROTOR_BEARING_CLEARANCE
+# where the rotor MESH's local z=0 (bed) lands in the assembly -- use this,
+# not ROTOR_HUB_Z, for placing sonar_turret_rotor.stl (ROTOR_HUB_Z stays the
+# horn/sensor reference height, unchanged, used everywhere else above)
+ROTOR_MESH_BASE_Z  = ROTOR_HUB_Z - ROTOR_BEARING_DROP
 SPIN_AXIS_X        = FRONT_MOUNT_CENTER_X                          # servo shaft on the mount centre
 SONAR_HEAD_H       = HCSR04_CAN_D + 6.0                            # rotor head vertical extent
 ROTOR_TOP_Z        = SENSOR_PLANE_Z + SONAR_HEAD_H / 2 + 2.0       # magnet crown top
@@ -270,8 +294,13 @@ VOLUME_BUDGET_CM3 = {
                                     # -- 34.8 cm^3 actual
     "sonar_turret_base":    37.0,   # was 29.5; L/R walls now run full width to support the lid
                                     # instead of a thin rib + an overhanging lid -- 35.8 cm^3 actual
-    "sonar_turret_rotor":   23.0,   # was 20.0; two support ribs under the arm/head, the single
-                                    # worst overhang in the set (18.7% of the part) -- 22.4 cm^3 actual
+    "sonar_turret_rotor":   56.0,   # was 23.0; added a solid mirrored counterweight (balance) and a
+                                    # thrust-bearing ring (real support from below, not just the servo
+                                    # horn) -- 52.2 cm^3 actual, roughly 65g PLA. This more than doubles
+                                    # the old rotor mass; if the CR servo struggles to spin it up to
+                                    # SONAR_SPIN_HZ, the counterweight can be hollowed out some --
+                                    # it's deliberately generous since the real HC-SR04 module's weight
+                                    # (the thing it's compensating for) isn't known precisely from here.
     "sonar_encoder_post":   24.0,   # unchanged -- a support rib was tried here and reverted (RTSG:
                                     # it widened the real sonar shadow past what the trained policies
                                     # assume). This part needs sliced print supports; see generate.py.

@@ -369,13 +369,25 @@ def build_sonar_turret_rotor() -> trimesh.Trimesh:
     """
     Presses onto the CR-servo horn, rides in the slip-ring rotor. A radial arm
     carries the HC-SR04 so the acoustic axis sits at SENSOR_PLANE_Z; a magnet
-    pocket in the crown faces up at the AS5600 on the post. Local z = 0 is the
-    horn interface.
+    pocket in the crown faces up at the AS5600 on the post. A SOLID
+    counterweight mirrors the sensor arm on -X so the assembly is balanced
+    about the spin axis, and a thrust-bearing ring on the underside rides on
+    the turret base's lid -- the old design hung the whole spinning arm off
+    the servo horn alone (a "hook"), with a light electrical slip-ring
+    coupling as the only other contact; this gives it real support from
+    below, not just from the horn.
+
+    Local z = 0 is now the BEARING RING's underside (the true print bed /
+    lid-contact face) -- ROTOR_BEARING_DROP below the old horn-interface
+    reference, which every internal offset below is still measured from
+    (P.ROTOR_MESH_BASE_Z is the assembly placement that puts the horn back
+    at its original, already-tuned ROTOR_HUB_Z; see params.py).
     """
     hub_r = 11.0
-    crown_z = P.ROTOR_TOP_Z - P.ROTOR_HUB_Z                     # magnet crown, local
-    arm_z = P.SONAR_ARM_RISE                                    # HC-SR04 axis, local
+    crown_z = P.ROTOR_TOP_Z - P.ROTOR_HUB_Z                     # magnet crown, local (old frame)
+    arm_z = P.SONAR_ARM_RISE                                    # HC-SR04 axis, local (old frame)
     R = P.SONAR_ARM_RADIUS
+    drop = P.ROTOR_BEARING_DROP
 
     hub = _cyl(2 * hub_r, crown_z, at=(0, 0, crown_z / 2))
     ring_lip = _cyl(P.SLIPRING_FLANGE_D + 3.0, 4.0, at=(0, 0, 2.0))   # engages slip-ring rotor
@@ -383,20 +395,35 @@ def build_sonar_turret_rotor() -> trimesh.Trimesh:
     arm = _rbox(R + 10.0, 16.0, 10.0, at=((R + 10.0) / 2, 0, arm_z))
     head = _rbox(10.0, P.HCSR04_CAN_PITCH + P.HCSR04_CAN_D + 12.0,
                  P.SONAR_HEAD_H, at=(R + 3.0, 0, arm_z))
-    # support ribs under the arm/head at the two transducer centrelines -- the
-    # measured overhang here (18.7% of the part's area, floating from the hub
-    # edge to the sensor head with nothing below) was the single worst offender
-    # in the whole set. Built solid from the print bed (z=0) up to the arm's
-    # underside, so there's no incline to get right -- flush with the bed is
-    # inherently self-supporting.
+    # counterweight: mirrors the arm+head on -X, SOLID (no I-beam pockets, no
+    # PCB/transducer cavities) -- the extra plastic mass roughly offsets the
+    # real HC-SR04 module + wiring that only the +X side carries. If it still
+    # runs out of balance in practice, that's a known, expected tuning step:
+    # add a washer or a strip of tape to whichever side is light, same as
+    # balancing any small rotor -- there's no way to know the exact real
+    # module weight from here.
+    cw_arm = _rbox(R + 10.0, 16.0, 10.0, at=(-(R + 10.0) / 2, 0, arm_z))
+    cw_head = _rbox(10.0, P.HCSR04_CAN_PITCH + P.HCSR04_CAN_D + 12.0,
+                    P.SONAR_HEAD_H, at=(-(R + 3.0), 0, arm_z))
+    # support ribs under the arm/head AND the counterweight, at the transducer
+    # centrelines (+X) / the mirrored positions (-X). Built from the NEW bed
+    # (local z = -drop, i.e. z=0 after the shift below) up to each arm's
+    # underside -- flush with the bed is inherently self-supporting, no
+    # incline to get right. This was the single worst overhang in the whole
+    # part before (18.7% of its area); building supports for the new
+    # counterweight the same way from the start keeps it that way.
     arm_bottom = arm_z - 5.0                       # arm is 10mm tall, centred at arm_z
-    ribs = [_box(R + 10.0 - hub_r, 6.0, arm_bottom,
-                 at=((hub_r + R + 10.0) / 2, s * (P.HCSR04_CAN_PITCH / 2), arm_bottom / 2))
+    rib_h = arm_bottom + drop                      # new-bed -> arm underside
+    rib_cz = (arm_bottom - drop) / 2                # centre z, old frame
+    ribs = [_box(R + 10.0 - hub_r, 6.0, rib_h, at=((hub_r + R + 10.0) / 2, s * (P.HCSR04_CAN_PITCH / 2), rib_cz))
             for s in (-1, 1)]
-    body = _add([hub, ring_lip, arm, head, *ribs])
+    cw_ribs = [_box(R + 10.0 - hub_r, 6.0, rib_h, at=(-(hub_r + R + 10.0) / 2, s * (P.HCSR04_CAN_PITCH / 2), rib_cz))
+              for s in (-1, 1)]
+    body = _add([hub, ring_lip, arm, head, cw_arm, cw_head, *ribs, *cw_ribs])
 
     cut = []
-    # I-beam the arm: a shallow pocket in each side face, web left in the middle
+    # I-beam the arm: a shallow pocket in each side face, web left in the
+    # middle. +X (sensor) side only -- the counterweight stays solid.
     for s in (-1, 1):
         cut.append(_box(R - 4.0, 4.0, 4.0, at=((R - 4.0) / 2 + 6.0, s * 6.0, arm_z)))
     # horn capture (single-arm) + centre screw
@@ -413,7 +440,17 @@ def build_sonar_turret_rotor() -> trimesh.Trimesh:
     cut.append(_box(2.4, P.HCSR04_PCB_L + 1.6, P.HCSR04_PCB_W + 1.6, at=(R + 7.0, 0, arm_z)))
     cut.append(_box(6.0, 16.0, P.HCSR04_HEADER_H + 2,
                     at=(R + 9.0, 0, arm_z - P.HCSR04_CAN_D / 2 - 2.0)))
-    return _sub(body, cut)
+    result = _sub(body, cut)
+
+    # shift the whole rotor UP by `drop` so local z=0 becomes the bearing
+    # ring's underside (the new print bed / lid-contact face) instead of the
+    # old horn-interface reference, then add the ring itself -- one
+    # continuous cylinder with the hub (same diameter), so there's no printed
+    # step or overhang at the join, just a taller straight column.
+    result.apply_translation((0, 0, drop))
+    bearing = _sub(_cyl(P.ROTOR_BEARING_OD, drop, at=(0, 0, drop / 2)),
+                   [_cyl(P.ROTOR_BEARING_ID, drop + 2, at=(0, 0, drop / 2))])
+    return _add([result, bearing])
 
 
 # --------------------------------------------------------------------------- #

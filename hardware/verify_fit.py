@@ -233,7 +233,7 @@ def main() -> None:
     #   rotor mesh through a full turn and boolean-tests it against the fixed
     #   turret parts at every step. Nothing may interpenetrate at any angle.
     rotor = parts["sonar_turret_rotor"].copy()
-    rotor.apply_translation((P.SPIN_AXIS_X, 0.0, P.ROTOR_HUB_Z))
+    rotor.apply_translation((P.SPIN_AXIS_X, 0.0, P.ROTOR_MESH_BASE_Z))
     fixed = parts["sonar_turret_base"].copy()
     fixed.apply_translation((P.FRONT_MOUNT_CENTER_X, 0.0, P.DECK_TOP_Z))
     gan = parts["sonar_encoder_post"].copy()
