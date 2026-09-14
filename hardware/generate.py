@@ -315,25 +315,22 @@ def build_sonar_turret_base() -> trimesh.Trimesh:
     post_x = P.POST_R                                        # encoder-post foot (rearward)
     plate_x0, plate_x1 = post_x - 8.0, inner_l / 2 + 12.0
 
+    lid_z = base_t + wall_h + 1.5
+    total_h = lid_z + 1.5                                     # base -> top of the 3mm lid
+    # thin base plate spans the FULL footprint (servo cradle -> rear post
+    # bosses), same as before
     base = _rbox(plate_x1 - plate_x0, outer_w, base_t,
                  at=((plate_x0 + plate_x1) / 2, 0, base_t / 2))
-    # L/R walls run the FULL way out to outer_w/2 (not just a thin 3mm rib set
-    # inward) so the lid resting on top has solid material under its entire
-    # width -- the old thin-wall + wide-lid combo left ~11mm of lid overhanging
-    # past the wall with nothing below it (a real, measured 45deg+ bridge).
-    wall_y = (outer_w / 2 - inner_w / 2)
-    walls = [
-        _box(inner_l, wall_y, wall_h, at=(0, +inner_w / 2 + wall_y / 2, base_t + wall_h / 2)),
-        _box(inner_l, wall_y, wall_h, at=(0, -inner_w / 2 - wall_y / 2, base_t + wall_h / 2)),
-        _box(6.0, outer_w, wall_h, at=(+inner_l / 2 + 3.0, 0, base_t + wall_h / 2)),
-        _box(6.0, outer_w, wall_h, at=(-inner_l / 2 - 3.0, 0, base_t + wall_h / 2)),
-    ]
-    # slip-ring / cradle lid: a plate across the cradle top with a bore for the ring
-    lid_z = base_t + wall_h + 1.5
-    lid = _box(inner_l + 12.0, outer_w, 3.0, at=(0, 0, lid_z))
+    # the servo cradle (walls+lid) is ONE filleted/chamfered shell over just
+    # that zone -- like lidar_mast's -- instead of separate sharp-cornered
+    # wall boxes + a separate flat lid, which was the one visibly blocky
+    # feature next to everything else's polished language, and whose thin
+    # inset walls used to leave the lid overhanging with nothing below.
+    cradle_w = inner_l + 12.0                                # matches the old lid footprint
+    cradle = _rbox(cradle_w, outer_w, total_h, at=(0, 0, total_h / 2))
     # two encoder-post bosses at the rear foot
     bosses = [_cyl(8.0, 10.0, at=(post_x, s * 10.0, base_t + 5.0)) for s in (-1, 1)]
-    body = _add([base, *walls, lid, *bosses])
+    body = _add([base, cradle, *bosses])
 
     cut = []
     # front sensor mount: dovetail socket, same interface as lidar_mast --

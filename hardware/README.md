@@ -72,6 +72,10 @@ orientation `FIT_REPORT.md` lists (an automated overhang check --
 `hardware/_overhang_check.py` -- flags any downward face steeper than 45deg
 from vertical, excluding the face that actually sits on the print bed).
 `sonar_encoder_post` needs sliced supports under its arm; see its row above.
+`hardware/_render_check.py` renders the full assembly (both sensor configs,
+several angles + a close-up on the front sensor mount) to `hardware/_renders/`
+-- a real visual check on top of `verify_fit.py`'s numeric one, since a part
+can pass every box-overlap check and still look wrong.
 
 The **L298N** motor driver also mounts under the chassis next to the battery — no
 printed part needed (its own 37.5 mm hole pattern + M3 into the chassis, or hot
