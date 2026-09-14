@@ -70,7 +70,8 @@ DOVETAIL_TOP_W     = 6.0    # rail width at its outer face (narrow end) -- base 
 DOVETAIL_H         = 3.0    # rail height above the deck -- must stay under the 4 mm base wall
                             # thickness of both lidar_mast and sonar_turret_base (socket depth =
                             # DOVETAIL_H + DOVETAIL_CLEARANCE must fit inside that wall, not poke through)
-DOVETAIL_CLEARANCE = 0.3    # socket oversize per side for a snug slip fit, not a press fit
+DOVETAIL_CLEARANCE = 0.4    # socket oversize per side for a snug slip fit, not a press fit
+                            # (was 0.3 -- too tight against typical FDM tolerance)
 DOVETAIL_SCREW_D       = 3.4    # M3 clearance -- the module's through-hole (screw passes freely)
 DOVETAIL_SCREW_PILOT_D = 2.6    # M3 self-tap pilot -- smaller, into the deck+rail so it actually bites
 SENSOR_PLANE_Z          = 95.0    # floor -> LiDAR scan plane AND HC-SR04 acoustic axis
@@ -262,11 +263,18 @@ BEZEL_DEPTH  = 0.8    # recess lip depth around a seated component
 #   Set just above the achieved lightened volume; every value is below the
 #   pre-polish volume, so a regression trips the check.
 VOLUME_BUDGET_CM3 = {
-    "deck":                 72.0,   # 185 mm long for the 2WD layout (sensor forward, ballast aft)
-    "lidar_mast":           32.0,   # was 33.3
-    "sonar_turret_base":    29.5,   # was 28.1; +spar reach to the rearward encoder post
-    "sonar_turret_rotor":   20.0,   # was 20.7
-    "sonar_encoder_post":   24.0,   # thin post replaces the old 48 cm^3 gantry
+    "deck":                 75.0,   # was 72.0; smaller lightening cells (12->8mm bridge span) trade
+                                    # some lightening for a printable underside -- 73.4 cm^3 actual
+    "lidar_mast":           36.0,   # was 32.0; the ribbed roof over the hollow interior (fixing an
+                                    # unsupported ~36mm bridge) costs some of the lightening back
+                                    # -- 34.8 cm^3 actual
+    "sonar_turret_base":    37.0,   # was 29.5; L/R walls now run full width to support the lid
+                                    # instead of a thin rib + an overhanging lid -- 35.8 cm^3 actual
+    "sonar_turret_rotor":   23.0,   # was 20.0; two support ribs under the arm/head, the single
+                                    # worst overhang in the set (18.7% of the part) -- 22.4 cm^3 actual
+    "sonar_encoder_post":   24.0,   # unchanged -- a support rib was tried here and reverted (RTSG:
+                                    # it widened the real sonar shadow past what the trained policies
+                                    # assume). This part needs sliced print supports; see generate.py.
     "battery_clip":         20.0,   # was 19.0 (chamfer-only; ceiling for headroom)
     "imu_bracket":           2.6,   # was  2.3
     "wall_corner_bracket":  75.0,   # arena accessory, not robot -- 200mm tall post, solid on

@@ -39,7 +39,7 @@ Then, once you have the physical chassis:
 | `lidar_mast` | Raises the LD19 so its scan plane sits at **95 mm**. 3× M2.5 to the LD19 base (46.8 × 31.92 mm pattern, from the datasheet), rear cable slot. Bolts to the front mount. | Base down, no supports. |
 | `sonar_turret_base` | Cradles the **continuous-rotation servo** (shaft up) on the front mount; a lid plate takes the **slip-ring** stator; two rear bosses take the encoder post. Cable notch at the rear. | Base down, no supports. |
 | `sonar_turret_rotor` | Spins on the servo. A radial arm carries the HC-SR04 with its acoustic axis at **95 mm**; a magnet pocket in the crown faces the encoder. Rides in the slip-ring rotor so wires don't wind up. | Hub down; 16 mm bores bridge fine. |
-| `sonar_encoder_post` | A **thin lens-section pillar** (wide radially = stiff, ~4 mm tangentially = small shadow) rearward of the swept circle, with a short top arm reaching in over the spin axis to hold the **AS5600** face-down ~1.5 mm above the rotor magnet. Bolts to the base's two rear bosses. Its acoustic shadow is a **~7.5° rear dead-zone** — modelled 1:1 in the sim (`SONAR_BLIND_HALF_DEG`, see below) so RTSG stays zero. | L lying flat, ribs up, no supports. |
+| `sonar_encoder_post` | A **thin lens-section pillar** (wide radially = stiff, ~4 mm tangentially = small shadow) rearward of the swept circle, with a short top arm reaching in over the spin axis to hold the **AS5600** face-down ~1.5 mm above the rotor magnet. Bolts to the base's two rear bosses. Its acoustic shadow is a **~7.5° rear dead-zone** — modelled 1:1 in the sim (`SONAR_BLIND_HALF_DEG`, see below) so RTSG stays zero. | Base down. **This is the one part that needs sliced supports** (tree/organic, touching only the arm's underside) — the arm has to reach out over the spinning rotor with nothing permanent below it for most of its length; a support rib was tried and rejected because it widened the real acoustic shadow past what the trained policies assume (see `generate.py`). |
 | `battery_clip` | Under-chassis cradle: the 18650×2 holder drops in and two zip ties lash it to the chassis lower plate (heavy items low, short motor wires). | Channel opening up, no supports. |
 | `imu_bracket` | **(Change 35)** A short pedestal that lifts the **MPU-6050** breakout off deck flex and holds it flat (gyro chip up) near the wheel-axle plane, within 40 mm of the turn centre. 2× M2.5 self-tappers hold the board; 2× M3 through the foot bolt to the deck (or VHB + the tappers). Header hangs into a rear slot. | Flat, no supports. |
 | `wall_corner_bracket` | **Arena accessory, not a robot part** — not swept/collision-checked. Tapes to the floor, grips a rolled-paper arena wall through a 90° corner turn in a narrow L-shaped slot (two thin walls sandwich the paper by friction). Print 4 (one per course corner) — see `docs/bill-of-materials.md` "Arena — walls". | Corner down, no supports. |
@@ -67,8 +67,11 @@ Reference: **LeRobot LeKiwi / SO-101**. Outer convex vertical edges are
 filleted (`CORNER_R`), top edges chamfered (`CHAMFER`), seated components get a
 bezel lip (`BEZEL_DEPTH`) — all set in `params.py`. No concave / inside-corner
 fillets: they misprint on the second layer. Bodies are shelled or coffered to a
-per-part `VOLUME_BUDGET_CM3` ceiling that `verify_fit.py` enforces. Everything
-prints support-free in the orientation `FIT_REPORT.md` lists.
+per-part `VOLUME_BUDGET_CM3` ceiling that `verify_fit.py` enforces. Every part except `sonar_encoder_post` prints support-free in the
+orientation `FIT_REPORT.md` lists (an automated overhang check --
+`hardware/_overhang_check.py` -- flags any downward face steeper than 45deg
+from vertical, excluding the face that actually sits on the print bed).
+`sonar_encoder_post` needs sliced supports under its arm; see its row above.
 
 The **L298N** motor driver also mounts under the chassis next to the battery — no
 printed part needed (its own 37.5 mm hole pattern + M3 into the chassis, or hot

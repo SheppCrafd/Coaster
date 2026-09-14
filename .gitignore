@@ -45,3 +45,4 @@ range-viewer-*.png
 .playwright-mcp/
 runs/
 runs/tb/
+*.3mf

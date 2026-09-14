@@ -233,7 +233,7 @@ def build_deck() -> trimesh.Trimesh:
     for (hx, hy) in _pi_holes():                     # 4 Pi standoff bosses only
         keepout.append((hx - 8, hx + 8, hy - 8, hy + 8))
 
-    cell, pitch, depth = 12.0, 15.0, t - 1.5
+    cell, pitch, depth = 8.0, 11.0, t - 1.5   # 8mm bridge span -- prints clean unsupported
     nx = int((P.DECK_LEN_X - 16) // pitch)
     ny = int((P.DECK_WID_Y - 16) // pitch)
     for ix in range(-(nx // 2), nx // 2 + 1):
@@ -254,16 +254,29 @@ def build_lidar_mast() -> trimesh.Trimesh:
     outer_y = max(P.LIDAR_HOLE_SPAN_LAT + 12, 58.0)
     wall = 4.0
     shell = _rbox(outer_x, outer_y, H, at=(0, 0, H / 2))
-    rib = _box(outer_x - 2 * wall, wall, H - 2 * wall, at=(0, 11.0, H / 2))  # anti-sag
+    # the hollow interior's TOP PLATE is a roof over the whole cavity -- with
+    # only the one old rib, that's a ~36mm unsupported bridge (measured: 11%
+    # of the part's area broke 45deg, the mast's worst offender). A rib every
+    # ~12mm across the interior's Y-span keeps every bay under ~10mm.
+    inner_y = outer_y - 2 * wall
+    n_ribs = max(int(inner_y // 12), 1)
+    rib_ys = np.linspace(-inner_y / 2 + inner_y / (2 * n_ribs),
+                         inner_y / 2 - inner_y / (2 * n_ribs), n_ribs)
+    ribs = [_box(outer_x - 2 * wall, 3.0, H - 2 * wall, at=(0, ry, H / 2)) for ry in rib_ys]
     body = _add([_sub(shell, [_box(outer_x - 2 * wall, outer_y - 2 * wall,
                                    H - 2 * wall, at=(0, 0, H / 2))]),        # hollow it
-                 rib])
+                 *ribs])
 
     cut = []
-    # side windows (+Y / -Y walls) -- lighten + LeRobot-style vent look
+    # side windows (+Y / -Y walls) -- lighten + LeRobot-style vent look. Split
+    # into two slots with a centre mullion so no single bridge over the
+    # window's roof exceeds ~10mm (one full-width 26mm cut sagged badly).
+    win_w = outer_x - 22
+    slot_w = (win_w - 4.0) / 2          # 4mm mullion between the two slots
     for sy in (-1, 1):
-        cut.append(_box(outer_x - 22, wall + 2, H - 12,
-                        at=(-4.0, sy * (outer_y / 2 - wall / 2), H / 2)))
+        for sx in (-1, 1):
+            cut.append(_box(slot_w, wall + 2, H - 12,
+                            at=(-4.0 + sx * (slot_w / 2 + 2.0), sy * (outer_y / 2 - wall / 2), H / 2)))
     # front sensor mount: dovetail socket in the base, slides onto the deck's
     # rail (open at both +/-Y ends so it can slide on/off), + one retention
     # screw clearance hole through the socket floor into the deck's pilot.
@@ -296,17 +309,22 @@ def build_sonar_turret_base() -> trimesh.Trimesh:
     base_t = 4.0
     wall_h = P.CRSERVO_FLANGE_FROM_BASE
     wall = 3.0
-    inner_w = P.CRSERVO_BODY_W + 0.6
-    inner_l = P.CRSERVO_BODY_L + 0.6
+    inner_w = P.CRSERVO_BODY_W + 1.0    # was +0.6 -- too tight for FDM slip fit
+    inner_l = P.CRSERVO_BODY_L + 1.0    # was +0.6
     outer_w = max(inner_w + 2 * wall + 10.0, 40.0)
     post_x = P.POST_R                                        # encoder-post foot (rearward)
     plate_x0, plate_x1 = post_x - 8.0, inner_l / 2 + 12.0
 
     base = _rbox(plate_x1 - plate_x0, outer_w, base_t,
                  at=((plate_x0 + plate_x1) / 2, 0, base_t / 2))
+    # L/R walls run the FULL way out to outer_w/2 (not just a thin 3mm rib set
+    # inward) so the lid resting on top has solid material under its entire
+    # width -- the old thin-wall + wide-lid combo left ~11mm of lid overhanging
+    # past the wall with nothing below it (a real, measured 45deg+ bridge).
+    wall_y = (outer_w / 2 - inner_w / 2)
     walls = [
-        _box(inner_l, wall, wall_h, at=(0, +inner_w / 2 + wall / 2, base_t + wall_h / 2)),
-        _box(inner_l, wall, wall_h, at=(0, -inner_w / 2 - wall / 2, base_t + wall_h / 2)),
+        _box(inner_l, wall_y, wall_h, at=(0, +inner_w / 2 + wall_y / 2, base_t + wall_h / 2)),
+        _box(inner_l, wall_y, wall_h, at=(0, -inner_w / 2 - wall_y / 2, base_t + wall_h / 2)),
         _box(6.0, outer_w, wall_h, at=(+inner_l / 2 + 3.0, 0, base_t + wall_h / 2)),
         _box(6.0, outer_w, wall_h, at=(-inner_l / 2 - 3.0, 0, base_t + wall_h / 2)),
     ]
@@ -328,8 +346,8 @@ def build_sonar_turret_base() -> trimesh.Trimesh:
     for s in (-1, 1):                                                                  # flange pilots
         cut.append(_cyl(P.CRSERVO_FLANGE_HOLE_D, wall_h + 8,
                         at=(s * P.CRSERVO_FLANGE_HOLE_PITCH / 2, 0, base_t + wall_h / 2)))
-    cut.append(_cyl(P.SLIPRING_BODY_D + 0.8, 8.0, at=(0, 0, lid_z)))                   # slip-ring bore
-    cut.append(_bezel_cut(P.SLIPRING_BODY_D + 0.8, P.BEZEL_DEPTH,                       # slip-ring bezel
+    cut.append(_cyl(P.SLIPRING_BODY_D + 1.2, 8.0, at=(0, 0, lid_z)))                   # slip-ring bore (was +0.8)
+    cut.append(_bezel_cut(P.SLIPRING_BODY_D + 1.2, P.BEZEL_DEPTH,                       # slip-ring bezel
                           at=(0, 0, lid_z + 1.5 - P.BEZEL_DEPTH / 2)))
     for s in (-1, 1):                                                                  # encoder-post M3
         cut.append(_cyl(P.FRONT_MOUNT_BOLT_D, 14.0, at=(post_x, s * 10.0, base_t + 4.0)))
@@ -337,10 +355,15 @@ def build_sonar_turret_base() -> trimesh.Trimesh:
     # evaluated to zero (dead arithmetic, no geometry change); simplified to
     # what it already computed.
     cut.append(_box(8.0, 6.0, 10.0, at=(post_x + 3, 0, base_t + wall_h - 4)))  # cable notch
-    # base-plate underside lightening (clear rear + forward zones + the new spar)
-    cut.append(_box(24.0, 30.0, base_t - 1.5, at=(-40.0, 0, (base_t - 1.5) / 2 - 0.5)))
-    cut.append(_box(10.0, 30.0, base_t - 1.5, at=(16.0, 0, (base_t - 1.5) / 2 - 0.5)))
-    cut.append(_box(16.0, 26.0, base_t - 1.5, at=(post_x + 20.0, 0, (base_t - 1.5) / 2 - 0.5)))
+    # base-plate underside lightening (clear rear + forward zones + the new spar).
+    # Split each pocket into narrower strips with a centre rib -- one 24 x 30mm
+    # blind pocket bridges 24mm unsupported, which sagged; ~9mm strips don't.
+    for (px_c, wx, wy) in ((-40.0, 24.0, 30.0), (16.0, 10.0, 30.0), (post_x + 20.0, 16.0, 26.0)):
+        n_strips = max(int(wx // 7), 1)
+        strip_w = (wx - 2.0 * (n_strips - 1)) / n_strips   # 2mm rib between strips
+        for i in range(n_strips):
+            sx = px_c + (i - (n_strips - 1) / 2) * (strip_w + 2.0)
+            cut.append(_box(strip_w, wy, base_t - 1.5, at=(sx, 0, (base_t - 1.5) / 2 - 0.5)))
     return _sub(body, cut)
 
 
@@ -363,7 +386,17 @@ def build_sonar_turret_rotor() -> trimesh.Trimesh:
     arm = _rbox(R + 10.0, 16.0, 10.0, at=((R + 10.0) / 2, 0, arm_z))
     head = _rbox(10.0, P.HCSR04_CAN_PITCH + P.HCSR04_CAN_D + 12.0,
                  P.SONAR_HEAD_H, at=(R + 3.0, 0, arm_z))
-    body = _add([hub, ring_lip, arm, head])
+    # support ribs under the arm/head at the two transducer centrelines -- the
+    # measured overhang here (18.7% of the part's area, floating from the hub
+    # edge to the sensor head with nothing below) was the single worst offender
+    # in the whole set. Built solid from the print bed (z=0) up to the arm's
+    # underside, so there's no incline to get right -- flush with the bed is
+    # inherently self-supporting.
+    arm_bottom = arm_z - 5.0                       # arm is 10mm tall, centred at arm_z
+    ribs = [_box(R + 10.0 - hub_r, 6.0, arm_bottom,
+                 at=((hub_r + R + 10.0) / 2, s * (P.HCSR04_CAN_PITCH / 2), arm_bottom / 2))
+            for s in (-1, 1)]
+    body = _add([hub, ring_lip, arm, head, *ribs])
 
     cut = []
     # I-beam the arm: a shallow pocket in each side face, web left in the middle
@@ -378,9 +411,9 @@ def build_sonar_turret_rotor() -> trimesh.Trimesh:
     rotY = trimesh.transformations.rotation_matrix(np.pi / 2, (0, 1, 0))
     for s in (-1, 1):
         cut.append(trimesh.creation.cylinder(
-            radius=P.HCSR04_CAN_D / 2 + 0.25, height=14.0, sections=48,
+            radius=P.HCSR04_CAN_D / 2 + 0.4, height=14.0, sections=48,   # was +0.25 -- snug for a press-fit can
             transform=T((R + 3.0, s * P.HCSR04_CAN_PITCH / 2, arm_z)) @ rotY))
-    cut.append(_box(2.4, P.HCSR04_PCB_L + 1, P.HCSR04_PCB_W + 1, at=(R + 7.0, 0, arm_z)))
+    cut.append(_box(2.4, P.HCSR04_PCB_L + 1.6, P.HCSR04_PCB_W + 1.6, at=(R + 7.0, 0, arm_z)))
     cut.append(_box(6.0, 16.0, P.HCSR04_HEADER_H + 2,
                     at=(R + 9.0, 0, arm_z - P.HCSR04_CAN_D / 2 - 2.0)))
     return _sub(body, cut)
@@ -396,7 +429,18 @@ def build_sonar_encoder_post() -> trimesh.Trimesh:
     The pillar is POST_RAD deep (radial -> stiff cantilever) but only POST_TANG
     wide (tangential -> the only thing the transducer sees). Its rearward shadow
     is modelled 1:1 by SONAR_BLIND_HALF_DEG so the sim matches (RTSG zero).
-    Prints as an L lying flat, ribs up, support-free. Local x0 = spin axis.
+
+    PRINT NOTE -- this is the one part on the robot that genuinely needs sliced
+    supports, and there's no real way around it: the arm has to clear the
+    spinning HC-SR04 assembly underneath, so nothing permanent can prop it up
+    for most of its ~86.5 mm reach without either colliding with the rotor in
+    the assembled robot OR (tried, reverted) growing the pillar enough to
+    measurably widen the sonar's real acoustic shadow past what the trained
+    policies assume (3.75deg CAD -> 6.5deg with a support rib added -- an RTSG
+    break, not worth it for a printability shortcut). Enable tree/organic
+    supports in the slicer for this part, touching only the arm's underside.
+    Every other part in this file prints support-free; this one doesn't, and
+    that's a physical constraint, not an oversight.
     """
     px = P.POST_R                                    # local X of the pillar centreline (rearward)
     top_z = P.POST_Z - P.DECK_TOP_Z                  # local: base underside 0 = assembly POST_Z
@@ -410,13 +454,21 @@ def build_sonar_encoder_post() -> trimesh.Trimesh:
     gusset = _box(P.POST_RAD + 4.0, P.POST_TANG, 22.0, at=(px, 0, top_z - 12.0))  # -X corner, behind the pillar
     ribs = [_box(arm_len - 8.0, 3.0, 10.0, at=(px / 2 + P.POST_RAD / 4, s * 8.0, top_z + 5.0))
             for s in (-1, 1)]                        # arm-edge ribs, clear of the rotor below
+    # NOTE: a permanent support rib was tried here (filling the reach outside
+    # the rotor's swept circle) and rejected -- it measurably widened the
+    # sonar's real acoustic shadow (3.75deg -> 6.50deg CAD-measured), which
+    # would silently break RTSG against the already-trained policies (the sim
+    # nulls the sonar return inside +-SONAR_BLIND_HALF_DEG=3.75deg; widening
+    # the real shadow without retraining is exactly the kind of sim/real
+    # divergence this project forbids). This part's full arm reach genuinely
+    # needs sliced print supports -- see the docstring above.
     body = _add([pillar, foot, blend, arm, gusset, *ribs])
 
     cut = []
     for s in (-1, 1):                                                  # bolts to the base rear bosses
         cut.append(_cyl(P.FRONT_MOUNT_BOLT_D, 14.0, at=(px, s * 10.0, 3.0)))
     # AS5600 board recess in the arm UNDERSIDE (chip faces down at the rotor magnet)
-    cut.append(_cyl(P.AS5600_PCB_D + 0.6, 2.0, at=(0, 0, top_z - arm_t + 1.0)))
+    cut.append(_cyl(P.AS5600_PCB_D + 1.0, 2.0, at=(0, 0, top_z - arm_t + 1.0)))          # was +0.6
     for s in (-1, 1):
         cut.append(_cyl(P.AS5600_MOUNT_HOLE_D, arm_t + 2, at=(0, s * P.AS5600_MOUNT_PITCH / 2, top_z - arm_t / 2)))
     cut.append(_cyl(8.0, arm_t + 2, at=(0, 0, top_z - arm_t / 2)))     # field / wire clearance
@@ -441,7 +493,7 @@ def build_battery_clip() -> trimesh.Trimesh:
     H = P.BATT_H * 0.6 + wall
     body = _rbox(L, W, H, at=(0, 0, H / 2))
     cut = [
-        _box(P.BATT_L + 2.0, P.BATT_W + 1.5, P.BATT_H, at=(0, 0, wall + P.BATT_H / 2)),
+        _box(P.BATT_L + 3.0, P.BATT_W + 2.5, P.BATT_H, at=(0, 0, wall + P.BATT_H / 2)),   # was +2.0/+1.5
         _box(L + 4, P.BATT_W - 14.0, H + 4, at=(0, 0, H / 2 + 6.0)),   # open top
     ]
     for s in (-1, 1):                                                  # zip-tie slots
