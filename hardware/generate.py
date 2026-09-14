@@ -145,6 +145,18 @@ def _frustum(r0, r1, h, at=(0, 0, 0), sections=48):
     return trimesh.convex.convex_hull(np.asarray(pts, float))
 
 
+def _tri_prism(pts_xy, h, z0=0.0):
+    """Vertical triangular prism: convex hull of a 3-point XY triangle at z0
+    and z0+h. Same construction as `_frustum`/`_dovetail`. Used to gusset two
+    perpendicular walls together along their full height -- a flat plate
+    braced only at its ends flutters under nozzle motion / cooling airflow
+    for anything tall and thin; a continuous diagonal web fixes that at
+    every layer, not just a few point connections.
+    """
+    P3 = [(x, y, z0) for x, y in pts_xy] + [(x, y, z0 + h) for x, y in pts_xy]
+    return trimesh.convex.convex_hull(np.asarray(P3, float))
+
+
 def _bezel_cut(d, depth, at, box_wh=None):
     """A shallow lip recess around a seated component: a cutter slightly wider
     than the pocket, `depth` deep, opening at the surface. Add to a `cut` list.
@@ -255,17 +267,23 @@ def build_lidar_mast() -> trimesh.Trimesh:
     wall = 4.0
     shell = _rbox(outer_x, outer_y, H, at=(0, 0, H / 2))
     # the hollow interior's TOP PLATE is a roof over the whole cavity -- with
-    # only the one old rib, that's a ~36mm unsupported bridge (measured: 11%
-    # of the part's area broke 45deg, the mast's worst offender). A rib every
-    # ~12mm across the interior's Y-span keeps every bay under ~10mm.
-    inner_y = outer_y - 2 * wall
-    n_ribs = max(int(inner_y // 12), 1)
-    rib_ys = np.linspace(-inner_y / 2 + inner_y / (2 * n_ribs),
-                         inner_y / 2 - inner_y / (2 * n_ribs), n_ribs)
-    ribs = [_box(outer_x - 2 * wall, 3.0, H - 2 * wall, at=(0, ry, H / 2)) for ry in rib_ys]
-    body = _add([_sub(shell, [_box(outer_x - 2 * wall, outer_y - 2 * wall,
-                                   H - 2 * wall, at=(0, 0, H / 2))]),        # hollow it
-                 *ribs])
+    # only one rib, that was a ~36mm unsupported bridge (11% of the part's
+    # area, the mast's original worst offender). Cut the cavity as SEPARATE
+    # pockets with ribs left as the UNCUT material between them (the same
+    # pattern the deck's underside lightening uses), rather than hollowing
+    # one big cavity and unioning ribs back in -- that "hollow then re-add"
+    # order is a genuine manifold3d robustness problem: tightening the rib
+    # spacing that way (tested at 5 and 6 ribs) reliably produced multi-cm^3
+    # disconnected phantom chunks, silently dropped by the stray-fragment
+    # safeguard -- up to 15% of the part's volume. Cutting pockets directly
+    # has none of that failure mode and lets the bays go tighter.
+    inner_x, inner_y = outer_x - 2 * wall, outer_y - 2 * wall
+    pocket_w, rib_w = 6.0, 3.0                     # ~6mm bridge span, 3mm rib between pockets
+    n_pockets = max(int(inner_y // (pocket_w + rib_w)), 1)
+    pitch = inner_y / n_pockets
+    pocket_ys = [-inner_y / 2 + pitch * (i + 0.5) for i in range(n_pockets)]
+    cavity_cuts = [_box(inner_x, pitch - rib_w, H - 2 * wall, at=(0, py, H / 2)) for py in pocket_ys]
+    body = _sub(shell, cavity_cuts)
 
     cut = []
     # side windows (+Y / -Y walls) -- lighten + LeRobot-style vent look. Split
@@ -291,8 +309,16 @@ def build_lidar_mast() -> trimesh.Trimesh:
     cut.append(_cyl(22.0, wall + 2, at=(0, 0, H - wall / 2)))
     # bezel lip so the LD19 reads as seated, not just dropped on a slab
     cut.append(_bezel_cut(22.0, P.BEZEL_DEPTH, at=(0, 0, H - P.BEZEL_DEPTH / 2)))
-    # rear (-X) cable slot through the top plate and the rear wall
-    cut.append(_obround(outer_x, 9.0, wall + 2, at=(-outer_x / 4, 0, H - wall / 2), axis="x"))
+    # rear (-X) cable slot through the top plate and the rear wall. Used to
+    # run the full outer_x length (~48mm) -- a genuine, visible floating
+    # cantilever: the roof strips flanking a slot that long had nothing
+    # under them for nearly the part's whole length, way past what the rib
+    # grid (spaced for ~10mm bays) was ever sized to bridge. A wire pass-
+    # through doesn't need to be that long; 18mm from the rear wall inward
+    # is plenty and keeps every remaining roof strip within normal bay span.
+    slot_len = 18.0
+    cut.append(_obround(slot_len, 9.0, wall + 2,
+                        at=(-outer_x / 2 + wall + slot_len / 2, 0, H - wall / 2), axis="x"))
     cut.append(_box(wall + 2, 10.0, 11.0, at=(-outer_x / 2 + wall / 2, 0, H - 5.5)))
     return _sub(body, cut)
 
@@ -579,6 +605,16 @@ def build_wall_corner_bracket() -> trimesh.Trimesh:
     supports. Re-check WALL_BRACKET_SLOT_GAP against your actual paper's
     thickness before printing all 4 -- too tight won't accept the paper, too
     loose won't grip it.
+
+    The two arms are braced to each other by a diagonal gusset in the L's
+    concave corner, full height. Without it they're two independent ~200mm
+    tall, ~8mm wide flaps joined only at a small footprint right at the
+    corner -- unbraced along their length, that's exactly the shape that
+    flutters under nozzle motion and part-cooling airflow mid-print (real,
+    observed print-quality loss, not a theoretical concern). The gusset's
+    two edges sit flush against each arm's inner face so the union actually
+    fuses into one connected, torsion-resistant L instead of two flaps that
+    happen to touch at one end.
     """
     arm = P.WALL_BRACKET_ARM_LEN
     wall = P.WALL_BRACKET_WALL_T
@@ -597,7 +633,11 @@ def build_wall_corner_bracket() -> trimesh.Trimesh:
     foot = _l_shape(margin, arm_w + 2 * margin, foot_t, 0.0)
     post = _l_shape(0.0, arm_w, post_h, foot_t)
     slot = _l_shape(4.0, gap, post_h + 2.0, foot_t - 1.0)    # open top+ends, stops on the foot
-    body = _add([foot, post])
+    inner = arm_w / 2                                        # each arm's inner (concave-side) face
+    reach = arm * 0.6                                        # how far out the gusset braces each arm
+    gusset = _tri_prism([(inner, inner), (reach, inner), (inner, reach)],
+                        h=post_h + foot_t, z0=0.0)            # bed -> tip, full height like the arms
+    body = _add([foot, post, gusset])
     return _sub(body, [slot])
 
 

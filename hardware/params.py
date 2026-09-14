@@ -306,9 +306,12 @@ VOLUME_BUDGET_CM3 = {
                                     # assume). This part needs sliced print supports; see generate.py.
     "battery_clip":         20.0,   # was 19.0 (chamfer-only; ceiling for headroom)
     "imu_bracket":           2.6,   # was  2.3
-    "wall_corner_bracket":  75.0,   # arena accessory, not robot -- 200mm tall post, solid on
-                                    # purpose (a standalone floor jig under paper tension, not a
-                                    # lightened robot part); not swept/collision-checked against anything
+    "wall_corner_bracket": 100.0,   # was 75.0; arena accessory, not robot -- 200mm tall post,
+                                    # solid on purpose (a standalone floor jig under paper tension,
+                                    # not a lightened robot part). Includes a full-height diagonal
+                                    # gusset bracing the two arms together (they used to flutter
+                                    # mid-print as independent ~200mm flaps) -- 97.8 cm^3 actual;
+                                    # not swept/collision-checked against anything
     "cone":                 40.0,   # course prop, not robot -- 37.9 cm^3 modelled = ~47g PLA,
                                     # under the docs/course.md 50g/cone budget; not collision-checked
 }
