@@ -82,10 +82,10 @@ confirm it's still live and the price hasn't moved before buying.
 10. **6-wire 12.5 mm capsule slip ring** — [#B07KNTXYHP](https://www.amazon.com/12-5mm-CIRCUITSx2A-Capsule-Monitor-Robotic/dp/B07KNTXYHP)
 11. **USB power bank (5000 mAh, ≥2.4 A)** — ["The Smallest" 5000mAh 2.4A slim power bank, #B083CWSXPW](https://www.amazon.com/Smallest-5000mAh-Portable-Charger-Compatible/dp/B083CWSXPW)
 12. **18650 ×2, protected button-top** — [QOJH 2-Pack 3.7V 3000mAh button-top, #B0D7ZXS6V2](https://www.amazon.com/QOJH-18650-Rechargeable-Headlamp-Flashlight/dp/B0D7ZXS6V2) — confirm "protected" (built-in PCB) at checkout; reviewed seller only, counterfeits are common (`safety.md`)
-13. **18650 charger (2-bay)** — [Universal 2-Bay Smart Charger, #B09PL3PFMP](https://www.amazon.com/Battery-Universal-Rechargeable-Batteries-Compatible/dp/B09PL3PFMP)
+13. **18650 charger (2-bay)** — [VCYWE 2-Slot Smart LED Charger, #B0B1F79KX5](https://www.amazon.com/VCYWE-Battery-Charger-18650-Li-ion/dp/B0B1F79KX5) (4.6★/96 ratings, in stock, sold by Haiwei Technology / Amazon Fulfillment)
 14. **Jumper wire + breadboard + resistor kit** — [REXQualis Electronics Basic Kit, #B078XV3RK2](https://www.amazon.com/REXQualis-Electronics-Breadboard-Resistor-Raspberry/dp/B078XV3RK2) (any ~1:2 divider, 1–20 kΩ, works)
 15. **Standoffs** — [Glarks 400pcs M2/M2.5/M3/M4 nylon+brass standoff kit, #B0B3LWQLS2](https://www.amazon.com/Glarks-Standoffs-Assortment-Motherboard-Standoff/dp/B0B3LWQLS2) — this design actually uses all three: M2 (AS5600/servo), M2.5 (Pi/IMU), M3 (LiDAR mount/L298N/front mount); a kit missing M2.5 (like most M2/M3/M4-only kits) won't cover it
-16. **Zip ties** — [LASUS zip tie mounts, #B000BSJHLE](https://www.amazon.com/LASUS-Zip-Tie-Mount-Pack/dp/B000BSJHLE)
+16. **Zip ties** — [Kable Kontrol adhesive-backed zip tie mounts, 1/2" sq, 100-pack, #B079G4J8VF](https://www.amazon.com/Adhesive-Multi-Purpose-UV-Resistant-Mounting-Management/dp/B079G4J8VF) (established brand, active multi-size listing — no live stock check available from here, so verify at checkout)
 17. **Double-sided foam mounting tape** — [XFasten, #B01MA529B0](https://www.amazon.com/XFasten-Double-Mounting-1-Inch-150-Inch/dp/B01MA529B0)
 
 Reference datasheets (for the write-up, not for buying):
