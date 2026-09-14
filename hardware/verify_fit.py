@@ -312,8 +312,9 @@ def main() -> None:
               "Edge treatment: outer vertical corners filleted "
               f"{P.CORNER_R:.0f} mm, top edges chamfered {P.CHAMFER:.0f} mm, "
               "component pockets get a bezel lip. No concave/inside-corner "
-              "fillets (they misprint on layer 2). Support-free in the "
-              "orientation below. Visual reference: LeRobot LeKiwi / SO-101.",
+              "fillets (they misprint on layer 2). Every part below is "
+              "support-free in its listed orientation EXCEPT "
+              "sonar_encoder_post. Visual reference: LeRobot LeKiwi / SO-101.",
               "",
               "| part | orient | supports | solid vol | ~mass PLA @ 20% |",
               "|---|---|---|--:|--:|"]
@@ -321,16 +322,23 @@ def main() -> None:
         "deck": "as modelled (flat), coffered underside",
         "lidar_mast": "as modelled (base down), hollow shell + side windows",
         "sonar_turret_base": "as modelled (base down), pocketed plate",
-        "sonar_turret_rotor": "hub down (bores bridge < 16 mm), I-sectioned arm",
+        "sonar_turret_rotor": "hub down (bores bridge < 16 mm), I-sectioned "
+                              "arm + mirrored counterweight",
         "sonar_encoder_post": "L lying flat, ribs up; thin lens-section pillar "
                               "outside the swept circle",
         "battery_clip": "channel opening up",
         "imu_bracket": "as modelled (flat)",
     }
+    # the arm reaches out over the spinning rotor with nothing permanent
+    # allowed below it for most of its reach (tried once, reverted -- see
+    # generate.py's build_sonar_turret_rotor docstring, RTSG) -- the one part
+    # that genuinely needs sliced supports.
+    _supports = {"sonar_encoder_post": "tree/organic, touching the arm underside"}
     for n, m in parts.items():
         vcm3 = m.volume / 1000.0
         mass = vcm3 * 1.24 * 0.42          # PLA 1.24 g/cm^3, ~20% infill + walls
-        lines.append(f"| {n} | {_orient.get(n, 'as modelled')} | none | "
+        lines.append(f"| {n} | {_orient.get(n, 'as modelled')} | "
+                     f"{_supports.get(n, 'none')} | "
                      f"{vcm3:.1f} cm^3 | ~{mass:.0f} g |")
     lines += ["",
               "_All dimensions trace to `hardware/params.py`. Values marked (MEASURE) "

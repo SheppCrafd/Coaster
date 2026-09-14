@@ -71,15 +71,15 @@
 
 ## Print orientations & filament
 
-Edge treatment: outer vertical corners filleted 3 mm, top edges chamfered 1 mm, component pockets get a bezel lip. No concave/inside-corner fillets (they misprint on layer 2). Support-free in the orientation below. Visual reference: LeRobot LeKiwi / SO-101.
+Edge treatment: outer vertical corners filleted 3 mm, top edges chamfered 1 mm, component pockets get a bezel lip. No concave/inside-corner fillets (they misprint on layer 2). Every part below is support-free in its listed orientation EXCEPT sonar_encoder_post. Visual reference: LeRobot LeKiwi / SO-101.
 
 | part | orient | supports | solid vol | ~mass PLA @ 20% |
 |---|---|---|--:|--:|
 | deck | as modelled (flat), coffered underside | none | 73.4 cm^3 | ~38 g |
 | lidar_mast | as modelled (base down), hollow shell + side windows | none | 34.8 cm^3 | ~18 g |
 | sonar_turret_base | as modelled (base down), pocketed plate | none | 35.9 cm^3 | ~19 g |
-| sonar_turret_rotor | hub down (bores bridge < 16 mm), I-sectioned arm | none | 52.2 cm^3 | ~27 g |
-| sonar_encoder_post | L lying flat, ribs up; thin lens-section pillar outside the swept circle | none | 23.5 cm^3 | ~12 g |
+| sonar_turret_rotor | hub down (bores bridge < 16 mm), I-sectioned arm + mirrored counterweight | none | 52.2 cm^3 | ~27 g |
+| sonar_encoder_post | L lying flat, ribs up; thin lens-section pillar outside the swept circle | tree/organic, touching the arm underside | 23.5 cm^3 | ~12 g |
 | battery_clip | channel opening up | none | 17.6 cm^3 | ~9 g |
 | imu_bracket | as modelled (flat) | none | 2.3 cm^3 | ~1 g |
 

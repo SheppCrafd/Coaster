@@ -80,8 +80,8 @@ Use the buy links in `docs/bill-of-materials.md`.
 - [ ] `python sim/domain_randomization.py --schema` → prints the domain-randomisation factor table
 
 ### 1.4 🔩 Print the parts
-- [ ] Load `hardware/stl/*.stl` into the slicer. PLA or PETG, 0.2 mm, ≥3 walls, ≥25 % infill, **no supports** needed.
-- [ ] Print: `deck`, `lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_encoder_post`, `battery_clip`, `imu_bracket` (~105 g of filament; see `hardware/FIT_REPORT.md` for per-part mass)
+- [ ] Load `hardware/stl/*.stl` into the slicer. PLA or PETG, 0.2 mm, ≥3 walls, ≥25 % infill. **Every part is support-free EXCEPT `sonar_encoder_post`** — its arm has to reach out over the spinning rotor with nothing permanent below it; enable supports (tree/organic, not "on build plate only") for that one part. See `hardware/README.md` for the full per-part settings + orientations.
+- [ ] Print: `deck`, `lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_encoder_post`, `battery_clip`, `imu_bracket` (~124 g of filament; see `hardware/FIT_REPORT.md` for per-part mass)
 - [ ] Test-fit an M3 bolt in a `deck` hole; test-fit an M2.5 in `lidar_mast`'s 3 holes. Ream lightly if tight.
 
 ### 1.5 🍓 Raspberry Pi — flash + first boot  (do while parts ship)
