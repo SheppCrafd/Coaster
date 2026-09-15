@@ -313,7 +313,7 @@ VOLUME_BUDGET_CM3 = {
                                     # split version's outer sub-walls never shared any footprint at
                                     # all (a real, reported print-quality problem: two independent
                                     # ~200mm flaps). No gusset needed now that both walls are each
-                                    # genuinely one piece -- 68.5 cm^3 actual; not swept/collision-
+                                    # genuinely one piece -- 68.8 cm^3 actual; not swept/collision-
                                     # checked against anything
     "cone":                 40.0,   # course prop, not robot -- 37.9 cm^3 modelled = ~47g PLA,
                                     # under the docs/course.md 50g/cone budget; not collision-checked
@@ -333,7 +333,8 @@ WALL_BRACKET_POST_H    = 197.0  # total bracket height (+ FOOT_T) = 200 mm -- co
                                 # of just the base
 WALL_BRACKET_FOOT_T    = 3.0    # base-plate thickness (tapes to the floor)
 WALL_BRACKET_FOOT_MARGIN = 7.0  # how far the foot extends past the post, for tape contact
-WALL_BRACKET_EDGE_BEVEL  = 2.0  # bevel on the outer wall's sharp exterior corner edge
+WALL_BRACKET_EDGE_BEVEL  = 2.0  # radius of the outer wall's rounded exterior corner edge
+WALL_BRACKET_FILLET_R    = 1.0  # curved (quarter-circle) top-edge fillet radius, every leg
 
 # --------------------------------------------------------------------------- #
 # Course cone -- NOT a robot part, not swept/collision-checked. 14 needed

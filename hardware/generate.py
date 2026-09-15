@@ -642,30 +642,67 @@ def build_wall_corner_bracket() -> trimesh.Trimesh:
     bevel = P.WALL_BRACKET_EDGE_BEVEL
     arm_w = 2 * wall + gap                                  # outer-wall face -> inner-wall face
 
-    def _l_flush(reach, y0, y1, h, z0, ch=0.0):
-        """L-shape flush with the exterior corner AT THE ORIGIN: the X-leg
-        spans X in [0,reach], Y in [y0,y1]; the Y-leg spans Y in [0,reach],
-        X in [y0,y1]. Both legs share the corner square X,Y in [y0,y1], so
-        this is ONE genuinely connected L by construction -- not two boxes
-        that merely happen to overlap. `ch` chamfers each leg's top edge
-        (sharp corners, r=0 -- `_rbox` still applies the top bevel).
+    def _l_box(reach, y0, y1, h, z0):
+        """Plain L-shape flush with the exterior corner AT THE ORIGIN: the
+        X-leg spans X in [0,reach], Y in [y0,y1]; the Y-leg spans Y in
+        [0,reach], X in [y0,y1]. Both legs share the corner square
+        X,Y in [y0,y1], so this is ONE genuinely connected L by
+        construction -- not two boxes that merely happen to overlap. A
+        plain union of two boxes is always valid for a concave outline
+        like an L (unlike `_rbox`'s convex-hull trick, which can't
+        represent one at all).
         """
         w, c = y1 - y0, (y0 + y1) / 2
-        a = _rbox(reach, w, h, at=(reach / 2, c, z0 + h / 2), r=0, ch=ch)
-        b = _rbox(w, reach, h, at=(c, reach / 2, z0 + h / 2), r=0, ch=ch)
+        a = _box(reach, w, h, at=(reach / 2, c, z0 + h / 2))
+        b = _box(w, reach, h, at=(c, reach / 2, z0 + h / 2))
         return _add([a, b])
 
-    ch = P.CHAMFER
-    foot = _l_flush(arm + margin, -margin, arm_w + margin, foot_t, 0.0, ch=ch)
-    outer_wall = _l_flush(arm, 0.0, wall, post_h, foot_t, ch=ch)
-    inner_wall = _l_flush(arm, wall + gap, arm_w, post_h, foot_t, ch=ch)
+    def _l_flush(reach, y0, y1, h, z0, fillet_r=0.0, n=6):
+        """`_l_box` with a CURVED (filleted, not flat-chamfered) top edge --
+        a stack of thin plain L-slabs (each independently valid, see
+        `_l_box`), narrowing on BOTH the y0 and y1 sides as height
+        increases, tracing a quarter-circle profile. NOT built as two
+        independently-chamfered `_rbox` legs unioned together -- at the
+        corner square where two separately-beveled convex hulls overlap,
+        their differently-angled chamfer planes intersect and the join
+        reads as broken/pinched right at the one place (the corner) this
+        part most needs to look clean. A stack of plain L-slabs has no
+        such seam: every layer is the same kind of clean 2-box union as
+        the body below it, just a bit narrower, so the whole top edge --
+        corner included -- rolls off as one continuous surface.
+        """
+        fillet_r = max(min(fillet_r, (y1 - y0) / 2 - 0.3, h * 0.6), 0.0)
+        if fillet_r <= 0.05:
+            return _l_box(reach, y0, y1, h, z0)
+        body_h = h - fillet_r
+        parts = [_l_box(reach, y0, y1, body_h, z0)] if body_h > 0.05 else []
+        prev_s = 0.0
+        for i in range(1, n + 1):
+            theta = (np.pi / 2) * i / n
+            s = fillet_r * (1 - np.cos(theta))         # inward shrink at this step, each side
+            z_top = fillet_r * np.sin(theta)
+            z_bot = fillet_r * np.sin((np.pi / 2) * (i - 1) / n)
+            layer_y0, layer_y1 = y0 + s, y1 - s
+            if layer_y1 - layer_y0 > 0.3:
+                parts.append(_l_box(reach, layer_y0, layer_y1, z_top - z_bot, z0 + body_h + z_bot))
+            prev_s = s
+        return _add(parts)
+
+    fr = P.WALL_BRACKET_FILLET_R
+    foot = _l_flush(arm + margin, -margin, arm_w + margin, foot_t, 0.0, fillet_r=fr)
+    outer_wall = _l_flush(arm, 0.0, wall, post_h, foot_t, fillet_r=fr)
+    inner_wall = _l_flush(arm, wall + gap, arm_w, post_h, foot_t, fillet_r=fr)
     body = _add([foot, outer_wall, inner_wall])
 
-    # bevel the outer wall's sharp 90deg EXTERIOR corner edge, full height --
-    # the one the user specifically asked for, on top of every top-edge
-    # chamfer above.
-    corner_bevel = _tri_prism([(0.0, 0.0), (bevel, 0.0), (0.0, bevel)],
-                              h=post_h, z0=foot_t)
+    # round the outer wall's sharp 90deg EXTERIOR corner edge, full height,
+    # as a genuine quarter-circle fillet (not a flat chamfer plane): the
+    # material to remove is the small square corner MINUS the quarter-disk
+    # that belongs to a rounded corner of that radius -- a real curve, and
+    # a single clean boolean since a convex corner has none of the
+    # concave-shape problem the top-edge fillet above has to work around.
+    corner_square = _box(bevel, bevel, post_h, at=(bevel / 2, bevel / 2, foot_t + post_h / 2))
+    corner_disk = _cyl(2 * bevel, post_h, at=(bevel, bevel, foot_t + post_h / 2))
+    corner_bevel = _sub(corner_square, [corner_disk])
     return _sub(body, [corner_bevel])
 
 
