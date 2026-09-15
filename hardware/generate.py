@@ -643,18 +643,28 @@ def build_wall_corner_bracket() -> trimesh.Trimesh:
     arm_w = 2 * wall + gap                                  # outer-wall face -> inner-wall face
 
     def _l_box(reach, y0, y1, h, z0):
-        """Plain L-shape flush with the exterior corner AT THE ORIGIN: the
-        X-leg spans X in [0,reach], Y in [y0,y1]; the Y-leg spans Y in
-        [0,reach], X in [y0,y1]. Both legs share the corner square
-        X,Y in [y0,y1], so this is ONE genuinely connected L by
-        construction -- not two boxes that merely happen to overlap. A
-        plain union of two boxes is always valid for a concave outline
-        like an L (unlike `_rbox`'s convex-hull trick, which can't
-        represent one at all).
+        """Plain L-shape: the X-leg spans X in [y0,reach], Y in [y0,y1];
+        the Y-leg spans Y in [y0,reach], X in [y0,y1]. Both legs share the
+        corner square X,Y in [y0,y1], so this is ONE genuinely connected L
+        by construction. A plain union of two boxes is always valid for a
+        concave outline like an L (unlike `_rbox`'s convex-hull trick,
+        which can't represent one at all).
+
+        BUG FIXED HERE: each leg used to run the FULL [0,reach] span no
+        matter what y0 was, instead of starting at the leg's own corner
+        (y0). For a single L (y0=0, the outer wall) that's invisible --
+        but for the INNER wall (y0 = wall+gap, offset inward), its
+        horizontal leg reached all the way back past the gap and through
+        the OUTER wall's territory, and its vertical leg did the same the
+        other way. Two nested L's each individually "correct" in isolation
+        still crossed each other into a # -- exactly what was reported.
+        Starting each leg at X/Y = y0 (its own corner) instead of 0 keeps
+        every wall confined to its own footprint.
         """
         w, c = y1 - y0, (y0 + y1) / 2
-        a = _box(reach, w, h, at=(reach / 2, c, z0 + h / 2))
-        b = _box(w, reach, h, at=(c, reach / 2, z0 + h / 2))
+        leg = reach - y0
+        a = _box(leg, w, h, at=((reach + y0) / 2, c, z0 + h / 2))
+        b = _box(w, leg, h, at=(c, (reach + y0) / 2, z0 + h / 2))
         return _add([a, b])
 
     def _l_flush(reach, y0, y1, h, z0, fillet_r=0.0, n=6):

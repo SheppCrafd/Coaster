@@ -313,7 +313,7 @@ VOLUME_BUDGET_CM3 = {
                                     # split version's outer sub-walls never shared any footprint at
                                     # all (a real, reported print-quality problem: two independent
                                     # ~200mm flaps). No gusset needed now that both walls are each
-                                    # genuinely one piece -- 68.8 cm^3 actual; not swept/collision-
+                                    # genuinely one piece -- 65.9 cm^3 actual; not swept/collision-
                                     # checked against anything
     "cone":                 40.0,   # course prop, not robot -- 37.9 cm^3 modelled = ~47g PLA,
                                     # under the docs/course.md 50g/cone budget; not collision-checked
