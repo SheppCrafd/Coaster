@@ -306,12 +306,15 @@ VOLUME_BUDGET_CM3 = {
                                     # assume). This part needs sliced print supports; see generate.py.
     "battery_clip":         20.0,   # was 19.0 (chamfer-only; ceiling for headroom)
     "imu_bracket":           2.6,   # was  2.3
-    "wall_corner_bracket": 100.0,   # was 75.0; arena accessory, not robot -- 200mm tall post,
-                                    # solid on purpose (a standalone floor jig under paper tension,
-                                    # not a lightened robot part). Includes a full-height diagonal
-                                    # gusset bracing the two arms together (they used to flutter
-                                    # mid-print as independent ~200mm flaps) -- 97.8 cm^3 actual;
-                                    # not swept/collision-checked against anything
+    "wall_corner_bracket":  80.0,   # was 100.0/75.0; arena accessory, not robot -- 200mm tall,
+                                    # a standalone floor jig under paper tension, not a lightened
+                                    # robot part. Rebuilt as two nested, individually-connected L
+                                    # walls (`_l_flush`) instead of one L split by a slot -- the
+                                    # split version's outer sub-walls never shared any footprint at
+                                    # all (a real, reported print-quality problem: two independent
+                                    # ~200mm flaps). No gusset needed now that both walls are each
+                                    # genuinely one piece -- 68.5 cm^3 actual; not swept/collision-
+                                    # checked against anything
     "cone":                 40.0,   # course prop, not robot -- 37.9 cm^3 modelled = ~47g PLA,
                                     # under the docs/course.md 50g/cone budget; not collision-checked
 }
@@ -330,6 +333,7 @@ WALL_BRACKET_POST_H    = 197.0  # total bracket height (+ FOOT_T) = 200 mm -- co
                                 # of just the base
 WALL_BRACKET_FOOT_T    = 3.0    # base-plate thickness (tapes to the floor)
 WALL_BRACKET_FOOT_MARGIN = 7.0  # how far the foot extends past the post, for tape contact
+WALL_BRACKET_EDGE_BEVEL  = 2.0  # bevel on the outer wall's sharp exterior corner edge
 
 # --------------------------------------------------------------------------- #
 # Course cone -- NOT a robot part, not swept/collision-checked. 14 needed

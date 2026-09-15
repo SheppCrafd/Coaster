@@ -8,9 +8,9 @@
 | PASS | [lidar_mast] watertight solid | watertight=True volume=36.0 cm^3 |
 | PASS | [sonar_turret_base] watertight solid | watertight=True volume=35.9 cm^3 |
 | PASS | [sonar_turret_rotor] watertight solid | watertight=True volume=52.2 cm^3 |
-| PASS | [sonar_encoder_post] watertight solid | watertight=True volume=23.5 cm^3 |
+| PASS | [sonar_encoder_post] watertight solid | watertight=True volume=23.3 cm^3 |
 | PASS | [battery_clip] watertight solid | watertight=True volume=17.6 cm^3 |
-| PASS | [imu_bracket] watertight solid | watertight=True volume=2.3 cm^3 |
+| PASS | [imu_bracket] watertight solid | watertight=True volume=2.2 cm^3 |
 | PASS | [deck] fits 250x250x250 bed | bbox sorted 18.0 x 100.0 x 185.0 mm |
 | PASS | [lidar_mast] fits 250x250x250 bed | bbox sorted 22.0 x 47.9 x 58.8 mm |
 | PASS | [sonar_turret_base] fits 250x250x250 bed | bbox sorted 23.0 x 40.0 x 111.9 mm |
@@ -22,16 +22,16 @@
 | PASS | [lidar_mast] volume within the 36 cm^3 budget | 36.0 cm^3 |
 | PASS | [sonar_turret_base] volume within the 37 cm^3 budget | 35.9 cm^3 |
 | PASS | [sonar_turret_rotor] volume within the 56 cm^3 budget | 52.2 cm^3 |
-| PASS | [sonar_encoder_post] volume within the 24 cm^3 budget | 23.5 cm^3 |
+| PASS | [sonar_encoder_post] volume within the 24 cm^3 budget | 23.3 cm^3 |
 | PASS | [battery_clip] volume within the 20 cm^3 budget | 17.6 cm^3 |
-| PASS | [imu_bracket] volume within the 3 cm^3 budget | 2.3 cm^3 |
+| PASS | [imu_bracket] volume within the 3 cm^3 budget | 2.2 cm^3 |
 | PASS | [deck] visible edges chamfered | 92 bevel faces |
 | PASS | [lidar_mast] visible edges chamfered | 94 bevel faces |
 | PASS | [sonar_turret_base] visible edges chamfered | 204 bevel faces |
-| PASS | [sonar_turret_rotor] visible edges chamfered | 346 bevel faces |
-| PASS | [sonar_encoder_post] visible edges chamfered | 268 bevel faces |
+| PASS | [sonar_turret_rotor] visible edges chamfered | 506 bevel faces |
+| PASS | [sonar_encoder_post] visible edges chamfered | 474 bevel faces |
 | PASS | [battery_clip] visible edges chamfered | 108 bevel faces |
-| PASS | [imu_bracket] visible edges chamfered | 58 bevel faces |
+| PASS | [imu_bracket] visible edges chamfered | 254 bevel faces |
 | PASS | LiDAR scan plane at 95 mm (+-3) | 95.0 mm  (deck 49.0 + mast 22.0 + 24.0 base->window) |
 | PASS | HC-SR04 acoustic axis at 95 mm (+-3) | 95.0 mm  (rotor hub 81.0 + arm rise 14.0) |
 | PASS | both sensors within 3 mm of each other | LiDAR 95.0 vs ultrasonic 95.0 mm |
@@ -79,8 +79,8 @@ Edge treatment: outer vertical corners filleted 3 mm, top edges chamfered 1 mm, 
 | lidar_mast | as modelled (base down), hollow shell + side windows | none | 36.0 cm^3 | ~19 g |
 | sonar_turret_base | as modelled (base down), pocketed plate | none | 35.9 cm^3 | ~19 g |
 | sonar_turret_rotor | hub down (bores bridge < 16 mm), I-sectioned arm + mirrored counterweight | none | 52.2 cm^3 | ~27 g |
-| sonar_encoder_post | L lying flat, ribs up; thin lens-section pillar outside the swept circle | tree/organic, touching the arm underside | 23.5 cm^3 | ~12 g |
+| sonar_encoder_post | L lying flat, ribs up; thin lens-section pillar outside the swept circle | tree/organic, touching the arm underside | 23.3 cm^3 | ~12 g |
 | battery_clip | channel opening up | none | 17.6 cm^3 | ~9 g |
-| imu_bracket | as modelled (flat) | none | 2.3 cm^3 | ~1 g |
+| imu_bracket | as modelled (flat) | none | 2.2 cm^3 | ~1 g |
 
 _All dimensions trace to `hardware/params.py`. Values marked (MEASURE) there must be confirmed on your chassis before the final print._

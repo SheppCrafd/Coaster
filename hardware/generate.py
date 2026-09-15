@@ -196,6 +196,10 @@ def build_deck() -> trimesh.Trimesh:
     tx0, tx1, ty = P.BALLAST_TRAY_X0, P.BALLAST_TRAY_X1, P.BALLAST_TRAY_Y
     tw, th = 3.0, P.BALLAST_WALL_H
     tcx = (tx0 + tx1) / 2
+    # NOTE: chamfering these via _rbox was tried and reverted -- the 4 tray
+    # walls meet each other at their corners, and the chamfered convex hulls
+    # didn't close cleanly there (deck came out NOT watertight). Plain boxes;
+    # the tray's a small functional ballast bin, not a primary visible face.
     add += [
         _box(tx1 - tx0, tw, th, at=(tcx, +ty / 2 - tw / 2, t + th / 2)),
         _box(tx1 - tx0, tw, th, at=(tcx, -ty / 2 + tw / 2, t + th / 2)),
@@ -415,7 +419,13 @@ def build_sonar_turret_rotor() -> trimesh.Trimesh:
     R = P.SONAR_ARM_RADIUS
     drop = P.ROTOR_BEARING_DROP
 
-    hub = _cyl(2 * hub_r, crown_z, at=(0, 0, crown_z / 2))
+    # hub: straight cylinder with a small chamfered top rim (frustum cap) --
+    # the bottom stays a plain straight cylinder on purpose, flush with the
+    # bearing ring added below (chamfering that joint would reintroduce a
+    # step in what's meant to be one continuous bearing surface).
+    hub_bevel = 1.2
+    hub = _add([_cyl(2 * hub_r, crown_z - hub_bevel, at=(0, 0, (crown_z - hub_bevel) / 2)),
+               _frustum(hub_r, hub_r - hub_bevel, hub_bevel, at=(0, 0, crown_z - hub_bevel))])
     ring_lip = _cyl(P.SLIPRING_FLANGE_D + 3.0, 4.0, at=(0, 0, 2.0))   # engages slip-ring rotor
     # radial arm out along +X to the sensor
     arm = _rbox(R + 10.0, 16.0, 10.0, at=((R + 10.0) / 2, 0, arm_z))
@@ -508,11 +518,11 @@ def build_sonar_encoder_post() -> trimesh.Trimesh:
 
     pillar = _rbox(P.POST_RAD, P.POST_TANG, top_z, at=(px, 0, top_z / 2))
     foot = _rbox(P.POST_RAD + 6.0, 24.0, 5.0, at=(px, 0, 2.5))          # bolt pad, below the beam
-    blend = _box(P.POST_RAD, 10.0, 16.0, at=(px, 0, 3.0))              # foot -> pillar fillet-ish
+    blend = _rbox(P.POST_RAD, 10.0, 16.0, at=(px, 0, 3.0), r=0)          # foot -> pillar fillet-ish
     arm_len = P.POST_RAD / 2 - px                                       # pillar to just past axis
     arm = _rbox(arm_len, 20.0, arm_t, at=(px / 2 + P.POST_RAD / 4, 0, top_z - arm_t / 2))
-    gusset = _box(P.POST_RAD + 4.0, P.POST_TANG, 22.0, at=(px, 0, top_z - 12.0))  # -X corner, behind the pillar
-    ribs = [_box(arm_len - 8.0, 3.0, 10.0, at=(px / 2 + P.POST_RAD / 4, s * 8.0, top_z + 5.0))
+    gusset = _rbox(P.POST_RAD + 4.0, P.POST_TANG, 22.0, at=(px, 0, top_z - 12.0), r=0)  # -X corner, behind the pillar
+    ribs = [_rbox(arm_len - 8.0, 3.0, 10.0, at=(px / 2 + P.POST_RAD / 4, s * 8.0, top_z + 5.0), r=0)
             for s in (-1, 1)]                        # arm-edge ribs, clear of the rotor below
     # NOTE: a permanent support rib was tried here (filling the reach outside
     # the rotor's swept circle) and rejected -- it measurably widened the
@@ -576,10 +586,10 @@ def build_imu_bracket() -> trimesh.Trimesh:
     W = P.IMU_PCB_W + 2 * wall
     body = _add([
         _rbox(L, W, wall, at=(0, 0, wall / 2)),                      # deck foot
-        _box(wall, W, H, at=(-L / 2 + wall / 2, 0, H / 2)),          # rear post (-X)
-        _box(wall, W, H, at=(+L / 2 - wall / 2, 0, H / 2)),          # front post (+X)
-        _box(L, wall, wall, at=(0, +W / 2 - wall / 2, H - wall / 2)),  # +Y top ledge
-        _box(L, wall, wall, at=(0, -W / 2 + wall / 2, H - wall / 2)),  # -Y top ledge
+        _rbox(wall, W, H, at=(-L / 2 + wall / 2, 0, H / 2), r=0),    # rear post (-X)
+        _rbox(wall, W, H, at=(+L / 2 - wall / 2, 0, H / 2), r=0),    # front post (+X)
+        _rbox(L, wall, wall, at=(0, +W / 2 - wall / 2, H - wall / 2), r=0, ch=0.6),  # +Y top ledge
+        _rbox(L, wall, wall, at=(0, -W / 2 + wall / 2, H - wall / 2), r=0, ch=0.6),  # -Y top ledge
     ])
     cut = []
     # IMU board mount holes -- 2x M2.5, in the two top ledges (one per side)
@@ -598,23 +608,30 @@ def build_wall_corner_bracket() -> trimesh.Trimesh:
     """
     ARENA ACCESSORY -- not a robot part, not swept/collision-checked against
     anything on the robot. One per course corner (4x): tapes to the floor and
-    grips a rolled-paper wall through a 90-deg turn via a narrow L-shaped slot
-    (two thin walls "sandwich" the paper by friction). The paper continues up
-    past the bracket for the rest of the wall height; the bracket only needs
-    to hold the base and set the corner turn. Prints flat (corner down), no
-    supports. Re-check WALL_BRACKET_SLOT_GAP against your actual paper's
-    thickness before printing all 4 -- too tight won't accept the paper, too
-    loose won't grip it.
+    grips a rolled-paper wall through a 90-deg turn -- TWO NESTED L-SHAPED
+    WALLS with a paper-width gap between them (an outer L and a smaller
+    inner L, not one L split down the middle by a slot). Prints flat (corner
+    down), no supports. Re-check WALL_BRACKET_SLOT_GAP against your actual
+    paper's thickness before printing all 4 -- too tight won't accept the
+    paper, too loose won't grip it.
 
-    The two arms are braced to each other by a diagonal gusset in the L's
-    concave corner, full height. Without it they're two independent ~200mm
-    tall, ~8mm wide flaps joined only at a small footprint right at the
-    corner -- unbraced along their length, that's exactly the shape that
-    flutters under nozzle motion and part-cooling airflow mid-print (real,
-    observed print-quality loss, not a theoretical concern). The gusset's
-    two edges sit flush against each arm's inner face so the union actually
-    fuses into one connected, torsion-resistant L instead of two flaps that
-    happen to touch at one end.
+    Earlier version: one solid L-shaped post with a slot cut down the
+    middle of each arm to make two "sandwich" walls. That doesn't actually
+    work -- each arm only ever extended in its OWN positive direction from
+    the corner (the standard `_l_shape` union), so the slot cut split each
+    arm into an inner sub-wall and an outer sub-wall that never shared any
+    footprint with the OTHER arm's corresponding sub-wall at all. The outer
+    sub-walls (the ones actually gripping the paper's outside face) were
+    two fully independent ~200mm flaps, exactly the flutter problem this
+    was supposed to fix -- a gusset on the inner sub-walls didn't touch it.
+
+    Fixed properly here with `_l_flush`: an L-shape flush with the true
+    exterior corner at the origin (both legs start AT the axis, not
+    centred on it), so building the outer wall and the inner wall as two
+    SEPARATE flush L's -- each individually a real, connected, one-piece L
+    -- means each one is solid all the way around its own corner, and the
+    gap between them is just... a gap, open at the top and both ends by
+    construction, no cutting required.
     """
     arm = P.WALL_BRACKET_ARM_LEN
     wall = P.WALL_BRACKET_WALL_T
@@ -622,23 +639,34 @@ def build_wall_corner_bracket() -> trimesh.Trimesh:
     post_h = P.WALL_BRACKET_POST_H
     foot_t = P.WALL_BRACKET_FOOT_T
     margin = P.WALL_BRACKET_FOOT_MARGIN
-    arm_w = 2 * wall + gap                                  # cross-section width of each arm
+    bevel = P.WALL_BRACKET_EDGE_BEVEL
+    arm_w = 2 * wall + gap                                  # outer-wall face -> inner-wall face
 
-    def _l_shape(long_extra, cross_w, h, z0):
-        """Union of two arms (+X, +Y) meeting at the origin corner."""
-        a = _box(arm + long_extra, cross_w, h, at=((arm + long_extra) / 2, 0, z0 + h / 2))
-        b = _box(cross_w, arm + long_extra, h, at=(0, (arm + long_extra) / 2, z0 + h / 2))
+    def _l_flush(reach, y0, y1, h, z0, ch=0.0):
+        """L-shape flush with the exterior corner AT THE ORIGIN: the X-leg
+        spans X in [0,reach], Y in [y0,y1]; the Y-leg spans Y in [0,reach],
+        X in [y0,y1]. Both legs share the corner square X,Y in [y0,y1], so
+        this is ONE genuinely connected L by construction -- not two boxes
+        that merely happen to overlap. `ch` chamfers each leg's top edge
+        (sharp corners, r=0 -- `_rbox` still applies the top bevel).
+        """
+        w, c = y1 - y0, (y0 + y1) / 2
+        a = _rbox(reach, w, h, at=(reach / 2, c, z0 + h / 2), r=0, ch=ch)
+        b = _rbox(w, reach, h, at=(c, reach / 2, z0 + h / 2), r=0, ch=ch)
         return _add([a, b])
 
-    foot = _l_shape(margin, arm_w + 2 * margin, foot_t, 0.0)
-    post = _l_shape(0.0, arm_w, post_h, foot_t)
-    slot = _l_shape(4.0, gap, post_h + 2.0, foot_t - 1.0)    # open top+ends, stops on the foot
-    inner = arm_w / 2                                        # each arm's inner (concave-side) face
-    reach = arm * 0.6                                        # how far out the gusset braces each arm
-    gusset = _tri_prism([(inner, inner), (reach, inner), (inner, reach)],
-                        h=post_h + foot_t, z0=0.0)            # bed -> tip, full height like the arms
-    body = _add([foot, post, gusset])
-    return _sub(body, [slot])
+    ch = P.CHAMFER
+    foot = _l_flush(arm + margin, -margin, arm_w + margin, foot_t, 0.0, ch=ch)
+    outer_wall = _l_flush(arm, 0.0, wall, post_h, foot_t, ch=ch)
+    inner_wall = _l_flush(arm, wall + gap, arm_w, post_h, foot_t, ch=ch)
+    body = _add([foot, outer_wall, inner_wall])
+
+    # bevel the outer wall's sharp 90deg EXTERIOR corner edge, full height --
+    # the one the user specifically asked for, on top of every top-edge
+    # chamfer above.
+    corner_bevel = _tri_prism([(0.0, 0.0), (bevel, 0.0), (0.0, bevel)],
+                              h=post_h, z0=foot_t)
+    return _sub(body, [corner_bevel])
 
 
 def build_cone() -> trimesh.Trimesh:
