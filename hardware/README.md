@@ -38,11 +38,11 @@ Then, once you have the physical chassis:
 | `deck` | Main plate. Bolts to the chassis via 4 obround slots (fits any hole pattern) + VHB tape. Carries the Pi (printed standoffs), the shared front sensor mount (a **dovetail rail** + 1 retention screw — see below), and a rear tray you fill with coins/washers to match the two build masses. | Flat, no supports. |
 | `lidar_mast` | Raises the LD19 so its scan plane sits at **95 mm**. 3× M2.5 to the LD19 base (46.8 × 31.92 mm pattern, from the datasheet), rear cable slot. Bolts to the front mount. | Base down, no supports. |
 | `sonar_turret_base` | Cradles the **continuous-rotation servo** (shaft up) on the front mount; a lid plate takes the **slip-ring** stator; two rear bosses take the encoder post. Cable notch at the rear. | Base down, no supports. |
-| `sonar_turret_rotor` | Spins on the servo. A radial arm carries the HC-SR04 with its acoustic axis at **95 mm**; a magnet pocket in the crown faces the encoder. Rides in the slip-ring rotor so wires don't wind up. | Hub down; 16 mm bores bridge fine. |
+| `sonar_turret_rotor` | Spins on the servo. A radial arm carries the HC-SR04 with its acoustic axis at **95 mm**; a magnet pocket in the crown faces the encoder. Rides in the slip-ring rotor so wires don't wind up. A **solid mirrored counterweight** on the opposite side balances the arm (it used to be a single-sided arm — a real spinning imbalance), and a **thrust-bearing ring** on the underside rides on the turret base's lid so the rotor's weight sits on a real bearing surface instead of hanging off the servo horn alone. Roughly doubled the part's mass (see `FIT_REPORT.md`) — the counterweight is deliberately generous since the real HC-SR04 module's weight isn't known precisely from here; if the CR servo struggles to spin it up to `SONAR_SPIN_HZ`, hollow the counterweight out some. | Hub down; 16 mm bores bridge fine. |
 | `sonar_encoder_post` | A **thin lens-section pillar** (wide radially = stiff, ~4 mm tangentially = small shadow) rearward of the swept circle, with a short top arm reaching in over the spin axis to hold the **AS5600** face-down ~1.5 mm above the rotor magnet. Bolts to the base's two rear bosses. Its acoustic shadow is a **~7.5° rear dead-zone** — modelled 1:1 in the sim (`SONAR_BLIND_HALF_DEG`, see below) so RTSG stays zero. | Base down. **This is the one part that needs sliced supports** (tree/organic, touching only the arm's underside) — the arm has to reach out over the spinning rotor with nothing permanent below it for most of its length; a support rib was tried and rejected because it widened the real acoustic shadow past what the trained policies assume (see `generate.py`). |
 | `battery_clip` | Under-chassis cradle: the 18650×2 holder drops in and two zip ties lash it to the chassis lower plate (heavy items low, short motor wires). | Channel opening up, no supports. |
 | `imu_bracket` | **(Change 35)** A short pedestal that lifts the **MPU-6050** breakout off deck flex and holds it flat (gyro chip up) near the wheel-axle plane, within 40 mm of the turn centre. 2× M2.5 self-tappers hold the board; 2× M3 through the foot bolt to the deck (or VHB + the tappers). Header hangs into a rear slot. | Flat, no supports. |
-| `wall_corner_bracket` | **Arena accessory, not a robot part** — not swept/collision-checked. Tapes to the floor, grips a rolled-paper arena wall through a 90° corner turn in a narrow L-shaped slot (two thin walls sandwich the paper by friction). Print 4 (one per course corner) — see `docs/bill-of-materials.md` "Arena — walls". | Corner down, no supports. |
+| `wall_corner_bracket` | **Arena accessory, not a robot part** — not swept/collision-checked. Tapes to the floor, grips a rolled-paper arena wall through a 90° corner turn between **two separate nested L-shaped walls** (an outer wall and an inner wall, each independently a full connected L, with a paper-width gap open between them the whole way round). Curved (quarter-circle) fillets throughout, including a rounded exterior corner edge. Print 4 (one per course corner) — see `docs/bill-of-materials.md` "Arena — walls". | Corner down, no supports. |
 
 ## Sensor self-occlusion (RTSG)
 
@@ -98,7 +98,7 @@ identical (`sim/rl/check_obs_parity.py` proves it):
 `lidar_mast` and the `sonar_turret_base` share the **same dovetail front
 mount**: a trapezoidal rail printed onto the `deck` (base 10 mm narrowing to
 6 mm, 3 mm tall — the taper locks the module down against lifting off, not
-just friction), and each module has a matching socket in its base (0.3 mm
+just friction), and each module has a matching socket in its base (0.4 mm
 oversized per side for a snug slide, not a press fit) that slides on sideways
 (±Y) and seats flush. **One M3 self-tapping screw** through the module's
 centre and into the rail's own material (which doubles as the screw boss)
@@ -119,7 +119,7 @@ turret spins the HC-SR04. Same architecture, different transducer — the encode
 
 ## Material
 
-PLA or PETG, 0.2 mm layers, ≥3 perimeters, ≥25 % infill. ~110 g of filament
-total (~$4) — see `FIT_REPORT.md` for per-part mass and print orientation. PETG
+PLA or PETG, 0.2 mm layers, ≥3 perimeters, ≥25 % infill. ~125 g of filament
+total (~$5) — see `FIT_REPORT.md` for per-part mass and print orientation. PETG
 for the `sonar_encoder_post` (long cantilever) and if the robot sits in a warm
 room. Build volume **250 × 250 × 250 mm** (`deck`, the largest part, is 185 × 100 mm).

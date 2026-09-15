@@ -31,9 +31,9 @@ traffic-cone shape (open top, no flared flange wider than the base) is used.
 
 ## Filament-conservative — required
 
-- **Hollow shell**, ~1.2 mm wall (≈ 2 perimeters at a 0.4 mm nozzle), **0 %
+- **Hollow shell**, ~0.8 mm wall (≈ 2 perimeters at a 0.4 mm nozzle), **0 %
   infill**.
-- **Solid floor only** (≈2 mm) — no solid body, no cap at the top (open).
+- **Solid floor only** (≈1.2 mm) — no solid body, no cap at the top (open).
 - **Stability by ballast, not by plastic**: the open hollow interior doubles
   as the ballast pocket — drop in washers / sand / a bolt after printing so
   the cone doesn't tip in a draught. Same ballast in every cone keeps mass

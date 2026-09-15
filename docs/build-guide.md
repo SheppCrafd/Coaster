@@ -135,13 +135,22 @@ Enable I2C: `sudo raspi-config nointeractive do_i2c 0 && sudo reboot`, then
 ### Assembly
 1. CR servo into `sonar_turret_base`, shaft up, flange screwed to the ledges.
 2. Slip-ring stator into the base lid bore; rotor coupled to the printed
-   `sonar_turret_rotor`; rotor pressed onto the servo horn.
+   `sonar_turret_rotor`; rotor pressed onto the servo horn. The rotor's
+   underside (a printed thrust-bearing ring) should rest lightly on the
+   turret base's lid, not hang free above it — the horn drives rotation,
+   the ring carries the weight. Spin it by hand; it should turn smoothly
+   with no wobble or binding.
 3. Diametric magnet into the rotor-crown pocket. `sonar_encoder_post` bolts to
    the base's two rear bosses; AS5600 in its face-down recess, **~1.5 mm** above
    the magnet (`i2cdetect` must still see 0x36 when you spin it by hand).
 4. HC-SR04 in the rotor arm, acoustic axis **95 mm** above the floor
-   (`hardware/verify_fit.py` sets this).
-5. Turret base bolts to the shared front mount.
+   (`hardware/verify_fit.py` sets this). The rotor's opposite side carries a
+   solid printed counterweight — no assembly needed, it's part of the print —
+   but if it still spins unevenly once the real HC-SR04 + wiring are mounted,
+   add a small weight (tape/washer) to whichever side is light.
+5. Turret base slides onto the deck's dovetail front mount (sideways) and
+   gets one M3 retention screw — see `hardware/README.md` "Swapping
+   sensors". Not bolted on; it's the same tool-free mount `lidar_mast` uses.
 
 ### Calibrate the spin
 `SONAR_SPIN_VALUE` in `src/robot/sensors.py` sets the CR-servo speed. Tune it so a
@@ -177,7 +186,9 @@ skip the bundled USB-UART adapter entirely.
    LDROBOT's table, interpolates the per-point angle, and keeps a rolling
    revolution. No external SDK.
 4. Bolt the LiDAR to the printed `lidar_mast` (3× M2.5 into the LD19's base
-   holes), mast onto the shared front mount → scan plane at **95 mm**, centered.
+   holes), mast slid onto the deck's dovetail front mount + 1 retention
+   screw (same tool-free mount the sonar turret uses) → scan plane at
+   **95 mm**, centered.
    Point the module's triangle / "This forward" mark straight ahead; the residual
    error is removed by `LIDAR_FORWARD_OFFSET_DEG` (from `calibrate.py`).
 
