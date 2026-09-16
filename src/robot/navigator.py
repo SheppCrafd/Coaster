@@ -1,23 +1,25 @@
 """
 navigator.py  --  the ONE deterministic path-follower, shared sim-eval + robot.
 
-The learned network is a SLAM front end: from the spinning single-beam scan +
-the known room/cone map it estimates the robot's pose (net `loc` head -> the
-room<->odom transform, exported as an ONNX output).  End-to-end learned
-*navigation* on top of that would not converge (9 PPO runs + BC + DAgger, all
-<=46%, all collapse) -- sparse-reward obstacle nav where one cone-clip ends the
-episode is a known-hard RL problem.  So the last-mile path-following is classical:
-A* on the KNOWN 14-cone map + pure-pursuit.
+Plans A* over the room rectangle (a known, fixed constant, course.COURSE_LEN_X/
+COURSE_WID_Y) inflated by the LIVE cone detections perception.py has classified
+so far (not a privileged known cone-position map) + pure-pursuit steering.
+Cells the sensor hasn't swept yet are NOT assumed free -- the grid only marks a
+cell blocked around a cone actually reported this run, so the plan is only ever
+as good as what's been seen. That's what makes "guaranteed" honest: provably
+collision-free against the CURRENTLY classified obstacle set, replanned every
+control step as new cones are detected or the pose estimate moves, backed by a
+beam-reactive layer (below) that reacts to raw range regardless of
+classification -- the safety net for whatever perception missed (occlusion
+behind another cone, a dropped ambiguous cluster).
 
-Nothing here is privileged or sim-only.  It reads:
-  * the pose the net estimated (corrected onboard odom)
-  * course.CONES_XY / GOAL_XY / dims -- fixed, measured, taped constants
-`sim/rl/eval.py` and `src/robot/policy_runner.py` both call Navigator.action(x,y,yaw)
-with the SAME net output -> the number the robot computes == the number sim
-scores.  Real-to-sim gap ZERO.
+Nothing here is privileged beyond the room rectangle + goal, which are fixed,
+measured, taped constants (course.py). `sim/rl/eval.py` and
+`src/robot/policy_runner.py` both call Navigator.action(x, y, yaw, cones, beam)
+with the SAME perception+localizer output -> the number the robot computes ==
+the number sim scores. Real-to-sim gap ZERO.
 
-Returns (v_norm, w_norm) in [-1, 1]^2 -- byte-identical format to the old ONNX
-`action` output, so the (v,w) -> motor mapping downstream is unchanged.
+Returns (v_norm, w_norm) in [-1, 1]^2.
 """
 from __future__ import annotations
 
@@ -30,34 +32,23 @@ except ImportError:            # package import (src.robot.policy_runner)
     from . import course
 
 _CELL = 0.07
-_INFLATE = max(course.ROBOT_HALF_L, course.ROBOT_HALF_W) + course.CONE_RADIUS_M + 0.045
+_MARGIN = 0.045          # extra clearance pad beyond the robot half-width + cone radius
 _LOOKAHEAD = 0.30
 _V_CAP = 0.80
 _W_GAIN = 1.9
 _V_MAX = 0.30            # must match src/robot/policy_runner.V_MAX / world2d.V_MAX
-_REPLAN_EVERY = 15       # A* path is static; replan only to recover from drift
 _SPEED_CAP_FLOOR = 0.85  # the localisation-health governor never slows below this fraction
-                         # (gentle: it only bites on a real localisation collapse -- see
-                         # localize.speed_cap_from_conf; a harder 0.55 cost timeouts for no gain)
 
 # --- beam-reactive layer (drift-immune: reads the real beam, not the map) ----- #
-_BEAM_MAX_M = 12.0       # obs_spec.BEAM_MAX_M -- "no echo" level
-_REACT_BINS = 36                       # body-frame min-clearance histogram, 10 deg each
-_REACT_AGE = 60                        # a bin older than this many steps is stale (the goal
-                                       #   approach crawls, so bins refresh slower -- keep them)
-_REACT_FWD_ARC = math.radians(30.0)    # "ahead" half-arc for the speed brake -- narrow:
-                                       #   the A* path already routes 0.41 m clear of every
-                                       #   KNOWN cone, so this layer is a last-resort contact
-                                       #   guard for the pose-drift case, not a co-pilot.
-_REACT_SLOW_D = 0.26                   # start easing v below this forward clearance (m)
-_REACT_STOP_D = 0.13                   # v -> 0 / back off below this (m)
-_REACT_SIDE_D = 0.30                   # steer-away trigger for an obstacle off to one side (m)
-_REACT_STEER_K = 0.9                   # steer-away gain
-_WALL_MARGIN = 0.11                   # A* keeps the body this far off every perimeter wall
-                                       #   (~one body half-width). Wider bands (0.15, 0.30) were
-                                       #   measured: they cut the wall-walk OOB but squeeze the
-                                       #   cone corridor enough to raise collisions more -- net
-                                       #   worse. Drift is the real problem, not wall margin.
+_BEAM_MAX_M = 12.0
+_REACT_BINS = 36
+_REACT_AGE = 60
+_REACT_FWD_ARC = math.radians(30.0)
+_REACT_SLOW_D = 0.26
+_REACT_STOP_D = 0.13
+_REACT_SIDE_D = 0.30
+_REACT_STEER_K = 0.9
+_WALL_MARGIN = 0.11      # A* keeps the body this far off every perimeter wall
 
 _XMAX, _YMAX = course.COURSE_LEN_X, course.COURSE_WID_Y
 _GX, _GY = course.GOAL_XY
@@ -70,16 +61,18 @@ def _wrap(a: float) -> float:
 
 
 class _Grid:
-    """Coarse occupancy of the fixed cone map + a _WALL_MARGIN perimeter band. Built once."""
+    """Occupancy of the known room rectangle + a _WALL_MARGIN perimeter band,
+    inflated around whatever cones have been detected SO FAR this run. Built
+    fresh every replan -- cheap at this resolution (see Navigator.action)."""
     __slots__ = ("nx", "ny", "blocked")
 
-    def __init__(self) -> None:
+    def __init__(self, cones) -> None:
         self.nx = max(2, int(_XMAX / _CELL) + 1)
         self.ny = max(2, int(_YMAX / _CELL) + 1)
         self.blocked = bytearray(self.nx * self.ny)
-        rad = course.CONE_RADIUS_M + _INFLATE
-        r2 = rad * rad
-        for cx, cy in course.CONES_XY:
+        for cx, cy, cr in cones:
+            rad = cr + max(course.ROBOT_HALF_L, course.ROBOT_HALF_W) + _MARGIN
+            r2 = rad * rad
             i0 = max(0, int((cx - rad) / _CELL)); i1 = min(self.nx - 1, int((cx + rad) / _CELL))
             j0 = max(0, int((cy - rad) / _CELL)); j1 = min(self.ny - 1, int((cy + rad) / _CELL))
             for i in range(i0, i1 + 1):
@@ -88,9 +81,9 @@ class _Grid:
                     gy = (j + 0.5) * _CELL
                     if (gx - cx) ** 2 + (gy - cy) ** 2 <= r2:
                         self.blocked[j * self.nx + i] = 1
-        # N/S/W get the full margin (drift-into-wall = OOB there). The EAST wall gets
-        # only a body-half band: the goal sits 0.25 m off it, so a wide east band
-        # would wall the goal off and pull the carrot short of the parking disc.
+        # N/S/W get the full margin (drift-into-wall = OOB there). The EAST wall
+        # gets only a body-half band: the goal sits 0.25 m off it, so a wide
+        # east band would wall the goal off and pull the carrot short.
         wb = max(1, int(round(_WALL_MARGIN / _CELL)))
         eb = max(1, int(round((course.ROBOT_HALF_W + 0.02) / _CELL)))
         for i in range(self.nx):
@@ -107,9 +100,6 @@ class _Grid:
 
     def xy(self, i, j):
         return (i + 0.5) * _CELL, (j + 0.5) * _CELL
-
-
-_GRID = _Grid()
 
 
 def _nearest_free(g, c):
@@ -156,27 +146,31 @@ def _astar(g, s, t):
 
 
 class Navigator:
-    """One per run. new_episode() to reset; action(x, y, yaw, beam=(b_deg, r_cm))
-    -> (v_norm, w_norm).
+    """One per run. new_episode() to reset; action(x, y, yaw, cones, beam)
+    -> (v_norm, w_norm). `cones`: list of (x, y, radius) in ROOM frame,
+    everything perception.py + the localizer's resolved pose have detected so
+    far this run (grows over time; never shrinks -- a cone once confidently
+    seen stays on the map).
 
     `want_relocalize` is kept as an always-False attribute (with a no-op
-    relocalize_done()) purely so the existing callers don't need branching: a
-    mid-traverse SpinLocalizer re-solve was measured NET-NEGATIVE -- spinning in
-    place away from a corner gives the scan-matcher a partial, ambiguous sweep and
-    it resolves to the wrong room end ~3/4 of the time (odom_err jumped to >5 m).
-    Drift is handled instead by the _WALL_MARGIN band + the beam-reactive layer."""
+    relocalize_done()) purely so existing callers don't need branching: a
+    mid-traverse global re-solve was measured NET-NEGATIVE (see the old
+    hybrid's notes) -- drift is handled instead by the _WALL_MARGIN band + the
+    beam-reactive layer + the continuous TrackingLocalizer."""
 
     def __init__(self):
         self._path = None
-        self._since = 0
-        self._clr = [_BEAM_MAX_M] * _REACT_BINS      # body-frame min clearance per bearing bin
+        self._grid = None
+        self._grid_key = None
+        self._clr = [_BEAM_MAX_M] * _REACT_BINS
         self._age = [10 ** 6] * _REACT_BINS
         self.want_relocalize = False
         self._relocalized = False
 
     def new_episode(self):
         self._path = None
-        self._since = 0
+        self._grid = None
+        self._grid_key = None
         self._clr = [_BEAM_MAX_M] * _REACT_BINS
         self._age = [10 ** 6] * _REACT_BINS
         self.want_relocalize = False
@@ -199,7 +193,6 @@ class Navigator:
         self._age[idx] = 0
 
     def _arc_min(self, lo, hi):
-        """min clearance over body-bearing [lo, hi] rad."""
         best = _BEAM_MAX_M
         for i in range(_REACT_BINS):
             br = -math.pi + (i + 0.5) * (2.0 * math.pi / _REACT_BINS)
@@ -207,21 +200,25 @@ class Navigator:
                 best = min(best, self._clr[i])
         return best
 
-    def action(self, x, y, yaw, beam=None, speed_cap=1.0):
-        """speed_cap in [_SPEED_CAP_FLOOR, 1.0] -- the caller passes a value derived
-        from the tracker's localisation health (`TrackingLocalizer.conf`): when the
-        pose estimate is shaky the robot creeps, which buys the bounded scan-match
-        time to re-lock before a drift walks the path-follower into a cone. It only
-        ever *reduces* speed, so the safety floor (A* + beam guard) is untouched;
-        speed_cap = 1.0 is exactly the prior behaviour."""
+    def action(self, x, y, yaw, cones=(), beam=None, speed_cap=1.0):
+        """speed_cap in [_SPEED_CAP_FLOOR, 1.0] -- see localize.speed_cap_from_conf.
+        `cones`: current room-frame (x, y, radius) detections (may be empty
+        early in a run -- the grid then has only the known room rectangle, and
+        the beam-reactive layer alone keeps the robot off anything unseen)."""
         if beam is not None:
             self._feed_beam(beam[0], beam[1])
 
-        self._since -= 1
-        if self._path is None or self._since <= 0:
-            self._path = _astar(_GRID, _GRID.cell(x, y), _GRID.cell(_GX, _GY)) or [(_GX, _GY)]
-            self._since = _REPLAN_EVERY
-
+        # rebuild the occupancy grid only when the detected-cone set actually
+        # changed (cheap invalidation check); replan A* from the CURRENT pose
+        # every single step regardless -- the grid is small (~87x52 cells) so
+        # a fresh plan every tick is trivial, and the point of "guaranteed" is
+        # planning against the freshest known obstacle set, not a cached one.
+        key = tuple(sorted((round(cx, 2), round(cy, 2), round(cr, 2)) for cx, cy, cr in cones))
+        if key != self._grid_key or self._grid is None:
+            self._grid = _Grid(cones)
+            self._grid_key = key
+        self._path = _astar(self._grid, self._grid.cell(x, y), self._grid.cell(_GX, _GY)) \
+            or [(_GX, _GY)]
 
         dg = math.hypot(_GX - x, _GY - y)
         carrot = (_GX, _GY)
@@ -237,9 +234,10 @@ class Navigator:
         v = _V_MAX * _V_CAP * (0.22 + 0.78 * align)
         if dg < 0.55:
             v *= max(0.12, dg / 0.55)
-        v *= max(_SPEED_CAP_FLOOR, min(1.0, speed_cap))     # localisation-health governor
+        v *= max(_SPEED_CAP_FLOOR, min(1.0, speed_cap))
 
-        # --- beam-reactive override (real geometry -> immune to pose drift) --- #
+        # --- beam-reactive override (real geometry -> immune to pose drift AND
+        # to a missed/late classification) --- #
         d_ahead = self._arc_min(-_REACT_FWD_ARC, _REACT_FWD_ARC)
         if d_ahead < _REACT_SLOW_D:
             v *= max(0.0, (d_ahead - _REACT_STOP_D) / (_REACT_SLOW_D - _REACT_STOP_D))
@@ -251,30 +249,7 @@ class Navigator:
             w_norm = max(-1.0, min(1.0, w_norm))
         if d_ahead < _REACT_STOP_D:
             v = 0.0
-            w_norm = 1.0 if d_left >= d_right else -1.0        # pivot toward the clearer side
+            w_norm = 1.0 if d_left >= d_right else -1.0
 
         v_norm = max(-1.0, min(1.0, (v / _V_MAX) * 2.0 - 1.0))
         return float(v_norm), float(w_norm)
-
-
-# --------------------------------------------------------------------------- #
-def pose_for_nav(ox: float, oy: float, oyaw: float, loc) -> tuple[float, float, float]:
-    """The pose the Navigator plans from.
-
-    The onboard odom (startup SpinLocalizer seed + IMU/encoder dead-reckon) is
-    accurate to ~0.1-0.3 m over a traverse for POSITION and the heading AXIS --
-    classical scan-matching gets those. What it can't get is the room's ~180 deg
-    fore/aft SIGN (~15% of plops resolve flipped). The learned net's `loc[4]` is
-    a sign CLASSIFIER trained to ~0.98 accuracy against `cos(dyaw) >= 0` -- so
-    when the net says the seed is flipped, rotate the whole odom frame 180 deg
-    about the room centre. That is the net's SLAM contribution; the rest is
-    classical. Identical math in sim/rl/eval.py and here -> RTSG zero.
-    `loc[4]` is a raw logit -> flipped iff it is negative (sigmoid < 0.5)."""
-    if float(loc[4]) < 0.0:
-        return (course.COURSE_LEN_X - ox, course.COURSE_WID_Y - oy, _wrap(oyaw + math.pi))
-    return ox, oy, oyaw
-
-
-# kept for callers that still import the old name
-def pose_from_loc(ox, oy, oyaw, loc):
-    return pose_for_nav(ox, oy, oyaw, loc)

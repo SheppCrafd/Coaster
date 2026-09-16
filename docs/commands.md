@@ -1,16 +1,16 @@
 # Command reference
 
-Every command you need, in order. Detail lives in `docs/training.md`,
-`docs/rl.md`, `docs/procedure.md`. Plain-language overview: `docs/how-it-works.md`.
+Every command you need, in order. Detail lives in `docs/simulation.md`,
+`docs/algorithm.md`, `docs/procedure.md`. Plain-language overview: `docs/how-it-works.md`.
 
-> **The controller is a hybrid.** End-to-end PPO never converged (0–5%). You now
-> train only a small **localisation network** by behaviour cloning
-> (`bc_pretrain.py`, ~40 min/sensor); the drift-correcting scan-match tracker and
-> A* navigator are plain code. Train with:
-> `python sim/rl/bc_pretrain.py --sensor <lidar|ultrasonic> --rounds 700 --workers 8 --out sim/rl/checkpoints/policy_<sensor>_bc.pt`
-> (only `--sensor` differs; converged once `locP` < 0.15 and `locH` < 0.15, around
-> round 100). Evaluate the full hybrid with `--pose-source loc --fast` (see
-> below). The `train.py` PPO block below is kept only for the record.
+> **The controller is fully classical — no neural network, no training step.**
+> Perception (wall/cone classification) → localization (startup scan-match
+> against the known room + cone map, incl. the 180° sign) → planning (A*,
+> replanned every step) → steering. There is nothing to train; evaluate
+> directly (see below). End-to-end learned navigation, and later a
+> self-generated-motion fix for the 180° sign, were both tried and abandoned
+> — the second proved mathematically impossible, not just measured to fail.
+> Full story: [`iteration-history.md`](iteration-history.md).
 
 ---
 
@@ -23,91 +23,49 @@ python -m venv .venv-rl
 pip install -r sim/rl/requirements-rl.txt
 ```
 
-## Train the localisation net — same recipe for both sensors
-
-```bash
-python sim/rl/bc_pretrain.py --sensor lidar      --rounds 700 --workers 8 --out sim/rl/checkpoints/policy_lidar_bc.pt
-python sim/rl/bc_pretrain.py --sensor ultrasonic --rounds 700 --workers 8 --out sim/rl/checkpoints/policy_ultrasonic_bc.pt
-```
-
-- Only `--sensor` differs. Behaviour-clones a privileged A* expert; trains the
-  `loc` head (pose + front/back sign). ~35–50 min each.
-- A checkpoint saves every 40 rounds; it is **converged once `locP` < 0.15 and
-  `locH` < 0.15** (usually by round ~100 — safe to stop early with Ctrl-C).
-- Run the two **in parallel** (`--workers 4` each if you do).
-- Output: `sim/rl/checkpoints/policy_<sensor>_bc.pt`. Then export and evaluate
-  the full hybrid — see below.
-
-<details><summary><b>Superseded:</b> the old end-to-end PPO recipe (do NOT use — every full-difficulty eval was 0–5%)</summary>
-
-```bash
-python sim/rl/train.py --sensor lidar      --pretrain-loc 300000 --steps 4000000 --curriculum-steps 800000 --tb runs/tb
-python sim/rl/train.py --sensor ultrasonic --pretrain-loc 300000 --steps 4000000 --curriculum-steps 800000 --tb runs/tb
-```
-
-Nine of these (R25–R33) plus behaviour cloning all plateaued at 0–5% at full
-difficulty — sparse-reward obstacle navigation is a known-hard RL problem. The
-network is now a **localisation front end only**; the driving is classical code.
-Every approach tried, with results: [`iteration-history.md`](iteration-history.md).
-</details>
-
-## Watch a policy
-
-```bash
-python sim/rl/view2d.py --policy sim/rl/checkpoints/policy_lidar_bc.pt        # pygame, live -- the REAL pipeline
-python sim/rl/view2d.py --policy sim/rl/checkpoints/policy_lidar_bc.pt --follow   # reload as it retrains
-python sim/rl/view2d.py --policy sim/rl/checkpoints/policy_lidar_bc.pt --raw       # the IGNORED net-drives path (~5%)
-python sim/rl/view_web.py --policy sim/rl/checkpoints/policy_lidar_bc.pt --episodes 4   # bakes sim/rl/viewer.html
-```
-
-The viewers now run the full deploy pipeline by default (net `loc` → sign flip →
-`TrackingLocalizer` → A* navigator + governor) — the same thing `eval.py
---pose-source loc` scores. Best way to *see* the robot localise and thread the
-cones with no hardware. `--raw` falls back to the net's ignored `action` head.
-
 ## Evaluate — writes `sim/results/rl_eval.csv`
 
 ```bash
-# pre-registered prediction (built hero course) -- expect ~100% both sensors
-python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar_bc.pt      --course hero   --episodes 200 --pose-source loc --fast
-python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic_bc.pt --course hero   --episodes 100 --pose-source loc --fast
+# pre-registered prediction (built hero course) -- expect 100% both sensors
+python sim/rl/eval.py --sensor lidar      --course hero --episodes 60
+python sim/rl/eval.py --sensor ultrasonic --course hero --episodes 60
 
-# deploy conditions: plopped anywhere / any rotation -- expect lidar ~86% / ultrasonic ~93%
-python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar_bc.pt      --course random --episodes 200 --pose-source loc --fast
-python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic_bc.pt --course random --episodes 100 --pose-source loc --fast
+# deploy conditions: plopped anywhere / any rotation
+python sim/rl/eval.py --sensor lidar      --course random --episodes 200
+python sim/rl/eval.py --sensor ultrasonic --course random --episodes 200
 
-# (--course heldout is a DIFFERENT cone layout, ~5%, NOT a deploy condition)
-# perfect-sim baseline: add --pinned
+# (--course heldout is a DIFFERENT cone layout, a generalization probe, NOT a deploy condition)
 
 python analysis/analyze.py sim/results/rl_eval.csv
 ```
 
 **Shard a big eval across cores** (`eval.py` runs episodes serially on ~1 core):
 run N copies with staggered `--seed0` and separate `--out`, then sum the
-cleared counts. e.g. 6× 30 episodes = 180, full CPU, ~4 min for lidar:
+cleared counts:
 
 ```bash
 for i in 0 1 2 3 4 5; do
-  python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar_bc.pt --course random \
-    --episodes 30 --pose-source loc --fast --seed0 $((10000 + i*30)) --out /tmp/shard_$i.csv &
+  python sim/rl/eval.py --sensor lidar --course random \
+    --episodes 30 --seed0 $((10000 + i*30)) --out /tmp/shard_$i.csv &
 done; wait
 ```
 
-Paste the printed `cleared / collision / oob / timeout` rates into your lab
-notebook — that is the pre-registration. Then `git tag pilot-frozen` and never
-retrain.
+Paste the printed `cleared / collision / out-of-bounds / timeout /
+localization_failed` rates into your lab notebook — that is the
+pre-registration. Then `git tag pilot-frozen` and don't touch the pipeline
+again.
 
 ## (Optional) Gazebo cross-check — on Ubuntu
 
-> **Not currently usable as-is.** `avoider_node.py` builds an older, smaller
-> observation array than the current `policy_<sensor>.onnx` expects — it needs
-> rework before this will run against the current policy. Left here for when
-> that's fixed.
+> **Not currently usable as-is.** `avoider_node.py` still targets the retired
+> ONNX policy — it needs rework to call `perception.py` / `localize.py` /
+> `navigator.py` directly, the same way `sim/rl/eval.py` does. Left here for
+> when that's fixed.
 
 ```bash
 python sim/gen_arena_sdf.py
 ros2 launch lekiwi_sim arena.launch.py sensor:=lidar episodes:=200 \
-    policy:=$PWD/sim/rl/checkpoints/policy_lidar.onnx gz_extra:='-s --headless-rendering '
+    gz_extra:='-s --headless-rendering '
 python3 analysis/analyze.py sim/results/sim_runs.csv
 ```
 
@@ -119,9 +77,7 @@ python3 analysis/analyze.py sim/results/sim_runs.csv
 # on the Pi, once
 pip install -r src/robot/requirements-pi.txt
 
-# copy the frozen policies over (from the laptop)
-scp sim/rl/checkpoints/policy_lidar.onnx sim/rl/checkpoints/policy_ultrasonic.onnx \
-    pi@robot.local:~/robot/sim/rl/checkpoints/
+# no model file to copy -- the pipeline is plain code, copy the repo (or just src/)
 
 # calibrate the drivetrain + sensor offsets, then FREEZE the printed values
 python -m src.robot.calibrate
@@ -130,16 +86,15 @@ python -m src.robot.calibrate
 ## Test the robot
 
 ```bash
-# no hardware — confirms the ONNX loads, the 238-number obs builds, the loop holds ~50 Hz
-python -m src.robot.policy_runner sim/rl/checkpoints/policy_lidar.onnx fake
+# no hardware -- confirms the loop holds ~50 Hz with no model to load
+python -m src.robot.policy_runner fake
 
 # real sensor, wheels off the ground first
 python -m src.robot.sensors --selftest lidar
 python -m src.robot.sensors --selftest ultrasonic
 
 # bench run (session 0 = throwaway) -- no --spawn needed, deploy is blind
-python -m src.robot.run_trial --sensor lidar --controller policy \
-  --policy sim/rl/checkpoints/policy_lidar.onnx --session 0 --run 00
+python -m src.robot.run_trial --sensor lidar --controller policy --session 0 --run 00
 ```
 
 ## Real run
@@ -147,7 +102,6 @@ python -m src.robot.run_trial --sensor lidar --controller policy \
 ```bash
 python -m src.robot.run_trial \
   --sensor <lidar|ultrasonic> --controller policy \
-  --policy sim/rl/checkpoints/policy_<sensor>.onnx \
   --session N --run NN
 ```
 

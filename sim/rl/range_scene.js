@@ -1,17 +1,18 @@
-/* range_scene.js -- the ONE scope renderer, shared by the live training dashboard
- * (train_view.py -> live_template.html) and the baked trace player
- * (view_web.py -> viewer_template.html). Both pages inline this file verbatim, so
- * a fix here fixes both. Pure: everything it draws comes from its arguments.
+/* range_scene.js -- the ONE scope renderer for the classical-pipeline trace player
+ * (view_web.py -> viewer_template.html). Pure: everything it draws comes from
+ * its arguments.
  *
  *   sc  (per-episode scene)  : { bounds:[x0,x1,y0,y1], walls:{xmin,xmax,ymin,ymax|null},
  *                                goal:[x,y,r], cones:[[x,y,r]...],
  *                                robot_half_l, robot_half_w, max_range_m, beam_max_m,
  *                                dr:{ beam_half_deg } }
- *   fr  (per-step frame)     : { x,y,yaw, ox,oy,oyaw, scan:[sx,sy],
- *                                beam_ang, beam_rng, beam_valid, truth_rng,
- *                                cloud:[[x,y]...]  (TRUE world frame), hit:[x,y], hold }
+ *   fr  (per-step frame)     : { x,y,yaw, px,py,pyaw, scan:[sx,sy],
+ *                                beam_ang, beam_rng, beam_valid, hold,
+ *                                cone_map:[[x,y,r,hits]...]  (perception.ConeMap's current belief) }
  *   opts                     : { accent:"#rrggbb", mini:bool, reduce:bool,
- *                                trail:[[x,y]...], beams:[[sx,sy,ang,rng,valid]...] }
+ *                                trail:[[x,y]...], beams:[[sx,sy,ang,rng,valid]...],
+ *                                cloud:[[x,y,label]...]  (TRUE world frame, already filtered
+ *                                to "so far this episode" by the caller; label "wall"|"cone"|"unknown") }
  */
 (function (root) {
   "use strict";
@@ -50,7 +51,15 @@
     return { s, X: x => ox + (x - x0) * s, Y: y => H - (oy + (y - y0) * s) };
   }
 
-  const GOAL = "#46d17f", CONE = "#ff5470", GHOST = "rgba(143,163,173,";
+  const GOAL = "#46d17f", CONE = "#ff5470", WALL = "#6fa8c9", GHOST = "rgba(143,163,173,";
+  // confidence-ramp opacity: 90% transparent at first hit, easing up to opaque --
+  // fast early gain (a couple of re-detections already looks "real"), diminishing
+  // after, matching a phosphor scope's own persistence-brightening curve.
+  const HITS_TO_FULL = 5;
+  function confAlpha(hits) {
+    const t = Math.max(0, Math.min(1, (hits || 1) / HITS_TO_FULL));
+    return 0.1 + 0.9 * Math.sqrt(t);
+  }
 
   function draw(ctx, tx, sc, fr, opts) {
     opts = opts || {};
@@ -102,13 +111,31 @@
       ctx.textAlign = "center"; ctx.fillText("GOAL", cx, cy - gr * tx.s - 9); ctx.textAlign = "left";
     }
 
-    // ---- cones: clearance ring + blip ----
+    // ---- cone map: what perception.ConeMap currently believes, each cone's
+    //      opacity ramping with its own hit count (90% transparent -> opaque) --
+    //      this is the "confidence builds with re-detection" view, distinct from
+    //      the ground-truth sc.cones below ----
     const RR = 0.16;
-    for (const [ccx, ccy, ccr] of sc.cones) {
+    for (const c of (fr && fr.cone_map) || []) {
+      const [ccx, ccy, ccr, hits] = c;
+      const a = confAlpha(hits);
       ctx.beginPath(); ctx.arc(tx.X(ccx), tx.Y(ccy), (ccr + RR) * tx.s, 0, 7);
-      ctx.strokeStyle = "rgba(255,84,112,.15)"; ctx.lineWidth = 1; ctx.stroke();
+      ctx.strokeStyle = hexA(CONE, a * 0.25); ctx.lineWidth = 1; ctx.stroke();
       ctx.beginPath(); ctx.arc(tx.X(ccx), tx.Y(ccy), Math.max(mini ? 1 : 2.5, ccr * tx.s), 0, 7);
-      ctx.fillStyle = CONE; ctx.fill();
+      ctx.fillStyle = hexA(CONE, a); ctx.fill();
+      if (!mini && hits) {
+        ctx.fillStyle = hexA(CONE, Math.min(1, a + 0.25));
+        ctx.font = "500 9px 'JetBrains Mono',monospace";
+        ctx.fillText(String(hits), tx.X(ccx) + 6, tx.Y(ccy) - 6);
+      }
+    }
+    // ground truth (the known/hero map) as a faint reference ring only, so the
+    // ConeMap's live belief above is the thing your eye tracks
+    if (!mini) {
+      for (const [ccx, ccy, ccr] of sc.cones) {
+        ctx.beginPath(); ctx.arc(tx.X(ccx), tx.Y(ccy), Math.max(2, ccr * tx.s), 0, 7);
+        ctx.strokeStyle = "rgba(255,84,112,.20)"; ctx.lineWidth = 1; ctx.stroke();
+      }
     }
 
     // ---- motion trail ----
@@ -125,13 +152,17 @@
     }
 
     // ---- the episode obstacle map (TRUE world frame): every point the beam has
-    //      measured this run. Settled contacts -- kept quiet so the live sweep,
-    //      not the map, is the thing your eye tracks. ----
-    if (fr && fr.cloud) {
-      ctx.fillStyle = hexA(acc, mini ? 0.5 : 0.6);
+    //      measured this run, colored by what perception.classify_scan called it
+    //      at the time -- wall (steel-blue) vs cone (red) vs unknown (dim, the
+    //      classifier declined to call it either way). Settled contacts -- kept
+    //      quiet so the live sweep, not the map, is the thing your eye tracks. ----
+    if (opts.cloud) {
       const rad = mini ? 1 : 1.9;
-      for (const [px, py] of fr.cloud) {
+      for (const [px, py, label] of opts.cloud) {
         if (!near(px, py)) continue;
+        ctx.fillStyle = label === "wall" ? hexA(WALL, mini ? 0.45 : 0.55)
+                       : label === "cone" ? hexA(CONE, mini ? 0.35 : 0.45)
+                       : hexA(acc, mini ? 0.22 : 0.28);
         ctx.beginPath(); ctx.arc(tx.X(px), tx.Y(py), rad, 0, 7); ctx.fill();
       }
     }
@@ -176,30 +207,15 @@
     ctx.strokeStyle = hexA(acc, 0.08); ctx.setLineDash([2, 6]);
     ctx.beginPath(); ctx.arc(tx.X(so[0]), tx.Y(so[1]), reach * tx.s, 0, 7); ctx.stroke(); ctx.setLineDash([]);
 
-    // ---- ground truth along the reported bearing -- ONLY when the reading is
-    //      genuinely faulty (dropout / misread / phantom) ----
-    if (fr && !mini && fr.truth_rng != null) {
-      const shown = fr.beam_valid ? fr.beam_rng : (sc.beam_max_m || 12);
-      const faulty = fr.truth_rng < (sc.beam_max_m || 12) - 0.05 &&
-        (!fr.beam_valid || Math.abs(shown - fr.truth_rng) > 0.25);
-      if (faulty) {
-        const ex = so[0] + fr.truth_rng * Math.cos(fr.beam_ang);
-        const ey = so[1] + fr.truth_rng * Math.sin(fr.beam_ang);
-        ctx.strokeStyle = "rgba(233,90,90,.85)"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.moveTo(tx.X(so[0]), tx.Y(so[1])); ctx.lineTo(tx.X(ex), tx.Y(ey)); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = "rgba(233,90,90,.9)"; ctx.beginPath(); ctx.arc(tx.X(ex), tx.Y(ey), 2.5, 0, 7); ctx.fill();
-      }
-    }
-
     const hl = (sc.robot_half_l || 0.10) * tx.s, hw = (sc.robot_half_w || 0.118) * tx.s;
 
-    // ---- odometry ghost: where the policy BELIEVES it is ----
-    if (fr && fr.ox != null && Math.hypot(fr.x - fr.ox, fr.y - fr.oy) > 0.04) {
-      const RX = tx.X(fr.x), RY = tx.Y(fr.y), OX = tx.X(fr.ox), OY = tx.Y(fr.oy);
+    // ---- localization ghost: where the pipeline BELIEVES it is (px,py,pyaw --
+    //      the resolved/drift-corrected estimate) vs the true pose ----
+    if (fr && fr.px != null && Math.hypot(fr.x - fr.px, fr.y - fr.py) > 0.04) {
+      const RX = tx.X(fr.x), RY = tx.Y(fr.y), OX = tx.X(fr.px), OY = tx.Y(fr.py);
       ctx.strokeStyle = GHOST + ".3)"; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
       ctx.beginPath(); ctx.moveTo(RX, RY); ctx.lineTo(OX, OY); ctx.stroke(); ctx.setLineDash([]);
-      ctx.save(); ctx.translate(OX, OY); ctx.rotate(-(fr.oyaw || 0));
+      ctx.save(); ctx.translate(OX, OY); ctx.rotate(-(fr.pyaw || 0));
       ctx.strokeStyle = GHOST + ".34)"; ctx.lineWidth = 1;
       ctx.strokeRect(-hl, -hw, 2 * hl, 2 * hw);
       ctx.beginPath(); ctx.moveTo(hl * 1.4, 0); ctx.lineTo(hl * 0.1, hw * 0.6); ctx.lineTo(hl * 0.1, -hw * 0.6);
@@ -216,5 +232,5 @@
     }
   }
 
-  root.RangeScene = { fit, transform, viewBounds, draw, hexA };
+  root.RangeScene = { fit, transform, viewBounds, draw, hexA, confAlpha };
 })(typeof window !== "undefined" ? window : this);

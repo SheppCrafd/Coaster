@@ -1,22 +1,107 @@
-# Simulation — which sim, and why
+# Simulation — which sim, running it, and evaluating the algorithm
 
-> All headline results (LiDAR `hero` 100% / `random` 85.6%, ultrasonic `hero`
-> 100% / `random` 93.3%) come from the **2-D trainer sim** running the full deploy
-> pipeline. The Gazebo package is an **optional cross-check (future work)**, not
-> yet wired to the hybrid controller (`avoider_node.py` builds a stale
-> observation). Nothing in the experiment depends on it. See
-> `docs/how-it-works.md` and `docs/iteration-history.md`.
+> Headline results come from the **2-D trainer sim** running the full classical
+> pipeline (no network, no training step — see `docs/algorithm.md`). The Gazebo
+> package is an **optional cross-check (future work)**, not yet updated for the
+> classical pipeline (`avoider_node.py` still targets the retired ONNX policy).
+> Nothing in the experiment depends on it. See `docs/how-it-works.md` and
+> `docs/iteration-history.md`.
 
 **There are two sims, with different jobs:**
 
 | Sim | File | Job |
 |---|---|---|
-| **2-D kinematic trainer** | `sim/rl/world2d.py` (+ `env.py`) | Fast, scalar hot path. Where the **`loc` net is behaviour-cloned** (`bc_pretrain.py`), where the **full hybrid controller is evaluated** (`eval.py --pose-source loc`), and — via `view2d.py` / `view_web.py` — where you can *watch* the robot run with no hardware. Frozen hero cone course; full domain randomisation. See `docs/rl.md` / `docs/how-it-works.md`. |
-| **Gazebo Harmonic + ROS 2** | `sim/ros2_ws/src/lekiwi_sim` | Slow, 3-D, real rigid-body physics + rendered `gpu_lidar`. An **independent transfer check**. `avoider_node.py` currently builds a stale obs and needs rework before it can run the current hybrid. |
+| **2-D kinematic trainer** | `sim/rl/world2d.py` (+ `env.py`) | Fast, scalar hot path. Where the **full classical pipeline is evaluated** (`sim/rl/eval.py`). Frozen hero cone course (or `--course random`/`heldout`); full domain randomisation. See `docs/algorithm.md` / `docs/how-it-works.md`. |
+| **Gazebo Harmonic + ROS 2** | `sim/ros2_ws/src/lekiwi_sim` | Slow, 3-D, real rigid-body physics + rendered `gpu_lidar`. An **independent transfer check**. `avoider_node.py` currently targets the retired ONNX policy and needs rework before it can run the current classical pipeline. |
 
 Both roll the domain-randomisation factors from `sim/domain_randomization.py`
-(`python sim/domain_randomization.py --schema` prints the live table). The rest of
-this file is mostly about Gazebo; the trainer sim is documented in `docs/rl.md`.
+(`python sim/domain_randomization.py --schema` prints the live table). The rest
+of this file is mostly about Gazebo; the trainer sim + the classical pipeline
+are documented in `docs/algorithm.md`.
+
+## Running and evaluating the algorithm (2-D trainer sim)
+
+There is no training step — the pipeline is not learned. This is the whole
+loop from a clean checkout to a real-robot run.
+
+### 0. One-time setup
+
+```bash
+cd path/to/lidar-vs-ultrasonic
+python -m venv .venv-rl
+.venv-rl\Scripts\activate
+pip install -r sim/rl/requirements-rl.txt
+```
+
+### 1. Evaluate in sim — writes `sim/results/rl_eval.csv`
+
+`eval.py` runs episodes serially on ~1 core — **shard a big run across cores**
+with staggered `--seed0` + separate `--out`, then sum:
+
+```bash
+for i in 0 1 2 3 4 5; do
+  python sim/rl/eval.py --sensor lidar --course random \
+    --episodes 30 --seed0 $((10000+i*30)) --out /tmp/shard_$i.csv &
+done; wait
+```
+
+```bash
+# built hero course -- the pre-registered prediction for the 60 real runs
+python sim/rl/eval.py --sensor lidar      --course hero --episodes 60
+python sim/rl/eval.py --sensor ultrasonic --course hero --episodes 60
+
+python analysis/analyze.py sim/results/rl_eval.csv
+```
+
+- `--course heldout` is a **different** cone layout and is **not** a deploy
+  condition — the localizer + navigator use the known 14-cone map by design.
+- Each run prints `cleared / collision / out-of-bounds / timeout /
+  localization_failed`. **Paste those into your lab notebook before any real
+  runs** — that is the pre-registration.
+- Success criterion: **100% on `hero`, both sensors, no less** — a
+  deterministic planner against a correctly classified, fully-known obstacle
+  set should reach it; anything short of that is a real bug, not noise.
+
+### 2. Calibrate the real robot (once, on the built robot)
+
+```bash
+python -m src.robot.calibrate            # DRIVE_SPEED / trims; sensor forward-offset
+python -m src.robot.odometry --selftest  # gyro bias null; push 1.00 m by hand -> reads 1.00 +/- 0.02
+```
+
+Freeze the printed values into `motors.py` / `sensors.py`; if the measured
+gyro bias / wheel radius differ from the datasheet estimates, update
+`sim/domain_randomization.py`'s corresponding ranges (see `BUILD.md` §3.2).
+
+### 3. Run it on the robot — deploy is BLIND, no spawn mark
+
+```bash
+python -m src.robot.run_trial \
+  --sensor <lidar|ultrasonic> --controller policy \
+  --session N --run NN
+```
+
+- Plop the robot **anywhere**, any rotation. On power-on it holds still ~1.6 s
+  while the sensor sweeps, `SpinLocalizer` resolves the pose (including the
+  180° sign, directly from the known cone map — no network), then it drives.
+- Stops on **held goal** (`cleared`), **off the taped footprint**
+  (`out_of_bounds`), or **timeout**; cone contact is scored from the overhead
+  video, blind.
+
+Bench check before the first real run:
+
+```bash
+python -m src.robot.policy_runner fake   # no hardware, confirms ~50 Hz
+```
+
+### 4. Freeze
+
+Once both sensors eval at 100% on `hero`, the bench check runs at ~50 Hz, and
+`hardware/verify_fit.py` passes:
+
+```bash
+git add -A && git commit -m "pilot frozen" && git tag pilot-frozen
+```
 
 ## The choice: **Gazebo Harmonic + ROS 2**, on the native Ubuntu dual-boot
 
@@ -176,23 +261,22 @@ python3 analysis/analyze.py sim/results/sim_runs.csv
 | `/joint_states` | `sensor_msgs/JointState` | Gz → ROS (rotor angle) |
 | `/odom` | `nav_msgs/Odometry` | Gz → ROS (pose + body velocity for the obs; collision / clearance scoring) |
 
-`avoider_node.py` is *meant* to run the same trained ONNX policy the real
-robot runs, on the 14-cone hero course, with the same cone-contact / off-course
-/ held-goal / timeout outcomes as `sim/rl/env.py`. It needs `onnxruntime` in
-the ROS 2 Python env; point it at a policy with
-`policy:=/abs/path/policy_lidar.onnx` (defaults to `sim/rl/checkpoints/`).
+`avoider_node.py` is *meant* to run the same controller the real robot runs,
+on the 14-cone hero course, with the same cone-contact / off-course /
+held-goal / timeout outcomes as `sim/rl/env.py`. It currently targets the
+**retired ONNX policy** and needs `onnxruntime` in the ROS 2 Python env.
 
-### Not yet run on hardware, and not obs-compatible with the current policy
+### Not yet run on hardware, and not updated for the classical pipeline
 
 The package is structurally complete but has **not** been run in a live
-ROS 2 + Gazebo session, and its `_tick()` currently builds a small, older
-observation array that does **not** match what the current
-`policy_<sensor>.onnx` expects (`OBS_DIM` in `src/robot/obs_spec.py`) — it
-would need rework (build the obs via the shared `obs_spec.build_obs`, same as
-`policy_runner.py` does) before it can run the current policy at all.
-Version-sensitive spots (the `gz service` reset call, the `/odom` frame
-convention, plugin availability) are tagged `# VERIFY ON UBUNTU` in
-`lekiwi_sim/avoider_node.py`. Expect real shake-out work, not just an evening.
+ROS 2 + Gazebo session, and its `_tick()` still targets the retired
+network-based hybrid controller — it needs rework to call the current
+perception → localize → navigator pipeline (`src/robot/perception.py`,
+`localize.py`, `navigator.py`) the same way `sim/rl/eval.py` and
+`policy_runner.py` do, dropping the ONNX dependency entirely. Version-sensitive
+spots (the `gz service` reset call, the `/odom` frame convention, plugin
+availability) are tagged `# VERIFY ON UBUNTU` in `lekiwi_sim/avoider_node.py`.
+Expect real shake-out work, not just an evening.
 
 ---
 
@@ -206,12 +290,13 @@ check. Left in the tree for reference only.
 ### Isaac Sim (only on an RTX machine)
 
 Open `sim/lekiwi_bot.usda`, add an RTX Lidar prim under `/lekiwi_bot/lidar_link`
-and a proximity sensor under `/lekiwi_bot/ultrasonic_link`, run the ONNX policy.
+and a proximity sensor under `/lekiwi_bot/ultrasonic_link`, run the classical
+pipeline.
 
 ---
 
-`avoider_node.py` and the real robot are meant to run the same
-`policy_<sensor>.onnx` on the same obs, so the controller is shared between
-the Gazebo companion and the robot — exactly like `sensors.py` is the only
-thing that differs between the two real conditions. As of now that's the
-*intent*, not yet the reality — see "Not yet run on hardware" above.
+`avoider_node.py` and the real robot are meant to run the same classical
+controller on the same beam stream, so the controller is shared between the
+Gazebo companion and the robot — exactly like `sensors.py` is the only thing
+that differs between the two real conditions. As of now that's the *intent*,
+not yet the reality — see "Not yet run on hardware" above.

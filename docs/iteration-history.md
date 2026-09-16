@@ -6,10 +6,15 @@ detailed chronology is below them.
 
 **The through-line:** months of reward, curriculum, observation, and network
 work never got an end-to-end learned policy above roughly 5% clear-rate on the
-real evaluation. The success criterion was reached only after the network was
-demoted to a single small job — resolving the room's 180° front/back ambiguity —
-with everything else done by classical code on a pose estimate that is kept
-honest by a continuous local scan-match.
+real evaluation. The Session 3 hybrid then reached the criterion by demoting
+the network to a single small job — resolving the room's 180° front/back
+ambiguity — with everything else done by classical code on a pose estimate
+kept honest by a continuous local scan-match. **Session 4 (below) then retired
+the network entirely**: the known 14-cone map, folded directly into the same
+scan-match the network's one job used to patch, resolves the ambiguity without
+any learned component. There is no neural network, no training step, and no
+ONNX export anywhere in the current pipeline. Current technical detail:
+[`algorithm.md`](algorithm.md).
 
 ## Success criterion
 
@@ -107,19 +112,53 @@ classical, and the pose estimate is kept honest.
 
 ---
 
-## What's in the final design
+## Session 4 — the network retired entirely; known-map classical localization
+
+The experiment's question changed: instead of "how well did I build and train
+a robot," the sim bar became **100% for both sensors, no less** (a
+deterministic planner against a correctly-classified obstacle set should get
+there — a stochastic learned component has no business being the reason it
+doesn't), with the real science moved to a later phase: apply real-world
+effects the classifier's geometric assumptions never accounted for (fog,
+dangling strings, an odd-shaped obstacle, etc. — see `experiment-design.md`)
+and compare how much each sensor's performance degrades. That reframing is
+what made removing the network possible to justify: its one job (the 180°
+sign) needs to be done some other way, cleanly, or the whole redesign doesn't
+happen.
+
+| Change | What | Result | Verdict |
+|---|---|---|---|
+| Perception module (new, `src/robot/perception.py`) | Cluster contiguous angular returns; fit each cluster to a line and a circle; classify wall vs. cone from the fit + the known physical cone diameter (a build constant, not a position) | Correctly separates wall from cone on synthetic scans, including clusters that straddle the 0°/360° seam (a real bug in the first cut of the angular-clustering math — fixed: sorting by raw `bearing % 360` doesn't produce a physically correct walk order for a wrapping cluster; fixed by cutting the circle at its single largest gap instead of at the arbitrary 0° mark) | **Kept.** |
+| Disambiguating test-move (tried, then disproved) | Keep both rival wall-only poses from the startup spin, drive a short locally-verified-clear distance, rescan, and see which hypothesis' predicted wall ranges match reality | **Proved impossible, not just measured.** A rectangle's 180° rotational symmetry is preserved under *any* motion executed in the robot's own body frame: a hypothesis and its 180°-flip predict *identical* ranges after any self-consistent move, to 1e-15 in a direct numerical check, and this follows algebraically from the room's point-reflection symmetry — the ambiguity is a symmetry of the whole rectangle-plus-own-motion group, not just the static scan. A parallel check ruled out a "does this cone reappear in the same spot" cross-consistency test too, for the same underlying reason (any global rigid transform applied consistently to a self-consistent observation set stays self-consistent). | **Rejected outright** — not tunable, not a corner case. This is why the known cone map is used directly instead (below). |
+| Known-map scan-match (`localize.py` rewritten) | Restore the cone-raycast term into `SpinLocalizer._predict` (wall-or-cone-whichever-is-nearer per ray, short returns weighted 6×) — the same structure Session 2's pre-hybrid localizer used, now carrying the ENTIRE localization job instead of leaving the residual ~15% sign errors to the network | Resolves start pose (position + 180° sign) directly from the scan match; no learned component anywhere in the loop | **Kept.** This is the actual fix — the network's one job turned out to be replaceable by the very map lookup it was invented to work around. |
+| `ConeMap` (new, `src/robot/perception.py`) | Seeded with the full known course layout at t=0 (`w.layout.cones` in sim / `course.CONES_XY` on the robot) so the planner starts with a complete, correct obstacle map; kept live via `perception.classify_scan` on a rolling window during the drive, for anything NOT on the known map | A real bug found by testing: early detections occasionally landed just outside the room rectangle (a wall corner misclassified as a cone-shaped arc at a glancing angle) — fixed by rejecting any seed/merge outside the known room bounds, since a real cone physically cannot be there | **Kept**, bounds-checked. |
+| `navigator.py` rebuilt against a live cone list | Occupancy grid rebuilt from `ConeMap.as_list()` instead of the hardcoded `course.CONES_XY` constant, replanned via A* every single control step (the grid is small enough — ~87×52 cells — that this costs nothing) instead of on a fixed interval | Same A* + pure-pursuit + beam-reactive layer, now sourced from a live (not privileged-static) obstacle list | **Kept.** |
+| Odom-seeding bug in `sim/rl/eval.py` (found by testing, fixed same session) | The rewritten eval script solved a startup pose but never wrote it back into the sim world's own `w.ox/oy/oyaw` — the per-step loop then read back the world's UN-seeded odom (still near the spawn-frame origin) instead of the resolved pose, corrupting every subsequent pose estimate within ~10 steps | 100% collision/timeout on the first debug run; root-caused via step-by-step pose tracing, not guessed at | **Fixed** — `w.ox, w.oy, w.oyaw = x, y, yaw` immediately after solving, before the drive loop starts. A reminder that "runs without crashing" and "runs correctly" are different bars — this pipeline needed the debug trace to catch it. |
+| Goal-hold time | `course.HOLD_S` 0.5 s → 10 s (500 steps at the 50 Hz target) | — | **Changed per direction**, not a finding. |
+| Strip the network entirely | Deleted `sim/rl/{net,ppo,train,train_view,bc_pretrain,rollout,expert,reactive_expert,export_onnx,trainctl,check_obs_parity,check_reward,dbg_localize,view2d,view_web}.py`, all checkpoints, all training logs/results | `sim/rl/eval.py` and `src/robot/policy_runner.py` rewritten to call perception → localize → navigator directly, no ONNX session anywhere | **Done.** `src/robot/avoidance.py` (the frozen 3-sector reflex reference controller) untouched — it never used the map or the network. |
+
+**Result, 60-episode eval, hero course, both sensors:** see
+[`algorithm.md`](algorithm.md#results) / `how-it-works.md` for the current
+numbers.
+
+---
+
+## What's in the final design (post-Session 4 — no network)
 
 | Component | Learned? | File |
 |---|---|---|
-| Observation builder | No | `src/robot/obs_spec.py` |
-| Startup global self-localise | No — Monte-Carlo scan-match | `localize.SpinLocalizer` |
-| **Front/back 180° sign** | **Yes — the only learned thing in the deploy loop** | network `loc[4]` → `navigator.pose_for_nav` |
+| Wall/cone classification | No — geometric line/circle fit | `src/robot/perception.py` `classify_scan` |
+| Persistent cone map (known + newly detected) | No | `src/robot/perception.py` `ConeMap` |
+| Startup global self-localise, incl. the 180° sign | No — Monte-Carlo scan-match against the known map | `localize.SpinLocalizer` |
 | Continuous bounded drift correction | No — local scan-match | `localize.TrackingLocalizer` + `track_step` |
-| A* path plan + pure-pursuit + beam guard | No | `src/robot/navigator.py` |
+| A* path plan (live cone list) + pure-pursuit + beam guard | No | `src/robot/navigator.py` |
 | Localisation-health speed governor (gentle) | No | `localize.speed_cap_from_conf` |
 | Onboard odometry (IMU + encoders) | No | `src/robot/odometry.py` |
 
-The network's `action` (steering) head is exported but ignored at deploy.
+There is no learned component anywhere in the current pipeline. Session 3's
+table above (the network's one job, the front/back sign) is kept as the
+historical record of how the criterion was first reached; Session 4 replaced
+that one job with the known cone map instead of retraining anything.
 
 ## Tried and cut
 
@@ -132,14 +171,8 @@ The network's `action` (steering) head is exported but ignored at deploy.
 | Network position prior into the tracker | 85.6 vs 86 — the network position estimate is not accurate enough |
 | Wide beam-reactive guard (55° / 0.40 m) | Over-braked on every cone — 96% timeout |
 | A* grid wall margin 0.30 / 0.15 m | Squeezed the cone corridor and raised collisions on balance |
-
-## Remaining headroom (not attempted — needs a retrain)
-
-- A learned per-bearing **obstacle-risk field** feeding the beam guard, so it
-  reacts earlier and more smoothly. Monotone-safe. Needs a network head, a
-  `bc_pretrain.py` label term, and a full RTSG re-verify.
-- A learned **"stuck" flag** that makes the navigator back up and replan.
-  Monotone-safe. Same cost.
+| The NN sign-classifier (Session 3's one learned job) | Superseded, not disproved — Session 4 found the known cone map does the same job with no training step at all |
+| Disambiguating test-move localization (Session 4) | Proved mathematically impossible for a symmetric rectangle under any self-generated motion — see the Session 4 table above |
 
 ---
 

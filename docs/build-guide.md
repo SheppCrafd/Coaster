@@ -224,18 +224,18 @@ src/robot/
   motors.py           Drive.forward() / pivot_*(ms) / velocity(v, w) / stop()  (gpiozero Robot)
   avoidance.py        decide() + run(sensor, drive)  -- the reflex BASELINE, FROZEN after the pilot
   odometry.py         MPU-6050 gyro + wheel encoders -> measured (yaw_rate, speed)  (Change 35)
-  localize.py         SpinLocalizer (startup) + TrackingLocalizer (continuous drift correction)  -- SHARED with the sim
-  navigator.py        A* on the known 14 cones + pure-pursuit + beam guard  -- SHARED with the sim
-  policy_runner.py    run_policy(onnx, sensor)  -- the hybrid loop: ONNX loc -> flip -> tracker -> navigator -> (v, w), 50 Hz
-  run_trial.py        ... --controller {reflex,policy} --policy sim/rl/checkpoints/policy_<sensor>.onnx
+  perception.py        classify_scan (wall vs. cone) + ConeMap (known + detected obstacles)  -- SHARED with the sim
+  localize.py         SpinLocalizer (startup, incl. the 180deg sign) + TrackingLocalizer (continuous drift correction)  -- SHARED with the sim
+  navigator.py        A* replanned every step against the live cone list + pure-pursuit + beam guard  -- SHARED with the sim
+  policy_runner.py    run_policy(sensor)  -- the classical loop: perception -> localize -> navigator -> (v, w), 50 Hz target, no network
+  run_trial.py        ... --controller {reflex,policy}
   calibrate.py        python -m src.robot.calibrate  -> prints the constants to paste back
-  requirements-pi.txt  pyserial / gpiozero / lgpio / smbus2 / numpy / onnxruntime / pigpio
+  requirements-pi.txt  pyserial / gpiozero / lgpio / smbus2 / numpy
 ```
 
-The `.onnx` (`policy_lidar.onnx`, `policy_ultrasonic.onnx`) is the **localisation
-front end** — built on the laptop (`docs/rl.md`), copied to `sim/rl/checkpoints/`
-on the Pi. `navigator.py` / `localize.py` do the driving and are the same files
-the sim runs.
+There is no model file to build or copy — `perception.py` / `localize.py` /
+`navigator.py` do the whole job and are the same files the sim runs
+(`docs/algorithm.md`).
 
 ### Order of operations on the Pi
 1. `pip install -r src/robot/requirements-pi.txt`
@@ -243,11 +243,12 @@ the sim runs.
    `LIDAR_FORWARD_OFFSET_DEG` / `SONAR_*` into `sensors.py`
 3. `python -m src.robot.sensors --selftest lidar` and `--selftest ultrasonic`
 4. `python -m src.robot.avoidance` (laptop dry-run, `FakeSensor`) to sanity-check the reflex
-5. Copy `policy_lidar.onnx` + `policy_ultrasonic.onnx` into `sim/rl/checkpoints/`
+5. No model file to copy — the pipeline is plain code (`perception.py` /
+   `localize.py` / `navigator.py`), already on the Pi with the rest of the repo
 6. `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy \`
-   `    --policy sim/rl/checkpoints/policy_<sensor>.onnx --session N --run NN`
+   `    --session N --run NN`
    -- prints a pre-check (angles returning, scan latency), then waits for ENTER,
-   runs the 50 Hz policy loop, and appends one row to `data/runs.csv`.
+   runs the 50 Hz-target loop, and appends one row to `data/runs.csv`.
    (Drop `--controller policy` for a reference reflex run.)
 
 Copy `data/runs.csv` off the Pi after every session.

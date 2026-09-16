@@ -2,8 +2,8 @@
 
 Keep a copy of this on the project board.
 
-> The hybrid controller (localisation network + classical navigator, full history
-> in `docs/iteration-history.md`) and the added MPU-6050 IMU and wheel encoders do
+> The fully classical controller (no neural network — full history in
+> `docs/iteration-history.md`) and the added MPU-6050 IMU and wheel encoders do
 > not affect anything here: the same Class 1 laser, the same battery, the same
 > speed cap, the same moving-robot handling.
 

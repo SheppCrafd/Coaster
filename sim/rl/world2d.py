@@ -85,8 +85,11 @@ ROBOT_HALF_L = _WB2 + _WHEEL_HX     # 0.108  overall fore-aft half-extent (wheel
 ROBOT_HALF_W = _TR2 + _WHEEL_HY     # 0.088  overall lateral half-extent (wheel outer face)
 ROBOT_BND_R = math.hypot(ROBOT_HALF_L, ROBOT_HALF_W)   # bounding circle, used for clutter only
 SCAN_PLANE_M = 0.095         # sensor beam height -- clutter shorter than this passes UNDER the beam
-EP_LEN_S = 30.0              # == original env_cfg_base.episode_length_s
-HOLD_S = 0.5                # == original 15 steps @ 30 Hz  (success must be *held*); src/robot/course.HOLD_S
+EP_LEN_S = 40.0               # 30 s travel allowance (original env_cfg_base.episode_length_s)
+                              # + 10 s on top for HOLD_S so a longer required hold doesn't
+                              # eat into the travel budget and turn a safe-but-slow approach
+                              # into a spurious timeout
+HOLD_S = 10.0                # must match src/robot/course.HOLD_S (success must be *held* this long)
 OOB_MARGIN_M = 0.10          # legacy centre-point OOB slack -- no longer used here (out_of_bounds is now
                             #   chassis-rect vs a physical wall); src/robot/course keeps its own copy
 

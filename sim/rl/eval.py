@@ -1,58 +1,83 @@
 """
-eval.py  --  run a trained policy for N episodes in the 2-D sim, deterministic,
-             and write results in the SAME schema as data/runs.csv so
-             analysis/analyze.py works on them.
+eval.py  --  run the classical perception -> localize -> plan pipeline for N
+             episodes in the 2-D sim, deterministic, and write results in the
+             SAME schema as data/runs.csv so analysis/analyze.py works on them.
 
-    python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar.pt --episodes 200
-    python sim/rl/eval.py --policy ...policy_lidar.pt --pinned --episodes 50     # perfect-sim baseline
-    python sim/rl/eval.py --policy ...policy_lidar.pt --course heldout           # unseen course seeds
+No neural network. `AvoidEnv` is used purely as the physics/domain-
+randomization/course harness (`localize_on_reset=False` -- this script does
+its own startup localization); its obs/reward are gym-API leftovers from the
+retired hybrid and are ignored here.
 
-Default course is the HERO course (the 12x20 ft physical build) -- so the file is
-a pre-registered prediction of the real 60 runs.  --course random / heldout
-spread over the generator's seed space instead.
+The known room rectangle AND the known 14-cone map (course.CONES_XY) are used
+directly: for localization (the cone layout's asymmetry is what resolves the
+180deg ambiguity a wall-only match can't -- see localize.py's docstring) and
+to seed the planner's obstacle map (so the plan is collision-free against the
+full known course from step 0, not just what's been driven past). The
+perception.ConeMap this seeds into ALSO keeps accepting new detections during
+the run, so anything not on the known map (a real-world stress-test object,
+or a build-tolerance-shifted cone) still gets picked up and avoided.
 
+    python sim/rl/eval.py --sensor lidar --episodes 200
+    python sim/rl/eval.py --sensor ultrasonic --course heldout
+
+Default course is the HERO course (the 12x20 ft physical build).
 Output: sim/results/rl_eval.csv  (append; sensor column = lidar | ultrasonic)
 """
-
 from __future__ import annotations
 
 import argparse
 import csv
 import datetime as dt
+import math
 import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
 
-import numpy as np                       # noqa: E402
-import torch                             # noqa: E402
-from net import RecurrentActorCritic     # noqa: E402
-from env import AvoidEnv                 # noqa: E402
+import numpy as np                                          # noqa: E402
+from env import AvoidEnv                                    # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src", "robot"))
-from navigator import Navigator, pose_for_nav    # noqa: E402  (SHARED with policy_runner)
-from localize import (SpinLocalizer, SPIN_SECONDS,          # noqa: E402  (SHARED)
+import course                                                 # noqa: E402
+from navigator import Navigator                              # noqa: E402  (SHARED with policy_runner)
+from perception import ConeMap                               # noqa: E402  (SHARED)
+from localize import (SpinLocalizer, SPIN_SECONDS,           # noqa: E402  (SHARED)
                       TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
-from world2d import DT_NOM                        # noqa: E402
+from world2d import DT_NOM                                   # noqa: E402
 
-def _relocalize(env, sensor):
-    """One stationary SpinLocalizer cycle -> re-seed odom. Called when the
-    navigator reaches the goal region (near the east wall). SHARED routine:
-    src/robot/policy_runner.py runs the byte-identical thing. RTSG zero."""
-    w = env.world
-    bh = w.sen.beam_half_deg if sensor in ("sonar", "ultrasonic") else 0.5
-    loc = SpinLocalizer(beam_half_deg=bh)
+
+def _known_cones_xy(w):
+    """THIS episode's actual cone layout (hero/random/heldout), as (x, y)
+    pairs -- what the localizer must match against, NOT the hardcoded hero
+    course.CONES_XY constant (only correct for --course hero)."""
+    return [(cn.x, cn.y) for cn in w.layout.cones]
+
+
+def _spin_acquire(w, known_cones, spin_seconds=SPIN_SECONDS):
+    """Stationary sweep -> SpinLocalizer. Odom held fixed across the spin,
+    matching the real robot's calibrate-then-hold behaviour."""
+    bh = w.sen.beam_half_deg if w.sen.beam_half_deg > 2.0 else 0.5
+    loc = SpinLocalizer(beam_half_deg=bh, known_cones=known_cones)
     o0 = (w.ox, w.oy, w.oyaw)
-    for _ in range(int(round(SPIN_SECONDS / DT_NOM))):
+    n = int(round(spin_seconds / DT_NOM))
+    for _ in range(n):
         w.step(0.0, 0.0)
         b_deg, r_cm = w.beam_reading()
         loc.feed(b_deg, r_cm, o0[2], o0[0], o0[1])
-    est = loc.solve()
-    if est is not None:
-        w.ox, w.oy, w.oyaw, _c = est
-    else:
-        w.ox, w.oy, w.oyaw = o0
-    w.v = w.w = w.ov = w.ow = 0.0
+    w.ox, w.oy, w.oyaw = o0
+    return loc
+
+
+def _resolve_startup_pose(w, known_cones):
+    """-> (x, y, yaw, conf) or None (localization failed -- couldn't resolve
+    even with a retry). The known cone map's asymmetry resolves the 180deg
+    ambiguity a wall-only match can't; see localize.py's module docstring."""
+    loc = _spin_acquire(w, known_cones)
+    solved = loc.solve()
+    if solved is None:
+        loc = _spin_acquire(w, known_cones)   # one retry -- a fresh sample of the same static scan
+        solved = loc.solve()
+    return solved
 
 
 FIELDS = ["run_id", "date", "session", "sensor", "lighting_lux", "battery_v_start",
@@ -63,116 +88,105 @@ OUT = Path(__file__).resolve().parents[2] / "sim" / "results" / "rl_eval.csv"
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--policy", required=True)
+    ap.add_argument("--sensor", choices=["lidar", "sonar", "ultrasonic"], required=True)
     ap.add_argument("--episodes", type=int, default=200)
     ap.add_argument("--pinned", action="store_true")
     ap.add_argument("--course", choices=["hero", "random", "heldout"], default="hero")
-    ap.add_argument("--raw-policy", action="store_true",
-                    help="use the net's raw action head (does not clear the cone field). "
-                         "Default: HYBRID -- net estimates pose, the shared navigator (A* + "
-                         "pure-pursuit on the known cone map) drives.")
-    ap.add_argument("--pose-source", choices=["loc", "odom", "true"], default="loc",
-                    help="hybrid nav pose: 'loc' = odom + net correction (deploy); "
-                         "'odom' = raw startup-spin-seeded odom; 'true' = privileged (ceiling)")
-    ap.add_argument("--warmup", type=int, default=0,
-                    help="hybrid: first N steps hold still to warm the GRU before the navigator plans")
-    ap.add_argument("--fast", action="store_true",
-                    help="run the net every 3rd sim step (reuse loc between) -- eval speed only")
-    ap.add_argument("--seed0", type=int, default=10_000,
-                    help="first episode seed (episodes use seed0..seed0+episodes-1). Shard a big "
-                         "eval across cores: run N copies with --seed0 10000/10100/... and sum.")
+    ap.add_argument("--seed0", type=int, default=10_000)
     ap.add_argument("--out", default=str(OUT))
     args = ap.parse_args()
 
-    ck = torch.load(args.policy, map_location="cpu", weights_only=True)
-    sensor = ck.get("sensor", "lidar")
-    ac = RecurrentActorCritic(ck["hidden"])
-    ac.load_state_dict(ck["state_dict"])
-    ac.eval()
-
+    sensor = "sonar" if args.sensor in ("sonar", "ultrasonic") else "lidar"
     outp = Path(args.out)
     outp.parent.mkdir(parents=True, exist_ok=True)
     new = not outp.exists()
     rows = []
-    # one env, reseeded per episode via reset(seed=...) -- env.reset() already does
-    # self.rng.seed(seed) when a seed is passed, so this is exactly equivalent to
-    # constructing a fresh AvoidEnv per episode, just without reallocating the whole
-    # env/world object 200-300 times.
-    env = AvoidEnv("sonar" if sensor in ("sonar", "ultrasonic") else "lidar",
-                   pinned=args.pinned, course_mode=args.course)
+
+    env = AvoidEnv(sensor, pinned=args.pinned, course_mode=args.course,
+                   localize_on_reset=False)   # this script does its own startup + disambiguation
     nav = Navigator()
     for ep in range(args.episodes):
-        o, _ = env.reset(seed=args.seed0 + ep)
-        h = ac.initial_state(1)
+        env.reset(seed=args.seed0 + ep)
+        w = env.world
         nav.new_episode()
-        _bh = (env.world.sen.beam_half_deg
-               if sensor in ("sonar", "ultrasonic") else 0.5)
-        tracker = TrackingLocalizer(beam_half_deg=_bh)   # continuous local scan-match (SHARED)
-        _T = (0.0, 0.0, 0.0)                             # odom->room correction transform
+
+        known_cones = _known_cones_xy(w)
+        resolved = _resolve_startup_pose(w, known_cones)
+        if resolved is None:
+            rows.append({
+                "run_id": f"RL{ep:04d}", "date": dt.date.today().isoformat(),
+                "session": f"rl_{args.course}" + ("_pinned" if args.pinned else ""),
+                "sensor": sensor, "lighting_lux": 400, "battery_v_start": 7.6,
+                "robot_mass_g": 1180, "collision": 0, "min_clearance_cm": 0.0,
+                "reaction_dist_cm": "", "time_s": 0.0, "scan_latency_ms": 0.0,
+                "notes": "rl localization_failed",
+            })
+            continue
+        x, y, yaw, _loc_conf = resolved
+        w.ox, w.oy, w.oyaw = x, y, yaw     # seed the world's own odom with the resolved pose --
+                                           # the per-step loop below reads w.ox/oy/oyaw back as
+                                           # the dead-reckoned pose, exactly like the real robot's
+                                           # odometry.Odometry does after policy_runner seeds it.
+        cone_map = ConeMap(bounds=(0.0, w.layout.length_m, 0.0, w.layout.width_m))
+        for cn in w.layout.cones:            # THIS episode's actual known layout (hero/random/heldout)
+            cone_map.seed(cn.x, cn.y, cn.radius)
+
+        _bh = w.sen.beam_half_deg if sensor == "sonar" else 0.5
+        tracker = TrackingLocalizer(beam_half_deg=_bh, known_cones=known_cones)
+        _T = (0.0, 0.0, 0.0)
         done = False
         min_clear = 1e9
         reaction = ""
         info = {}
         _step = 0
-        loc = None
         while not done:
-            if loc is None or not args.fast or (_step % 3 == 0):
-                with torch.no_grad():
-                    mean, _val, loc, _cl, h = ac.forward(
-                        torch.as_tensor(o, dtype=torch.float32).unsqueeze(0).unsqueeze(0), h)
-            if args.raw_policy:
-                act = mean.squeeze().numpy()
-            elif _step < args.warmup:
-                act = np.array([-1.0, 0.0], np.float32)          # hold still, warm the GRU
-            else:
-                w = env.world
-                _L = loc.squeeze().numpy()
-                _cap = 1.0
-                if args.pose_source == "odom":
-                    px, py, pyaw = w.ox, w.oy, w.oyaw
-                elif args.pose_source == "true":
-                    px, py, pyaw = w.x, w.y, w.yaw
-                else:                                            # hybrid: net sign-flip -> tracker
-                    fx, fy, fyaw = pose_for_nav(w.ox, w.oy, w.oyaw, _L)
-                    _T = track_step(tracker, _T, env._last_beam, (fx, fy, fyaw), _step, loc_row=_L)
-                    px, py, pyaw = apply_T(fx, fy, fyaw, _T)     # drift-corrected room pose
-                    _cap = speed_cap_from_conf(tracker.conf)     # localisation-health governor
-                act = np.asarray(nav.action(px, py, pyaw, beam=env._last_beam, speed_cap=_cap), np.float32)  # SHARED
-            o, _r, term, trunc, info = env.step(act)
+            b_deg, r_cm = w.beam_reading()
+            _T = track_step(tracker, _T, (b_deg, r_cm), (x, y, yaw), _step)
+            px, py, pyaw = apply_T(x, y, yaw, _T)
+            cone_map.feed(b_deg, r_cm, px, py, pyaw)
+            _cap = speed_cap_from_conf(tracker.conf)
+            act = np.asarray(nav.action(px, py, pyaw, cones=cone_map.as_list(),
+                                        beam=(b_deg, r_cm), speed_cap=_cap), np.float32)
+            _o, _r, term, trunc, info = env.step(act)
+            # keep the dead-reckoned (x, y, yaw) walking forward the SAME way
+            # the real robot's odometry integrates its own commands (world2d
+            # already advanced its own w.ox/oy/oyaw the identical way -- reuse it).
+            x, y, yaw = w.ox, w.oy, w.oyaw
             done = term or trunc
             _step += 1
             min_clear = min(min_clear, info["min_clearance_cm"])
-            if reaction == "" and env.world.v > 0.02 and info["min_clearance_cm"] < 60:
+            if reaction == "" and w.v > 0.02 and info["min_clearance_cm"] < 60:
                 reaction = round(info["min_clearance_cm"], 1)
         outcome = info.get("outcome", "?")
-        coll = 1 if outcome == "collision" else 0          # cone contact only
+        coll = 1 if outcome == "collision" else 0
         rows.append({
             "run_id": f"RL{ep:04d}", "date": dt.date.today().isoformat(),
             "session": f"rl_{args.course}" + ("_pinned" if args.pinned else ""),
-            "sensor": "ultrasonic" if sensor in ("sonar", "ultrasonic") else "lidar",
-            "lighting_lux": 400, "battery_v_start": 7.6, "robot_mass_g": 1180,
-            "collision": coll,
+            "sensor": sensor, "lighting_lux": 400, "battery_v_start": 7.6,
+            "robot_mass_g": 1180, "collision": coll,
             "min_clearance_cm": 0.0 if coll else round(min_clear, 1),
             "reaction_dist_cm": reaction,
             "time_s": round(info.get("t_s", 0.0), 2),
-            "scan_latency_ms": round(1000.0 / env.world.dyn.ctrl_hz, 1),
+            "scan_latency_ms": round(1000.0 / w.dyn.ctrl_hz, 1),
             "notes": f"rl {outcome}",
         })
 
     with outp.open("a", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=FIELDS)
+        wtr = csv.DictWriter(f, fieldnames=FIELDS)
         if new:
-            w.writeheader()
-        w.writerows(rows)
+            wtr.writeheader()
+        wtr.writerows(rows)
 
     n = len(rows)
     cleared = sum(1 for r in rows if r["notes"] == "rl cleared")
     coll = sum(r["collision"] for r in rows)
     oob = sum(1 for r in rows if r["notes"] == "rl out_of_bounds")
     to = sum(1 for r in rows if r["notes"] == "rl timeout")
-    print(f"{n} eps  sensor={rows[0]['sensor']}  course={args.course}  pinned={args.pinned}\n"
+    locf = sum(1 for r in rows if r["notes"] == "rl localization_failed")
+    print(f"{n} eps  sensor={sensor}  course={args.course}  pinned={args.pinned}\n"
           f"  cleared {cleared/n:.1%}  collision {coll/n:.1%}  "
-          f"out-of-bounds {oob/n:.1%}  timeout {to/n:.1%}  -> {outp}")
+          f"out-of-bounds {oob/n:.1%}  timeout {to/n:.1%}  "
+          f"localization_failed {locf/n:.1%}  -> {outp}")
 
 
 if __name__ == "__main__":

@@ -22,7 +22,7 @@ spare) instead of needing sectioned prints. Both the old and new sizes are
 inside the sim's trained cone-size domain-randomization range
 (`sim/course_generator.py` `CONE_SIZE_RANGE_M`: 19–152 mm radius, 76–610 mm
 height), so shrinking the frozen hero-course cone size didn't need a retrain
-— see [[2wd-retrain-random-gap-finding]] / `docs/rl.md` for the training
+— see [[2wd-retrain-random-gap-finding]] / `docs/algorithm.md` for the training
 history this sits on top of.
 
 The simulator models each cone as a circle of the base diameter; the physical

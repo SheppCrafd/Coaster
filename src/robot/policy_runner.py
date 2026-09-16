@@ -1,120 +1,144 @@
 """
-policy_runner.py  --  run a trained RL policy on the real robot at 50 Hz.
+policy_runner.py  --  run the classical perception -> localize -> plan pipeline
+on the real robot at a 50 Hz TARGET rate.
 
-Loads the exported ONNX actor (sim/rl/checkpoints/policy_<sensor>.onnx). Every
-20 ms:
+No neural network, no ONNX. The planner starts from the known hero cone map
+(course.CONES_XY) seeded into perception.ConeMap at t=0 -- collision-free
+against the full known course from step one -- and keeps accepting NEW
+detections during the run (perception.classify_scan on a rolling window), so
+anything not on the known map (a real-world stress-test object, a build-
+tolerance-shifted cone) still gets picked up and avoided. Every control step:
+  1. read ONE (bearing, range) sample from the sensor stream
+  2. dead-reckon pose (byte-identical recurrence to sim/rl/world2d.World.step:
+     integrate the MEASURED gyro yaw rate + encoder speed using the REAL
+     elapsed dt, not an assumed fixed one -- a slipped tick still integrates
+     correctly, it just contributes a slightly different dt)
+  3. feed the sample to perception.ConeMap (rolling-window cone detection,
+     merged into a persistent room-frame cone list) and to the continuous
+     TrackingLocalizer (wall-only scan-match drift correction)
+  4. Navigator.action(pose, cones, beam) -> (v, w) -- A* on the room rectangle
+     inflated by the live cone list, replanned every step, backed by the
+     beam-reactive layer for anything not yet classified
+  5. (v, w) -> motors
 
-  1. read ONE (bearing, range) from the sensor stream
-  2. dead-reckon the robot's pose: first-order-lag the commanded (v, omega) the
-     same way world2d does (motor_tau), integrate a unicycle model from the
-     given spawn.  The robot has no wheel encoders -- this open-loop odometry is
-     exactly what the sim trained against (world2d.World.step).
-  3. record the hit in a PERSISTENT episode obstacle map (odometry frame, from
-     the scan origin) -- every point measured this run is kept until the run
-     ends; a re-measured point updates in place
-  4. build the 84-number obs via the shared src/robot/obs_spec.build_obs:
-     current beam(3) + odom pose(4) + body vel(3) + last cmd(2) + the 24 map
-     points nearest the robot, in the body frame (24x3)
-  5. ONNX forward, carrying the 2-layer GRU hidden state
-  6. (v, omega) -> motors
+Startup (once per run): the robot holds still ~SPIN_SECONDS while the sensor
+head sweeps; localize.SpinLocalizer scan-matches that sweep against the known
+room rectangle + the known 14-cone map. A wall-only match is exactly symmetric
+under a 180deg rotation and CANNOT be broken by any self-generated motion
+(proved, not just measured -- see localize.py's module docstring); the known
+cone layout is not symmetric, so folding it into the same match resolves
+orientation directly. This is the classical replacement for the old NN
+sign-classifier head; see docs/how-it-works.md.
+
+50 Hz is a TARGET, not a hard guarantee -- a stock Linux kernel on the Pi is
+not a real-time OS. Two things keep this honest instead of silently wrong:
+  * every step uses the REAL measured dt for the odometry integral (see
+    point 2 above), so an occasional slipped tick does not desync the pose
+    estimate from wall-clock reality.
+  * on start, best-effort request a real-time (SCHED_FIFO) scheduling
+    priority to cut down scheduling jitter -- silently a no-op if not
+    permitted (needs root, or a `chrt`-capable setup); this REDUCES jitter,
+    it does not eliminate it.
 
     from src.robot.policy_runner import run_policy
-    run_policy("sim/rl/checkpoints/policy_lidar.onnx", "lidar",
-               timeout_s=45)   # plop it anywhere, any rotation -- no power-on input needed
+    run_policy("lidar", timeout_s=45)   # plop it anywhere, any rotation
 
-Needs onnxruntime + numpy (`pip install -r src/robot/requirements-pi.txt`).
+Needs numpy only (no onnxruntime any more; see requirements-pi.txt).
 """
-
 from __future__ import annotations
 
 import math
 import time
-from collections import deque
-
-import numpy as np
 
 from . import course
 from .motors import Drive
 from .odometry import Odometry
-from .navigator import Navigator, pose_from_loc
-from .obs_spec import build_obs, new_scan, BEAM_MAX_M
+from .navigator import Navigator
+from .perception import ConeMap
+from .localize import (SpinLocalizer, SPIN_SECONDS,
+                       TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
 
-HZ = 50.0                  # loop-rate TARGET (pacing only)
+HZ = 50.0                  # loop-rate TARGET (pacing only -- see module docstring)
 DT_NOM = 1.0 / HZ
 DT_MIN, DT_MAX = 1.0e-3, 0.10   # clamp on the measured per-step dt -- SAME as sim/rl/world2d
 V_MAX = 0.30
 W_MAX = 2.2
-BEAM_MAX_CM = BEAM_MAX_M * 100.0
 MOTOR_TAU = 0.12           # must match world2d.Dynamics.motor_tau nominal / MOTOR_TAU_ODO
-# scan origin: MEASURE on the built robot (tape from the wheel-axle centreline to
-# the LiDAR window / to the sonar turret spin axis) and set it in obs_spec.py.
 
 
-def run_policy(onnx_path: str, sensor_name: str, *, spawn=(0.0, 0.0, 0.0),
-               timeout_s: float = 45.0, on_step=None) -> dict:
-    import onnxruntime as ort
+def _boost_priority() -> None:
+    """Best-effort real-time scheduling to cut scheduling jitter on the loop
+    below. Silently does nothing if unsupported/unprivileged -- this REDUCES
+    jitter, it is not a hard 50 Hz guarantee (see module docstring)."""
+    try:
+        import os
+        os.sched_setscheduler(0, os.SCHED_FIFO, os.sched_param(10))
+    except Exception:
+        pass
+
+
+def _spin_acquire(sensor, drive, odo, spin_seconds=SPIN_SECONDS):
+    """Hold still, sweep, accumulate raw samples against the known hero map
+    (the real robot only ever runs the hero course -- SpinLocalizer's default
+    `known_cones=None` already matches it). -> SpinLocalizer."""
+    loc = SpinLocalizer()
+    drive.velocity(0.0, 0.0)
+    odo.calibrate()                               # robot is dead still -> null the gyro bias
+    ts = time.perf_counter()
+    pt = ts - DT_NOM
+    while time.perf_counter() - ts < spin_seconds:
+        n0 = time.perf_counter()
+        dt = min(max(n0 - pt, DT_MIN), DT_MAX)
+        pt = n0
+        b, r = sensor.read_stream(dt)
+        loc.feed(b, r, 0.0, 0.0, 0.0)              # blind: odom held at (0,0,0) through the spin
+        slack = DT_NOM - (time.perf_counter() - n0)
+        if slack > 0:
+            time.sleep(slack)
+    return loc
+
+
+def _resolve_startup_pose(sensor, drive, odo):
+    """-> (x, y, yaw, conf) or None (localization failed -- couldn't resolve
+    even with a retry)."""
+    loc = _spin_acquire(sensor, drive, odo)
+    solved = loc.solve()
+    if solved is None:
+        loc = _spin_acquire(sensor, drive, odo)   # one retry
+        solved = loc.solve()
+    return solved
+
+
+def run_policy(sensor_name: str, *, timeout_s: float = 45.0, on_step=None) -> dict:
     from .sensors import make_sensor
-    from .localize import (SpinLocalizer, SPIN_SECONDS,           # (Change 41) SHARED with eval.py
-                           TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
 
-    # FULLY BLIND deploy (Change 28's human-supplied heading was REVERTED 9/5 --
-    # see docs/iteration-history.md). The robot is plopped ANYWHERE, any
-    # rotation, no operator input. `spawn` is ignored except as the pre-localiser
-    # odom origin (always (0,0,0)). On power-on the robot holds still ~SPIN_SECONDS
-    # while the sensor head sweeps; SpinLocalizer scan-matches that sparse stream
-    # against the known room + 14-cone map and resolves the start pose, which then
-    # seeds odom. env.py runs the byte-identical routine in sim -> RTSG zero.
-    sx, sy, sh_deg = spawn
-
-    sess = ort.InferenceSession(onnx_path, providers=["CPUExecutionProvider"])
-    h_shape = sess.get_inputs()[1].shape                # (n_gru_layers, 1, hidden)
-    n_layers, hidden = int(h_shape[0]), int(h_shape[-1])
-    h = np.zeros((n_layers, 1, hidden), np.float32)
-    prev = np.zeros(2, np.float32)
-    scan = new_scan()                              # rolling range scan (odom-world frame)
-
+    _boost_priority()
     sensor = make_sensor(sensor_name)
     drive = Drive(simulate=(sensor_name == "fake"))
-    odo = Odometry(simulate=(sensor_name == "fake"))   # (Change 35) IMU gyro + wheel encoders
-    nav = Navigator()                                  # (Change 40) shared A* + pure-pursuit
+    odo = Odometry(simulate=(sensor_name == "fake"))
+
+    resolved = _resolve_startup_pose(sensor, drive, odo)
+    if resolved is None:
+        drive.stop()
+        sensor.close()
+        return {"outcome": "localization_failed", "elapsed_s": 0.0, "hz": 0.0,
+                "scan_latency_ms": 0.0, "turns": 0}
+    x, y, yaw, loc_conf = resolved
+
+    nav = Navigator()
     nav.new_episode()
-    # (Change 41) continuous bounded local scan-match pose tracker -- corrects the
-    # ~0.3 m odom drift that accumulates over the traverse. SAME class + driver as
-    # sim/rl/eval.py. beam_half_deg matches the sim sonar cone (pinned 14 deg).
+    cone_map = ConeMap(bounds=(0.0, course.COURSE_LEN_X, 0.0, course.COURSE_WID_Y))
+    for cx, cy in course.CONES_XY:          # known hero map -- exact, room frame already
+        cone_map.seed(cx, cy, course.CONE_RADIUS_M)
+
     _bh = 14.0 if sensor_name in ("sonar", "ultrasonic") else 0.5
     tracker = TrackingLocalizer(beam_half_deg=_bh)
     _T = (0.0, 0.0, 0.0)                               # odom->room correction transform
 
-    # dead-reckoned pose + velocity estimate. HEADING integrates the measured gyro
-    # yaw rate, POSITION the measured encoder speed -- byte-identical recurrence to
-    # sim/rl/world2d.World.step (Change 35). w_est is the command low-pass only
-    # (obs telemetry slot, == world2d.ow).
-    x, y, yaw = float(sx), float(sy), math.radians(sh_deg)
     v_est = w_est = 0.0
-
-    # ---- startup localisation: hold still ~SPIN_SECONDS, sweep, scan-match ---- #
-    loc = SpinLocalizer()
-    _ts = time.perf_counter()
-    _pt = _ts - DT_NOM
-    drive.velocity(0.0, 0.0)
-    odo.calibrate()                               # robot is dead still -> null the gyro bias
-    while time.perf_counter() - _ts < SPIN_SECONDS:
-        _n0 = time.perf_counter()
-        _dt = min(max(_n0 - _pt, DT_MIN), DT_MAX)
-        _pt = _n0
-        _b, _r = sensor.read_stream(_dt)
-        loc.feed(_b, _r, yaw, x, y)               # yaw,x,y still 0 here -- blind
-        _slack = DT_NOM - (time.perf_counter() - _n0)
-        if _slack > 0:
-            time.sleep(_slack)
-    _est = loc.solve()
-    loc_conf = 0.0
-    if _est is not None:
-        x, y, yaw, loc_conf = _est               # resolved room pose seeds odom
-
     t0 = time.perf_counter()
     nxt = t0 + DT_NOM
-    prev_t = t0 - DT_NOM          # so the first step's measured dt is ~DT_NOM, not ~0
+    prev_t = t0 - DT_NOM
     steps = 0
     lat = []
     hold = 0
@@ -122,9 +146,6 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=(0.0, 0.0, 0.0),
     outcome = "timeout"
     try:
         while time.perf_counter() - t0 < timeout_s:
-            # REAL elapsed time since the last iteration -- odometry + the virtual
-            # LiDAR sweep advance by this, exactly as world2d.World.step does with
-            # its own true dt. There is no privileged fixed rate.
             now0 = time.perf_counter()
             dt = min(max(now0 - prev_t, DT_MIN), DT_MAX)
             prev_t = now0
@@ -132,41 +153,27 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=(0.0, 0.0, 0.0),
             b_deg, r_cm = sensor.read_stream(dt)
             lat.append(sensor.last_scan_latency_ms)
 
-            # exactly the same builder the training env runs (src/robot/obs_spec)
-            obs = np.asarray([build_obs(b_deg, r_cm, x, y, yaw, v_est, w_est,
-                                        prev, scan)], np.float32)
+            _T = track_step(tracker, _T, (b_deg, r_cm), (x, y, yaw), steps)
+            px, py, pyaw = apply_T(x, y, yaw, _T)          # drift-corrected room pose
+            cone_map.feed(b_deg, r_cm, px, py, pyaw)
+            _cap = speed_cap_from_conf(tracker.conf)       # localisation-health governor
 
-            # (Change 40) HYBRID: the net is a SLAM front end -- take its `loc`
-            # (room<->odom transform estimate), correct the dead-reckoned pose,
-            # and let the SHARED navigator (A* on the known cone map + pure-pursuit,
-            # src/robot/navigator.py -- the SAME file sim/rl/eval.py runs) drive.
-            # `action` is still exported but unused here (end-to-end learned nav
-            # would not clear the field). RTSG zero: same loc, same navigator.
-            _act, h, loc = sess.run(["action", "h_out", "loc"], {"obs": obs, "h_in": h})
-            # (Change 41) net sign-flip -> bounded local scan-match tracker -> nav.
-            # Byte-identical to sim/rl/eval.py's hybrid branch. RTSG zero.
-            _lr = np.asarray(loc).reshape(-1)
-            fx, fy, fyaw = pose_from_loc(x, y, yaw, _lr)
-            _T = track_step(tracker, _T, (b_deg, r_cm), (fx, fy, fyaw), steps, loc_row=_lr)
-            px, py, pyaw = apply_T(fx, fy, fyaw, _T)          # drift-corrected room pose
-            _cap = speed_cap_from_conf(tracker.conf)          # localisation-health governor (SHARED)
-            a = np.asarray(nav.action(px, py, pyaw, beam=(b_deg, r_cm), speed_cap=_cap), np.float32)
-            prev = a
+            a = nav.action(px, py, pyaw, cones=cone_map.as_list(),
+                          beam=(b_deg, r_cm), speed_cap=_cap)
 
             v_cmd = (a[0] * 0.5 + 0.5) * V_MAX
             w_cmd = a[1] * W_MAX
             drive.velocity(float(v_cmd), float(w_cmd))
 
-            # (Change 35) integrate the MEASURED gyro yaw rate + encoder speed --
-            # byte-identical to sim/rl/world2d.World.step: yaw first, then x,y with
-            # the updated yaw. w_est is the command low-pass (obs slot only).
+            # integrate the MEASURED gyro yaw rate + encoder speed -- byte-identical
+            # to sim/rl/world2d.World.step: yaw first, then x,y with the updated yaw.
             gyro_w, enc_v, w_est = odo.update(dt, v_cmd, w_cmd)
             v_est = enc_v
             yaw = (yaw + gyro_w * dt + math.pi) % (2 * math.pi) - math.pi
             x += enc_v * math.cos(yaw) * dt
             y += enc_v * math.sin(yaw) * dt
 
-            cx, cy, cyaw = apply_T(*pose_from_loc(x, y, yaw, np.asarray(loc).reshape(-1)), _T)  # corrected
+            cx, cy, cyaw = apply_T(x, y, yaw, _T)          # corrected
             hold = hold + 1 if course.in_goal(cx, cy, cyaw) else max(0, hold - 1)
             if on_step:
                 on_step((b_deg, r_cm), (v_cmd, w_cmd), (x, y, yaw))
@@ -207,15 +214,14 @@ def run_policy(onnx_path: str, sensor_name: str, *, spawn=(0.0, 0.0, 0.0),
 
 
 if __name__ == "__main__":
-    # pipeline smoke test on the Pi -- confirms the ONNX loads, the 84-number obs is
-    # the right shape, inference runs and the loop holds ~50 Hz. Use --sensor fake
-    # first (no hardware), then the real sensor with the wheels off the ground.
-    #   python -m src.robot.policy_runner sim/rl/checkpoints/policy_lidar.onnx fake
+    # pipeline smoke test on the Pi -- confirms the loop holds ~50 Hz with no
+    # net to load. Use --sensor fake first (no hardware).
+    #   python -m src.robot.policy_runner fake
     import sys
-    onnx = sys.argv[1] if len(sys.argv) > 1 else "sim/rl/checkpoints/policy_lidar.onnx"
-    name = sys.argv[2] if len(sys.argv) > 2 else "fake"
-    tele = run_policy(onnx, name, timeout_s=float(sys.argv[3]) if len(sys.argv) > 3 else 6.0)
-    print(f"  loop {tele['hz']} Hz   scan {tele['scan_latency_ms']} ms   -> {tele['outcome']}")
-    print(f"  pose_est {tele['pose_est']}   goal_dist {tele['goal_dist_m']} m")
-    if tele["hz"] < 45:
-        print("  !! loop below 45 Hz -- widen sim/rl/env ctrl_hz to match, or trim the net")
+    name = sys.argv[1] if len(sys.argv) > 1 else "fake"
+    tele = run_policy(name, timeout_s=float(sys.argv[2]) if len(sys.argv) > 2 else 6.0)
+    print(f"  loop {tele.get('hz', 0)} Hz   scan {tele.get('scan_latency_ms', 0)} ms   -> {tele['outcome']}")
+    if "pose_est" in tele:
+        print(f"  pose_est {tele['pose_est']}   goal_dist {tele.get('goal_dist_m')} m")
+    if tele.get("hz", 50) and tele["hz"] < 45:
+        print("  !! loop below 45 Hz -- check CPU load / SCHED_FIFO permission")

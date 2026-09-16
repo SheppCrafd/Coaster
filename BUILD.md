@@ -24,7 +24,7 @@ Legend: 🖥️ Windows · 🐧 Ubuntu · 🍓 Pi · 🔩 hands-on · 📄 read
 - [ ] 🖥️ Python 3 — already on the laptop. Check: `python --version`
 - [ ] 🖥️ Git — already on the laptop. Check: `git --version`
 - [ ] 🖥️ `pip install trimesh manifold3d numpy-stl usd-core`
-- [ ] 🖥️ RL trainer deps (own venv): `python -m venv .venv-rl && .venv-rl\Scripts\activate && pip install -r sim/rl/requirements-rl.txt`
+- [ ] 🖥️ Sim deps (own venv): `python -m venv .venv-rl && .venv-rl\Scripts\activate && pip install -r sim/rl/requirements-rl.txt`
 - [ ] 🖥️ A slicer for your 3D printer (PrusaSlicer / OrcaSlicer / Bambu Studio / Cura)
 - [ ] 🖥️ **Raspberry Pi Imager** (raspberrypi.com/software)
 - [ ] 🖥️ A phone **light-meter app** (pick one, write its name in your lab notebook)
@@ -155,7 +155,7 @@ the arena + course are taped down and photographed (`docs/photos/`).
       1.00 ± 0.02 m. **Measure the real gyro in-run bias and the wheel radius**
       (roll the robot a taped 2.00 m, read the encoder distance) and update
       `sim/rl/env.py`'s `gyro_bias` / `enc_scale` to the measured values — they
-      currently hold datasheet estimates (`docs/rl.md` Phase 2 note).
+      currently hold datasheet estimates (`docs/algorithm.md` Phase 2 note).
 
 ### 3.3 🔩 Mount the sensors
 - [ ] Bolt the LD19 to `lidar_mast` (3× M2.5), slide the mast onto the deck's dovetail front mount (from the side), 1× M3 retention screw through the centre
@@ -177,9 +177,9 @@ sensors, sensor heights are 95 ± 3 mm, masses match, speed is repeatable to ±0
 
 ### 4A — Gazebo transfer sim  _(optional cross-check, future work)_
 The headline numbers come from the 2-D trainer sim in 4B, so this step is not
-required. `avoider_node.py` still builds a stale observation and needs rework
-before it can drive the current hybrid controller. Run it on the **native
-Ubuntu**; full detail in `docs/simulation.md`.
+required. `avoider_node.py` still targets the retired ONNX policy and needs
+rework before it can drive the current classical controller. Run it on the
+**native Ubuntu**; full detail in `docs/simulation.md`.
 - [ ] 🖥️ `python sim/gen_urdf.py` (regenerate after any `params.py` change), copy the repo to Ubuntu (or share it)
 - [ ] 🐧 `source /opt/ros/$ROS_DISTRO/setup.bash`
 - [ ] 🐧 `cd sim/ros2_ws && colcon build --packages-select lekiwi_sim && source install/setup.bash`
@@ -193,42 +193,39 @@ Ubuntu**; full detail in `docs/simulation.md`.
 - [ ] 🐧 Baseline: same two commands with `episodes:=50 pinned:=true`
 - [ ] 🐧 `python3 analysis/analyze.py sim/results/sim_runs.csv` → this is your **pre-registered prediction**. Paste the numbers into your lab notebook **before** collecting real data.
 
-### 4B — controller: train the localisation net, verify the hybrid  (🖥️ laptop, CPU only — `docs/rl.md`, `docs/how-it-works.md`, `docs/iteration-history.md`)
+### 4B — controller: evaluate the classical pipeline in sim  (🖥️ laptop, CPU only — `docs/algorithm.md`, `docs/how-it-works.md`, `docs/iteration-history.md`)
 
-> The controller is a **hybrid**: a small neural net that only estimates pose +
-> resolves the room's 180° front/back flip, then a classical navigator (startup
-> self-localise → continuous scan-match drift correction → A* on the known 14
-> cones → pure-pursuit). End-to-end learned driving was tried for weeks and
-> abandoned (0–5%). You are training the **loc front end only**.
+> The controller is **fully classical — no neural network, no training step**.
+> A geometric classifier separates wall from cone; a startup scan-match against
+> the known room + known 14-cone map resolves pose, including the 180°
+> front/back sign (the known cone layout isn't symmetric, so it breaks that tie
+> directly); a continuous scan-match removes drift; A* (replanned every step
+> against the live cone list) + pure-pursuit drives. End-to-end learned driving
+> was tried for weeks and abandoned (0–5%); a later attempt to resolve the 180°
+> sign via a driven test-move was tried and proved mathematically impossible.
+> Full story: `docs/iteration-history.md`.
 
 - [ ] 🖥️ `.venv-rl\Scripts\activate` (deps from Phase 0.2)
-- [ ] 🖥️ Smoke test: `python sim/rl/bc_pretrain.py --sensor lidar --rounds 20` finishes, writes `policy_lidar_bc.pt`
-- [ ] 🖥️ Train the loc net, **identical flags for both sensors**, ~35–50 min each
-      (behaviour-clone an A* expert; a checkpoint saves every 40 rounds — it is
-      converged once `locP` < 0.15 and `locH` < 0.15 hold, usually by round ~100):
-      `python sim/rl/bc_pretrain.py --sensor lidar      --rounds 700 --workers 8 --out sim/rl/checkpoints/policy_lidar_bc.pt`
-      `python sim/rl/bc_pretrain.py --sensor ultrasonic --rounds 700 --workers 8 --out sim/rl/checkpoints/policy_ultrasonic_bc.pt`
-- [ ] 🖥️ Evaluate the **full hybrid** in sim, both sensors. `--pose-source loc` =
-      deploy path (net flip + odom + tracker); `--fast` speeds eval only.
-      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar_bc.pt      --course hero   --episodes 200 --pose-source loc --fast`
-      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_lidar_bc.pt      --course random --episodes 200 --pose-source loc --fast`
-      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic_bc.pt --course hero   --episodes 100 --pose-source loc --fast`
-      `python sim/rl/eval.py --policy sim/rl/checkpoints/policy_ultrasonic_bc.pt --course random --episodes 100 --pose-source loc --fast`
-      Expect: **`hero` ~100% both sensors** (the fixed physical build — this is the
-      pre-registered 60-run prediction); **`random` lidar ~86% / ultrasonic ~93%**
-      (plopped anywhere — the deploy-conditions number). `--course heldout` (a
-      *different* cone layout) is ~5% and is **not** a deploy condition.
-- [ ] 🖥️ RTSG gate — all must pass:
-      `python sim/rl/check_obs_parity.py` · `python sim/rl/check_reward.py` · `python hardware/verify_fit.py` (all pass)
-- [ ] 🖥️ Export: `python sim/rl/export_onnx.py sim/rl/checkpoints/policy_lidar_bc.pt sim/rl/checkpoints/policy_lidar.onnx` (and `policy_ultrasonic_bc.pt` → `policy_ultrasonic.onnx`)
+- [ ] 🖥️ Smoke test: `python sim/rl/eval.py --sensor lidar --course hero --episodes 3` finishes, writes `sim/results/rl_eval.csv`
+- [ ] 🖥️ Evaluate both sensors on the built course:
+      `python sim/rl/eval.py --sensor lidar      --course hero --episodes 60`
+      `python sim/rl/eval.py --sensor ultrasonic --course hero --episodes 60`
+      Expect: **100% both sensors** — a deterministic planner against a
+      correctly-classified, fully-known obstacle set should reach it; anything
+      short of that is a real bug, not noise.
+- [ ] 🖥️ (Optional) Evaluate the deploy distribution — placed anywhere, any
+      rotation: `python sim/rl/eval.py --sensor lidar --course random --episodes 200`
+      (and `ultrasonic`). `--course heldout` (a *different* cone layout) is a
+      generalization stress test, **not** a deploy condition.
+- [ ] 🖥️ `python hardware/verify_fit.py` (all checks pass)
 - [ ] 🖥️ `python analysis/analyze.py sim/results/rl_eval.csv` → the **prediction**; paste into your lab notebook before real runs
-- [ ] 🍓 Copy `policy_lidar.onnx` + `policy_ultrasonic.onnx` to the Pi under `sim/rl/checkpoints/`
-- [ ] 🍓 Dry-run on the robot: `python -m src.robot.run_trial --sensor lidar --controller policy --policy sim/rl/checkpoints/policy_lidar.onnx --session 0 --run 00` — confirm it prints ~50 Hz and drives smoothly
+- [ ] 🍓 Copy the repo (or just `src/`) to the Pi — no model file to copy, the pipeline is plain code
+- [ ] 🍓 Dry-run on the robot: `python -m src.robot.policy_runner lidar --session 0 --run 00` — confirm it prints ~50 Hz and drives smoothly
 
 **Phase 4 done when:** `sim/results/rl_eval.csv` gives the pre-registered
-prediction (`hero` / `random` clear-rate, both sensors) **and** both
-`policy_<sensor>.onnx` exist and run on the Pi at ~50 Hz. _(The Gazebo
-`sim_runs.csv` in 4A is optional / future work.)_
+prediction (`hero` clear-rate, both sensors, expect 100%) **and** the bench
+check runs on the Pi at ~50 Hz. _(The Gazebo `sim_runs.csv` in 4A is optional /
+future work.)_
 
 ---
 
@@ -255,7 +252,7 @@ Follow the **per-run checklist** in `docs/procedure.md` exactly, every run.
 - [ ] Session 4 — 10 runs
 - [ ] Session 5 — 10 runs
 - [ ] Session 6 — 10 runs
-- Each run: cone check → battery 7.2–8.0 V → correct sensor for this slot → mass check → speed check (1st of session) → **plop the robot anywhere in the arena, any rotation** (deploy is blind — no marked spawn point needed) → **start video, say the run ID** → `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy --policy sim/rl/checkpoints/policy_<sensor>.onnx --session N --run NN` → stop at goal-hold / cone / off-course / 30 s → answer the prompts → reset
+- Each run: cone check → battery 7.2–8.0 V → correct sensor for this slot → mass check → speed check (1st of session) → **plop the robot anywhere in the arena, any rotation** (deploy is blind — no marked spawn point needed) → **start video, say the run ID** → `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy --session N --run NN` → stop at goal-hold (10 s) / cone / off-course / 40 s timeout → answer the prompts → reset
 - [ ] After every session: copy `data/runs.csv` + the videos off the Pi, **back up twice**
 - [ ] Rename the videos to `run_<id>.mp4` (no sensor in the name); keep the sensor↔id key in a file you don't open yet
 

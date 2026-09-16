@@ -1,11 +1,4 @@
-# RL training -- laptop only, CPU, no GPU needed.
-#   python -m venv .venv-rl && .venv-rl\Scripts\activate   (Windows)
+# Install on the laptop (inside the venv):
 #   pip install -r sim/rl/requirements-rl.txt
-torch>=2.2            # CPU wheel is fine (pip install torch)
-numpy>=1.24
-gymnasium>=0.29       # Env API only
-onnx>=1.16            # export the trained actor
-onnxruntime>=1.17     # replay/eval the .onnx on the laptop AND on the Pi
-tqdm>=4.66
-tensorboard>=2.14     # optional: training curves
-pygame>=2.5           # optional: view2d.py live rollout window  (view_web.py needs nothing extra)
+numpy>=1.24          # world2d.py physics + localize.py / perception.py
+gymnasium>=0.29       # env.py's gym-API physics harness (obs/reward are unused leftovers)

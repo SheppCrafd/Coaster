@@ -3,7 +3,7 @@
 **Goal: EVERYTHING — robot (chassis + sensors + brain + power + every small
 consumable) AND the arena walls — under $300 delivered, one total.** Not two
 budgets. The only things this number excludes: the laptop (Miryam, already
-owned — trains the network, flashes the SD card), the 3D printer (already
+owned — runs the sim, flashes the SD card), the 3D printer (already
 owned), and the filament for the 14 cones (~$10–15, a consumable you already
 have a supply of, not a new purchase).
 

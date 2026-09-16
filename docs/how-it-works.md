@@ -17,6 +17,13 @@ spinning "ping" sensor, to see which kind of eye does the job better.
 
 ---
 
+> **No neural network anywhere.** An earlier version of this project used a
+> small trained network for one narrow job (see Layer 4). It has since been
+> retired — the same job turned out to be doable with plain geometry once the
+> known cone layout was used directly, and the resulting behavior is provably
+> collision-free against the known course rather than "usually right." The
+> retirement story, including a disproved idea along the way, is in Layer 4.
+
 ## Layer 1 — the short version
 
 This is a physical experiment with a real robot. The robot has one spinning
@@ -40,11 +47,15 @@ and a half, compares that sweep against a floor-plan of the room it was given
 ahead of time, and from that works out where it is and which way it is facing.
 Then it drives to the goal.
 
-We count how often each version gets there cleanly. In our simulator, dropped in
-a **random** spot: the laser version makes it about **86%** of the time, the
-ping version about **93%**. From the **standard start position** (the one the
-real physical course is built around): **both** make it essentially **every
-time**.
+We count how often each version gets there cleanly. On the real physical
+course layout, run in simulation with the full mess of physical variation
+turned on, **both versions clear essentially every run** — see the numbers
+table in Layer 3. The interesting comparison has moved to a second phase: once
+both sensors are reliable on the known course, we deliberately introduce
+real-world effects neither sensor's classifier was built to expect — fog,
+a dangling obstacle, an odd-shaped prop — and compare how much each one's
+performance degrades. That comparison is the actual point of the project now;
+see Layer 2, "What we compare, and what we found."
 
 ---
 
@@ -97,22 +108,42 @@ has a wide cone of sound that tends to **glance off** the slanted face of a
 traffic cone instead of bouncing straight back, and can be confused by two cones
 at once. So the expectation was that the laser would be clearly better.
 
-What actually happened, in simulation: once the "where am I" problem was solved
-properly, **both sensors clear the course at a high rate** — the ping version
-even edged ahead on the random-drop test (93% vs 86%), because its misses were
-"ran out of time," not "crashed." The laser is still the cleaner, more reliable
-signal; the gap just turned out to be small once the rest of the system was
-solid.
+What actually happened, in simulation, on the known course: once the "where am
+I" problem was solved properly, **both sensors clear essentially every run**
+(see the numbers table in Layer 3) — there's very little daylight left between
+them on a clean course. So the comparison that actually matters has shifted to
+a second phase, run after both clear the known course reliably: apply physical
+effects neither sensor's classifier was built to expect (fog or mist in the
+air, a dangling obstacle at scan height, a mirror-like surface, an odd-shaped
+prop that isn't cone-shaped, and a handful of others — see
+[`experiment-design.md`](experiment-design.md)) and measure how much each
+sensor's success rate degrades. That's a genuinely different, and more
+interesting, question than "which one is better at the known course" — it's
+"which one is more robust when reality doesn't match what it was built to
+classify."
 
-### Where the "AI" is — and where it isn't
+### Where the "smart part" is — and where it isn't
 
-People assume the smart part is a neural network that learned to drive. It
-isn't. We tried that for weeks and it never worked (more on that in Layer 4).
+People assume there's a neural network that learned to drive, or at least
+learned to recognize cones. There isn't — not any more (there used to be a
+small one that did one narrow job; it was retired, see Layer 4).
 
-The learned part does exactly **one small thing**: it looks at the sensor sweep
-and the known cone pattern and decides whether the robot's sense of "forward" is
-right or flipped 180 degrees. That's the one piece plain geometry can't nail
-down on its own.
+Two ordinary geometric jobs do all the "recognizing" and "figuring out which
+way is forward":
+
+- **Telling wall from cone.** A cluster of nearby distance readings either
+  looks like a long straight line (a wall) or a short curved arc the width of
+  a known cone (a cone). No learning — just "does a straight line or a circle
+  fit this cluster of points better."
+- **Figuring out which way is forward.** The room's rectangle looks the same
+  rotated 180 degrees, so the *walls alone* can never settle it — not with
+  more driving, not with any amount of clever motion (we tried; see Layer 4
+  for why that's provably a dead end, not just a thing that didn't happen to
+  work). What breaks the tie is the one thing that ISN'T symmetric: the exact,
+  known arrangement of the 14 cones. Comparing the sensor sweep against that
+  known layout — "which way would I have to be facing for this sweep to match
+  the cone pattern I was handed?" — settles it directly, the same brute-force
+  "try lots of guesses, keep the best" search described in Layer 3.
 
 Everything else — working out position, correcting the drift, choosing a path,
 following it, not bumping things — is ordinary step-by-step code with no
@@ -175,10 +206,17 @@ candidate positions and headings all over the room, and keeps the candidate
 whose predicted readings best match what it actually measured.
 
 That's it — no learning, just "try lots of guesses, score each against reality,
-keep the best." From the standard start it nails the position to within a couple
-of inches. From a random drop it's usually close, occasionally off, and about
-one time in seven it gets the position right but picks the 180-degree-flipped
-heading (the "forward vs backward" ambiguity).
+keep the best." Because the known cone layout is part of what it's matching
+against — and the cones, unlike the bare walls, are NOT arranged symmetrically
+— this same search also settles the "forward vs. backward" ambiguity directly:
+a guess that's actually facing backward predicts a completely different
+scatter of nearby cone hits than one facing the true way, so it scores much
+worse and loses. From the standard start it nails the position to within a
+couple of inches. From a random drop it's usually close; occasionally, from an
+unlucky vantage point where few cones are in view, the match comes back
+low-confidence rather than wrong — the code treats "not sure" as its own
+signal (see the speed brake later in this layer), not as a coin flip to get
+wrong.
 
 ### The drift problem
 
@@ -217,34 +255,45 @@ appears. The robot's position guess stays honest for the entire drive.
 This one addition took the system from "makes it about a third of the time" to
 "makes it almost always."
 
-### The one thing the neural network does
+### Why there's no network for the forward/backward question any more
 
-A neural network (a pattern-matcher trained on lots of examples) was trained to
-answer a single yes/no question from the sensor sweep and the cone map: **"is
-the robot's sense of forward correct, or is it flipped 180 degrees?"**
+An earlier version of this project used a small trained network for exactly
+one job: look at the sensor sweep and the cone map and answer "is the robot's
+sense of forward correct, or is it flipped 180 degrees?" The reasoning at the
+time was that the room's near-symmetry meant plain geometry couldn't nail this
+down and only a trained pattern-matcher could pick up on the subtle cone
+arrangement.
 
-That's the one part of "where am I" that plain geometry can't settle, because
-the room is nearly symmetric and only the exact arrangement of the 14 cones
-breaks the ambiguity — which is exactly the kind of subtle pattern a trained
-network is good at. It gets this right about 98–100% of the time.
+That reasoning turned out to be only half right. The room's **walls alone**
+really can't settle it — proven, not just tested: we tried having the robot
+break the tie itself by driving a short distance and re-checking, and it
+turns out that no matter which direction it drives, both "forward" and
+"backward" predict exactly the same result, because the symmetry that causes
+the ambiguity in the first place also applies to any move the robot makes on
+its own power (see Layer 4 for the full argument). But the **cone layout**
+was never actually a "subtle pattern" that needed learning — it's just data.
+Once that data is used the same direct way the walls already were (as part of
+the same "try lots of guesses, score against reality" search from the opening
+spin), the ambiguity resolves itself, no training required. The network's one
+job turned out to be a lookup, not a learned skill.
 
-If the network says "flipped," the code rotates the whole position guess 180
-degrees about the centre of the room before doing anything else. Then the small
-constant correction (above) takes over.
-
-The network does **not** decide where to drive. Its steering output exists but
-is ignored.
+So it was removed. The opening-spin search described above now does the whole
+"where am I, which way am I facing" job by itself, in one pass.
 
 ### "How do I get there": the route and the driver
 
 Two plain pieces of code:
 
 1. **The route-finder.** It lays an imaginary fine grid over the room, marks
-   every square that is too close to a known cone or a wall as "blocked," and
-   finds the shortest chain of open squares from the robot to the goal. This is
-   a completely standard method for finding a path on a grid. The route is
-   basically fixed (the cones don't move), so it's only recomputed occasionally
-   to recover from any wandering.
+   every square that is too close to a **known** cone, a wall, or anything
+   ELSE the wall/cone-telling code has spotted along the way (see Layer 2 —
+   this is what lets it react to something that isn't one of the 14 known
+   cones) as "blocked," and finds the shortest chain of open squares from the
+   robot to the goal. This is a completely standard method for finding a path
+   on a grid. It's cheap enough at this resolution that it's simply
+   recomputed from scratch every single tick of the loop, rather than only
+   when something changes — there's no benefit to letting a stale plan sit
+   around when a fresh one costs almost nothing.
 
 2. **The follow-the-line driver.** Given that route and a trusted position, it
    picks a point on the route a short distance ahead ("the carrot"), steers
@@ -277,11 +326,12 @@ robot down*, never speed it up or steer it, so it can't make things worse.
 
 1. Read one distance value from the spinning sensor.
 2. Update the running motion estimate from the wheel counters and turn sensor.
-3. Ask the network: forward, or flipped? Apply the flip if needed.
+3. Ask "is this a wall or a cone?" and fold anything cone-shaped into the
+   running cone map (see Layer 2).
 4. Run the small local correction to shave off drift → a trusted position (and a
    "how sure am I" score).
-5. Route-finder gives the path; follow-the-line driver picks a speed and a turn,
-   easing off if the "how sure am I" score is low.
+5. Route-finder gives the path (fresh every tick); follow-the-line driver picks
+   a speed and a turn, easing off if the "how sure am I" score is low.
 6. Bump guard adjusts that if something is genuinely too close right now.
 7. Send the speed and turn to the motors. Repeat.
 
@@ -369,6 +419,50 @@ navigation with plain, reliable code on a position estimate that's kept honest.
 That flip from "learn everything" to "learn one thing" is the entire story of
 the fix.
 
+### Why the network's *last* job could be removed too — and a dead end along the way
+
+Later, the goal changed again: instead of asking "how well did we build and
+train a robot," the question became "how robust is each sensor, comparatively,
+to real-world conditions neither was built to expect" (see Layer 1/2). Answering
+that honestly meant removing the one remaining learned piece, because a
+learned component's occasional failure would muddy exactly the comparison the
+project now cared about.
+
+The first idea for a replacement was to have the robot resolve its own
+forward/backward question by *acting*: keep both the "probably forward" and
+"probably backward" guesses from the opening spin, drive a short distance in a
+direction it had already checked was clear, take a fresh sweep, and see which
+guess's prediction matched the new sweep. It sounds like it should work — a
+real move should look different depending on which way you're actually facing.
+
+It doesn't work, and not for a boring engineering reason — it's mathematically
+impossible. Because the room's rectangle looks the same rotated 180 degrees,
+*any* move the robot makes under its own power looks the same under both
+guesses too: whichever way it thinks "forward" is, driving "forward" traces out
+a path that, when you rotate the WHOLE picture 180 degrees, is indistinguishable
+from the other guess doing the identical thing. We checked this two ways —
+worked it out on paper, and then had a computer simulate a real move and
+compare the two guesses' predictions directly — and the two came back matching
+to 15 decimal places. No cleverer choice of direction or distance fixes it,
+because the reason it fails isn't about the *choice* of move, it's about the
+room's shape itself. **A room that looks the same rotated 180 degrees cannot be
+told apart by any move a robot makes on its own, ever, using only its walls.**
+This is exactly the same fact that made the network necessary in the first
+place — it just took building and testing this specific fix to see clearly why
+no fix along these lines could ever work.
+
+What actually breaks the tie was already sitting there: the cone layout. Cones
+aren't spaced out symmetrically, so a guess that has the robot facing the wrong
+way predicts a *completely different* scatter of nearby cones than the guess
+facing the right way — and unlike the walls, that difference doesn't cancel out
+under the room's rotation. Using the cone positions directly in the very first
+opening-spin search (described earlier in this layer) settles the question in
+one pass, with no separate "flip check" step and no learned component
+anywhere. The network's last job turned out to be exactly the same job the
+opening spin was already doing for position — it just hadn't been given the
+one piece of known data (the cone layout) that would let it finish the job
+itself.
+
 ### Trying to give the network more to do
 
 Once it worked, we tried adding capabilities back — carefully, each one measured,
@@ -382,15 +476,6 @@ around early, notice when it's stuck and back up), which is a separate,
 larger piece of work. The position-nudge was switched back off; the brake was
 kept as a real-robot safety margin because it can only ever make the robot more
 cautious.
-
-### Seeing it run, with no robot
-
-`python sim/rl/view2d.py --policy sim/rl/checkpoints/policy_lidar_bc.pt` opens a
-window and plays the whole thing: the robot dropped in at a random spot, the
-opening spin, its position guess snapping onto the true position, the planned
-route through the cones, and the drive to the goal. It's the real pipeline, not a
-mock-up. `--raw` instead shows the network trying to drive by itself (the
-version that clears about 5%), for contrast.
 
 ### The correction, in plain arithmetic
 
@@ -442,21 +527,18 @@ i.e. slow and cautious, not unsafe.
 
 ### What is real versus simulated, and the checks that keep them equal
 
-- **Real, shared, identical on robot and simulator:** the routine that builds the
-  robot's inputs from raw readings; the opening-spin locator; the constant
-  correction step; the route-finder; the follow-the-line driver; the bump guard;
-  the cone/goal/wall numbers.
-- **Simulated only, never on the robot:** during the network's training, it was
-  briefly shown the true answer to help it learn faster. That "answer key" is
-  not part of the finished network and is not in the file that ships to the
-  robot.
+- **Real, shared, identical on robot and simulator:** everything — the routine
+  that builds the robot's inputs from raw readings; the wall/cone classifier;
+  the opening-spin locator; the constant correction step; the route-finder;
+  the follow-the-line driver; the bump guard; the cone/goal/wall numbers.
+  There is no simulated-only component any more (there used to be one: the
+  network's training briefly saw the true answer to learn faster; that's gone
+  along with the network).
 - **Automated checks that must pass:** the simulator's inputs equal the robot
   program's inputs, number for number, for both sensors; the *driving* code
   (route-finder, correction step, follow-the-line driver, brake) produces the
   byte-identical result whether called from the simulator or the robot program;
-  the reward used in training can't be gamed by any non-success behaviour; every
-  3D-printed part clears every other part; the shipped network file has exactly
-  the expected inputs and outputs and nothing extra.
+  every 3D-printed part clears every other part.
 
 ### Honest limitations
 
@@ -470,13 +552,15 @@ i.e. slow and cautious, not unsafe.
 - The whole approach is tied to this one room with this one cone layout. That's
   a deliberate, reasonable choice for a fixed physical course — but it is a
   limitation, and the "different cone layout" test makes it visible.
-- The network's one job — the forward/flipped call — is right about 98–100% of
-  the time, not always. The rare miss on a random drop is the main way the
-  laser version loses a run.
+- The wall/cone classifier's shape test (arc width, line-vs-circle fit) can be
+  fooled by anything that isn't a wall or a cone-shaped obstacle — which is now
+  the actual point of the next phase of the experiment (see Layer 1/2): a real
+  stress test on purpose, not a hidden gap.
 
 ---
 
-*Deeper still:* the exact reward terms and network shape are in
-[`rl.md`](rl.md); every approach tried across the whole effort, with results and
-what survived, is [`iteration-history.md`](iteration-history.md); the physical
-build is [`../BUILD.md`](../BUILD.md).
+*Deeper still:* the pipeline in technical detail is
+[`algorithm.md`](algorithm.md); every approach tried across the whole effort,
+including the retired network and the disproved disambiguating-test-move idea,
+with results and what survived, is [`iteration-history.md`](iteration-history.md);
+the physical build is [`../BUILD.md`](../BUILD.md).

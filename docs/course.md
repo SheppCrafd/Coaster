@@ -74,15 +74,18 @@ go (`run_trial ... --controller policy`, no `--spawn` needed).
 `policy_runner`'s odometry with a different reference point instead of blind
 `(0,0,0)`) but is not part of the normal procedure any more.
 
-## Reward (RL training only — the physical score is collision + clearance from video)
+## Reward (VESTIGIAL — a leftover from the retired RL training; the physical score is collision + clearance from video)
 
-Built so no non-success trajectory nets a positive return (see `docs/rl.md` for
-the full rationale):
+There is no training step any more (`docs/algorithm.md`), so nothing consumes
+this reward. `sim/rl/env.py`'s gym-API `step()` still computes it (a leftover
+from when it was a training environment), and `sim/rl/eval.py` ignores the
+return value entirely. Kept here only as a historical record of what the
+retired end-to-end/behaviour-cloning attempts optimized:
 
 | term | value | weight |
 |---|---|--:|
 | approach | `prev_dist_to_goal − dist_to_goal` (potential shaping), **always kept, never refunded** — telescopes to net goalward progress; closed loop ≈ 0, stall-timeout negative, dominated by a success | 6.0 |
-| success | one-shot, when the whole footprint has been inside the goal disc for 0.5 s | 100.0 |
+| success | one-shot, when the whole footprint has been inside the goal disc for 10 s | 100.0 |
 | contact | one-shot at episode end — chassis rectangle touches a cone **or** a perimeter wall | −10.0 |
 | time | every step (tiny; the real cost of stalling is the unrecovered approach shaping) | −0.002 |
 | idle | every step nearly stopped **and not** in the goal disc — makes freezing the worst outcome | −0.06 |
@@ -91,9 +94,7 @@ the full rationale):
 | hold-centring | every step the whole footprint is in the disc: `0.15·(1 − dist_to_centre/goal_r)` — dense, and what makes "plopped already in the goal" net-positive from step 1 | 0.15 |
 | action smoothness | `−Σ(Δaction)²`, skipped on step 1 | 0.01 |
 
-See `sim/rl/env.py` (the `W_*` constants) for the authoritative values and
-`sim/rl/check_reward.py` for the executable proof of every non-farmability
-property below.
+See `sim/rl/env.py` (the `W_*` constants) for the authoritative values.
 
 ## Success / fail
 
@@ -103,8 +104,8 @@ property below.
   approach shaping is **kept**, not refunded (an earlier refund-on-collision
   version taught the policy that approaching the goal was a trap).
 - **success** — whole robot footprint (chassis rectangle) inside the 0.4572 m
-  goal disc, **held 0.5 s**
-- **timeout** — 30 s, no result (shaping kept → return = bounded net progress toward the goal)
+  goal disc, **held 10 s**
+- **timeout** — 40 s (30 s travel allowance + the 10 s hold requirement), no result
 
 ## Simulation
 

@@ -4,11 +4,11 @@ This is the run-day protocol. Follow it identically every run so the **only** th
 that ever changes is the sensor bolted on the front mount. The obstacle course is
 built once and never moved.
 
-> The controller is a hybrid — a localisation network plus a classical navigator
+> The controller is fully classical — no neural network
 > (`docs/how-it-works.md`, `docs/iteration-history.md`) — but the arena and
 > protocol here are unaffected. Deploy is fully blind: place the robot anywhere,
-> at any rotation, with no marked spawn. The run command points at
-> `sim/rl/checkpoints/policy_<sensor>.onnx`.
+> at any rotation, with no marked spawn. There is no model file to point the
+> run command at.
 
 ---
 
@@ -69,10 +69,10 @@ The **hero cone course** — full spec, feet-inches table and diagram in
 6. **Spawn:** plop the robot anywhere in the open area, any rotation — deploy
    is blind, no marked point or heading jig needed.
 7. Start the overhead video. Say the run ID out loud.
-8. Launch (the hybrid controller is the scored one):
-   `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy --policy sim/rl/checkpoints/policy_<sensor>.onnx --session N --run <NN>`
+8. Launch (the classical controller is the scored one):
+   `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy --session N --run <NN>`
    (the optional reference reflex runs drop `--controller policy`; log them separately)
-9. Let it run until it (a) is fully inside the goal disc and holds ~0.5 s, (b)
+9. Let it run until it (a) is fully inside the goal disc and holds ~10 s, (b)
    touches a cone, (c) drives off the taped footprint, or (d) hits the 30 s
    timeout. Kill switch to stop.
 10. `run_trial.py` prompts for what it can't measure; it appends the row to
@@ -119,11 +119,11 @@ sensor↔run-ID key and add the `sensor` column. Then run `analysis/analyze.py`.
 ## Pilot gate (end of Phase 5)
 
 Before real data collection you must have:
-- [ ] Both `policy_<sensor>.onnx` trained, evaluated in sim, copied to the Pi; `run_trial --controller policy` holds ~50 Hz
-- [ ] 5 clean runs per sensor with the RL policy, no code or weight changes needed
+- [ ] Both sensors evaluated in sim at 100% on `hero`; `run_trial --controller policy` holds ~50 Hz on the Pi
+- [ ] 5 clean runs per sensor with the classical controller, no code changes needed
 - [ ] Scan latency measured for both (LiDAR ~0.1 s/scan; turret ~0.8 s/rev) and the turret spin re-verified at ~1.25 rev/s
 - [ ] Speed reproducible to ±0.3 s over 1 m
 - [ ] Video scoring tried on 3 pilot runs by two people, clearances agree within 2 cm
-- [ ] `avoidance.py`, the training code, and both `policy_<sensor>.onnx` committed and tagged `pilot-frozen`
+- [ ] `avoidance.py`, `perception.py`, `localize.py`, `navigator.py` committed and tagged `pilot-frozen`
 
 If any box is unchecked, fix it before collecting data you'll have to throw away.

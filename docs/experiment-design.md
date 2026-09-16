@@ -1,10 +1,13 @@
 # Experiment design
 
-> The controller is a **hybrid** — a small localisation neural network plus a
-> classical navigator — not an end-to-end learned policy (that never converged).
-> It is still one fixed controller, frozen for all 60 runs and identical for both
-> sensors, so the experimental design is unchanged. See `docs/how-it-works.md`;
-> the full list of approaches tried is `docs/iteration-history.md`.
+> The controller is **fully classical — no neural network** — geometric
+> wall/cone classification, a startup scan-match against the known room + cone
+> map (which also resolves the 180° front/back sign directly, no learned
+> disambiguator), a continuous drift-correcting scan-match, and A* + pure-pursuit.
+> An earlier version used a small neural network for the 180° sign only; it has
+> since been retired (see `docs/iteration-history.md`). It is still one fixed
+> controller, frozen for all 60 runs and identical for both sensors, so the
+> experimental design is unchanged. See `docs/how-it-works.md`.
 
 ## 1. Question
 
@@ -69,7 +72,7 @@ Significance level **α = 0.05**, fixed before any data is collected.
 | Robot chassis, wheels, motors | One robot (2WD + front caster). The sensor module swaps on a shared dovetail mount (slide + 1 retention screw); nothing else is touched |
 | Robot mass | Weighed after each swap; ballast (coins in the printed `battery_clip` well) added so LiDAR-build mass = ultrasonic-build mass within ±10 g |
 | Drive speed | Fixed PWM duty → target **0.25 m/s**; re-verified over a 1 m taped run at the start of every session |
-| Controller | One **hybrid** controller (localisation net + shared classical navigator, §7, `docs/rl.md`), consuming the identical 2-number `(bearing, range)` stream at 50 Hz and emitting `(v, ω)` at 50 Hz. A separate copy of the net is trained per sensor, then **both `.onnx` files are frozen** at the pilot tag and never retrained. Only `sensors.py` differs between conditions. A frozen hand-coded reflex (`avoidance.py`, STOP = 30 cm) is retained as an optional reference, scored separately |
+| Controller | One **fully classical** controller (perception + localizer + navigator, §7, `docs/algorithm.md` — no neural network), consuming the identical 2-number `(bearing, range)` stream at 50 Hz and emitting `(v, ω)` at 50 Hz. Identical code for both sensors — no per-sensor training, so there is nothing to freeze but the code itself (frozen at the pilot tag, never edited after). Only `sensors.py` differs between conditions. A frozen hand-coded reflex (`avoidance.py`, STOP = 30 cm) is retained as an optional reference, scored separately |
 | Sensor height & aim | LiDAR scan plane **and** HC-SR04 acoustic axis both at **95 mm** above the floor (set by the printed mounts — see `hardware/`), on the robot centreline, facing straight ahead at rest |
 | **Obstacle course** | **ONE fixed layout** — the "hero" cone course: 20 × 12 ft footprint, **14 identical traffic cones** at generated positions, a fixed 3 ft goal disc at the far end. Built once, taped down, never moved. Ported from an existing Isaac Sim cone-navigation task; full spec `docs/course.md`, machine copy `src/robot/course.py` |
 | Arena | 20 × 12 ft (6.10 × 3.66 m), matte hard floor, **walled on all four sides with 12×20 ft plastic-cardboard (coroplast)** at the tape line, same room, same tape marks |
@@ -91,8 +94,9 @@ used for **every** run. Full spec + diagram: `docs/course.md`.
   positions — every cone base drawn around on tape so it returns exactly.
 - **Goal disc** — fixed, far end, centred: X = 5.84 m, Y = 1.83 m, 3 ft diameter.
   Never moves.
-- **Success** = the whole robot footprint inside the goal disc, **held 0.5 s**.
-  **Fail** = touching any cone, or driving out of the footprint. **Timeout** 30 s.
+- **Success** = the whole robot footprint inside the goal disc, **held 10 s**.
+  **Fail** = touching any cone, or driving out of the footprint. **Timeout** 40 s
+  (30 s travel allowance + the 10 s hold requirement).
 
 Every cone is the same object, so **cone type is not a variable** — it is a fixed
 property of the one course. The mechanism under test is beam **geometry**: the
@@ -110,8 +114,8 @@ predicts (e.g. detecting a shift from ~15% to ~55% at power ≈ 0.8).
 
 ### Simulation companion (see `docs/simulation.md`)
 
-_Optional / future work: the Gazebo package is not yet wired to the hybrid
-controller. The pre-registered prediction below comes from the 2-D trainer sim
+_Optional / future work: the Gazebo package is not yet updated for the current
+classical controller. The pre-registered prediction below comes from the 2-D trainer sim
 (`sim/results/rl_eval.csv`); the Gazebo cross-check is a separate 3-D
 confirmation, and can be added later._
 
@@ -154,10 +158,9 @@ recorded in your lab notebook before the real runs.
   *not* in the filename. A helper (or a lookup table you don't look at until
   scoring is done) holds the sensor↔id mapping. Score every video for
   collision / clearance / reaction distance, *then* join the sensor labels.
-- **Frozen code + frozen weights.** After the pilot (Phase 5), tag the repo
-  (`git tag pilot-frozen`) and do not touch `avoidance.py`, the training code, or
-  the two `policy_<sensor>.onnx` files again. Any retrain or edit = restart data
-  collection.
+- **Frozen code.** After the pilot (Phase 5), tag the repo
+  (`git tag pilot-frozen`) and do not touch `avoidance.py`, `perception.py`,
+  `localize.py`, or `navigator.py` again. Any edit = restart data collection.
 - **Pre-registered analysis.** The statistics in §8 are decided now, before data
   exists, so results can't be reverse-engineered into significance.
 
@@ -180,45 +183,29 @@ way:
 
 ### 7.1 The controller (scored, and frozen for all 60 runs)
 
-The controller is a **hybrid**. A recurrent neural network is a localisation
-front end only: a scan encoder (circular Conv1d over the range scan) + a learned
-wall/cone classifier + a cross-attention landmark matcher, fused with a
-proprioception MLP into a **2-layer GRU-384**, ~2.78M parameters, trained by
-behaviour cloning on the laptop CPU (`docs/rl.md`, `sim/rl/`). A classical
-navigator then drives (startup self-localisation → continuous scan-match drift
-correction → A* on the known 14 cones → pure-pursuit). End-to-end learned
-navigation was tried and abandoned (`docs/iteration-history.md`).
+The controller is **fully classical — no neural network, no per-sensor
+training**. Every control tick (~50 Hz): a geometric classifier (`classify_scan`
+— cluster nearby returns, fit a line vs. a circle) separates wall hits from
+cone-shaped hits; a persistent cone map, seeded from the known 14-cone layout
+and extended with anything newly detected, feeds an A* path plan (replanned
+every tick) + pure-pursuit steering. Pose comes from a startup Monte-Carlo
+scan-match against the known room rectangle **and** the known 14-cone map —
+the cone layout's asymmetry resolves the room's 180° front/back ambiguity
+directly, in the same pass, with no separate learned disambiguator — followed
+by a continuous bounded scan-match that removes onboard-odometry drift for the
+rest of the run. End-to-end learned navigation, and later a from-scratch
+learned disambiguator, were both tried and abandoned
+(`docs/iteration-history.md`); the second was proved mathematically impossible
+for this room shape, not just measured to fail.
 
-Every control tick (~50 Hz) the network receives a **238-number** observation —
-the spinning beam, the onboard odometry pose and velocity, its last command, the
-fixed known goal and 14-cone map in room coordinates, an egocentric polar goal,
-and a **persistent 64-bin range scan** (not a point list) that never forgets a
-bearing once it has been swept. Nothing privileged reaches the observation — no
-true pose:
-
-```
-obs = [ bearing/180, range/BEAM_MAX, valid,     # the current spinning-beam sample
-        cos(dyaw), sin(dyaw),                   # turn since power-on
-        ox, oy, cos(oyaw), sin(oyaw),           # onboard odometry pose (odom frame, seeded (0,0,0))
-        v_est, w_est,                           # body velocity estimate
-        prev_v, prev_w,                         # own last command
-        goal_x, goal_y,                         # fixed known goal, room frame
-        (cone_x, cone_y) x 14,                  # fixed known cone map, room frame
-        goal_dist, cos(gbear), sin(gbear),      # egocentric polar goal (body frame)
-        (range, age, edge_score) x 64 ]         # persistent binned range scan, odom-world bearing
-```
-
-238 numbers in total. The network emits `action = [a₀, a₁] ∈ [-1,1]²` (mapped to
-`v = (a₀·0.5+0.5)·0.30 m/s` and `ω = a₁·2.2 rad/s`) plus a `loc` output; only
-`loc` is used at deploy — `action` is exported but ignored. **Deployment is
-blind**: the robot is placed anywhere, at any rotation, with no known start pose.
-Its odometry starts from a fixed power-on reference `(0,0,0)`, and it recovers
-its true pose by matching its scan against the known cone map (see `docs/rl.md`).
-**The architecture, the observation layout, the action
-mapping and the 50 Hz rate are byte-identical for both sensors** — a separate
-copy of the *weights* is trained per sensor and then frozen. This is the core
-of the controlled-variables argument, and the board diagram: *same brain,
-different eyes.*
+**Deployment is blind**: the robot is placed anywhere, at any rotation, with no
+known start pose. Its odometry starts from a fixed power-on reference
+`(0,0,0)`, and it recovers its true pose by matching its scan against the
+known room + cone map (see `docs/algorithm.md`). **The code is byte-identical
+for both sensors** — there is nothing per-sensor to train or freeze separately,
+because there is no training step at all; only `sensors.py` differs. This is
+the core of the controlled-variables argument, and the board diagram: *same
+brain, different eyes.*
 
 ### 7.2 The reflex (optional reference only)
 
@@ -247,7 +234,7 @@ independent variable acts through**, so equalising it would delete the experimen
 | Mount height | 95 mm | 95 mm | **yes (controlled)** |
 | Coverage | 360° | 360° | **yes (both spin)** |
 | Data handed to the controller | one `(bearing, range)` sample per 1/50 s | one `(bearing, range)` sample per 1/50 s | **yes (controlled)** |
-| Controller | frozen hybrid: 2-layer GRU-384 localisation net (per-sensor weights) + shared classical navigator | frozen hybrid: 2-layer GRU-384 localisation net (per-sensor weights) + shared classical navigator | **yes — same architecture** |
+| Controller | frozen classical pipeline: perception + localizer + navigator, byte-identical code, no per-sensor weights | frozen classical pipeline: perception + localizer + navigator, byte-identical code, no per-sensor weights | **yes — identical code** |
 | Per-reading beam | ~0.1–0.5° pencil | ~±15° cone | no — this *is* the variable |
 | Angular resolution | ~1° (~450 pts/rev) | ~18–36° (~16 pts/rev: 20 Hz ping ÷ 1.25 rev/s) | no — this *is* the variable |
 | Full-scan time | ~0.1 s (10 Hz) | ~0.8 s (1.25 rev/s) | no — inherent to the sensor |
@@ -308,3 +295,54 @@ task. The `--pinned` sim is expected
 to over-predict the LiDAR's advantage (a clean sim has no smudged window, no
 wheel slip, no odometry drift) — quantifying that gap against the randomised sim
 and the real runs is part of the result.
+
+## 11. Phase 2 — real-world robustness stress test
+
+Because the controller is now a deterministic classical pipeline (§7), it is
+expected to reach (or come very close to) **100% on the known course, both
+sensors** (§10 is about the known-course comparison; this phase is a different
+question). Once that's confirmed, the more interesting experiment is: **how
+much does each sensor's success rate degrade under conditions its wall/cone
+classifier was never built to expect?** This is where the sensor-physics
+difference (§7a) should actually show up, rather than in a comparison where
+both already do well.
+
+**Independent variable:** which of the conditions below is present (in
+addition to sensor type). **Dependent variables:** same as §4 (collision rate,
+clearance, completion time), measured per condition per sensor.
+
+Proposed conditions to test, chosen to separately probe sensor physics and the
+classifier's shape assumptions:
+
+1. **Fog / mist / dust in the air** — scatters and attenuates the lidar beam;
+   sound is essentially unaffected. Expected to hurt lidar specifically.
+2. **Thin strings or wires dangling at scan height** — sub-beam-width; the
+   lidar's narrow pencil beam may graze inconsistently (miss on some sweeps),
+   the sonar's wide cone picks it up more reliably (or clips it more often).
+3. **Mirror, glossy, or glass surfaces** — specular dropout for lidar (the
+   beam bounces away, no return), multipath/phantom-long returns for sonar.
+4. **Soft, sound-absorptive fabric (felt, foam board)** — dark-surface
+   dropout for lidar, a weak/absent echo for sonar.
+5. **Fine mesh or chain-link screen** — the lidar's narrow beam can pass
+   through gaps (partial transparency); the sonar's wide beam tends to read
+   it as a solid wall.
+6. **A transient dynamic obstacle** (a foot, a pet) crossing the course —
+   matches neither the wall nor the cone shape model; tests whether it's
+   correctly left unclassified and caught by the beam-reactive layer instead
+   of the planner.
+7. **Ambient ultrasonic-band noise** (a fan, a speaker) — jams the sonar's
+   return specifically; lidar is unaffected.
+8. **Direct sunlight or a strong IR source** — can saturate the lidar
+   receiver; not a sonar problem.
+9. **A non-cone-shaped obstacle** (a box corner, a chair leg) — tests whether
+   the classifier correctly falls back to "wall/unknown" instead of
+   misclassifying it as a cone with a wrong radius.
+10. **A local floor slope or ramp** — violates the flat-2D-plane assumption
+    both sensors' geometry depends on; can make the beam miss a chassis-height
+    obstacle or return a false-close floor hit.
+
+Each condition gets its own small run count (not the full 30/sensor — this is
+a diagnostic phase, not the headline comparison) with the SAME frozen
+controller and course, one condition changed at a time. Report per-condition,
+per-sensor success rate and collision rate; the interesting number is the
+**degradation relative to the clean-course baseline**, not the absolute rate.

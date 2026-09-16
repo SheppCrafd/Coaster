@@ -195,16 +195,20 @@ class AvoidEnv(gym.Env):
 
     def __init__(self, sensor: str = "lidar", pinned: bool = False,
                  seed: int | None = None, course_mode: str = "random",
-                 gamma: float = 0.997, localize_on_reset: bool = True):
+                 gamma: float = 0.997, localize_on_reset: bool = False):
         super().__init__()
         assert sensor in ("lidar", "sonar")
         assert course_mode in ("random", "heldout", "hero")
         self.sensor = sensor
         self.pinned = pinned
         self.course_mode = course_mode
-        # startup-spin geometric localiser runs in reset() and seeds odom (the
-        # deploy path). Only the spawn-DISTRIBUTION checks in check_reward.py
-        # (which never read odom) pass False to skip the ~3.5 s spin per reset.
+        # Default False: sim/rl/eval.py does its own startup localisation +
+        # disambiguating test-move externally (localize.SpinLocalizer.solve()
+        # now always returns TWO rival wall-only hypotheses -- resolving which
+        # one is true needs an actual test move the env can't perform inside
+        # reset()). `_startup_localize` below is kept only as a coarse,
+        # ambiguity-UNRESOLVED convenience for callers that just want odom
+        # seeded near the right spot (e.g. quick manual smoke tests).
         self.localize_on_reset = bool(localize_on_reset)
         self._loc_conf = 0.0
         self.rng = random.Random(seed)
@@ -471,9 +475,11 @@ class AvoidEnv(gym.Env):
             b_deg, r_cm = w.beam_reading()
             loc.feed(b_deg, r_cm, _o0[2], _o0[0], _o0[1])
         w.ox, w.oy, w.oyaw = _o0
-        est = loc.solve()
+        est = loc.solve()          # -> (hypA, hypB, conf) or None -- see class docstring
         if est is not None:
-            w.ox, w.oy, w.oyaw, self._loc_conf = est
+            hyp_a, _hyp_b, conf = est
+            w.ox, w.oy, w.oyaw, _inl = hyp_a   # UNRESOLVED pick -- see __init__ note
+            self._loc_conf = conf
         else:
             self._loc_conf = 0.0
         # restore an episode-fresh transient start (true pose untouched -- v=0 the

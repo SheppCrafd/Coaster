@@ -32,7 +32,7 @@ ROBOT_RADIUS_M = 0.16       # bounding circle (course-generator reachability / s
 # MUST match sim/rl/world2d.ROBOT_HALF_L / ROBOT_HALF_W.
 ROBOT_HALF_L = 0.150 / 2 + 0.066 / 2   # 0.108  fore-aft (wheel reach)
 ROBOT_HALF_W = 0.150 / 2 + 0.026 / 2   # 0.088  lateral (wheel outer face)
-HOLD_S = 0.5                # whole chassis inside the goal disc, held this long = success
+HOLD_S = 10.0                # whole chassis inside the goal disc, held this long = success
 
 # 14 identical traffic cones -- 4 in (0.1016 m) base diameter, 9 in (0.2286 m) tall.
 # Shrunk 2026-09-11 from the original 10in/18in build (still archived in git

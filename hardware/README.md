@@ -83,10 +83,11 @@ glue).
 
 ### Onboard odometry sensors (Change 35)
 
-The policy dead-reckons its pose; open-loop integration of the *commanded* speeds
-drifts too far to navigate blind. Two cheap sensors fix it — their measured
-quantities are what `sim/rl/world2d.py` integrates, so the sim and the robot stay
-identical (`sim/rl/check_obs_parity.py` proves it):
+The controller dead-reckons its pose; open-loop integration of the *commanded*
+speeds drifts too far to navigate blind. Two cheap sensors fix it — their
+measured quantities are what `sim/rl/world2d.py` integrates, and the exact
+same integration recurrence runs in `src/robot/policy_runner.py`, so the sim
+and the robot stay identical:
 
 | Sensor | Part | Wiring | Notes |
 |---|---|---|---|

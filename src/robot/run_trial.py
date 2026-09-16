@@ -28,22 +28,9 @@ def main() -> None:
     ap.add_argument("--session", required=True)
     ap.add_argument("--run", required=True)
     ap.add_argument("--lighting-lux", type=int, default=0)
-    ap.add_argument("--timeout", type=float, default=30.0)
+    ap.add_argument("--timeout", type=float, default=40.0)   # 30 s travel + the 10 s hold requirement
     ap.add_argument("--controller", choices=["reflex", "policy"], default="reflex")
-    ap.add_argument("--policy", default=None, help="path to policy_<sensor>.onnx (for --controller policy)")
-    ap.add_argument("--spawn", default=None,
-                    help="OPTIONAL, policy controller only: X,Y,HEADING_DEG to seed policy_runner's "
-                         "odometry with instead of its blind (0,0,0) power-on default. The trained "
-                         "policy expects a BLIND plop (no known start pose) -- normally omit this.")
     args = ap.parse_args()
-
-    spawn = None
-    if args.spawn:
-        try:
-            sx, sy, sh = (float(v) for v in args.spawn.split(","))
-            spawn = (sx, sy, sh)
-        except ValueError:
-            print("  !! --spawn must be X,Y,HEADING_DEG  e.g. --spawn 1.35,3.28,0"); return
 
     batt = input("motor-pack voltage now (must be 7.2-8.0): ").strip()
     try:
@@ -72,14 +59,10 @@ def main() -> None:
 
     input(f"run {args.run}: press ENTER to start (say the run id out loud for the video)")
     if args.controller == "policy":
-        if not args.policy:
-            print("  !! --controller policy needs --policy <path to .onnx>"); return
         from src.robot.policy_runner import run_policy
-        # spawn stays None -> run_policy's own blind (0,0,0) default applies; only
-        # override it if --spawn was actually given (was: always passed spawn=None,
-        # which crashed run_policy's `sx, sy, sh_deg = spawn` unpack).
-        kw = {"spawn": spawn} if spawn is not None else {}
-        tele = run_policy(args.policy, args.sensor, timeout_s=args.timeout, **kw)
+        # No known start pose, ever -- SpinLocalizer resolves it from the known
+        # room + cone map (see docs/algorithm.md). Nothing to pass in.
+        tele = run_policy(args.sensor, timeout_s=args.timeout)
         print(f"  policy ran at {tele.get('hz', '?')} Hz  ->  {tele.get('outcome', '?')}  "
               f"(odometry pose {tele.get('pose_est')}, goal dist {tele.get('goal_dist_m')} m)")
     else:
