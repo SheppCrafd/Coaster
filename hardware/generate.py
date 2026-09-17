@@ -646,45 +646,67 @@ def build_battery_clip() -> trimesh.Trimesh:
 
 def build_imu_bracket() -> trimesh.Trimesh:
     """
-    (Change 35) Raises the MPU-6050 breakout IMU_BRACKET_H above the deck so it
-    rides on a stiff pedestal, not on deck flex, with the gyro chip near the
-    wheel-axle plane. The board lays FLAT on the top face (chip up), header
-    hanging into a rear slot. 2x M2.5 self-tappers hold the board; 2x M3 through
-    the base bolt to the deck (or VHB tape + the 2 tappers if the deck has no
-    bosses there). Prints flat, no supports.
+    (Change 35, rebuilt after 3 wrong passes) Raises the MPU-6050/GY-521
+    breakout IMU_BRACKET_H above the deck so it rides on a stiff pedestal, not
+    on deck flex, with the gyro chip near the wheel-axle plane.
+
+    ONE solid top plate carries the board flat, not two thin edge rails --
+    the rail approach failed twice in a row (rails at the wrong Y entirely;
+    then rails moved to the right Y but that broke the bracket's closed outer
+    frame). A solid plate has material everywhere within its own footprint by
+    construction, so wherever the real hole positions are, there's something
+    there to cut a real through-hole into.
+
+    Hole layout is per `params.py`'s own datasheet comment, not this
+    function's own prior (wrong) assumption: GY-521's 2x M2.5 holes are a
+    SINGLE ROW -- both at the same Y offset (`IMU_HOLE_PITCH_Y = 0`), not
+    diagonal/one-per-side. Two earlier passes here assumed diagonal and were
+    both wrong.
+
+    A shallow relief pocket in the plate's top face, under the chip/solder
+    area only (well clear of both mount holes), gives real clearance for
+    through-hole pins or solder blobs on the board's underside -- a thin
+    board dropped flush onto solid plastic can short or simply not sit flat
+    otherwise. The header + wire bundle get a slot open through BOTH the rear
+    post and the top plate's rear edge (open at the side and the top, not
+    just a pin-width notch), matching `IMU_HDR_H`'s note that the header runs
+    the long edge and points toward the deck rear.
+
+    2x M2.5 self-tappers hold the board in the plate; 2x M3 through the base
+    bolt to the deck (or VHB tape + the 2 tappers if the deck has no bosses
+    there). Prints flat, no supports.
     """
     wall = P.IMU_BRACKET_WALL
     H = P.IMU_BRACKET_H
     L = P.IMU_PCB_L + 2 * wall
     W = P.IMU_PCB_W + 2 * wall
+    relief = 1.5   # solder-joint / pin clearance depth under the board
+
     body = _add([
         _rbox(L, W, wall, at=(0, 0, wall / 2)),                      # deck foot
         _rbox(wall, W, H, at=(-L / 2 + wall / 2, 0, H / 2), r=0),    # rear post (-X)
         _rbox(wall, W, H, at=(+L / 2 - wall / 2, 0, H / 2), r=0),    # front post (+X)
-        # top ledges stay flush with the TRUE outer edge (W/2) -- moving them
-        # inward to the hole's own Y instead (a prior fix, reverted) broke the
-        # closed rectangular frame, leaving the real edge unsupported. Widened
-        # inward instead, far enough to actually reach IMU_HOLE_OFFSET_Y with
-        # margin, so the edge stays closed AND the hole lands in real material.
-        _rbox(L, W / 2 - P.IMU_HOLE_OFFSET_Y + 3.0, wall,
-             at=(0, W / 2 - (W / 2 - P.IMU_HOLE_OFFSET_Y + 3.0) / 2, H - wall / 2), r=0, ch=0.6),
-        _rbox(L, W / 2 - P.IMU_HOLE_OFFSET_Y + 3.0, wall,
-             at=(0, -(W / 2 - (W / 2 - P.IMU_HOLE_OFFSET_Y + 3.0) / 2), H - wall / 2), r=0, ch=0.6),
+        _rbox(L, W, wall, at=(0, 0, H - wall / 2), r=0, ch=0.6),     # solid top plate
     ])
     cut = []
-    # IMU board mount holes -- 2x M2.5, in the two top ledges (one per side).
-    # Y must come from the board's own IMU_HOLE_OFFSET_Y (datasheet), not the
-    # bracket's wall thickness -- W/2-wall/2 landed 1.5mm outside the real
-    # board's own footprint (IMU_PCB_W only spans +-7.8mm), and both holes
-    # were on the SAME +Y ledge, leaving the -Y ledge undrilled despite this
-    # docstring saying "one per side."
+    # IMU board mount holes -- 2x M2.5, single row (both at +Y, per the
+    # datasheet layout -- see docstring). X pitch from the datasheet too.
     for sx in (-1, 1):
         cut.append(_cyl(P.IMU_MOUNT_HOLE_D, wall + 2,
-                        at=(sx * P.IMU_HOLE_PITCH_X / 2, sx * P.IMU_HOLE_OFFSET_Y, H - wall / 2)))
+                        at=(sx * P.IMU_HOLE_PITCH_X / 2, P.IMU_HOLE_OFFSET_Y, H - wall / 2)))
+    # solder/pin relief -- a shallow pocket recessed into the plate's TOP
+    # face, centred on the chip (Y=0), sized well clear of both mount holes
+    # (holes sit at Y=IMU_HOLE_OFFSET_Y=5.6; relief stops at Y=+-3.0) so the
+    # screws still have the plate's full `wall` thickness to bite into.
+    cut.append(_rbox(P.IMU_PCB_L - 4.0, 6.0, relief,
+                     at=(0, 0, H - relief / 2), r=0))
     # deck bolts -- 2x M3 through the foot, on the long axis
     for sx in (-1, 1):
         cut.append(_cyl(3.4, wall + 2, at=(sx * (L / 2 - wall - 3.0), 0, wall / 2)))
-    # rear header slot
+    # header + wire-bundle slot -- open through the rear post AND the top
+    # plate's rear edge (spans past the plate's own underside up through its
+    # top, not just a pin-height notch), so the header connector and the
+    # wire bundle behind it both have real clearance.
     cut.append(_box(wall + 2, 14.0, H, at=(-L / 2 + wall / 2, 0, H / 2 + wall)))
     return _sub(body, cut)
 
