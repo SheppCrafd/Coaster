@@ -11,7 +11,7 @@
 | PASS | [sonar_rotor_cap] watertight solid | watertight=True volume=4.0 cm^3 |
 | PASS | [sonar_encoder_post] watertight solid | watertight=True volume=23.3 cm^3 |
 | PASS | [battery_clip] watertight solid | watertight=True volume=17.6 cm^3 |
-| PASS | [imu_bracket] watertight solid | watertight=True volume=3.1 cm^3 |
+| PASS | [imu_bracket] watertight solid | watertight=True volume=2.6 cm^3 |
 | PASS | [deck] fits 250x250x250 bed | bbox sorted 18.0 x 100.0 x 185.0 mm |
 | PASS | [lidar_mast] fits 250x250x250 bed | bbox sorted 22.0 x 47.9 x 58.8 mm |
 | PASS | [sonar_turret_base] fits 250x250x250 bed | bbox sorted 23.0 x 40.0 x 111.9 mm |
@@ -27,7 +27,7 @@
 | PASS | [sonar_rotor_cap] volume within the 6 cm^3 budget | 4.0 cm^3 |
 | PASS | [sonar_encoder_post] volume within the 24 cm^3 budget | 23.3 cm^3 |
 | PASS | [battery_clip] volume within the 20 cm^3 budget | 17.6 cm^3 |
-| PASS | [imu_bracket] volume within the 3 cm^3 budget | 3.1 cm^3 |
+| PASS | [imu_bracket] volume within the 3 cm^3 budget | 2.6 cm^3 |
 | PASS | [deck] visible edges chamfered | 92 bevel faces |
 | PASS | [lidar_mast] visible edges chamfered | 94 bevel faces |
 | PASS | [sonar_turret_base] visible edges chamfered | 204 bevel faces |
@@ -35,7 +35,7 @@
 | PASS | [sonar_rotor_cap] visible edges chamfered | 136 bevel faces |
 | PASS | [sonar_encoder_post] visible edges chamfered | 474 bevel faces |
 | PASS | [battery_clip] visible edges chamfered | 108 bevel faces |
-| PASS | [imu_bracket] visible edges chamfered | 102 bevel faces |
+| PASS | [imu_bracket] visible edges chamfered | 107 bevel faces |
 | PASS | LiDAR scan plane at 95 mm (+-3) | 95.0 mm  (deck 49.0 + mast 22.0 + 24.0 base->window) |
 | PASS | HC-SR04 acoustic axis at 95 mm (+-3) | 95.0 mm  (rotor hub 81.0 + arm rise 14.0) |
 | PASS | both sensors within 3 mm of each other | LiDAR 95.0 vs ultrasonic 95.0 mm |
@@ -86,6 +86,6 @@ Edge treatment: outer vertical corners filleted 3 mm, top edges chamfered 1 mm, 
 | sonar_rotor_cap | as modelled | none | 4.0 cm^3 | ~2 g |
 | sonar_encoder_post | L lying flat, ribs up; thin lens-section pillar outside the swept circle | tree/organic, touching the arm underside | 23.3 cm^3 | ~12 g |
 | battery_clip | channel opening up | none | 17.6 cm^3 | ~9 g |
-| imu_bracket | as modelled (flat) | none | 3.1 cm^3 | ~2 g |
+| imu_bracket | as modelled (flat) | none | 2.6 cm^3 | ~1 g |
 
 _All dimensions trace to `hardware/params.py`. Values marked (MEASURE) there must be confirmed on your chassis before the final print._
