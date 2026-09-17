@@ -661,8 +661,15 @@ def build_imu_bracket() -> trimesh.Trimesh:
         _rbox(L, W, wall, at=(0, 0, wall / 2)),                      # deck foot
         _rbox(wall, W, H, at=(-L / 2 + wall / 2, 0, H / 2), r=0),    # rear post (-X)
         _rbox(wall, W, H, at=(+L / 2 - wall / 2, 0, H / 2), r=0),    # front post (+X)
-        _rbox(L, wall, wall, at=(0, +P.IMU_HOLE_OFFSET_Y, H - wall / 2), r=0, ch=0.6),  # +Y top ledge
-        _rbox(L, wall, wall, at=(0, -P.IMU_HOLE_OFFSET_Y, H - wall / 2), r=0, ch=0.6),  # -Y top ledge
+        # top ledges stay flush with the TRUE outer edge (W/2) -- moving them
+        # inward to the hole's own Y instead (a prior fix, reverted) broke the
+        # closed rectangular frame, leaving the real edge unsupported. Widened
+        # inward instead, far enough to actually reach IMU_HOLE_OFFSET_Y with
+        # margin, so the edge stays closed AND the hole lands in real material.
+        _rbox(L, W / 2 - P.IMU_HOLE_OFFSET_Y + 3.0, wall,
+             at=(0, W / 2 - (W / 2 - P.IMU_HOLE_OFFSET_Y + 3.0) / 2, H - wall / 2), r=0, ch=0.6),
+        _rbox(L, W / 2 - P.IMU_HOLE_OFFSET_Y + 3.0, wall,
+             at=(0, -(W / 2 - (W / 2 - P.IMU_HOLE_OFFSET_Y + 3.0) / 2), H - wall / 2), r=0, ch=0.6),
     ])
     cut = []
     # IMU board mount holes -- 2x M2.5, in the two top ledges (one per side).
