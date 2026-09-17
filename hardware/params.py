@@ -310,8 +310,7 @@ VOLUME_BUDGET_CM3 = {
                                     # it widened the real sonar shadow past what the trained policies
                                     # assume). This part needs sliced print supports; see generate.py.
     "battery_clip":         20.0,   # was 19.0 (chamfer-only; ceiling for headroom)
-    "imu_bracket":           3.1,   # was 2.6; widened top ledges so the mount
-                                    # holes land in real material (2.9 cm^3 actual)
+    "imu_bracket":           2.8,   # open frame (see generate.py) -- 2.6 cm^3 actual
     "wall_corner_bracket":  80.0,   # was 100.0/75.0; arena accessory, not robot -- 200mm tall,
                                     # a standalone floor jig under paper tension, not a lightened
                                     # robot part. Rebuilt as two nested, individually-connected L
