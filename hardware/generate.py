@@ -646,65 +646,65 @@ def build_battery_clip() -> trimesh.Trimesh:
 
 def build_imu_bracket() -> trimesh.Trimesh:
     """
-    (Change 35, rebuilt after 4 wrong passes) Raises the MPU-6050/GY-521
-    breakout IMU_BRACKET_H above the deck so it rides on a stiff pedestal, not
-    on deck flex, with the gyro chip near the wheel-axle plane.
+    (Change 35, restarted from scratch -- see docs/iteration-history.md for
+    why the previous ledge/post framing kept failing.) A flat mounting PLATE
+    for the MPU-6050/GY-521 breakout, not a framework: a solid base under the
+    board's ENTIRE footprint, with a thin registration rim around the edge
+    and the board's own 2x M2.5 holes cut straight through the base. Because
+    the base is solid everywhere under the board, the real hole position
+    (from the datasheet: `IMU_HOLE_PITCH_X`/`IMU_HOLE_OFFSET_Y`, a SINGLE row,
+    both holes at the same Y -- `IMU_HOLE_PITCH_Y = 0`) is GUARANTEED to land
+    in material, by construction, not by matching a rail's position to it.
 
-    An OPEN frame -- two end posts + two top ledges, not a solid slab. A
-    same-session attempt at "just make the top one solid plate" fixed the
-    hole-in-real-material problem but, since IMU_BRACKET_H happens to equal
-    2x IMU_BRACKET_WALL exactly, a full-footprint plate sitting directly on a
-    full-footprint foot has ZERO air gap between them -- it silently became a
-    sealed brick with two small holes in it, not a bracket (caught by the
-    user from a render, not by any check here). Two open ledges, each only as
-    wide as it needs to be to carry the real mount holes, keep the sides
-    genuinely open while still guaranteeing a hole always lands in material.
+    The rim is sized to the real board (`IMU_PCB_L` x `IMU_PCB_W`) plus a
+    small snug clearance -- the part the board actually fits inside, not an
+    oversized frame. One side of the rim is open (no wall, full width) where
+    the header + its wire bundle exit, matching `IMU_HDR_H`'s note that the
+    header runs the long edge and points toward the deck rear (-X).
 
-    Hole layout is per `params.py`'s own datasheet comment, not this
-    function's own prior (wrong) assumption: GY-521's 2x M2.5 holes are a
-    SINGLE ROW -- both at the same Y offset (`IMU_HOLE_PITCH_Y = 0`), not
-    diagonal/one-per-side. Both earlier hole-position passes here assumed
-    diagonal and were both wrong; only the `+Y` ledge is drilled, the `-Y`
-    ledge is a plain (undrilled) support rail for the board's other long edge.
-
-    The header + wire bundle get a slot open through BOTH the rear post and
-    open sky above it (not just a pin-width notch), matching `IMU_HDR_H`'s
-    note that the header runs the long edge and points toward the deck rear.
-
-    2x M2.5 self-tappers hold the board in the `+Y` ledge; 2x M3 through the
-    base bolt to the deck (or VHB tape + the 2 tappers if the deck has no
-    bosses there). Prints flat, no supports.
+    Deck mounting: 2x M3 clearance holes through two small tabs beyond the
+    rim's short ends (self-tap into the deck, or bolt through if the deck has
+    a boss there -- the deck itself is unchanged, nothing here assumes new
+    deck features). Prints flat, no supports.
     """
     wall = P.IMU_BRACKET_WALL
-    H = P.IMU_BRACKET_H
-    L = P.IMU_PCB_L + 2 * wall
-    W = P.IMU_PCB_W + 2 * wall
-    # +Y ledge: flush with the TRUE outer edge (W/2), widened inward far
-    # enough to actually reach IMU_HOLE_OFFSET_Y with margin, so the edge
-    # stays closed AND the real hole lands in real material.
-    ledge_w = W / 2 - P.IMU_HOLE_OFFSET_Y + 3.0
-    ledge_y = W / 2 - ledge_w / 2
+    base_t = 2.4              # plate thickness -- 2x M2.5 self-tapper thread depth
+    rim_h = 3.0                # registration wall height (board is 1.6mm thick; leaves
+                                # the screw head sitting slightly proud, easy to reach)
+    clear = 0.4                # snug per-side clearance around the real board
+    tab = 7.0                  # deck-screw tab length beyond each rim end
+
+    board_l, board_w = P.IMU_PCB_L, P.IMU_PCB_W
+    pocket_l, pocket_w = board_l + 2 * clear, board_w + 2 * clear
+    rim_l, rim_w = pocket_l + 2 * wall, pocket_w + 2 * wall   # outer size of the rim block
+    L = rim_l + 2 * tab                                        # full plate length incl. deck tabs
+    W = rim_w
+    H = base_t + rim_h
 
     body = _add([
-        _rbox(L, W, wall, at=(0, 0, wall / 2)),                      # deck foot
-        _rbox(wall, W, H, at=(-L / 2 + wall / 2, 0, H / 2), r=0),    # rear post (-X)
-        _rbox(wall, W, H, at=(+L / 2 - wall / 2, 0, H / 2), r=0),    # front post (+X)
-        _rbox(L, ledge_w, wall, at=(0, +ledge_y, H - wall / 2), r=0, ch=0.6),   # +Y ledge (drilled)
-        _rbox(L, wall, wall, at=(0, -(W / 2 - wall / 2), H - wall / 2), r=0, ch=0.6),  # -Y ledge (support only)
+        _rbox(L, W, base_t, at=(0, 0, base_t / 2)),                       # the plate itself
+        _rbox(rim_l, rim_w, rim_h, at=(0, 0, base_t + rim_h / 2), ch=0.6),  # registration rim
     ])
     cut = []
-    # IMU board mount holes -- 2x M2.5, single row, both at the SAME Y (the
-    # real GY-521 layout -- see docstring), in the +Y ledge only.
+    # hollow the rim down to a snug pocket sized to the REAL board -- open at
+    # the top, stops right at the plate's top face (tiny 0.02mm overshoot
+    # into the plate to avoid a coincident-face sliver, not a real cut).
+    cut.append(_rbox(pocket_l, pocket_w, rim_h + 0.02,
+                     at=(0, 0, base_t + rim_h / 2), r=0))
+    # board mount holes -- straight through the solid plate, at the real
+    # datasheet position. Guaranteed to hit material: the plate is solid
+    # under the whole board footprint, not just under a rail.
     for sx in (-1, 1):
-        cut.append(_cyl(P.IMU_MOUNT_HOLE_D, wall + 2,
-                        at=(sx * P.IMU_HOLE_PITCH_X / 2, P.IMU_HOLE_OFFSET_Y, H - wall / 2)))
-    # deck bolts -- 2x M3 through the foot, on the long axis
+        cut.append(_cyl(P.IMU_MOUNT_HOLE_D, base_t + 2,
+                        at=(sx * P.IMU_HOLE_PITCH_X / 2, P.IMU_HOLE_OFFSET_Y, base_t / 2)))
+    # header + wire-bundle exit -- the -X rim wall is left off entirely
+    # (pocket cut already open there via its own width) plus the plate itself
+    # is notched so the bundle isn't pinched flat against the deck either.
+    cut.append(_box(wall + 1.0, pocket_w, rim_h + base_t + 0.02,
+                    at=(-rim_l / 2 + wall / 2, 0, H / 2)))
+    # deck bolts -- 2x M3 clearance, through the end tabs
     for sx in (-1, 1):
-        cut.append(_cyl(3.4, wall + 2, at=(sx * (L / 2 - wall - 3.0), 0, wall / 2)))
-    # header + wire-bundle slot through the rear post -- the chip/solder side
-    # of the board otherwise has the whole open middle between the two
-    # ledges for clearance, so no separate relief pocket is needed here.
-    cut.append(_box(wall + 2, 14.0, H, at=(-L / 2 + wall / 2, 0, H / 2 + wall)))
+        cut.append(_cyl(3.4, base_t + 2, at=(sx * (L / 2 - tab / 2), 0, base_t / 2)))
     return _sub(body, cut)
 
 

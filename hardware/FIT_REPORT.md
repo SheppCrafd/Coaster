@@ -19,7 +19,7 @@
 | PASS | [sonar_rotor_cap] fits 250x250x250 bed | bbox sorted 10.0 x 11.0 x 54.0 mm |
 | PASS | [sonar_encoder_post] fits 250x250x250 bed | bbox sorted 24.0 x 84.5 x 96.0 mm |
 | PASS | [battery_clip] fits 250x250x250 bed | bbox sorted 15.6 x 46.0 x 84.0 mm |
-| PASS | [imu_bracket] fits 250x250x250 bed | bbox sorted 6.0 x 21.6 x 27.2 mm |
+| PASS | [imu_bracket] fits 250x250x250 bed | bbox sorted 5.4 x 22.4 x 42.0 mm |
 | PASS | [deck] volume within the 75 cm^3 budget | 73.4 cm^3 |
 | PASS | [lidar_mast] volume within the 36 cm^3 budget | 36.0 cm^3 |
 | PASS | [sonar_turret_base] volume within the 37 cm^3 budget | 35.9 cm^3 |
@@ -35,7 +35,7 @@
 | PASS | [sonar_rotor_cap] visible edges chamfered | 136 bevel faces |
 | PASS | [sonar_encoder_post] visible edges chamfered | 474 bevel faces |
 | PASS | [battery_clip] visible edges chamfered | 108 bevel faces |
-| PASS | [imu_bracket] visible edges chamfered | 107 bevel faces |
+| PASS | [imu_bracket] visible edges chamfered | 268 bevel faces |
 | PASS | LiDAR scan plane at 95 mm (+-3) | 95.0 mm  (deck 49.0 + mast 22.0 + 24.0 base->window) |
 | PASS | HC-SR04 acoustic axis at 95 mm (+-3) | 95.0 mm  (rotor hub 81.0 + arm rise 14.0) |
 | PASS | both sensors within 3 mm of each other | LiDAR 95.0 vs ultrasonic 95.0 mm |
@@ -45,9 +45,9 @@
 | PASS | 'L298N (under chassis)' stays clear of the scan plane | top at 43.0 mm -> 52.0 mm below the 95 mm beam |
 | PASS | 'ballast tray' stays clear of the scan plane | top at 63.0 mm -> 32.0 mm below the 95 mm beam |
 | PASS | 'sonar_turret_base' stays clear of the scan plane | top at 72.0 mm -> 23.0 mm below the 95 mm beam |
-| PASS | 'imu_bracket' stays clear of the scan plane | top at 55.0 mm -> 40.0 mm below the 95 mm beam |
+| PASS | 'imu_bracket' stays clear of the scan plane | top at 54.4 mm -> 40.6 mm below the 95 mm beam |
 | PASS | MPU-6050 within 40 mm of the rotation centre | IMU at r=28 mm from the z-axis |
-| PASS | imu_bracket has >=0.4 mm air to the Pi | IMU X[-14,14] Y[-39,-17] vs Pi X[-19,11] Y[-32,32] |
+| PASS | imu_bracket has >=0.4 mm air to the Pi | IMU X[-21,21] Y[-39,-17] vs Pi X[-19,11] Y[-32,32] |
 | PASS | encoder-post pillar is outside the rotor's swept circle | pillar inner face r=74 mm, swept circle r=55 mm |
 | PASS | encoder-post arm clears the spinning HC-SR04 vertically | arm underside 110.5 mm vs head top 106.0 mm -> 4.5 mm |
 | PASS | [LiDAR config] independent parts have >=0.4 mm air | clear |
@@ -58,7 +58,7 @@
 | PASS | 'ballast tray' footprint is within the deck outline | X [-64, -40]  Y [-39, 39]  vs deck X [-68, 118] x +-50 |
 | PASS | 'sonar_turret_base' footprint is within the deck outline | X [-0, 112]  Y [-20, 20]  vs deck X [-68, 118] x +-50 |
 | PASS | 'sonar_encoder_post' footprint is within the deck outline | X [-2, 94]  Y [-12, 12]  vs deck X [-68, 118] x +-50 |
-| PASS | 'imu_bracket' footprint is within the deck outline | X [-14, 14]  Y [-39, -17]  vs deck X [-68, 118] x +-50 |
+| PASS | 'imu_bracket' footprint is within the deck outline | X [-21, 21]  Y [-39, -17]  vs deck X [-68, 118] x +-50 |
 | PASS | spinning rotor clears the turret base + encoder post at every angle | max interpenetration 0.0 mm^3 at -1 deg (0-360 by 15) |
 | PASS | sonar shadow from the encoder post stays small | CAD shadow half-angle 3.75 deg (transducer at r=40 mm) |
 | PASS | SONAR_BLIND_HALF_DEG equals the measured CAD shadow (RTSG) | CAD 3.75 deg vs params 3.75 deg -- sim/rl/world2d.beam_reading nulls +-this |
