@@ -81,7 +81,7 @@ Use the buy links in `docs/bill-of-materials.md`.
 
 ### 1.4 🔩 Print the parts
 - [ ] Load `hardware/stl/*.stl` into the slicer. PLA or PETG, 0.2 mm, ≥3 walls, ≥25 % infill. **Every part is support-free EXCEPT `sonar_encoder_post`** — its arm has to reach out over the spinning rotor with nothing permanent below it; enable supports (tree/organic, not "on build plate only") for that one part. See `hardware/README.md` for the full per-part settings + orientations.
-- [ ] Print: `deck`, `lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_encoder_post`, `battery_clip`, `imu_bracket` (~124 g of filament; see `hardware/FIT_REPORT.md` for per-part mass)
+- [ ] Print: `deck`, `lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_rotor_cap`, `sonar_encoder_post`, `battery_clip`, `imu_bracket` (~126 g of filament; see `hardware/FIT_REPORT.md` for per-part mass)
 - [ ] Test-fit an M3 bolt in a `deck` hole; test-fit an M2.5 in `lidar_mast`'s 3 holes. Ream lightly if tight.
 
 ### 1.5 🍓 Raspberry Pi — flash + first boot  (do while parts ship)
@@ -159,7 +159,7 @@ the arena + course are taped down and photographed (`docs/photos/`).
 
 ### 3.3 🔩 Mount the sensors
 - [ ] Bolt the LD19 to `lidar_mast` (3× M2.5), slide the mast onto the deck's dovetail front mount (from the side), 1× M3 retention screw through the centre
-- [ ] Assemble the sonar turret (CR servo in `sonar_turret_base`, `sonar_turret_rotor` on the horn + slip ring, magnet in the crown, `sonar_encoder_post` holding the AS5600 ~1.5 mm above it, HC-SR04 in the rotor arm); slide onto the **same** dovetail mount, 1× M3 retention screw
+- [ ] Assemble the sonar turret: CR servo in `sonar_turret_base`, `sonar_turret_rotor` on the horn + slip ring, magnet in the crown. **The rotor's sensor head prints as two pieces** — drop the HC-SR04 module (+ its 4 wires, routed down toward the hub) into the open-topped cradle in the rotor arm, seat the board and header, then glue (or 2 small screws) `sonar_rotor_cap` on top, aligning its two pilot holes over the cradle's alignment pegs. `sonar_encoder_post` holds the AS5600 ~1.5 mm above the crown. Slide the assembled turret onto the **same** dovetail mount, 1× M3 retention screw
 - [ ] 🔩 **Measure with a ruler:** LiDAR scan plane and HC-SR04 axis are both **95 ± 3 mm** off the floor
 - [ ] Weigh the robot in each config; add coins to the `battery_clip`/deck tray so the two masses match within ±10 g. Record both in your lab notebook.
 

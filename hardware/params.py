@@ -256,6 +256,8 @@ ROTOR_BEARING_DROP = ROTOR_HUB_Z - TURRET_LID_TOP_Z - ROTOR_BEARING_CLEARANCE
 # horn/sensor reference height, unchanged, used everywhere else above)
 ROTOR_MESH_BASE_Z  = ROTOR_HUB_Z - ROTOR_BEARING_DROP
 SPIN_AXIS_X        = FRONT_MOUNT_CENTER_X                          # servo shaft on the mount centre
+ROTOR_CAP_PEG_D    = 3.0   # sonar_rotor_cap alignment peg diameter (cradle boss / cap pilot hole)
+ROTOR_CAP_PEG_H    = 2.6   # peg height
 SONAR_HEAD_H       = HCSR04_CAN_D + 6.0                            # rotor head vertical extent
 ROTOR_TOP_Z        = SENSOR_PLANE_Z + SONAR_HEAD_H / 2 + 2.0       # magnet crown top
 POST_Z             = ROTOR_TOP_Z + POST_ARM_T + AS5600_MAGNET_GAP + 1.0   # encoder-post arm TOP (chip ~1 mm proud)
@@ -301,6 +303,9 @@ VOLUME_BUDGET_CM3 = {
                                     # SONAR_SPIN_HZ, the counterweight can be hollowed out some --
                                     # it's deliberately generous since the real HC-SR04 module's weight
                                     # (the thing it's compensating for) isn't known precisely from here.
+    "sonar_rotor_cap":       6.0,   # new -- the sensor head's other half (see build_sonar_rotor_cap
+                                    # in generate.py); small, roughly-estimated ceiling, tighten once
+                                    # a real print gives an actual volume.
     "sonar_encoder_post":   24.0,   # unchanged -- a support rib was tried here and reverted (RTSG:
                                     # it widened the real sonar shadow past what the trained policies
                                     # assume). This part needs sliced print supports; see generate.py.

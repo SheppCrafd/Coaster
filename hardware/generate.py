@@ -429,8 +429,15 @@ def build_sonar_turret_rotor() -> trimesh.Trimesh:
     ring_lip = _cyl(P.SLIPRING_FLANGE_D + 3.0, 4.0, at=(0, 0, 2.0))   # engages slip-ring rotor
     # radial arm out along +X to the sensor
     arm = _rbox(R + 10.0, 16.0, 10.0, at=((R + 10.0) / 2, 0, arm_z))
+    # head is a CRADLE, not a sealed box: it only rises from the head's own
+    # bottom face up to `arm_z` (the transducer bore's own centreline). A
+    # separate build_sonar_rotor_cap() closes the other half after the
+    # HC-SR04 is dropped in from above -- see that function's docstring for
+    # why (the sealed one-piece version had no opening big enough to pass
+    # the board through, only the two small round transducer holes).
+    head_bottom_z = arm_z - P.SONAR_HEAD_H / 2
     head = _rbox(10.0, P.HCSR04_CAN_PITCH + P.HCSR04_CAN_D + 12.0,
-                 P.SONAR_HEAD_H, at=(R + 3.0, 0, arm_z))
+                 P.SONAR_HEAD_H / 2, at=(R + 3.0, 0, (head_bottom_z + arm_z) / 2))
     # counterweight: mirrors the arm+head on -X, SOLID (no I-beam pockets, no
     # PCB/transducer cavities) -- the extra plastic mass roughly offsets the
     # real HC-SR04 module + wiring that only the +X side carries. If it still
@@ -480,9 +487,24 @@ def build_sonar_turret_rotor() -> trimesh.Trimesh:
             radius=P.HCSR04_CAN_D / 2 + 0.4, height=14.0, sections=48,   # was +0.25 -- snug for a press-fit can
             transform=T((R + 7.0, s * P.HCSR04_CAN_PITCH / 2, arm_z)) @ rotY))
     cut.append(_box(2.4, P.HCSR04_PCB_L + 1.6, P.HCSR04_PCB_W + 1.6, at=(R + 3.0, 0, arm_z)))
-    cut.append(_box(6.0, 16.0, P.HCSR04_HEADER_H + 2,
-                    at=(R - 3.0, 0, arm_z - P.HCSR04_CAN_D / 2 - 2.0)))
+    # header pocket's top is pulled up to reach `arm_z` (the cradle's own new
+    # top face / parting line) instead of stopping partway up -- otherwise
+    # the solid roof left above it would block the header end of the rigid
+    # board+header assembly from descending straight down with the rest of
+    # the module during assembly.
+    header_bottom_z = arm_z - P.HCSR04_CAN_D / 2 - 2.0 - (P.HCSR04_HEADER_H + 2) / 2
+    cut.append(_box(6.0, 16.0, arm_z - header_bottom_z,
+                    at=(R - 3.0, 0, (header_bottom_z + arm_z) / 2)))
     result = _sub(body, cut)
+    # 2 alignment pegs on the cradle's new (flat, open) top face, diagonal
+    # corners of the head footprint -- build_sonar_rotor_cap() has the
+    # matching pilot holes on its underside. Same plain peg/hole convention
+    # used for the encoder-post bosses elsewhere in this file (no dovetail --
+    # this is a fixed cap, not a sliding joint).
+    for sx, sy in ((-1, 1), (1, -1)):
+        result = _add([result, _cyl(P.ROTOR_CAP_PEG_D, P.ROTOR_CAP_PEG_H,
+                                    at=(R + 3.0 + sx * 3.0, sy * 20.0,
+                                        arm_z + P.ROTOR_CAP_PEG_H / 2))])
 
     # shift the whole rotor UP by `drop` so local z=0 becomes the bearing
     # ring's underside (the new print bed / lid-contact face) instead of the
@@ -493,6 +515,51 @@ def build_sonar_turret_rotor() -> trimesh.Trimesh:
     bearing = _sub(_cyl(P.ROTOR_BEARING_OD, drop, at=(0, 0, drop / 2)),
                    [_cyl(P.ROTOR_BEARING_ID, drop + 2, at=(0, 0, drop / 2))])
     return _add([result, bearing])
+
+
+def build_sonar_rotor_cap() -> trimesh.Trimesh:
+    """
+    The other half of the sonar rotor's sensor head -- build_sonar_turret_rotor()
+    only builds the head up to `arm_z` (the transducer bore's own centreline)
+    so the HC-SR04 module can be dropped in from above during assembly; this
+    small cap closes it, printed separately and glued/pinned on afterward.
+
+    Splitting the head at the bore's own centreline means each half only
+    needs a HALF-cylinder cut for the transducer bores -- an open channel,
+    not an overhang -- and together the two halves re-form the full round
+    hole. Uses the exact same bore-cut geometry as the cradle so they line up
+    by construction, not by matching two independently-chosen numbers.
+    """
+    arm_z = P.SONAR_ARM_RISE
+    R = P.SONAR_ARM_RADIUS
+    head_top_z = arm_z + P.SONAR_HEAD_H / 2
+
+    body = _rbox(10.0, P.HCSR04_CAN_PITCH + P.HCSR04_CAN_D + 12.0,
+                P.SONAR_HEAD_H / 2, at=(R + 3.0, 0, (arm_z + head_top_z) / 2))
+
+    cut = []
+    # upper halves of the transducer bores -- identical cut to the cradle's,
+    # so it only removes the portion overlapping THIS half.
+    rotY = trimesh.transformations.rotation_matrix(np.pi / 2, (0, 1, 0))
+    for s in (-1, 1):
+        cut.append(trimesh.creation.cylinder(
+            radius=P.HCSR04_CAN_D / 2 + 0.4, height=14.0, sections=48,
+            transform=T((R + 7.0, s * P.HCSR04_CAN_PITCH / 2, arm_z)) @ rotY))
+    # wire-routing relief right at the parting line, above the header pocket --
+    # sized on the sonar_turret_base cable-notch precedent (no dedicated
+    # wire/cable params constant exists to derive this from).
+    cut.append(_box(6.0, 8.0, 3.0, at=(R - 3.0, 0, arm_z + 1.5)))
+    # 2 pilot holes for the cradle's alignment pegs (clearance fit for glue).
+    for sx, sy in ((-1, 1), (1, -1)):
+        cut.append(_cyl(P.ROTOR_CAP_PEG_D + 0.3, P.ROTOR_CAP_PEG_H + 0.4,
+                        at=(R + 3.0 + sx * 3.0, sy * 20.0,
+                            arm_z + (P.ROTOR_CAP_PEG_H + 0.4) / 2)))
+    result = _sub(body, cut)
+
+    # shift up by the same `drop` as the rotor so the cap sits at the right
+    # absolute height when both parts are viewed/printed in the same frame.
+    result.apply_translation((0, 0, P.ROTOR_BEARING_DROP))
+    return result
 
 
 # --------------------------------------------------------------------------- #
@@ -598,10 +665,15 @@ def build_imu_bracket() -> trimesh.Trimesh:
         _rbox(L, wall, wall, at=(0, -W / 2 + wall / 2, H - wall / 2), r=0, ch=0.6),  # -Y top ledge
     ])
     cut = []
-    # IMU board mount holes -- 2x M2.5, in the two top ledges (one per side)
+    # IMU board mount holes -- 2x M2.5, in the two top ledges (one per side).
+    # Y must come from the board's own IMU_HOLE_OFFSET_Y (datasheet), not the
+    # bracket's wall thickness -- W/2-wall/2 landed 1.5mm outside the real
+    # board's own footprint (IMU_PCB_W only spans +-7.8mm), and both holes
+    # were on the SAME +Y ledge, leaving the -Y ledge undrilled despite this
+    # docstring saying "one per side."
     for sx in (-1, 1):
         cut.append(_cyl(P.IMU_MOUNT_HOLE_D, wall + 2,
-                        at=(sx * P.IMU_HOLE_PITCH_X / 2, +W / 2 - wall / 2, H - wall / 2)))
+                        at=(sx * P.IMU_HOLE_PITCH_X / 2, sx * P.IMU_HOLE_OFFSET_Y, H - wall / 2)))
     # deck bolts -- 2x M3 through the foot, on the long axis
     for sx in (-1, 1):
         cut.append(_cyl(3.4, wall + 2, at=(sx * (L / 2 - wall - 3.0), 0, wall / 2)))
@@ -753,6 +825,7 @@ PARTS = {
     "lidar_mast": build_lidar_mast,
     "sonar_turret_base": build_sonar_turret_base,
     "sonar_turret_rotor": build_sonar_turret_rotor,
+    "sonar_rotor_cap": build_sonar_rotor_cap,
     "sonar_encoder_post": build_sonar_encoder_post,
     "battery_clip": build_battery_clip,
     "imu_bracket": build_imu_bracket,

@@ -70,7 +70,7 @@ def main() -> None:
 
     parts = {n: load_stl(n) for n in
              ["deck", "lidar_mast", "sonar_turret_base", "sonar_turret_rotor",
-              "sonar_encoder_post", "battery_clip", "imu_bracket"]}
+              "sonar_rotor_cap", "sonar_encoder_post", "battery_clip", "imu_bracket"]}
 
     # ---- 1. watertight solids ------------------------------------------- #
     for n, m in parts.items():
