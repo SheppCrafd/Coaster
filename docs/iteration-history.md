@@ -169,6 +169,24 @@ across two full batches; sonar reconfirmed at 40/40 (0 collisions) after the
 part was printed for real. See `how-it-works.md` for whatever the latest
 confirmed numbers are.
 
+### Pre-build hardware + docs sweep (before any part is printed for real)
+
+With the two IMU/rotor defects fresh, the user asked for a full sweep of
+every other part for the same class of bug ("does a real hole actually land
+in real material"), verified by ray-casting the actual generated mesh (not
+code-reading, not eyeballing a render — both of those already missed real
+defects earlier this session).
+
+| Part checked | Found | Fix |
+|---|---|---|
+| `sonar_turret_base` CR-servo flange holes | Previously flagged, unconfirmed. Ray-cast confirmed solid wall material around both holes; the "empty" centre is the servo's own body pocket, correctly sized. | **No fix needed** — false alarm, closed out. |
+| `deck` Pi Zero 2 W standoffs | Fine (an early check used the wrong hole centre — `PI_XY` offset + `PI_YAW` rect-swap — and looked broken; the real position checks out). | None. |
+| `lidar_mast` LD19 mount holes (3x) | **Real bug.** The rear cable-routing slot (added in an earlier session to fix a cantilever/overhang defect) was centred at `Y=0` — exactly where the LD19's third (rear-centre) mounting hole also sits — and silently removed all the top-plate material that hole needed. The other two holes worked; this one had nothing to cut into. Confirmed by a render (2 holes visible, not 3) and ray-cast (identical profile with/without the hole). | **Fixed** — slot moved off-centre (`Y=+10mm`), clear of the hole with margin; the matching wall pass-through moved with it so the wire path stays straight. |
+| `battery_clip` zip-tie slots | Fine — cut through the wall, floor stays intact underneath. | None. |
+| `sonar_encoder_post` AS5600 mount holes | **Real bug.** A support rib (added for the arm's own printability — it has no permanent support underneath, `sonar_encoder_post`'s known print-supports requirement) sits at `Y=+-8`, almost exactly on top of the AS5600 holes at `Y=+-9`. The rib reaches 10mm above the arm's own top surface, but the hole cut only reached 1mm into it — a screw would hit solid rib material after 1mm of travel. Ray-cast showed ~8.5mm of material remaining where a clean hole should show none. | **Fixed** — extended the hole cut through the rib's full height instead of relocating the rib (moving the rib risked a new collision with the spinning rotor below, already verified clear at its current position). |
+| GPIO pin map (`motors.py`/`sensors.py`/`odometry.py`) | Fine — 5,6,12,13,18,19 (motors) / 23,24,25 (sensors) / 16,20,21,26 (encoders), all distinct; I2C1 shared correctly (0x68 MPU-6050, 0x36 AS5600); no collision with UART (14/15) or I2C (2/3) pins. | None. |
+| `BUILD.md` end-to-end walkthrough | **Real gap, not a code bug.** `docs/bill-of-materials.md` already documents the actual wall plan in full: paper + 4x `wall_corner_bracket` is the primary $0 route (keeps the whole build under $300) *pending a required ultrasonic-reflectivity test*, with coroplast (~$93-128, pushes total to ~$341) as the tested fallback — and it explicitly flags that `course.md`/`experiment-design.md`/`simulation.md`/`procedure.md` all describe coroplast as if it's the only plan. `BUILD.md` never mentioned `wall_corner_bracket` at all, and never listed the validation test — a reader following it literally could build the entire 64 ft wall run without ever checking whether paper even works acoustically for the sonar arm of the experiment. Also stale: part counts said "5"/"6" (now 10, since the rotor cap + this session's parts), and the LiDAR troubleshooting line referenced `/dev/ttyUSB*` (the Zero 2 W has no USB-A; LD19 is wired direct to the UART, `/dev/serial0`). | **Fixed** — added `wall_corner_bracket` to the print list, added a new "1.7b" required test step (tape one paper panel, run `sensors.py --selftest ultrasonic` against it, pass -> paper/$0, fail -> coroplast/~$341), fixed the stale part counts, fixed the LiDAR troubleshooting line. |
+
 ---
 
 ## What's in the final design (post-Session 4 — no network)
