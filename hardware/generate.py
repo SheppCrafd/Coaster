@@ -622,8 +622,19 @@ def build_sonar_encoder_post() -> trimesh.Trimesh:
         cut.append(_cyl(P.FRONT_MOUNT_BOLT_D, 14.0, at=(px, s * 10.0, 3.0)))
     # AS5600 board recess in the arm UNDERSIDE (chip faces down at the rotor magnet)
     cut.append(_cyl(P.AS5600_PCB_D + 1.0, 2.0, at=(0, 0, top_z - arm_t + 1.0)))          # was +0.6
+    # AS5600_MOUNT_PITCH/2 (9.0mm) lands almost exactly on the arm-edge ribs
+    # below (centred at Y=+-8.0, 3mm wide -- see `ribs` above), which reach
+    # 10mm ABOVE the arm's own top surface. A hole cut sized to just the
+    # arm's own thickness (arm_t+2) only grazes the rib's underside, leaving
+    # most of its height solid and blocking the M2 screw -- found by directly
+    # ray-casting the mesh (center probe still hit ~8.5mm of material where a
+    # clean through-hole should have hit none). Extended through the rib's
+    # full height too, rather than relocating the rib -- moving it risks a
+    # new collision with the spinning rotor below, already verified clear at
+    # this position (`verify_fit.py`'s rotor-clearance checks).
     for s in (-1, 1):
-        cut.append(_cyl(P.AS5600_MOUNT_HOLE_D, arm_t + 2, at=(0, s * P.AS5600_MOUNT_PITCH / 2, top_z - arm_t / 2)))
+        cut.append(_cyl(P.AS5600_MOUNT_HOLE_D, arm_t + 14,
+                        at=(0, s * P.AS5600_MOUNT_PITCH / 2, top_z - arm_t / 2 + 6.0)))
     cut.append(_cyl(8.0, arm_t + 2, at=(0, 0, top_z - arm_t / 2)))     # field / wire clearance
     # wire channel down the -X face of the pillar (behind it -- no added shadow)
     cut.append(_box(3.0, 2.4, top_z, at=(px - P.POST_RAD / 2 + 1.5, 0, top_z / 2)))
