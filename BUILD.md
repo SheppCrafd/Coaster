@@ -73,7 +73,7 @@ Use the buy links in `docs/bill-of-materials.md`.
 - [ ] Keep every receipt in `docs/receipts/`
 
 ### 1.3 🖥️ laptop dev environment
-- [ ] `cd` into the repo. `python hardware/generate.py` → prints 5 parts, no errors
+- [ ] `cd` into the repo. `python hardware/generate.py` → prints 10 parts, no errors
 - [ ] `python hardware/verify_fit.py` → **all checks pass** (else stop, fix params)
 - [ ] `python sim/gen_urdf.py` → "XML OK"
 - [ ] `python sim/gen_usd.py` → "USD opens clean"
@@ -82,6 +82,7 @@ Use the buy links in `docs/bill-of-materials.md`.
 ### 1.4 🔩 Print the parts
 - [ ] Load `hardware/stl/*.stl` into the slicer. PLA or PETG, 0.2 mm, ≥3 walls, ≥25 % infill. **Every part is support-free EXCEPT `sonar_encoder_post`** — its arm has to reach out over the spinning rotor with nothing permanent below it; enable supports (tree/organic, not "on build plate only") for that one part. See `hardware/README.md` for the full per-part settings + orientations.
 - [ ] Print: `deck`, `lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_rotor_cap`, `sonar_encoder_post`, `battery_clip`, `imu_bracket` (~126 g of filament; see `hardware/FIT_REPORT.md` for per-part mass)
+- [ ] Print `wall_corner_bracket` **x4** (one per course corner, arena accessory -- see `docs/bill-of-materials.md` "Arena -- walls") -- re-check `WALL_BRACKET_SLOT_GAP` in `hardware/params.py` against your actual paper's thickness before printing all 4
 - [ ] Test-fit an M3 bolt in a `deck` hole; test-fit an M2.5 in `lidar_mast`'s 3 holes. Ream lightly if tight.
 
 ### 1.5 🍓 Raspberry Pi — flash + first boot  (do while parts ship)
@@ -106,8 +107,26 @@ Per `docs/course.md` (`python sim/render_course_map.py --hero` prints the tape-m
 - [ ] **~240 sq ft** of flat matte indoor floor, 20 × 12 ft clear (not carpet)
 - [ ] **14 identical traffic cones** (9 in / ~4 in base — printed, see `hardware/cones/README.md`)
 - [ ] Lots of painter's tape, a permanent marker, a 30 cm ruler, a long tape measure
+- [ ] A roll of paper you already own (kraft/butcher or similar) for the arena walls —
+      **$0 route, the one that keeps the whole build under $300** (`docs/bill-of-materials.md`
+      "Arena — walls"). Coroplast (~$93-128) is the tested fallback if the test below fails.
 
-**Phase 1 done when:** all parts ordered, 6 parts printed, `verify_fit.py` passes,
+### 1.7b 🔩🍓 **REQUIRED before building the full 64 ft wall run:** validate paper's
+ultrasonic reflectivity
+Skipping this risks discovering — after building the whole arena — that the
+sonar arm of the experiment is reading a wall that absorbs sound instead of
+reflecting it, which wouldn't just be a wall problem: it would bias the
+actual lidar-vs-ultrasonic comparison this whole project exists to make.
+- [ ] Tape up ONE paper panel (a few feet, held taut, one bracket if you have
+      it printed already)
+- [ ] `python -m src.robot.sensors --selftest ultrasonic` facing the panel —
+      confirm a solid, consistent reading (not flaky/absorbed). LiDAR needs
+      no test here (IR reflects fine off paper).
+- [ ] **Pass → build all 64 ft in paper, $0.** **Fail → order coroplast**
+      (`docs/bill-of-materials.md` "Fallback — coroplast"), budget goes to
+      ~$341.
+
+**Phase 1 done when:** all parts ordered, 10 parts printed (incl. 4x `wall_corner_bracket`), `verify_fit.py` passes,
 Pi answers SSH, `gz sim --version` works on Ubuntu.
 
 ---
@@ -302,7 +321,7 @@ videos backed up, all battery voltages in band.
 | `verify_fit.py` fails after editing params | the failing check's `detail` line; usually a footprint/height number |
 | Pi resets when motors run | grounds not tied together; Pi not on its own power bank (`build-guide.md` §2) |
 | HC-SR04 reads 0 or garbage | ECHO divider wrong / not on GPIO24; TRIG pin; 5 V vs 3.3 V |
-| LiDAR selftest empty | wrong `/dev/ttyUSB*`; not in `dialout` group; forward offset |
+| LiDAR selftest empty | wrong `/dev/serial0` (UART, no USB-A on the Zero 2 W -- not `/dev/ttyUSB*`); UART not enabled (`raspi-config` -> serial hardware on, serial console off); forward offset |
 | Robot curves instead of straight | swap one side's IN pins, or trim that side's PWM in `motors.py` |
 | Gazebo: no `/scan` data | `gz-sim-sensors-system` + `--headless-rendering`; check `ros2 topic list` and `config/bridge.yaml` names |
 | `colcon build` can't find `ros_gz_*` | wrong metapackage (`ros-humble-ros-gzharmonic` on 22.04, `ros-jazzy-ros-gz` on 24.04) |
