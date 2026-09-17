@@ -118,13 +118,13 @@ Reference datasheets (for the write-up, not for buying):
 
 ## 3D-printed parts (≈ $4 of filament)
 
-Seven printed parts mount the sensors and Pi, generated and fit-checked in
+Eight printed parts mount the sensors and Pi, generated and fit-checked in
 [`../hardware/`](../hardware/) (`python hardware/generate.py` then
 `python hardware/verify_fit.py`). ~PLA/PETG at ≥3 walls, 0.2 mm layers, no
 supports; ~$3–4 of filament on the printer you already have. STLs: `deck`,
-`lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_encoder_post`,
-`battery_clip`, `imu_bracket`. See `hardware/FIT_REPORT.md` for per-part mass and
-print orientation.
+`lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_rotor_cap`,
+`sonar_encoder_post`, `battery_clip`, `imu_bracket`. See `hardware/FIT_REPORT.md`
+for per-part mass and print orientation.
 
 **The 14 cones are yours to design and print** — the repo only stores the STLs
 you deliver, in [`../hardware/cones/`](../hardware/cones/). They must all be

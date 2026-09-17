@@ -144,10 +144,15 @@ Enable I2C: `sudo raspi-config nointeractive do_i2c 0 && sudo reboot`, then
    the base's two rear bosses; AS5600 in its face-down recess, **~1.5 mm** above
    the magnet (`i2cdetect` must still see 0x36 when you spin it by hand).
 4. HC-SR04 in the rotor arm, acoustic axis **95 mm** above the floor
-   (`hardware/verify_fit.py` sets this). The rotor's opposite side carries a
-   solid printed counterweight — no assembly needed, it's part of the print —
-   but if it still spins unevenly once the real HC-SR04 + wiring are mounted,
-   add a small weight (tape/washer) to whichever side is light.
+   (`hardware/verify_fit.py` sets this). **The sensor head prints as two
+   pieces** — `sonar_turret_rotor`'s arm is an open-topped cradle, not a
+   sealed pocket. Route the 4 wires down toward the hub, drop the module in
+   from above, seat the board and header, then glue (or 2 small screws)
+   `sonar_rotor_cap` on top, lining its 2 pilot holes up over the cradle's
+   alignment pegs. The rotor's opposite side carries a solid printed
+   counterweight — no assembly needed, it's part of the print — but if it
+   still spins unevenly once the real HC-SR04 + wiring are mounted, add a
+   small weight (tape/washer) to whichever side is light.
 5. Turret base slides onto the deck's dovetail front mount (sideways) and
    gets one M3 retention screw — see `hardware/README.md` "Swapping
    sensors". Not bolted on; it's the same tool-free mount `lidar_mast` uses.
