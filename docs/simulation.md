@@ -107,7 +107,7 @@ git add -A && git commit -m "pilot frozen" && git tag pilot-frozen
 
 This is the setup a robotics lab or company uses, and the
 `sim/ros2_ws/src/lekiwi_sim` package targets it — but wiring it to the current
-hybrid controller is still future work (see the top note).
+classical controller is still future work (see the top note).
 
 | Option | Verdict |
 |---|---|
@@ -116,7 +116,7 @@ hybrid controller is still future work (see the top note).
 | Which Gazebo version | **Harmonic** (LTS to 2028, best docs). Not Ionic (non-LTS, EOLs ~2026), not Jetty (newer, needs a `ros_gz` source build on Jazzy), not Fortress (older). |
 | Webots | Kept as a **secondary cross-check** (`sim/worlds/arena.wbt`) — "validated in two independent simulators" is a nice line to have, not required. |
 | NVIDIA Isaac Sim | Only worth it on an RTX machine. `sim/lekiwi_bot.usda` is ready. Not worth paying for a cloud GPU here. |
-| MuJoCo / CARLA / PyBullet | MuJoCo — great for control/RL, weak on sensor sim. CARLA — full-size cars, overkill. PyBullet — a trivial pip fallback if Gazebo will not cooperate. For RL, this project uses a **custom 2-D NumPy sim** (`sim/rl/world2d.py`) instead: no engine to fight, ~1–3k steps/s on the CPU, every physical number explicit, so the real-to-sim gap is a question of values, not hidden engine behaviour. |
+| MuJoCo / CARLA / PyBullet | MuJoCo — great for control/RL, weak on sensor sim. CARLA — full-size cars, overkill. PyBullet — a trivial pip fallback if Gazebo will not cooperate. For fast deterministic evaluation, this project uses a **custom 2-D NumPy sim** (`sim/rl/world2d.py`) instead: no engine to fight, ~1–3k steps/s on the CPU, every physical number explicit, so the real-to-sim gap is a question of values, not hidden engine behaviour. |
 
 **Use the native dual-boot Ubuntu, not WSL2, for the real runs** — it talks to the
 host GPU directly, so `ogre2` rendering and the `gpu_lidar` sensors are much

@@ -1,8 +1,10 @@
 # hardware/ — printed parts
 
-Seven printable parts mount the sensors and electronics on a generic 2WD + front-caster
-chassis (the 7th, `imu_bracket`, was added with the MPU-6050 IMU + wheel encoders —
-`docs/iteration-history.md`, Change 35). Everything is generated from one
+Eight printable parts mount the sensors and electronics on a generic 2WD + front-caster
+chassis (`imu_bracket` was added with the MPU-6050 IMU + wheel encoders —
+`docs/iteration-history.md`, Change 35; `sonar_rotor_cap` was added later, splitting
+the sonar rotor's sensor head into two pieces so the HC-SR04 module can actually be
+assembled into it). Everything is generated from one
 parameter file, and a script checks the fit, filament budget, and the spinning-rotor clearance.
 
 ```
@@ -42,7 +44,7 @@ Then, once you have the physical chassis:
 | `sonar_rotor_cap` | The sensor head's other half. `sonar_turret_rotor` only builds the head up to the transducer bore's own centreline so the HC-SR04 module (and its wires, routed toward the hub) can actually be dropped in from above during assembly — this small cap closes it afterward, glued or screwed onto 2 alignment pegs on the cradle. Splitting the head at the bore's own centreline means each half only needs a half-cylinder cut, and together they re-form the full round hole. | As modelled, no supports. |
 | `sonar_encoder_post` | A **thin lens-section pillar** (wide radially = stiff, ~4 mm tangentially = small shadow) rearward of the swept circle, with a short top arm reaching in over the spin axis to hold the **AS5600** face-down ~1.5 mm above the rotor magnet. Bolts to the base's two rear bosses. Its acoustic shadow is a **~7.5° rear dead-zone** — modelled 1:1 in the sim (`SONAR_BLIND_HALF_DEG`, see below) so RTSG stays zero. | Base down. **This is the one part that needs sliced supports** (tree/organic, touching only the arm's underside) — the arm has to reach out over the spinning rotor with nothing permanent below it for most of its length; a support rib was tried and rejected because it widened the real acoustic shadow past what the trained policies assume (see `generate.py`). |
 | `battery_clip` | Under-chassis cradle: the 18650×2 holder drops in and two zip ties lash it to the chassis lower plate (heavy items low, short motor wires). | Channel opening up, no supports. |
-| `imu_bracket` | **(Change 35)** A short pedestal that lifts the **MPU-6050** breakout off deck flex and holds it flat (gyro chip up) near the wheel-axle plane, within 40 mm of the turn centre. 2× M2.5 self-tappers hold the board; 2× M3 through the foot bolt to the deck (or VHB + the tappers). Header hangs into a rear slot. | Flat, no supports. |
+| `imu_bracket` | **(Change 35, rebuilt from scratch after 4 patches on an earlier post-and-ledge design kept failing)** A simple open-frame plate for the **MPU-6050/GY-521** breakout, near the wheel-axle plane within 40 mm of the turn centre. A registration rim sized to the real board (plus a snug clearance) holds it flat, chip up; one rim wall is left fully open for the header + wire bundle. 2× M2.5 self-tappers hold the board straight through the solid base plate at the real datasheet hole position (guaranteed to land in material — the base is solid under the whole board footprint, not a rail that has to line up with it); 2× M3 through two small end tabs bolt the whole thing to the deck. | Flat, no supports. |
 | `wall_corner_bracket` | **Arena accessory, not a robot part** — not swept/collision-checked. Tapes to the floor, grips a rolled-paper arena wall through a 90° corner turn between **two separate nested L-shaped walls** (an outer wall and an inner wall, each independently a full connected L, with a paper-width gap open between them the whole way round). Curved (quarter-circle) fillets throughout, including a rounded exterior corner edge. Print 4 (one per course corner) — see `docs/bill-of-materials.md` "Arena — walls". | Corner down, no supports. |
 
 ## Sensor self-occlusion (RTSG)

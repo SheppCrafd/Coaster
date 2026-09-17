@@ -506,12 +506,12 @@ turned on.
 
 | test | laser | ping | what it means |
 |---|---|---|---|
-| **standard start** | 100% | 100% | the fixed spot the real physical course is built around — this is the honest prediction of the 60 real runs |
-| **random drop** | 86% | 93% | placed anywhere, any angle, plus cone-size variation — the "you can plop it down blind" claim |
+| **standard start** | 100% | 100% | the fixed spot the real physical course is built around — this is the honest prediction of the 60 real runs; independently reconfirmed at real batch sizes (lidar 100/100 twice, sonar 40/40) after the `ConeMap` phantom-cone fix — see `docs/iteration-history.md` |
+| **random drop** | 86% | 93% | placed anywhere, any angle, plus cone-size variation — the "you can plop it down blind" claim. **Predates the `ConeMap` phantom-cone fix — not yet re-run under the current pipeline.** Given that fix measurably helped the standard-start number, treat this row as a stale lower bound, not a current prediction, until `--course random` is re-evaluated |
 | **different cone layout** | ~5% | ~5% | a *different* arrangement of cones |
 
-(Exact figures from the final sharded run: standard start 100% / 100%, random
-drop 85.6% / 93.3%.)
+(Exact figures from the last confirmed sharded run before the phantom-cone fix:
+standard start 100% / 100%, random drop 85.6% / 93.3%.)
 
 That last row looks alarming until you see why: the route-finder and the
 correction step both use the **known, measured, taped-down** cone positions. Ask

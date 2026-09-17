@@ -23,8 +23,9 @@ run; only the sensor module bolted to the front mount changes. 30 runs per
 sensor, 60 in total. The course, reward, and success/fail rules are ported
 verbatim from an existing Isaac Sim cone-navigation task. A **Gazebo Harmonic +
 ROS 2** package models the same robot and course as an optional cross-check; it
-is not yet wired to the hybrid controller (future work), so the headline numbers
-come from the 2-D trainer sim. See
+is not yet wired to the current classical controller (future work — its
+`avoider_node.py` still targets the retired neural-net policy), so the headline
+numbers come from the 2-D sim. See
 [`docs/experiment-design.md`](docs/experiment-design.md) and
 [`docs/simulation.md`](docs/simulation.md).
 
