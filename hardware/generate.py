@@ -467,15 +467,21 @@ def build_sonar_turret_rotor() -> trimesh.Trimesh:
     cut.append(_cyl(5.5, 8.0, at=(0, 0, 4.0)))
     # magnet pocket in the crown, opening UP toward the encoder post
     cut.append(_cyl(P.MAGNET_D, P.MAGNET_H + 0.3, at=(0, 0, crown_z - P.MAGNET_H / 2)))
-    # transducer bores through the +X face of the head, axis along X
+    # transducer bores through the +X face of the head, axis along X.
+    # A real HC-SR04's two transducer cans always face AWAY from its 4-pin
+    # header (opposite ends of the board -- see HCSR04_HEADER_H's comment).
+    # So the cans must be the OUTERMOST feature (facing the room, at the
+    # tip) and the PCB body + header must sit INNERMOST (facing the hub) --
+    # previously this was backwards (header outward, cans inward), which
+    # pointed the sensing face at the counterweight instead of the room.
     rotY = trimesh.transformations.rotation_matrix(np.pi / 2, (0, 1, 0))
     for s in (-1, 1):
         cut.append(trimesh.creation.cylinder(
             radius=P.HCSR04_CAN_D / 2 + 0.4, height=14.0, sections=48,   # was +0.25 -- snug for a press-fit can
-            transform=T((R + 3.0, s * P.HCSR04_CAN_PITCH / 2, arm_z)) @ rotY))
-    cut.append(_box(2.4, P.HCSR04_PCB_L + 1.6, P.HCSR04_PCB_W + 1.6, at=(R + 7.0, 0, arm_z)))
+            transform=T((R + 7.0, s * P.HCSR04_CAN_PITCH / 2, arm_z)) @ rotY))
+    cut.append(_box(2.4, P.HCSR04_PCB_L + 1.6, P.HCSR04_PCB_W + 1.6, at=(R + 3.0, 0, arm_z)))
     cut.append(_box(6.0, 16.0, P.HCSR04_HEADER_H + 2,
-                    at=(R + 9.0, 0, arm_z - P.HCSR04_CAN_D / 2 - 2.0)))
+                    at=(R - 3.0, 0, arm_z - P.HCSR04_CAN_D / 2 - 2.0)))
     result = _sub(body, cut)
 
     # shift the whole rotor UP by `drop` so local z=0 becomes the bearing

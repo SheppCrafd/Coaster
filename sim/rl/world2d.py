@@ -85,10 +85,20 @@ ROBOT_HALF_L = _WB2 + _WHEEL_HX     # 0.108  overall fore-aft half-extent (wheel
 ROBOT_HALF_W = _TR2 + _WHEEL_HY     # 0.088  overall lateral half-extent (wheel outer face)
 ROBOT_BND_R = math.hypot(ROBOT_HALF_L, ROBOT_HALF_W)   # bounding circle, used for clutter only
 SCAN_PLANE_M = 0.095         # sensor beam height -- clutter shorter than this passes UNDER the beam
-EP_LEN_S = 40.0               # 30 s travel allowance (original env_cfg_base.episode_length_s)
-                              # + 10 s on top for HOLD_S so a longer required hold doesn't
-                              # eat into the travel budget and turn a safe-but-slow approach
-                              # into a spurious timeout
+EP_LEN_S = 80.0               # 30 s nominal travel allowance (original env_cfg_base.episode_length_s)
+                              # + 10 s for HOLD_S + 40 s further margin. Widening the
+                              # beam-reactive standoff distances (see navigator.py
+                              # _REACT_SLOW_D/_REACT_STOP_D/_REACT_SIDE_D) to close a real
+                              # sonar collision (a slow, steady drift into a cone the
+                              # reactive layer never caught), and separately widening the
+                              # A* keep-out margin around each cone (measured: a correctly-
+                              # mapped cone still got a 12.5cm-clearance collision) to close
+                              # a lidar collision, both make the controller meaningfully more
+                              # cautious/circuitous on some seeds -- one sonar run measured
+                              # 62.4s just to reach the goal after both widenings stacked.
+                              # Rather than dial caution back down to fit a tight clock -- which is exactly
+                              # how the earlier collision happened -- the clock grows. This
+                              # is a real time cost of the safety margin, not a bug.
 HOLD_S = 10.0                # must match src/robot/course.HOLD_S (success must be *held* this long)
 OOB_MARGIN_M = 0.10          # legacy centre-point OOB slack -- no longer used here (out_of_bounds is now
                             #   chassis-rect vs a physical wall); src/robot/course keeps its own copy

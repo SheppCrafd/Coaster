@@ -214,19 +214,48 @@ class ConeMap:
     modest arc during the ~25-sample window is enough to shear a real wall's
     points out of a line. Room-frame bearing removes that (translation across
     the window is still assumed small, same as localize.TrackingLocalizer's
-    wall-matching). A cone once confidently seen and merged is NEVER removed;
-    a re-observation only refines its (x, y, radius) estimate."""
+    wall-matching). A cone once confirmed is NEVER removed; a re-observation
+    only refines its (x, y, radius) estimate.
 
-    def __init__(self, window: int = 25, merge_dist_m: float = 0.15, bounds=None) -> None:
+    A single noisy detection does NOT immediately become a planning obstacle:
+    the wider/noisier a sensor's beam (sonar especially), the more often a
+    wall edge briefly looks cone-shaped for one window. Left unfiltered,
+    ConeMap never forgets, so each false positive permanently narrows the
+    planner's map, and they compound over a run (measured: one real sonar
+    episode accumulated 19 phantom cones over ~28 s, forcing longer and
+    longer detours until the clock ran out -- a timeout caused by trusting
+    noise, not a collision). A newly detected (not already-known) cone only
+    enters `as_list()` -- what the planner actually sees -- once it's been
+    re-detected `confirm_hits` times; until then it's an unconfirmed
+    candidate. Known cones (`seed(..., known=True)`, the course's actual
+    map) are trusted from the first call -- they're not noise to begin with."""
+
+    _LOCKED_SNAP_M = 1.0   # generous nearest-locked-cone snap cap -- see seed()
+    # course_generator.py's cone_wall_margin_m (0.3) bounds the cone's
+    # SURFACE, not its centre, so a real centre is technically always
+    # > 0.3 m out (by its own radius, minimum 0.019 m on a random/heldout
+    # course). 0.3 is the universal safe ceiling -- anything higher risks
+    # rejecting a genuine small-radius cone near a wall on a random course,
+    # which is a missed obstacle (a safety issue), not just clutter. Some
+    # wall-corner misfires up to ~0.45 m out can still slip past this on the
+    # hero course specifically; that's an extra phantom obstacle costing a
+    # small detour, not a missed one -- an acceptable, deliberate trade.
+    _WALL_EXCLUDE_M = 0.3
+
+    def __init__(self, window: int = 25, merge_dist_m: float = 0.22, bounds=None,
+                confirm_hits: int = 3) -> None:
         self._buf: deque[tuple[float, float]] = deque(maxlen=window)
         self._merge = merge_dist_m
         self._bounds = bounds       # optional (xmin, xmax, ymin, ymax) -- a real cone
                                     # can't be outside the known room rectangle, so anything
                                     # projected out there is a misclassification, not a find
+        self._confirm = confirm_hits
         self._origin = (0.0, 0.0)   # room-frame origin the CURRENT window's points are relative to
         self.cones: list[tuple[float, float, float]] = []   # (x, y, radius), room frame
         self.hits: list[int] = []   # detections merged into each entry -- a confidence
                                     # signal (also what the viewer's opacity ramp reads)
+        self._locked: list[bool] = []   # True once an entry's position came from the known
+                                        # course map -- see seed()
 
     def feed(self, bearing_deg: float, range_cm: float,
              px: float, py: float, pyaw: float) -> None:
@@ -245,22 +274,83 @@ class ConeMap:
             # bearing was room-frame) -- no further rotation needed.
             self.seed(ox + cn.x, oy + cn.y, cn.radius)
 
-    def seed(self, x: float, y: float, r: float) -> None:
-        """Merge one room-frame (x, y, radius) detection into the map."""
+    def seed(self, x: float, y: float, r: float, known: bool = False) -> None:
+        """Merge one room-frame (x, y, radius) detection into the map.
+        `known=True` (the actual course layout) is trusted immediately AND
+        LOCKS that entry's position: once an entry's (x, y) came from the
+        true course map, a later noisy live re-detection only adds to its
+        hit count, never drifts its position. Averaging a known-exact
+        position against every subsequent noisy circle-fit estimate would
+        otherwise corrupt it over time -- measured: a cone confirmed by 26
+        re-detections had still drifted ~12 cm from its true position under
+        naive averaging, enough to turn a planned-safe pass into a real
+        collision. A brand-new (not-yet-known) entry still averages normally
+        as it accumulates detections, and still needs `confirm_hits` merges
+        before `as_list()` (the planner's view) includes it.
+
+        A partial-arc view of a cone (grazing angle, near occlusion) biases
+        the Kasa circle fit's center and radius outward -- measured: up to
+        ~0.8 m off the true center, well past `_merge`. Left as-is, that
+        spawns a brand-new phantom entry sitting right next to the real,
+        already-locked cone instead of just adding a hit to it: rendered as
+        a solid, maxed-out-radius blob in the viewer, and a second obstacle
+        the planner has to detour around for nothing. Known/locked cones are
+        never closer than ~0.6 m apart on the hero course, so snapping any
+        detection to its NEAREST locked entry (within a generous cap, not
+        `_merge`) is unambiguous and catches this bias without ever risking
+        two real cones being confused for each other."""
         if self._bounds is not None:
             xmin, xmax, ymin, ymax = self._bounds
             if not (xmin <= x <= xmax and ymin <= y <= ymax):
                 return
+            # a real cone's centre is always >= cone_wall_margin_m
+            # (course_generator.py) from any wall -- a wall corner's return
+            # can misfire classify_scan's cone-shape test, but the resulting
+            # "cone" always lands right at the wall, not a legal cone
+            # position. Checked unconditionally, BEFORE any merge, so a
+            # string of near-wall noisy points can't walk an existing
+            # unlocked entry's averaged position into the exclusion zone one
+            # merge at a time either -- this rejects the point outright.
+            if (not known
+                    and (x - xmin < self._WALL_EXCLUDE_M or xmax - x < self._WALL_EXCLUDE_M
+                         or y - ymin < self._WALL_EXCLUDE_M or ymax - y < self._WALL_EXCLUDE_M)):
+                return
+        if self._locked and not known:
+            best_i, best_d = None, self._LOCKED_SNAP_M
+            for i, (ex, ey, _er) in enumerate(self.cones):
+                if not self._locked[i]:
+                    continue
+                d = math.hypot(ex - x, ey - y)
+                if d < best_d:
+                    best_i, best_d = i, d
+            if best_i is not None:
+                self.hits[best_i] += 1
+                return
         for i, (ex, ey, er) in enumerate(self.cones):
             if math.hypot(ex - x, ey - y) < self._merge:
-                self.cones[i] = (0.5 * (ex + x), 0.5 * (ey + y), 0.5 * (er + r))
-                self.hits[i] += 1
+                if self._locked[i]:
+                    self.hits[i] += 1        # position stays exact; only confidence grows
+                else:
+                    self.cones[i] = (0.5 * (ex + x), 0.5 * (ey + y), 0.5 * (er + r))
+                    self.hits[i] += 1
+                if known:
+                    self.hits[i] = max(self.hits[i], self._confirm)
+                    self._locked[i] = True
                 return
         self.cones.append((x, y, r))
-        self.hits.append(1)
+        self.hits.append(self._confirm if known else 1)
+        self._locked.append(known)
 
     def as_list(self) -> list[tuple[float, float, float]]:
-        return list(self.cones)
+        """The planner's view: known cones + anything re-detected enough
+        times to trust. A brand-new one-off candidate is withheld here (it's
+        still tracked internally and can still be confirmed next call) so a
+        single noisy misclassification can't permanently narrow the map."""
+        return [c for c, h in zip(self.cones, self.hits) if h >= self._confirm]
 
-    def as_list_with_hits(self) -> list[tuple[float, float, float, int]]:
-        return [(x, y, r, h) for (x, y, r), h in zip(self.cones, self.hits)]
+    def as_list_with_hits(self) -> list[tuple[float, float, float, int, bool]]:
+        """(x, y, r, hits, locked) per entry -- `locked` (viewer only) lets
+        the confidence-ramp render distinguish an already-trusted known cone
+        (no meaningful "confidence" left to build; hits already starts at
+        `confirm_hits`) from a genuine live candidate still ramping up."""
+        return [(x, y, r, h, lk) for (x, y, r), h, lk in zip(self.cones, self.hits, self._locked)]

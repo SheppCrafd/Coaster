@@ -66,6 +66,19 @@ def _known_cones_xy(w):
     return [(cn.x, cn.y) for cn in w.layout.cones]
 
 
+def _plausible_cone(x: float, y: float, known_cones, layout) -> bool:
+    """Same sanity check ConeMap.seed() applies before trusting a "cone" call
+    (see perception.py) -- close enough to a known cone, or not suspiciously
+    close to a wall. Reused here so the diagnostic cloud's color agrees with
+    what the pipeline actually believes at that point, instead of showing
+    classify_scan's raw (occasionally wrong) call uncorrected."""
+    if known_cones and any(math.hypot(kx - x, ky - y) < ConeMap._LOCKED_SNAP_M
+                           for kx, ky in known_cones):
+        return True
+    wall_dist = min(x, layout.length_m - x, y, layout.width_m - y)
+    return wall_dist >= ConeMap._WALL_EXCLUDE_M
+
+
 def _spin_acquire(w, known_cones, spin_seconds=SPIN_SECONDS):
     bh = w.sen.beam_half_deg if w.sen.beam_half_deg > 2.0 else 0.5
     loc = SpinLocalizer(beam_half_deg=bh, known_cones=known_cones)
@@ -106,7 +119,7 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
     nav.new_episode()
     cone_map = ConeMap(bounds=(0.0, w.layout.length_m, 0.0, w.layout.width_m))
     for cn in w.layout.cones:
-        cone_map.seed(cn.x, cn.y, cn.radius)
+        cone_map.seed(cn.x, cn.y, cn.radius, known=True)
     cloud = _Cloud()
     class_buf: list[tuple[float, float]] = []   # rolling raw-window for the diagnostic classifier
 
@@ -137,6 +150,15 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
             r_m = min(r_cm / 100.0, BEAM_MAX_M)
             wx = w.x + r_m * math.cos(w.yaw + a)
             wy = w.y + r_m * math.sin(w.yaw + a)
+            if label == "cone" and not _plausible_cone(wx, wy, known_cones, w.layout):
+                # classify_scan's shape test occasionally reads a room corner's
+                # range discontinuity as convex (cone-shaped) -- ConeMap.seed()
+                # already refuses to trust these (see its wall-exclude/
+                # locked-snap checks), so the diagnostic cloud shouldn't show
+                # a confident wrong color for the same point either. Downgrade
+                # to "unknown" rather than claim "wall" -- we don't actually
+                # know that, just that "cone" here is implausible.
+                label = "unknown"
             if r_cm < BEAM_MAX_M * 100.0 - 0.5:
                 cloud.add(wx, wy, label, step)
 
@@ -156,8 +178,8 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
             "conf": round(float(tracker.conf), 3), "speed_cap": round(float(cap), 3),
             # a snapshot each tick -- cheap (a couple dozen entries) and it's what
             # lets the opacity ramp visibly build up during playback
-            "cone_map": [[round(cx, 3), round(cy, 3), round(cr, 3), h]
-                        for cx, cy, cr, h in cone_map.as_list_with_hits()],
+            "cone_map": [[round(cx, 3), round(cy, 3), round(cr, 3), h, lk]
+                        for cx, cy, cr, h, lk in cone_map.as_list_with_hits()],
             "hold": 0,
         })
 

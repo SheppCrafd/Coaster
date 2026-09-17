@@ -41,7 +41,7 @@ not a real-time OS. Two things keep this honest instead of silently wrong:
     it does not eliminate it.
 
     from src.robot.policy_runner import run_policy
-    run_policy("lidar", timeout_s=45)   # plop it anywhere, any rotation
+    run_policy("lidar", timeout_s=65)   # plop it anywhere, any rotation
 
 Needs numpy only (no onnxruntime any more; see requirements-pi.txt).
 """
@@ -109,7 +109,7 @@ def _resolve_startup_pose(sensor, drive, odo):
     return solved
 
 
-def run_policy(sensor_name: str, *, timeout_s: float = 45.0, on_step=None) -> dict:
+def run_policy(sensor_name: str, *, timeout_s: float = 65.0, on_step=None) -> dict:
     from .sensors import make_sensor
 
     _boost_priority()
@@ -129,7 +129,7 @@ def run_policy(sensor_name: str, *, timeout_s: float = 45.0, on_step=None) -> di
     nav.new_episode()
     cone_map = ConeMap(bounds=(0.0, course.COURSE_LEN_X, 0.0, course.COURSE_WID_Y))
     for cx, cy in course.CONES_XY:          # known hero map -- exact, room frame already
-        cone_map.seed(cx, cy, course.CONE_RADIUS_M)
+        cone_map.seed(cx, cy, course.CONE_RADIUS_M, known=True)
 
     _bh = 14.0 if sensor_name in ("sonar", "ultrasonic") else 0.5
     tracker = TrackingLocalizer(beam_half_deg=_bh)

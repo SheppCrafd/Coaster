@@ -129,7 +129,7 @@ def main() -> None:
                                            # odometry.Odometry does after policy_runner seeds it.
         cone_map = ConeMap(bounds=(0.0, w.layout.length_m, 0.0, w.layout.width_m))
         for cn in w.layout.cones:            # THIS episode's actual known layout (hero/random/heldout)
-            cone_map.seed(cn.x, cn.y, cn.radius)
+            cone_map.seed(cn.x, cn.y, cn.radius, known=True)
 
         _bh = w.sen.beam_half_deg if sensor == "sonar" else 0.5
         tracker = TrackingLocalizer(beam_half_deg=_bh, known_cones=known_cones)

@@ -55,6 +55,21 @@ localization_failed` rates into your lab notebook — that is the
 pre-registration. Then `git tag pilot-frozen` and don't touch the pipeline
 again.
 
+## Watch it run — `sim/rl/view_web.py`
+
+Bakes a handful of episodes into a single self-contained HTML page (the
+"Range" scope): live sensor sweep, wall/cone classification, the cone map's
+confidence building per-detection, localization confidence, and playback
+controls. Useful for sanity-checking a build or a change before trusting the
+numbers from a full `eval.py` batch.
+
+```bash
+python sim/rl/view_web.py --sensor lidar --episodes 20
+# writes sim/rl/viewer.html (gitignored, regenerate any time) -- open it in a browser
+```
+
+`--course random|heldout` and `--seed` work the same as `eval.py`.
+
 ## (Optional) Gazebo cross-check — on Ubuntu
 
 > **Not currently usable as-is.** `avoider_node.py` still targets the retired

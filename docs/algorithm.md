@@ -68,6 +68,15 @@ than a line fit predicts is a cone; anything that fits neither cleanly is
 left unclassified and only ever caught by the reactive layer below, never
 planned around.
 
+A partial/grazing view of a real cone (or a room corner's range
+discontinuity) can still bias the circle fit into a plausible-looking but
+wrong "new cone" call. `ConeMap.seed()` reconciles this against the known
+map before trusting it: a live detection close enough to an already-known
+cone snaps to it (adds a hit, never moves it) instead of spawning a
+duplicate, and anything within `cone_wall_margin_m` (0.3 m) of a wall is
+rejected outright — no legal cone can ever be that close. See
+iteration-history's Session 5 for the failure mode this closed.
+
 ## The planner's guarantee, stated honestly
 
 `Navigator` rebuilds its occupancy grid from the live cone list and replans

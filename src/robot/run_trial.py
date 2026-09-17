@@ -28,7 +28,7 @@ def main() -> None:
     ap.add_argument("--session", required=True)
     ap.add_argument("--run", required=True)
     ap.add_argument("--lighting-lux", type=int, default=0)
-    ap.add_argument("--timeout", type=float, default=40.0)   # 30 s travel + the 10 s hold requirement
+    ap.add_argument("--timeout", type=float, default=65.0)   # matches sim/rl/world2d.EP_LEN_S
     ap.add_argument("--controller", choices=["reflex", "policy"], default="reflex")
     args = ap.parse_args()
 

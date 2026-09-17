@@ -252,7 +252,7 @@ Follow the **per-run checklist** in `docs/procedure.md` exactly, every run.
 - [ ] Session 4 — 10 runs
 - [ ] Session 5 — 10 runs
 - [ ] Session 6 — 10 runs
-- Each run: cone check → battery 7.2–8.0 V → correct sensor for this slot → mass check → speed check (1st of session) → **plop the robot anywhere in the arena, any rotation** (deploy is blind — no marked spawn point needed) → **start video, say the run ID** → `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy --session N --run NN` → stop at goal-hold (10 s) / cone / off-course / 40 s timeout → answer the prompts → reset
+- Each run: cone check → battery 7.2–8.0 V → correct sensor for this slot → mass check → speed check (1st of session) → **plop the robot anywhere in the arena, any rotation** (deploy is blind — no marked spawn point needed) → **start video, say the run ID** → `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy --session N --run NN` → stop at goal-hold (10 s) / cone / off-course / 65 s timeout → answer the prompts → reset
 - [ ] After every session: copy `data/runs.csv` + the videos off the Pi, **back up twice**
 - [ ] Rename the videos to `run_<id>.mp4` (no sensor in the name); keep the sensor↔id key in a file you don't open yet
 

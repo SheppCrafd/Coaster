@@ -7,6 +7,8 @@ __pycache__/
 # Trained models and generated artifacts
 sim/rl/checkpoints/
 sim/rl/viewer.html
+sim/rl/viewer_*.html
+!sim/rl/viewer_template.html
 sim/rl/live.html
 sim/rl/live-*.html
 sim/rl/live.json*

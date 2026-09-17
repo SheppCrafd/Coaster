@@ -95,8 +95,9 @@ used for **every** run. Full spec + diagram: `docs/course.md`.
 - **Goal disc** — fixed, far end, centred: X = 5.84 m, Y = 1.83 m, 3 ft diameter.
   Never moves.
 - **Success** = the whole robot footprint inside the goal disc, **held 10 s**.
-  **Fail** = touching any cone, or driving out of the footprint. **Timeout** 40 s
-  (30 s travel allowance + the 10 s hold requirement).
+  **Fail** = touching any cone, or driving out of the footprint. **Timeout** 65 s
+  (30 s nominal travel allowance + the 10 s hold requirement + 25 s measured margin
+  for the wider beam-reactive safety standoffs).
 
 Every cone is the same object, so **cone type is not a variable** — it is a fixed
 property of the one course. The mechanism under test is beam **geometry**: the

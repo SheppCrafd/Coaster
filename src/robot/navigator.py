@@ -32,7 +32,23 @@ except ImportError:            # package import (src.robot.policy_runner)
     from . import course
 
 _CELL = 0.07
-_MARGIN = 0.045          # extra clearance pad beyond the robot half-width + cone radius
+# Widened from 0.045 (measured): a real collision landed with the chassis only
+# 12.5cm from a correctly-known, correctly-mapped cone's center -- inside the
+# 0.204m keep-out the old margin implied (cone_r + robot_half + 0.045). The
+# shortfall isn't a mapping error (that cone's tracked position matched truth
+# almost exactly); it's ordinary localization/pure-pursuit tracking error
+# eating into a margin that had no slack budgeted for it. More pad buys that
+# slack back; the tightest known cone pair (0.625m centre-to-centre) still
+# leaves a real, if narrow, corridor at this value.
+# Widened again (measured): a sonar run's TRUE position was already inside the
+# 0.10-margin keep-out a full 15 control steps before the eventual collision --
+# not a last-instant corner-cut, but ~10cm of accumulated localization drift
+# over a long (~52s) run that TrackingLocalizer's own confidence readout
+# (reported 1.00, i.e. "healthy") didn't flag in time. That's a real residual-
+# drift risk this classical pipeline can't fully rule out (the bounded local
+# scan-match trades a hard ceiling on error for never reaching the wrong
+# answer), so the map margin carries the burden of covering it.
+_MARGIN = 0.15           # extra clearance pad beyond the robot half-width + cone radius
 _LOOKAHEAD = 0.30
 _V_CAP = 0.80
 _W_GAIN = 1.9
@@ -44,9 +60,16 @@ _BEAM_MAX_M = 12.0
 _REACT_BINS = 36
 _REACT_AGE = 60
 _REACT_FWD_ARC = math.radians(30.0)
-_REACT_SLOW_D = 0.26
-_REACT_STOP_D = 0.13
-_REACT_SIDE_D = 0.30
+# Widened from 0.26/0.13/0.30 (measured): a fixed-distance reactive threshold
+# implicitly assumes the beam re-confirms clearance often enough to react in
+# time. A wide, slow-sweeping sensor doesn't -- traced a real sonar collision
+# where true clearance decayed smoothly from 9cm to 0 over a full second
+# while the reactive layer never fired, because the bearing bin toward the
+# cone hadn't been freshly re-swept. More standoff distance buys back that
+# reaction-time gap for both sensors (lidar had margin to spare already).
+_REACT_SLOW_D = 0.40
+_REACT_STOP_D = 0.20
+_REACT_SIDE_D = 0.42
 _REACT_STEER_K = 0.9
 _WALL_MARGIN = 0.11      # A* keeps the body this far off every perimeter wall
 
@@ -71,7 +94,13 @@ class _Grid:
         self.ny = max(2, int(_YMAX / _CELL) + 1)
         self.blocked = bytearray(self.nx * self.ny)
         for cx, cy, cr in cones:
-            rad = cr + max(course.ROBOT_HALF_L, course.ROBOT_HALF_W) + _MARGIN
+            # bounding-CIRCLE half-extent (hypot), not the larger axis-aligned
+            # half-width: a rotated rectangular chassis's CORNER swings out to
+            # hypot(half_L, half_W) from centre, not just max(half_L, half_W).
+            # Measured: using max() here left a real collision landing just
+            # 2.4cm inside the intended keep-out -- almost exactly the 3.1cm
+            # this under-approximation drops for this chassis's proportions.
+            rad = cr + math.hypot(course.ROBOT_HALF_L, course.ROBOT_HALF_W) + _MARGIN
             r2 = rad * rad
             i0 = max(0, int((cx - rad) / _CELL)); i1 = min(self.nx - 1, int((cx + rad) / _CELL))
             j0 = max(0, int((cy - rad) / _CELL)); j1 = min(self.ny - 1, int((cy + rad) / _CELL))

@@ -98,6 +98,7 @@ hardware/
   generate.py                 builds all printable STLs -> hardware/stl/
   verify_fit.py               checks fit/clearance/heights -> hardware/FIT_REPORT.md
   wiring_diagram.py           renders docs/wiring_diagram.png (matplotlib, no deps)
+  _render_full.py             renders every STL from 14 angles (6 faces + 8 corners) -> hardware/_renders/, a visual fit check alongside verify_fit.py
   stl/                        the printable robot parts
   cones/                      user-supplied cone STLs (not generated or fit-checked)
 data/
@@ -131,6 +132,7 @@ sim/
     world2d.py                fast 2D sim of the frozen hero cone course + full DR roll (sealed coroplast arena)
     env.py                    Gymnasium-shaped physics harness (obs/reward are gym-API leftovers from the retired hybrid, unused by eval.py)
     eval.py                   run the classical perception -> localize -> plan pipeline for N episodes (--course hero|random|heldout, --seed0 to shard across cores)
+    view_web.py               bake N episodes into a self-contained HTML playback page (sensor sweep, classification, cone-map confidence) -- see docs/commands.md
     requirements-rl.txt       numpy / gymnasium (torch/onnx no longer needed -- no network)
   ros2_ws/src/lekiwi_sim/              >>> the Gazebo Harmonic + ROS 2 package <<<
     launch/arena.launch.py               gz sim + bridge + spawn + avoider, one command

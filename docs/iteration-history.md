@@ -135,11 +135,35 @@ happen.
 | `navigator.py` rebuilt against a live cone list | Occupancy grid rebuilt from `ConeMap.as_list()` instead of the hardcoded `course.CONES_XY` constant, replanned via A* every single control step (the grid is small enough — ~87×52 cells — that this costs nothing) instead of on a fixed interval | Same A* + pure-pursuit + beam-reactive layer, now sourced from a live (not privileged-static) obstacle list | **Kept.** |
 | Odom-seeding bug in `sim/rl/eval.py` (found by testing, fixed same session) | The rewritten eval script solved a startup pose but never wrote it back into the sim world's own `w.ox/oy/oyaw` — the per-step loop then read back the world's UN-seeded odom (still near the spawn-frame origin) instead of the resolved pose, corrupting every subsequent pose estimate within ~10 steps | 100% collision/timeout on the first debug run; root-caused via step-by-step pose tracing, not guessed at | **Fixed** — `w.ox, w.oy, w.oyaw = x, y, yaw` immediately after solving, before the drive loop starts. A reminder that "runs without crashing" and "runs correctly" are different bars — this pipeline needed the debug trace to catch it. |
 | Goal-hold time | `course.HOLD_S` 0.5 s → 10 s (500 steps at the 50 Hz target) | — | **Changed per direction**, not a finding. |
-| Strip the network entirely | Deleted `sim/rl/{net,ppo,train,train_view,bc_pretrain,rollout,expert,reactive_expert,export_onnx,trainctl,check_obs_parity,check_reward,dbg_localize,view2d,view_web}.py`, all checkpoints, all training logs/results | `sim/rl/eval.py` and `src/robot/policy_runner.py` rewritten to call perception → localize → navigator directly, no ONNX session anywhere | **Done.** `src/robot/avoidance.py` (the frozen 3-sector reflex reference controller) untouched — it never used the map or the network. |
+| Strip the network entirely | Deleted `sim/rl/{net,ppo,train,train_view,bc_pretrain,rollout,expert,reactive_expert,export_onnx,trainctl,check_obs_parity,check_reward,dbg_localize,view2d}.py`, all checkpoints, all training logs/results. `view_web.py` was kept and rewritten (below) — it's a generic trace-player, not training-specific | `sim/rl/eval.py` and `src/robot/policy_runner.py` rewritten to call perception → localize → navigator directly, no ONNX session anywhere | **Done.** `src/robot/avoidance.py` (the frozen 3-sector reflex reference controller) untouched — it never used the map or the network. |
 
 **Result, 60-episode eval, hero course, both sensors:** see
 [`algorithm.md`](algorithm.md#results) / `how-it-works.md` for the current
 numbers.
+
+---
+
+## Session 5 — chasing 100%: a real `ConeMap` bug, not a viewer bug
+
+A 100-episode lidar batch measured a genuine 100% (0 collisions); sonar's
+smaller batches kept showing occasional collisions/timeouts. Debugging the
+"Range" viewer surfaced a solid, maxed-out-radius red disc that had no
+business being there, which traced back to a real perception bug rather than
+a rendering one.
+
+| Change | What | Result | Verdict |
+|---|---|---|---|
+| Circle-fit bias spawning phantom cones | A grazing/partial-arc view of a real cone (or a room corner's range discontinuity) biases the Kasa circle fit's centre and radius outward — measured up to ~0.8 m off true centre, well past `ConeMap`'s 0.22 m merge radius. Left uncorrected, this spawned a brand-new, maxed-out-radius (0.17 m vs. a real cone's 0.051 m) phantom entry next to the real, already-locked cone instead of just adding a hit to it — sonar's wider beam hits this far more often than lidar's narrow one | Rendered as a solid, fully-opaque blob in the viewer; a spurious extra obstacle the planner had to detour around for nothing | **Fixed** — `ConeMap.seed()` now snaps any live "cone" detection to its nearest already-known/locked entry (within a generous 1.0 m cap) instead of ever spawning a duplicate. Known cones are never closer than ~0.6 m apart on the hero course, so nearest-neighbour snapping is unambiguous. |
+| Wall-corner misclassification | Some of the remaining phantoms sat right at a wall, not near any real cone — a wall corner's return can still fool the shape test. A real cone's centre is always `cone_wall_margin_m` (0.3, `course_generator.py`) + its own radius from any wall, so no legal cone can ever be that close | — | **Fixed** — `ConeMap.seed()` rejects any live (non-`known`) candidate within 0.3 m of a wall outright, checked before any merge so a string of near-wall noise can't walk an *existing* entry's averaged position into the exclusion zone one merge at a time either. Deliberately kept at the universal-safe 0.3 m bound (not tightened further) — going higher risks rejecting a genuine small-radius cone near a wall on a random/heldout course, which is a missed obstacle, not just clutter. |
+| Confidence-ramp opacity looked broken | Every hero-course cone is seeded `known=True` with `hits` starting at `confirm_hits` (3) immediately — already ~80% opaque from frame 0, so there was nothing left to visibly "ramp." | `ConeMap.as_list_with_hits()` now also returns each entry's `locked` flag | **Fixed** — the viewer renders a `locked` (known/trusted) cone at full confidence immediately (it has nothing left to prove) and reserves the fade-in ramp for genuine live-only candidates. |
+| Diagnostic cloud showing the same wrong color | `ConeMap`'s fixes above stopped bad detections from being *trusted*, but `view_web.py`'s raw per-beam diagnostic cloud still showed `classify_scan`'s original, unfiltered label for the same points | — | **Fixed** — the cloud applies the same known-map sanity check before coloring a point "cone," downgrading an implausible call to "unknown" rather than asserting a color it can't back up. |
+| Sonar turret rotor: transducers faced the counterweight | The HC-SR04's two transducer cans were positioned innermost (radius `R+3`, toward the hub) and its PCB/header outermost (`R+7`/`R+9`, toward the tip) — backwards, since a real board's transducers always face opposite its header | Confirmed by inspecting the bore geometry: the tunnel's material intersection put the can's sensing face toward the hub, not the room | **Fixed** in `hardware/generate.py`'s `build_sonar_turret_rotor()` — swapped the offsets so the cans are outermost and the PCB/header innermost. Regenerated STLs; `verify_fit.py` still 56/56. |
+
+Net effect at this session's end: lidar independently reconfirmed at 100/100
+across two full batches; sonar's small-sample batches (5–10 episodes) ran
+clean (0 collisions) post-fix, though a full large-sample reconfirmation for
+sonar was still in progress. See `how-it-works.md` for whatever the latest
+confirmed numbers are.
 
 ---
 

@@ -117,8 +117,12 @@
     //      the ground-truth sc.cones below ----
     const RR = 0.16;
     for (const c of (fr && fr.cone_map) || []) {
-      const [ccx, ccy, ccr, hits] = c;
-      const a = confAlpha(hits);
+      const [ccx, ccy, ccr, hits, locked] = c;
+      // a locked cone came from the known course map -- it's ground truth
+      // from frame 0, nothing left to "build confidence" in, so it renders
+      // solid. Only a genuine live candidate (never confirmed against the
+      // known map) shows the ramp-from-faint confidence build.
+      const a = locked ? 1.0 : confAlpha(hits);
       ctx.beginPath(); ctx.arc(tx.X(ccx), tx.Y(ccy), (ccr + RR) * tx.s, 0, 7);
       ctx.strokeStyle = hexA(CONE, a * 0.25); ctx.lineWidth = 1; ctx.stroke();
       ctx.beginPath(); ctx.arc(tx.X(ccx), tx.Y(ccy), Math.max(mini ? 1 : 2.5, ccr * tx.s), 0, 7);

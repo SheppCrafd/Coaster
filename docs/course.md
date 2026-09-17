@@ -105,7 +105,10 @@ See `sim/rl/env.py` (the `W_*` constants) for the authoritative values.
   version taught the policy that approaching the goal was a trap).
 - **success** — whole robot footprint (chassis rectangle) inside the 0.4572 m
   goal disc, **held 10 s**
-- **timeout** — 40 s (30 s travel allowance + the 10 s hold requirement), no result
+- **timeout** — 65 s (30 s nominal travel allowance + the 10 s hold requirement + 25 s
+  measured margin -- widening the beam-reactive safety standoffs to close a real
+  collision made some approaches legitimately more cautious/slower, so the clock
+  grows rather than the safety margin shrinking back to fit it), no result
 
 ## Simulation
 
