@@ -5,7 +5,7 @@
 | ok | check | detail |
 |:--:|---|---|
 | PASS | [deck] watertight solid | watertight=True volume=73.4 cm^3 |
-| PASS | [lidar_mast] watertight solid | watertight=True volume=36.0 cm^3 |
+| PASS | [lidar_mast] watertight solid | watertight=True volume=35.8 cm^3 |
 | PASS | [sonar_turret_base] watertight solid | watertight=True volume=35.9 cm^3 |
 | PASS | [sonar_turret_rotor] watertight solid | watertight=True volume=49.7 cm^3 |
 | PASS | [sonar_rotor_cap] watertight solid | watertight=True volume=4.0 cm^3 |
@@ -21,7 +21,7 @@
 | PASS | [battery_clip] fits 250x250x250 bed | bbox sorted 15.6 x 46.0 x 84.0 mm |
 | PASS | [imu_bracket] fits 250x250x250 bed | bbox sorted 5.4 x 22.4 x 42.0 mm |
 | PASS | [deck] volume within the 75 cm^3 budget | 73.4 cm^3 |
-| PASS | [lidar_mast] volume within the 36 cm^3 budget | 36.0 cm^3 |
+| PASS | [lidar_mast] volume within the 36 cm^3 budget | 35.8 cm^3 |
 | PASS | [sonar_turret_base] volume within the 37 cm^3 budget | 35.9 cm^3 |
 | PASS | [sonar_turret_rotor] volume within the 56 cm^3 budget | 49.7 cm^3 |
 | PASS | [sonar_rotor_cap] volume within the 6 cm^3 budget | 4.0 cm^3 |
@@ -80,7 +80,7 @@ Edge treatment: outer vertical corners filleted 3 mm, top edges chamfered 1 mm, 
 | part | orient | supports | solid vol | ~mass PLA @ 20% |
 |---|---|---|--:|--:|
 | deck | as modelled (flat), coffered underside | none | 73.4 cm^3 | ~38 g |
-| lidar_mast | as modelled (base down), hollow shell + side windows | none | 36.0 cm^3 | ~19 g |
+| lidar_mast | as modelled (base down), hollow shell + side windows | none | 35.8 cm^3 | ~19 g |
 | sonar_turret_base | as modelled (base down), pocketed plate | none | 35.9 cm^3 | ~19 g |
 | sonar_turret_rotor | hub down (bores bridge < 16 mm), I-sectioned arm + mirrored counterweight | none | 49.7 cm^3 | ~26 g |
 | sonar_rotor_cap | as modelled | none | 4.0 cm^3 | ~2 g |

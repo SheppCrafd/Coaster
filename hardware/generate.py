@@ -320,10 +320,20 @@ def build_lidar_mast() -> trimesh.Trimesh:
     # grid (spaced for ~10mm bays) was ever sized to bridge. A wire pass-
     # through doesn't need to be that long; 18mm from the rear wall inward
     # is plenty and keeps every remaining roof strip within normal bay span.
+    #
+    # Offset off the centreline (Y=0), not on it: the REAR of LD19's 3
+    # mounting holes is at (-LIDAR_HOLE_SPAN_FWD/2, 0) -- dead centre of
+    # where a Y=0 slot sits -- so a centred slot removed the only material
+    # that hole had to cut into, silently leaving the LD19's third screw
+    # with nothing to bite (found by directly ray-casting the mesh; no
+    # checker here catches a specific real hole missing its material).
+    # slot_yoff clears the hole (radius LIDAR_MOUNT_HOLE_D/2) with margin;
+    # the wall pass-through moves with it so the wire path stays straight.
     slot_len = 18.0
+    slot_yoff = 10.0
     cut.append(_obround(slot_len, 9.0, wall + 2,
-                        at=(-outer_x / 2 + wall + slot_len / 2, 0, H - wall / 2), axis="x"))
-    cut.append(_box(wall + 2, 10.0, 11.0, at=(-outer_x / 2 + wall / 2, 0, H - 5.5)))
+                        at=(-outer_x / 2 + wall + slot_len / 2, slot_yoff, H - wall / 2), axis="x"))
+    cut.append(_box(wall + 2, 10.0, 11.0, at=(-outer_x / 2 + wall / 2, slot_yoff, H - 5.5)))
     return _sub(body, cut)
 
 
