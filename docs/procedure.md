@@ -18,10 +18,14 @@ built once and never moved.
   carpet — wheel slip). Tape the outline. Origin `(0,0)` = the spawn-end /
   lateral-min corner; **X** runs the 20 ft length toward the goal, **Y** the 12 ft
   width.
-- **Walls:** stand plastic-cardboard (coroplast) sheeting on all four sides, right
-  at the tape line, tall enough to be in the sensor plane (≥ 20 cm). The policy
-  localises off these walls — the sim assumes they're present on every side, no
-  gaps. No other objects in the arena.
+- **Walls:** solid on all four sides, right at the tape line, tall enough to be
+  in the sensor plane (≥ 20 cm). The policy localises off these walls — the
+  sim assumes they're present on every side, no gaps. No other objects in the
+  arena. Material: coroplast (plastic-cardboard) is the tested, known-good
+  option shown here; paper + 4x printed `wall_corner_bracket` is the actual
+  primary plan (keeps the whole build under $300) *if* it passes the required
+  ultrasonic-reflectivity test — see `docs/bill-of-materials.md` "Arena —
+  walls" and `BUILD.md` §1.7b before committing to either.
 - **Goal disc:** far end, centred — X = 5.84 m (19′2″), Y = 1.83 m (6′0″),
   **3 ft diameter**. Tape/paint it once. Never moves.
 - **Spawn:** none marked — deploy is **blind**. The robot may be plopped
