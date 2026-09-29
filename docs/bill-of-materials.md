@@ -180,7 +180,7 @@ wall-height-in):
 | 12" (30 cm) — 3.2× the 95 mm sensor plane | 11 | **~$128** |
 | 9" (23 cm) — 2.4× margin | 8 | **~$93** |
 
-Combined with the ~$248 robot, coroplast pushes the total to **~$341-376** —
+Combined with the approx. $248 robot, coroplast pushes the total to approx. **$341-376** —
 over $300 at any real margin. The paper+bracket route above is what makes
 the whole build fit under $300, **provided the ultrasonic test passes.**
 
