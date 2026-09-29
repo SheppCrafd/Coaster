@@ -5,17 +5,6 @@ robot**: a 360° spinning time-of-flight **LiDAR** against a **spinning HC-SR04
 ultrasonic turret**. Both are 360° spinning single-beam scanners; only the
 transducer changes.
 
-> **Research question.** How does sensor type — 360° LiDAR against a 360°
-> spinning ultrasonic sonar — affect an autonomous robot's obstacle-avoidance
-> performance?
-
-> **Hypothesis.** The LiDAR uses a narrow (~1°) light beam that reflects off
-> almost any surface at almost any angle. The ultrasonic sensor has a wide
-> (~20–30°) sound beam that glances off the slanted face of a traffic cone
-> (specular reflection) and can straddle two cones at once. So the LiDAR
-> configuration should thread the 14-cone course with **more collision-free runs**
-> and **larger clearances**.
-
 **One independent variable: sensor type.** The robot, the controller, speed, and
 the **hero cone course** — 20 × 12 ft, 14 identical traffic cones, a fixed
 far-end goal disc ([`docs/course.md`](docs/course.md)) — are identical for every
