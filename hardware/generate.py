@@ -276,7 +276,7 @@ def build_lidar_mast() -> trimesh.Trimesh:
     # pockets with ribs left as the UNCUT material between them (the same
     # pattern the deck's underside lightening uses), rather than hollowing
     # one big cavity and unioning ribs back in -- that "hollow then re-add"
-    # order is a genuine manifold3d robustness problem: tightening the rib
+    # order is a real manifold3d robustness problem: tightening the rib
     # spacing that way (tested at 5 and 6 ribs) reliably produced multi-cm^3
     # disconnected phantom chunks, silently dropped by the stray-fragment
     # safeguard -- up to 15% of the part's volume. Cutting pockets directly
@@ -314,7 +314,7 @@ def build_lidar_mast() -> trimesh.Trimesh:
     # bezel lip so the LD19 reads as seated, not just dropped on a slab
     cut.append(_bezel_cut(22.0, P.BEZEL_DEPTH, at=(0, 0, H - P.BEZEL_DEPTH / 2)))
     # rear (-X) cable slot through the top plate and the rear wall. Used to
-    # run the full outer_x length (~48mm) -- a genuine, visible floating
+    # run the full outer_x length (~48mm) -- a visible floating
     # cantilever: the roof strips flanking a slot that long had nothing
     # under them for nearly the part's whole length, way past what the rib
     # grid (spaced for ~10mm bays) was ever sized to bridge. A wire pass-
@@ -583,12 +583,12 @@ def build_sonar_encoder_post() -> trimesh.Trimesh:
     wide (tangential -> the only thing the transducer sees). Its rearward shadow
     is modelled 1:1 by SONAR_BLIND_HALF_DEG so the sim matches (RTSG zero).
 
-    PRINT NOTE -- this is the one part on the robot that genuinely needs sliced
+    PRINT NOTE -- this is the one part on the robot that needs sliced
     supports, and there's no real way around it: the arm has to clear the
     spinning HC-SR04 assembly underneath, so nothing permanent can prop it up
     for most of its ~86.5 mm reach without either colliding with the rotor in
     the assembled robot OR (tried, reverted) growing the pillar enough to
-    measurably widen the sonar's real acoustic shadow past what the trained
+    measurably widen the sonar's real acoustic shadow past what the simulated
     policies assume (3.75deg CAD -> 6.5deg with a support rib added -- an RTSG
     break, not worth it for a printability shortcut). Enable tree/organic
     supports in the slicer for this part, touching only the arm's underside.
@@ -610,10 +610,9 @@ def build_sonar_encoder_post() -> trimesh.Trimesh:
     # NOTE: a permanent support rib was tried here (filling the reach outside
     # the rotor's swept circle) and rejected -- it measurably widened the
     # sonar's real acoustic shadow (3.75deg -> 6.50deg CAD-measured), which
-    # would silently break RTSG against the already-trained policies (the sim
-    # nulls the sonar return inside +-SONAR_BLIND_HALF_DEG=3.75deg; widening
-    # the real shadow without retraining is exactly the kind of sim/real
-    # divergence this project forbids). This part's full arm reach genuinely
+    # would silently put the real robot out of step with the simulator (the sim
+    # nulls the sonar return inside +-SONAR_BLIND_HALF_DEG=3.75deg; a wider real
+    # shadow is exactly the kind of sim/real divergence this project forbids). This part's full arm reach
     # needs sliced print supports -- see the docstring above.
     body = _add([pillar, foot, blend, arm, gusset, *ribs])
 
@@ -667,7 +666,7 @@ def build_battery_clip() -> trimesh.Trimesh:
 
 def build_imu_bracket() -> trimesh.Trimesh:
     """
-    (Change 35, restarted from scratch -- see docs/iteration-history.md for
+    (Restarted from scratch -- see docs/iteration-history.md for
     why the previous ledge/post framing kept failing.) A flat mounting PLATE
     for the MPU-6050/GY-521 breakout, not a framework: a solid base under the
     board's ENTIRE footprint, with a thin registration rim around the edge
@@ -770,7 +769,7 @@ def build_wall_corner_bracket() -> trimesh.Trimesh:
     def _l_box(reach, y0, y1, h, z0):
         """Plain L-shape: the X-leg spans X in [y0,reach], Y in [y0,y1];
         the Y-leg spans Y in [y0,reach], X in [y0,y1]. Both legs share the
-        corner square X,Y in [y0,y1], so this is ONE genuinely connected L
+        corner square X,Y in [y0,y1], so this is ONE connected L
         by construction. A plain union of two boxes is always valid for a
         concave outline like an L (unlike `_rbox`'s convex-hull trick,
         which can't represent one at all).
@@ -830,7 +829,7 @@ def build_wall_corner_bracket() -> trimesh.Trimesh:
     body = _add([foot, outer_wall, inner_wall])
 
     # round the outer wall's sharp 90deg EXTERIOR corner edge, full height,
-    # as a genuine quarter-circle fillet (not a flat chamfer plane): the
+    # as a true quarter-circle fillet (not a flat chamfer plane): the
     # material to remove is the small square corner MINUS the quarter-disk
     # that belongs to a rounded corner of that radius -- a real curve, and
     # a single clean boolean since a convex corner has none of the

@@ -1,51 +1,40 @@
 # Safety
 
-Keep a copy of this on the project board.
+## Laser (LD19 LiDAR)
 
-> The fully classical controller (no neural network — full history in
-> `docs/iteration-history.md`) and the added MPU-6050 IMU and wheel encoders do
-> not affect anything here: the same Class 1 laser, the same battery, the same
-> speed cap, the same moving-robot handling.
+- The LD19 is a **Class 1 laser product** (905 nm infrared, pulsed): eye-safe
+  under all normal conditions of use. No eye protection is needed.
+- Do not open the module, look into the aperture from close range, or run it
+  with the housing open.
+- The beam is invisible. Treat it as on whenever the LiDAR has power.
 
-## Laser (LD19 / D300 LiDAR)
+## Batteries (18650 lithium-ion)
 
-- The LD19 is a **Class 1 laser product** (905 nm infrared, pulsed). Class 1 means
-  it is **eye-safe under all normal conditions of use** — no goggles required.
-- Still: don't disassemble the module, don't stare into the aperture from a few cm
-  away, and don't run it with the housing open. The spinning is what keeps any
-  single spot's exposure tiny.
-- Infrared is invisible — you can't tell by looking whether it's on. Treat it as
-  "on" whenever powered.
-
-## Batteries (18650 Li-ion)
-
-- Use **button-top protected cells** and a proper **Li-ion charger**. Never charge
-  Li-ion on a NiMH charger.
-- Never short the terminals (loose cells in a pocket with keys = fire). Store in a
-  case.
-- Don't over-discharge: stop using a pack at **~6.4 V** (3.2 V/cell) even if the
-  robot still moves.
-- Charge on a hard, non-flammable surface, not unattended overnight.
-- If a cell gets hot, puffs, or smells sweet/chemical: stop, move it outdoors
-  away from anything flammable, don't inhale the fumes.
-- Tape a small **kill switch** in the battery positive lead; use it to stop the
-  robot rather than grabbing at moving wheels.
+- Use **protected button-top cells** from a reputable seller and a lithium-ion
+  charger. Never charge lithium-ion cells on a NiMH charger.
+- Never short the terminals. Carry and store cells in a case, not loose.
+- Stop using a pack at **6.4 V** (3.2 V per cell), even if the robot still moves.
+- Charge on a hard, non-flammable surface, and not unattended overnight.
+- If a cell gets hot, swells, or smells sweet or chemical: stop, move it outdoors
+  away from anything flammable, and avoid the fumes.
+- Stop the robot with the kill switch in the battery's positive lead, not by
+  grabbing the wheels.
 
 ## Moving robot
 
-- Clear the floor of feet, pets, and cables before a run. It's slow (~0.25 m/s)
-  but it will drive into an ankle.
-- Test near the ground, not on a table edge.
-- Fingers away from the wheels/gears when powered.
+- Clear the floor of feet, pets, and cables before a run. The robot is slow
+  (0.25 m/s) but will drive into an ankle.
+- Test on the floor, not on a table.
+- Keep fingers clear of the wheels and gears when the robot is powered.
 
 ## Workshop
 
-- Soldering (if any): ventilated area, stand, don't breathe the flux smoke, wash
-  hands after handling solder.
-- Small parts (M3 hardware, jumper ends): keep away from young siblings/pets.
+- Solder in a ventilated area with a stand; avoid the flux smoke and wash your
+  hands afterwards.
+- Keep small parts (screws, jumper ends) away from young children and pets.
 
 ## Data-collection sessions
 
-- Sessions are long and repetitive — take breaks so scoring attention stays sharp.
-- Two people during filming: one runs the robot, one watches the far side / kill
-  switch.
+- Sessions are long and repetitive; take breaks so attention stays sharp.
+- Two people during filming: one runs the robot, one watches the far side and
+  the kill switch.

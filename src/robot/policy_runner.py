@@ -31,7 +31,7 @@ orientation directly. This is the classical replacement for the old NN
 sign-classifier head; see docs/how-it-works.md.
 
 50 Hz is a TARGET, not a hard guarantee -- a stock Linux kernel on the Pi is
-not a real-time OS. Two things keep this honest instead of silently wrong:
+not a real-time OS. Two things keep a missed tick from silently corrupting the run:
   * every step uses the REAL measured dt for the odometry integral (see
     point 2 above), so an occasional slipped tick does not desync the pose
     estimate from wall-clock reality.
@@ -41,7 +41,7 @@ not a real-time OS. Two things keep this honest instead of silently wrong:
     it does not eliminate it.
 
     from src.robot.policy_runner import run_policy
-    run_policy("lidar", timeout_s=65)   # plop it anywhere, any rotation
+    run_policy("lidar")   # place it anywhere, at any rotation
 
 Needs numpy only (no onnxruntime any more; see requirements-pi.txt).
 """
@@ -109,7 +109,7 @@ def _resolve_startup_pose(sensor, drive, odo):
     return solved
 
 
-def run_policy(sensor_name: str, *, timeout_s: float = 65.0, on_step=None) -> dict:
+def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S, on_step=None) -> dict:
     from .sensors import make_sensor
 
     _boost_priority()
@@ -125,7 +125,7 @@ def run_policy(sensor_name: str, *, timeout_s: float = 65.0, on_step=None) -> di
                 "scan_latency_ms": 0.0, "turns": 0}
     x, y, yaw, loc_conf = resolved
 
-    nav = Navigator()
+    nav = Navigator(sensor_name)
     nav.new_episode()
     cone_map = ConeMap(bounds=(0.0, course.COURSE_LEN_X, 0.0, course.COURSE_WID_Y))
     for cx, cy in course.CONES_XY:          # known hero map -- exact, room frame already
@@ -174,14 +174,14 @@ def run_policy(sensor_name: str, *, timeout_s: float = 65.0, on_step=None) -> di
             y += enc_v * math.sin(yaw) * dt
 
             cx, cy, cyaw = apply_T(x, y, yaw, _T)          # corrected
-            hold = hold + 1 if course.in_goal(cx, cy, cyaw) else max(0, hold - 1)
+            hold = hold + 1 if course.in_goal(cx, cy, cyaw, sensor_name) else max(0, hold - 1)
             if on_step:
                 on_step((b_deg, r_cm), (v_cmd, w_cmd), (x, y, yaw))
             steps += 1
 
             if hold >= hold_req:
                 outcome = "cleared"; break
-            if course.out_of_bounds(cx, cy):
+            if course.out_of_bounds(cx, cy, cyaw, sensor_name):
                 outcome = "out_of_bounds"; break
 
             nxt += DT_NOM

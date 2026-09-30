@@ -15,9 +15,9 @@ course (open-area size, cone count/position/size/shape, goal location, robot spa
 pose) is drawn once from that seed and never changes again -- matching plan.md's
 explicit "randomized once, at generation time" requirement, not real-time jitter.
 
-Seed convention (also see scripts/play.py, Phase 8's held-out eval requirement):
-  seeds [0, TRAIN_SEED_UPPER)              -> training pool
-  seeds [TRAIN_SEED_UPPER, TOTAL_SEEDS)     -> held-out eval pool, never seen in training
+Seed convention:
+  seeds [0, TRAIN_SEED_UPPER)              -> the generator's main pool (the hero course is seed 0)
+  seeds [TRAIN_SEED_UPPER, TOTAL_SEEDS)     -> held-out layouts for the --course heldout stress test
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 TOTAL_SEEDS = 1_000_000
-TRAIN_SEED_UPPER = 900_000  # seeds >= this are held out for Phase 8 eval, never sampled during training
+TRAIN_SEED_UPPER = 900_000  # seeds >= this are the held-out stress-test layouts
 
 MIN_OPEN_AREA_SQM = 9.2903  # 100 sq ft, per plan.md's explicit area guarantee
 
@@ -38,7 +38,6 @@ CONE_SHAPES = ("cone", "pylon", "barrel")
 # _generate_candidate), not a separate size bracket per shape. Explicit user-specified
 # range: 0.25-2 ft tall (0.0762-0.6096m), 0.125-1 ft diameter i.e. 0.0625-0.5 ft radius
 # (0.01905-0.1524m). Wide on purpose -- from a small pylon-sized nub to a tall drum --
-# tune down once Phase 8 eval shows whether the policy generalizes across the full range.
 CONE_SIZE_RANGE_M = {"radius": (0.01905, 0.1524), "height": (0.0762, 0.6096)}
 
 

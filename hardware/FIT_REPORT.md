@@ -1,6 +1,6 @@
 # Fit verification report
 
-**60/60 checks passed** (ALL PASS)
+**74/74 checks passed** (ALL PASS)
 
 | ok | check | detail |
 |:--:|---|---|
@@ -64,6 +64,20 @@
 | PASS | SONAR_BLIND_HALF_DEG equals the measured CAD shadow (RTSG) | CAD 3.75 deg vs params 3.75 deg -- sim/rl/world2d.beam_reading nulls +-this |
 | PASS | sim/domain_randomization.py SONAR_BLIND_HALF_DEG == params (3.75) | found [3.75] |
 | PASS | src/robot/sensors.py SONAR_BLIND_HALF_DEG == params (3.75) | found [3.75] |
+| PASS | footprint.DECK == params | footprint (0.025, 0.0, 0.0925, 0.05) vs params (0.025, 0.0, 0.0925, 0.05) |
+| PASS | footprint.WHEEL_LEFT == params | footprint (0.0, 0.075, 0.033, 0.013) vs params (0.0, 0.075, 0.033, 0.013) |
+| PASS | footprint.WHEEL_RIGHT == params | footprint (0.0, -0.075, 0.033, 0.013) vs params (0.0, -0.075, 0.033, 0.013) |
+| PASS | footprint.CASTER == params | footprint (0.13, 0.0, 0.006, 0.006) vs params (0.13, 0.0, 0.006, 0.006) |
+| PASS | footprint sonar spin axis == FRONT_MOUNT_CENTER_X | 0.088 m vs 88.0 mm |
+| PASS | footprint sonar swept radius covers SONAR_SWEPT_R | 0.0551 m vs 55.1 mm |
+| PASS | footprint.DECK_Z0 == params | 0.041 m vs 0.0410 m |
+| PASS | footprint.WHEEL_RADIUS == params | 0.033 m vs 0.0330 m |
+| PASS | footprint.SONAR_HEAD_Z0 == params | 0.084 m vs 0.0840 m |
+| PASS | sim cone taper == params CONE_TOP_D / CONE_BASE_D | sim CONE_TOP_RATIO = 30.0 / 101.6 vs params 30.0/101.6 |
+| PASS | src/robot/odometry.py ENC_CPR == params ENC_COUNTS_PER_WHEEL_REV | odometry [1440.0] vs params 1440.0 |
+| PASS | sim/domain_randomization.py pinned lidar_fwd_offset_m == params (0.088 m) | found [0.088] |
+| PASS | sim/domain_randomization.py pinned sonar_fwd_offset_m == params (0.088 m) | found [0.088] |
+| PASS | sim/domain_randomization.py pinned sonar_arm_m == params (0.040 m) | found [0.04] |
 
 ## Key assembled heights (mm above the floor)
 

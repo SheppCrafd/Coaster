@@ -1,36 +1,20 @@
 """
-env.py  --  Gymnasium environment for the streaming obstacle-avoidance policy.
+env.py  --  builds a randomised simulated world for each episode.
 
-One step = one control-loop iteration (~50 Hz nominal; the true per-step dt is
-the real elapsed time, jittered per DR, and odometry integrates that SAME dt --
-policy_runner measures it with perf_counter, so there is no sim/real time-base
-gap). The 84-number observation is built by the ONE shared function
-src/robot/obs_spec.build_obs -- sensor + proprioception, no privileged goal/cone
-state:
+`AvoidEnv` wraps sim/rl/world2d.World in a Gymnasium-style interface. On reset()
+it samples a domain-randomisation config (sim/domain_randomization.py) onto the
+robot dynamics and sensor model and builds the course: the hero layout, started
+by the placement rule in docs/procedure.md for --course random, from one fixed
+pose for --course hero, or from unseen generated layouts for --course heldout.
+sim/rl/eval.py and sim/rl/view_web.py drive it one control step (~50 Hz) at a
+time; the per-step dt is the real elapsed time, jittered per the randomisation,
+and odometry integrates that same dt, as policy_runner does on the robot.
 
-    [ bearing/180 , range/BEAM_MAX_M , valid ,        # current spinning-beam sample
-      x , y , cos(yaw) , sin(yaw) ,                    # ONBOARD dead-reckoned pose
-      vx , vy(=0) , omega ,                            # body velocity estimate
-      prev_v , prev_omega ,                            # own last command
-      (x_body, y_body, present) x 24 ]                 # rolling local obstacle cloud
-
-Action is (v, omega). The goal is ALWAYS the fixed disc at the far +x end; the
-policy never gets a goal vector -- it localises off the walls + odometry.
-
-Reward (see W_* below): potential-based approach shaping (always kept -- it
-telescopes to net progress toward the goal, a closed loop nets ~0), a one-shot
-+100 for holding the whole chassis in the goal disc (SUCCESS), a one-shot -10 on
-any contact (cone or wall), a small per-step time cost so a 30 s timeout (~ -15)
-is worse than a clean crash, and a small ratcheted bonus for racking up
-consecutive in-goal-disc steps toward the hold. Actually reaching the goal
-dominates every other outcome by ~100.
-
-Per episode a fresh domain-randomisation config (sim/domain_randomization.py) is
-sampled onto the robot dynamics + sensor model; the course is always the hero
-layout. The curriculum widens two things together with training progress: the
-cone size, and the spawn band -- a goal-centred patch that grows linearly to the
-whole footprint by progress 1.0. At 1.0 (i.e. eval / deploy, which never touch
-the curriculum) spawn is fully random, exactly as before.
+Retained from a retired learned controller (docs/iteration-history.md) and not
+used by the current pipeline: the observation vector step() returns
+(src/robot/obs_spec.build_obs), the reward terms (the W_* and K_* constants
+below), the training curriculum (set_curriculum), and the extra ground-truth
+entries in `info`. eval.py reads none of them.
 """
 
 from __future__ import annotations
@@ -60,8 +44,11 @@ from world2d import (World, Dynamics, SensorModel, hero_layout,   # noqa: E402
 import obs_spec                                                # noqa: E402
 from obs_spec import build_obs, new_map, new_scan, OBS_DIM     # noqa: E402
 from localize import SpinLocalizer, SPIN_SECONDS               # noqa: E402  (shared sim+robot)
+import odometry                                                # noqa: E402  (encoder + gyro constants)
 
 assert obs_spec.BEAM_MAX_M == BEAM_MAX_M, "obs_spec vs world2d BEAM_MAX_M mismatch"
+import course as _course                                       # noqa: E402
+assert _course.EPISODE_TIMEOUT_S == EP_LEN_S, "robot timeout vs sim episode length mismatch"
 _hl = hero_layout()
 assert (abs(obs_spec.GOAL_XY[0] - _hl.goal_x) < 1e-3
         and abs(obs_spec.GOAL_XY[1] - _hl.goal_y) < 1e-3
@@ -76,7 +63,8 @@ assert len(obs_spec.CONES_XY) == len(_hl.cones) and all(
 ACT_DIM = 2                       # [v in 0..1 after remap, omega in -1..1]
 HARD_STEP_CAP = int(EP_LEN_S * 50 * 1.5)   # safety only; real end is world.t >= EP_LEN_S
 
-# Reward (the policy never sees it, sim or robot -- this only steers training).
+# Reward -- retained from the retired training setup; nothing in the current
+# pipeline reads it.
 #   1. approach shaping, potential-based (gamma=1 form):
 #        W_APPROACH * (prev_gd - gd)      -- +ve toward the goal
 #      ALWAYS kept. Over an episode it telescopes EXACTLY to W_APPROACH*(gd0-gd_T)
@@ -111,16 +99,16 @@ HARD_STEP_CAP = int(EP_LEN_S * 50 * 1.5)   # safety only; real end is world.t >=
 #      step 1 (no previous command to be smooth against).
 W_APPROACH = 6.0      # Ch14: going toward the goal must outweigh non-committal wandering (still telescopes -> non-farmable)
                        # (R18e note: tried doubling to 12.0 -- FAILS the crash-at-goal / timeout non-farmability
-                       # checks in check_reward.py; the safe ceiling given W_COLLIDE=10, W_SUCCESS=100 is only
+                       # checks (the (since removed) reward checks, since removed); the safe ceiling given W_COLLIDE=10, W_SUCCESS=100 is only
                        # ~6.4, i.e. already maxed out at 6.0. Reverted -- see R18e for the actual lever tried.
 W_SUCCESS = 100.0
-W_COLLIDE = 14.0       # (Change 31: 10->25, Change 32: 25->14) one-shot cone/wall contact cost.
+W_COLLIDE = 14.0       # one-shot cone/wall contact cost.
                        #   25 (R28) over-suppressed: col 24% but the policy BALKED -- to 55%+,
                        #   success declining. 14 = a crash hurts but isn't terrifying; paired
                        #   with Ch32's freed final approach + closing pull. Still < W_SUCCESS.
-                       #   (check_reward test (b)/(c) use the imported constant -> auto-tracks.)
+                       #   
 W_TIME = 0.002         # tiny per-step time cost (discourage aimless donuts)
-W_FAR = 0.03           # (Change 29) DENSE, NON-TELESCOPING distance-to-goal bleed: r -= W_FAR*min(1, gd/FAR_D0)
+W_FAR = 0.03           # DENSE, NON-TELESCOPING distance-to-goal bleed: r -= W_FAR*min(1, gd/FAR_D0)
                        #   every step the footprint is NOT in the goal disc, regardless of motion. The
                        #   approach shaping above is potential-based -- it telescopes to 0 on a freeze -- so
                        #   standing still cost only W_TIME+W_IDLE (~-87/episode), which R21-R24 all learned
@@ -129,9 +117,9 @@ W_FAR = 0.03           # (Change 29) DENSE, NON-TELESCOPING distance-to-goal ble
                        #   goal. Non-farmable: circling at constant distance still bleeds; rush-to-collide
                        #   (~ +shaping -W_COLLIDE) still nets far below rush-to-goal (~ +shaping +W_SUCCESS).
                        #   Episode-max bleed = W_FAR * HARD_STEP_CAP (~-67), same order as W_IDLE, well below
-                       #   W_SUCCESS. See check_reward.py for the updated non-farm bounds.
+                       #   W_SUCCESS. 
 FAR_D0 = 6.0           # metres; gd normaliser (~room diagonal). gd/FAR_D0 clamps to 1.0.
-W_IDLE = 0.10          # (Change 29: 0.06 -> 0.10) per-step penalty while NEARLY STOPPED and not in the goal disc. Every
+W_IDLE = 0.10          # per-step penalty while NEARLY STOPPED and not in the goal disc. Every
                        #   prior run collapsed into a "freeze for 30 s" basin: timeout at ~-15
                        #   beat moving-and-maybe-crashing, and once frozen the beam sweep stops
                        #   giving the motion parallax the localisation needs -> loc regresses ->
@@ -141,16 +129,16 @@ W_INGOAL = 0.40        # ratchet bonus per new-max consecutive-hold step (caps a
 W_ENTER = 12.0         # one-shot the first step the footprint is in the goal disc this episode
 W_HOLD = 0.15          # per-step while the WHOLE footprint is in the goal disc: W_HOLD*(1 - d_centre/goal_r).
                        #   Dense "centre up and stay" signal; caps at hold_req*W_HOLD (~3.75) << W_SUCCESS,
-                       #   needs the true footprint in -> non-farmable. Makes "plopped in the goal -> park"
+                       #   needs the true footprint in -> non-farmable. Makes "placed in the goal -> park"
                        #   net-positive from step 1.
 W_SMOOTH = 0.01        # tiny action-delta regulariser -- keeps the real motors from thrashing
 
-# (Change 30) reference-nav dense terms (reiniscimurs velodyne_env, IPAPRec). The
+# reference-nav dense terms (reiniscimurs velodyne_env, IPAPRec). The
 # reward only ever PENALISED; nothing paid the policy to make DECISIVE progress
 # toward the goal or to EASE OFF a cone before hitting it. R26 (localiser + W_FAR)
 # showed the policy now knows the goal direction and beelines straight through the
 # cone field -> col ~55% and climbing. These add the two missing gradients.
-_REF_TERMS = True   # (Change 30) master switch for the 3 dense terms below. check_reward.py
+_REF_TERMS = True   # master switch for the 3 dense terms below. the (since removed) reward checks
                     #   sets this False so its exact-value assertions stay clean; a dedicated
                     #   test_ref_terms covers the terms themselves.
 K_FWD  = 0.05   # + per step: K_FWD * (v/V_MAX, clamped >=0) * max(0, cos(bearing-to-goal - yaw)).
@@ -219,11 +207,11 @@ class AvoidEnv(gym.Env):
         self._act_buf: deque = deque()
         self._scan = new_scan()         # rolling range scan (odom-world frame) -> obs
         self._omap_true = new_map()     # measured points, true world frame (viewers only)
-        # (Change 25) PRIVILEGED, TRAINING-ONLY per-bin ground truth: was the most
+        # PRIVILEGED, TRAINING-ONLY per-bin ground truth: was the most
         # recent hit in this bin a cone (1.0) or not (0.0, default -- wall/clutter/
         # no-hit). Never in the obs -- only a loss target for net.py's wall/cone
         # classifier, which itself only ever reads the scan (RTSG stays zero; see
-        # docs/iteration-history.md, Change 25).
+        # docs/iteration-history.md).
         self._cone_gt = [0.0] * obs_spec.N_BINS
         self._prev = np.zeros(ACT_DIM, np.float32)
         self._prev_gd = 0.0
@@ -234,7 +222,7 @@ class AvoidEnv(gym.Env):
         self._hold_req = 25
         self._cur_progress = 1.0        # 1.0 == full course; train.py lowers it early (curriculum)
 
-    # -- training-only difficulty ramp --------------------------------- #
+    # -- training-only difficulty ramp (retired; eval never calls it) ---- #
     def set_curriculum(self, progress: float) -> None:
         """progress in [0,1], global training progress. Drives TWO ramps together:
         (1) cone size -- near-nub early, widening to straddle the real 1.0x build by
@@ -259,12 +247,9 @@ class AvoidEnv(gym.Env):
         cfg = CourseGeneratorCfg()
         wm = cfg.robot_radius_m + cfg.robot_clearance_margin_m
         p = self._cur_progress
-        if self.pinned:
-            lo = hi = 1.0
-        else:
-            # cone SIZE ramp (unchanged): near-nub early -> a WIDE spread by p=1
-            # (0.55x-1.60x the real 10in hero cone -> 5.5-16 cm base).
-            lo, hi = 0.30 + 0.25 * p, 0.55 + 1.05 * p   # p0:[.30,.55]  p1:[.55,1.60]
+        # every printed cone is the same size, so the cones are never scaled
+        lo = hi = 1.0
+        if not self.pinned:
             x_lo, x_hi, y_lo, y_hi = _spawn_band(
                 p, wm, base.length_m, base.width_m, base.goal_x, base.goal_y)
 
@@ -279,7 +264,7 @@ class AvoidEnv(gym.Env):
                 # tried and REVERTED -- it made true heading correlate with position,
                 # so the net learned to predict heading from the weak position signal
                 # instead of from geometry, a cheat that collapsed at cur 1.0. Blind
-                # heading recovery has to be trained honestly from step 0.
+                # heading recovery has to be trained from step 0 with no such shortcut.
                 sx = r.uniform(x_lo, x_hi)
                 sy = r.uniform(y_lo, y_hi)
                 sh = r.uniform(-math.pi, math.pi)
@@ -289,11 +274,9 @@ class AvoidEnv(gym.Env):
                 goal_x=base.goal_x, goal_y=base.goal_y, goal_radius_m=base.goal_radius_m,
                 spawn_x=sx, spawn_y=sy, spawn_heading_rad=sh)
             ok, why = validate_layout(cand, cfg)
-            if ok or why == "spawn overlaps goal area":   # ALSO accept "plopped in / at the goal":
-                return cand                               #   the real deploy can start there, so the
-                                                          #   policy must learn to recognise it and just
-                                                          #   hold, not drive out and back. Still rejects
-                                                          #   spawns on a cone / unreachable.
+            if ok:                                        # the procedure's placement rule (docs/procedure.md):
+                return cand                               #   axle >= 0.20 m from every cone edge, wall, and the
+                                                          #   goal circle; any heading
             hi = max(lo, hi * 0.9)                    # cones too fat to leave a path -> shrink, retry
             if not self.pinned and i >= 3:            # tight band gets the first 4 tries; then ease toward
                 x_lo = wm + (x_lo - wm) * BAND_RETRY_SHRINK   #   full so a hard seed still places (no-op once full)
@@ -322,13 +305,13 @@ class AvoidEnv(gym.Env):
             latency_spike_prob=0.0 if z else cfg.latency_tail_prob,
             gain_sag=0.0 if z else cfg.drift_battery,
             motor_deadband=0.0 if z else cfg.motor_deadband,
-            # (Change 35) IMU gyro error -- MPU-6050 class after a power-on bias
+            # IMU gyro error -- MPU-6050 class after a power-on bias
             # cal: ~1% scale, ~0.02 rad/s residual bias, ~0.01 rad/s white noise.
             # MPU-6050 after a 1 s power-on still-calibration (odometry.calibrate):
             # CONSERVATIVE -- ~0.4% scale, ~0.1 deg/s residual+thermal bias (~2 deg
             # of heading over an 18 s run), ~0.3 deg/s per-sample noise (integrates
             # down). Measure yours with tools/imu_bias_check and tighten if better.
-            # (Change 41) BOM-part values, datasheet + still-cal -- NOT yet measured on
+            # BOM-part values, datasheet + still-cal -- NOT yet measured on
             # real hardware (parts not in hand). MPU-6050 after odometry.calibrate()'s
             # 1 s still bias-null: in-run bias stability ~0.001 rad/s (~3.4 deg/min),
             # rate-noise ~0.0035 rad/s (integrates down). BUILD.md: run tools/imu_bias_check
@@ -337,12 +320,19 @@ class AvoidEnv(gym.Env):
             gyro_scale=1.0 if z else r.uniform(0.996, 1.004),
             gyro_bias=0.0 if z else r.gauss(0.0, 0.0010),
             gyro_noise=0.0 if z else 0.0035,
-            # quadrature Hall encoders, 1440 CPR: scale error is wheel-radius tolerance
+            # Hall quadrature encoders: scale error is wheel-radius tolerance
             # (~+-0.8% caliper-set) -> ~0.04 m along-track over a 5 m traverse; edge jitter.
             enc_scale=1.0 if z else r.uniform(0.992, 1.008),
             enc_noise=0.0 if z else 0.003,
+            # the sensors' own resolution -- structural, so on in pinned mode too:
+            # whole encoder counts at the robot's calibrated counts-per-rev, and the
+            # gyro's 16-bit output behind its 44 Hz on-chip filter (odometry.py config)
+            enc_m_per_count=2.0 * math.pi * odometry.WHEEL_RADIUS_M / odometry.ENC_CPR,
+            gyro_lsb_dps=odometry._GYRO_LSB_250DPS,
+            gyro_dlpf_hz=44.0,
         )
         common = dict(
+            beam_z_m=cfg.sensor_mount_height_m,                     # print + assembly height tolerance
             bearing_bias_deg=0.0 if z else r.gauss(0, 1.2),          # mount tolerance
             range_bias_m=0.0 if z else r.gauss(0, 0.008),
             jitter_still_deg=0.1 if z else r.uniform(0.1, 0.5),
@@ -351,8 +341,8 @@ class AvoidEnv(gym.Env):
             sen = SensorModel(kind="sonar",
                               sweep_dps=cfg.sonar_spin_hz * 360.0,
                               max_range_m=4.0,               # HC-SR04 reliable ceiling (== sensors.py 395 cm reject)
-                              fwd_offset_m=0.051 if z else cfg.sonar_fwd_offset_m,
-                              arm_m=0.055 if z else cfg.sonar_arm_m,
+                              fwd_offset_m=0.088 if z else cfg.sonar_fwd_offset_m,
+                              arm_m=0.040 if z else cfg.sonar_arm_m,
                               sweep_wobble=0.0 if z else cfg.sonar_spin_wobble,
                               beam_half_deg=14.0 if z else cfg.sonar_half_angle_deg,
                               bearing_read_err_deg=0.0 if z else cfg.encoder_angle_err_deg,
@@ -373,6 +363,7 @@ class AvoidEnv(gym.Env):
         else:
             sen = SensorModel(kind="lidar",
                               sweep_dps=LIDAR_STREAM_SWEEP_DPS,
+                              pitch_deg=cfg.lidar_pitch_err_deg,       # mast not perfectly level
                               max_range_m=12.0,              # LD19 rated range
                               fwd_offset_m=0.088 if z else cfg.lidar_fwd_offset_m,
                               beam_half_deg=LIDAR_BEAM_HALFWIDTH_DEG,
@@ -382,7 +373,7 @@ class AvoidEnv(gym.Env):
                               # matte plastic cones aren't glossy -> multipath-short is rare
                               misread_prob=0.0 if z else r.uniform(0.0, 0.012),
                               # ...and they aren't a *dark* target: only a little grazing loss off
-                              # the curved face. cfg.lidar_dark_dropout (0.10-0.55) is for genuine
+                              # the curved face. cfg.lidar_dark_dropout (0.10-0.55) is for real
                               # low-reflectivity obstacles -- the 14-cone course has none.
                               dark_dropout=0.0 if z else r.uniform(0.0, 0.06),
                               jitter_moving_deg=0.1 if z else r.uniform(0.3, 1.3),
@@ -423,7 +414,7 @@ class AvoidEnv(gym.Env):
     def _obs(self) -> np.ndarray:
         w = self.world
         b_deg, r_cm = w.beam_reading()          # one live sweep sample (has RNG side effects)
-        self._last_beam = (b_deg, r_cm)         # (Change 40) the SAME sample build_obs consumes --
+        self._last_beam = (b_deg, r_cm)         # the SAME sample build_obs consumes --
                                                 #   handed to the shared navigator's beam-reactive
                                                 #   layer; no extra beam_reading() call, no RNG hit.
         # SAME builder the robot runs -- src/robot/obs_spec.build_obs. Pose/vel are
@@ -441,7 +432,7 @@ class AvoidEnv(gym.Env):
             wa = w.yaw + math.radians(b_deg)
             sox, soy = w._scan_origin(b_deg)
             self._omap_true.add(sox + r_m * math.cos(wa), soy + r_m * math.sin(wa))
-            # (Change 25) privileged ground truth for THIS bin -- same odom-world
+            # privileged ground truth for THIS bin -- same odom-world
             # binning obs_spec.build_obs just used (odom yaw, not true yaw, so the
             # index lines up with the bin build_obs actually wrote into).
             wb = obs_spec._wrap(w.oyaw + math.radians(b_deg))
@@ -465,7 +456,7 @@ class AvoidEnv(gym.Env):
             AvoidEnv._N_SPIN = int(round(SPIN_SECONDS / DT_NOM))
         bh = w.sen.beam_half_deg if self.sensor == "sonar" else 0.5
         loc = SpinLocalizer(beam_half_deg=bh)
-        # (Change 35) the robot NULLS the gyro bias during this dead-still phase
+        # the robot NULLS the gyro bias during this dead-still phase
         # (odometry.Odometry.calibrate) and the encoders read ~0, so its odom pose
         # does not move while it sweeps. Mirror that: hold odom fixed across the
         # spin (w.step still advances the true pose / sensor sweep / RNG).
@@ -497,11 +488,11 @@ class AvoidEnv(gym.Env):
         self.world.reset()
         if self.localize_on_reset:
             self._startup_localize()                  # spin + scan-match -> seeds w.ox/oy/oyaw
-        # (Change 37) privileged, training-only: did the startup localiser resolve
+        # privileged, training-only: did the startup localiser resolve
         # the ~180 sign, or is this a flipped seed? Flipped-seed episodes have a
         # contradictory obs vs any expert / goal-directed target, so ppo.py masks
         # them from the POLICY loss (value + aux still learn from them). ~15% of
-        # random plops. eval / deploy never read this.
+        # random placements. eval / deploy never read this.
         w = self.world
         _herr = abs(math.atan2(math.sin(w.oyaw - w.yaw), math.cos(w.oyaw - w.yaw)))
         self._seed_ok = 1.0 if _herr < math.radians(35.0) else 0.0
@@ -513,12 +504,12 @@ class AvoidEnv(gym.Env):
         self._entered = False
         self._scan = new_scan()         # fresh rolling range scan (odom-world frame -> obs)
         self._omap_true = new_map()     # fresh episode map (true frame -> viewers)
-        self._cone_gt = [0.0] * obs_spec.N_BINS   # (Change 25) fresh privileged wall/cone ground truth
+        self._cone_gt = [0.0] * obs_spec.N_BINS   # fresh privileged wall/cone ground truth
         _ret = self._obs()
         # policy_runner's `scan` is EMPTY until its first control-loop step -- the
         # startup spin never calls build_obs. self._obs() above stamped one sample
         # for the returned reset obs; clear it so step 0 stamps into a fresh scan,
-        # exactly as on the robot (RTSG: check_obs_parity).
+        # exactly as on the robot.
         self._scan = new_scan()
         return _ret, {}
 
@@ -551,18 +542,18 @@ class AvoidEnv(gym.Env):
         if self.world.in_goal():                                   # whole footprint in the disc -> centre up + STAY
             r += W_HOLD * (1.0 - min(1.0, gd / self.world.goal_r)) #   dense, capped hold_req*W_HOLD << W_SUCCESS,
                                                                   #   needs the TRUE footprint in -> non-farmable.
-                                                                  #   "plopped in the goal" is net-positive from step 1.
+                                                                  #   "placed in the goal" is net-positive from step 1.
         r -= W_TIME                                                # tiny time cost
         if not self.world.in_goal():                              # (Ch29) DENSE far-from-goal bleed: does NOT
             r -= W_FAR * min(1.0, gd / FAR_D0)                     #   telescope, so a freeze far from the goal is
                                                                   #   no longer "safe" -- strictly dominated by progress
         if hs == 0 and abs(self.world.v) < 0.35 * V_MAX:           # slow/stopped, not in the goal ->
             r -= W_IDLE                                            #   decisive motion (scan parallax needs it)
-        # (Change 30/32) dense nav shaping terms -- privileged (policy never sees
+        # dense nav shaping terms -- privileged (policy never sees
         # this, it only steers training, like every W_*). Reward DECISIVE motion
         # toward the goal, a NON-telescoping closing pull through the final
         # stretch, no pirouetting, ease off cones EXCEPT in the final approach.
-        # _REF_TERMS is the master switch (check_reward turns it off for its
+        # _REF_TERMS is the master switch (the reward checks turned it off for their
         # exact-value asserts; test_ref_terms covers these terms directly).
         if _REF_TERMS:
             if not self.world.in_goal() and gd < NEAR_D:           # (Ch32) NON-telescoping closing
@@ -614,10 +605,10 @@ class AvoidEnv(gym.Env):
         info["min_clearance_cm"] = self.world.min_clearance_m() * 100.0
         info["goal_dist_m"] = gd
         info["t_s"] = self.world.t
-        info["seed_ok"] = self._seed_ok          # (Change 37) 1 = localiser sign OK, 0 = flipped
+        info["seed_ok"] = self._seed_ok          # 1 = localiser sign OK, 0 = flipped
         # PRIVILEGED, TRAINING-ONLY: the ROOM<->ODOM transform the policy must
-        # recover -- translation + heading mod-PI (Change 21) + a SIGN bit
-        # (Change 22 / R18f: which of the 2 mod-PI axis-ends is actually
+        # recover -- translation + heading mod-PI + a SIGN bit
+        # (which of the 2 mod-PI axis-ends is actually
         # forward -- fwd = cos(dyaw) >= 0). Fed to a small aux head (net.py /
         # ppo.py) that bootstraps the GRU's localisation. Never in the obs,
         # never in ActorOnnx / export -> real-to-sim gap = ZERO.
@@ -628,7 +619,7 @@ class AvoidEnv(gym.Env):
         info["true_pose"] = ((w.x - w.ox) / obs_spec.COURSE_LEN_X,
                              (w.y - w.oy) / obs_spec.COURSE_WID_Y,
                              math.cos(dyaw2), math.sin(dyaw2), fwd)
-        # (Change 25) PRIVILEGED, TRAINING-ONLY: per-TOKEN (N_BINS//4) wall/cone
+        # PRIVILEGED, TRAINING-ONLY: per-TOKEN (N_BINS//4) wall/cone
         # ground truth, downsampled to match net.py ScanEncoder's token
         # granularity -- the loss target for the learned wall/cone classifier
         # that net.py runs on every real (non-privileged) forward pass. Never in

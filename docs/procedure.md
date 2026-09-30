@@ -1,96 +1,88 @@
 # Procedure
 
-This is the run-day protocol. Follow it identically every run so the **only** thing
-that ever changes is the sensor bolted on the front mount. The obstacle course is
-built once and never moved.
-
-> The controller is fully classical — no neural network
-> (`docs/how-it-works.md`, `docs/iteration-history.md`) — but the arena and
-> protocol here are unaffected. Deploy is fully blind: place the robot anywhere,
-> at any rotation, with no marked spawn. There is no model file to point the
-> run command at.
+The run-day protocol. Follow it the same way every run, so that the only thing
+that changes is the sensor module on the front mount. The course is built once
+and never moved.
 
 ---
 
 ## Arena
 
-- **20 ft × 12 ft** (6.096 × 3.6576 m) rectangle on a matte hard floor (not
-  carpet — wheel slip). Tape the outline. Origin `(0,0)` = the spawn-end /
-  lateral-min corner; **X** runs the 20 ft length toward the goal, **Y** the 12 ft
-  width.
-- **Walls:** solid on all four sides, right at the tape line, tall enough to be
-  in the sensor plane (≥ 20 cm). The policy localises off these walls — the
-  sim assumes they're present on every side, no gaps. No other objects in the
-  arena. Material: coroplast (plastic-cardboard) is the tested, known-good
-  option shown here; paper + 4x printed `wall_corner_bracket` is the actual
-  primary plan (keeps the whole build under $300) *if* it passes the required
-  ultrasonic-reflectivity test — see `docs/bill-of-materials.md` "Arena —
-  walls" and `BUILD.md` §1.7b before committing to either.
-- **Goal disc:** far end, centred — X = 5.84 m (19′2″), Y = 1.83 m (6′0″),
-  **3 ft diameter**. Tape/paint it once. Never moves.
-- **Spawn:** none marked — deploy is **blind**. The robot may be plopped
-  anywhere in the open area (≥ 0.2 m clear of a cone or the goal), any
-  rotation; the policy localises itself from the scan against the known cone
-  map. No heading jig, no run-order-sheet spawn column.
-- **Reference ruler / scale:** tape a 30 cm ruler flat in a corner, visible to
-  the camera. Clearance is scaled from it.
-- **Camera:** phone on a tripod / high shelf, whole 20 × 12 ft course in frame,
-  1080p/60fps. Same position every session — mark the tripod feet.
+- **Floor:** a 20 ft × 12 ft (6.096 × 3.6576 m) rectangle on a hard, matte floor.
+  Carpet causes wheel slip. Tape the outline. The origin `(0, 0)` is the corner
+  at the start end on the low-Y side; X runs the 20 ft length toward the goal and
+  Y runs the 12 ft width.
+- **Walls:** on all four sides, standing on the tape line, at least 20 cm tall so
+  they cross the 95 mm sensor plane. The robot localises against these walls,
+  and the simulator assumes them on every side with no gaps. Nothing else stands
+  in the arena.
+  - Planned material: a paper roll held at each corner by a printed
+    `wall_corner_bracket`. **Before building the full perimeter, test one paper
+    panel with the HC-SR04** (`BUILD.md` §1.7b). If the echo is weak or erratic,
+    use coroplast instead (`docs/bill-of-materials.md`, "Arena").
+- **Goal disc:** 3 ft in diameter, centred at X = 5.84 m (19′2″),
+  Y = 1.83 m (6′0″). Tape or paint it once.
+- **Scale reference:** a 30 cm ruler taped flat in one corner, in view of the
+  camera. Clearances are measured against it.
+- **Camera:** a phone on a tripod or high shelf with the whole course in frame,
+  recording at 1080p and 60 fps. Mark the tripod feet so it returns to the same
+  position every session.
 
-## The fixed cone course (build once, tape down, never move)
+## The course
 
-The **hero cone course** — full spec, feet-inches table and diagram in
-[`docs/course.md`](course.md) / `docs/course_map.png`; machine copy
-`src/robot/course.py`. Regenerate the diagram with
-`python sim/render_course_map.py --hero --out docs/course_map.png`.
+Full specification, positions, and diagram: [`course.md`](course.md).
 
-- **14 identical traffic cones** — 4 in base diameter, 9 in tall — one colour.
-  Place each base centre on its marked X/Y and **draw around the base on tape** so
-  it always returns exactly.
-- Photograph the whole course from a corner and from above, ruler in frame, into
-  `docs/photos/`. Re-shoot if anything moves.
-- **Do not change the course after the pilot.** A crushed cone is replaced with an
-  identical one; note it in your lab notebook.
+- **14 identical printed cones**, placed with each base centre on its mark. Draw
+  around each base on the tape so a displaced cone goes back exactly.
+- Photograph the course from a corner and from above, with the ruler in frame,
+  into `docs/photos/`. Re-photograph if anything moves.
+- **Do not change the course after the pilot.** Replace a damaged cone with an
+  identical print and note it in the lab notebook.
 
 ## Lighting
 
-- Overhead room lights on, blinds fixed. Measure **300–500 lux** at the course
-  centre with a phone light-meter app (name the app in your lab notebook); pause runs if
-  it drifts outside the band. Same lighting for every run.
+Overhead lights on, blinds in a fixed position. Measure **300–500 lux** at the
+course centre with a phone light-meter app (record which app). Pause if the
+reading leaves that band.
 
 ---
 
 ## Per-run checklist
 
-1. **Course check:** every one of the 14 cones is on its taped outline.
-2. **Battery:** motor-pack voltage **7.2–8.0 V**. If lower, swap to the charged
-   pair and charge the low pair.
-3. **Sensor:** confirm the correct module (LiDAR mast **or** sonar turret) is bolted to the front mount for this run's slot in the order below.
-4. **Mass check** (first run of each session, and after every sensor swap): weigh
-   the robot; match the recorded target within ±10 g; add/remove coins in the
-   ballast well.
-5. **Speed check** (first run of each session): 1 m taped run, expect ~4.0 s.
-6. **Spawn:** plop the robot anywhere in the open area, any rotation — deploy
-   is blind, no marked point or heading jig needed.
-7. Start the overhead video. Say the run ID out loud.
-8. Launch (the classical controller is the scored one):
-   `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy --session N --run <NN>`
-   (the optional reference reflex runs drop `--controller policy`; log them separately)
-9. Let it run until it (a) is fully inside the goal disc and holds ~10 s, (b)
-   touches a cone, (c) drives off the taped footprint, or (d) hits the 30 s
-   timeout. Kill switch to stop.
-10. `run_trial.py` prompts for what it can't measure; it appends the row to
-    `data/runs.csv`.
-11. Stop the video. Reset the robot to the start. Next run.
+1. **Course:** all 14 cones are on their outlines.
+2. **Battery:** motor pack at **7.2–8.0 V**. If lower, swap in the charged pair
+   and charge the other.
+3. **Sensor:** the correct module for this run (see run order) is on the front
+   mount, retention screw tight.
+4. **Mass** (first run of each session and after every sensor swap): weigh the
+   robot and match the recorded target within ±10 g using coins in the ballast
+   tray.
+5. **Speed** (first run of each session): drive the 1 m taped line; it should take
+   about 4.0 s.
+6. **Placement:** set the robot down with the **midpoint of its rear axle at least
+   20 cm from every cone's base edge, every wall, and the goal disc's edge**, at
+   any heading. Vary the position and heading from run to run; there is no marked
+   start point.
+7. Start the video and say the run ID aloud.
+8. Start the run:
+   `python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy --session N --run NN`
+   (Runs of the optional reference reflex omit `--controller policy` and are
+   logged separately.)
+9. The robot holds still for about 1.6 s to localise, then drives. The run ends
+   when it (a) holds inside the goal disc for 10 s, (b) touches a cone, (c)
+   touches a wall, or (d) reaches the 80 s timeout. Use the kill switch to stop
+   it in any other situation.
+10. Answer `run_trial.py`'s prompts; it appends the row to `data/runs.csv`.
+11. Stop the video. Pick the robot up for the next run.
 
-**60 runs total: 30 LiDAR + 30 ultrasonic.**
+**60 runs in total: 30 LiDAR and 30 ultrasonic.**
 
 ## Run order
 
-Alternate the sensor every run. Do it in **6 sessions of 10** (5 L + 5 U each),
-flipping which sensor starts:
+Alternate the sensor every run, in **6 sessions of 10** (5 of each), switching
+which sensor starts each session:
 
-| Session | Order (L = LiDAR mast, U = sonar turret) |
+| Session | Order (L = LiDAR, U = ultrasonic) |
 |--:|---|
 | 1 | L U L U L U L U L U |
 | 2 | U L U L U L U L U L |
@@ -99,35 +91,42 @@ flipping which sensor starts:
 | 5 | L U L U L U L U L U |
 | 6 | U L U L U L U L U L |
 
-Swapping the module every run is the price of removing battery-drift and
-time-of-day bias — do it. Each swap = 4 bolts on the shared front mount + a mass
-re-check (step 4).
+Alternating every run keeps battery level, floor dust, and time of day from
+lining up with one sensor. A swap is one retention screw on the front mount plus
+the mass check in step 4.
 
 ---
 
-## Scoring rubric (done later, from video, sensor label hidden)
+## Scoring (from video, with the sensor label hidden)
 
 For each run record:
 
 | Field | Definition | How |
 |---|---|---|
-| `collision` | **1** if any part of the robot contacts or moves **any** of the 14 cones during the run; **0** otherwise. | Watch full video |
-| `min_clearance_cm` | Smallest gap between the robot's nearest point and the **nearest cone** across the whole run. If `collision=1`, record `0`. | Step to the closest frame; measure against the reference ruler |
-| `reaction_dist_cm` | Distance from the robot's nose to the **first cone it must avoid** at the first frame it visibly turns for that cone. Blank if it never reacts. | Frame-step; measure |
-| `time_s` | Start-of-motion to the goal-disc hold (or to the fail). | Video timestamps |
-| `notes` | **Start with the outcome word** — `cleared` / `cone` / `off-course` / `timeout` — then anything unusual: wheel slip, spiralling, oscillation, odometry visibly off (missed the disc), sensor obviously lost a cone. | Watch full video |
+| `collision` | **1** if any part of the robot touches or moves any cone during the run, otherwise **0**. | Watch the whole video |
+| `min_clearance_cm` | The smallest gap between the robot and the nearest cone over the run; `0` if `collision` is 1. | Step to the closest frame; measure against the ruler |
+| `reaction_dist_cm` | Distance from the robot's front to the first cone it must avoid, at the first frame it visibly turns for that cone. Blank if it never turns for one. | Step frames; measure |
+| `time_s` | From the start of motion to the start of the successful hold, or to the failure. | Video timestamps |
+| `notes` | Starts with the outcome: `cleared`, `cone`, `wall`, or `timeout`. Then anything unusual: wheel slip, circling, oscillation, a pose visibly off (missed the disc), a cone the sensor clearly lost. | Watch the whole video |
 
-Score **every** video first. Only after all scoring is done, join the
-sensor↔run-ID key and add the `sensor` column. Then run `analysis/analyze.py`.
+Score every video before looking up which sensor each run used. Then join the
+sensor key, add the `sensor` column, and run `analysis/analyze.py`.
 
 ## Pilot gate (end of Phase 5)
 
-Before real data collection you must have:
-- [ ] Both sensors evaluated in sim at 100% on `hero`; `run_trial --controller policy` holds ~50 Hz on the Pi
-- [ ] 5 clean runs per sensor with the classical controller, no code changes needed
-- [ ] Scan latency measured for both (LiDAR ~0.1 s/scan; turret ~0.8 s/rev) and the turret spin re-verified at ~1.25 rev/s
-- [ ] Speed reproducible to ±0.3 s over 1 m
-- [ ] Video scoring tried on 3 pilot runs by two people, clearances agree within 2 cm
-- [ ] `avoidance.py`, `perception.py`, `localize.py`, `navigator.py` committed and tagged `pilot-frozen`
+Before collecting data:
 
-If any box is unchecked, fix it before collecting data you'll have to throw away.
+- [ ] The simulator predictions for both sensors are recorded in the lab notebook
+  ([`simulation.md`](simulation.md)), and `run_trial --controller policy` holds
+  about 50 Hz on the Pi.
+- [ ] 5 clean pilot runs per sensor, with no code changes needed.
+- [ ] Scan period measured for both sensors (LiDAR about 0.1 s per revolution,
+  turret about 0.8 s) and the turret speed confirmed at about 1.25 rev/s.
+- [ ] Speed reproducible to ±0.3 s over 1 m.
+- [ ] Video scoring tried on 3 pilot runs by two people, with clearances agreeing
+  within 2 cm.
+- [ ] `perception.py`, `localize.py`, `navigator.py`, and `avoidance.py`
+  committed and tagged `pilot-frozen`.
+
+Fix anything unchecked before collecting data; otherwise the data may have to be
+discarded.

@@ -115,7 +115,7 @@ class LD19:
                 break
         return f, l, r, speed_dps / 6.0
 
-    # -- streaming (for the RL policy: one virtual single-beam reading / step) - #
+    # -- streaming (for the controller: one virtual single-beam reading / step) #
     def poll(self, max_ms: float = 6.0) -> None:
         """Ingest whatever packets are waiting into a short-lived rolling cloud."""
         for p in self._packets(time.monotonic() + max_ms / 1000.0):

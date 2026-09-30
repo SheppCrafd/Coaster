@@ -50,8 +50,8 @@ STREAM_SWEEP_DPS = 450.0     # virtual single-beam sweep rate (deg/s); 9 deg/ste
 # the room -> report "no echo". RTSG: these MUST equal hardware/params.py
 # (SONAR_BLIND_*) and sim/domain_randomization.py's PINNED values -- the sim
 # (sim/rl/world2d.beam_reading) nulls the identical arc. hardware/verify_fit.py
-# asserts SONAR_BLIND_HALF_DEG == the CAD shadow; check_obs_parity asserts this
-# file matches the sim.
+# asserts SONAR_BLIND_HALF_DEG == the CAD shadow and that this file and the
+# simulator use the same value.
 SONAR_BLIND_HALF_DEG = 3.75
 SONAR_BLIND_CENTER_DEG = 180.0      # dead astern, in the raw AS5600 (rotor-vs-base) frame
 LIDAR_BLIND_HALF_DEG = 0.0
@@ -77,7 +77,7 @@ class LidarSensor:
         return f, l, r
 
     def read_stream(self, dt: float = 0.02) -> tuple[float, float]:
-        """RL policy: ONE (bearing_deg, range_cm) from a virtual single beam."""
+        """ONE (bearing_deg, range_cm) from a virtual single beam, for the 50 Hz controller."""
         t0 = time.perf_counter()
         self._dev.poll(6.0)
         self._vbear = (self._vbear + STREAM_SWEEP_DPS * dt + 180.0) % 360.0 - 180.0
@@ -134,7 +134,7 @@ class UltrasonicSensor:
         return f, l, r
 
     def read_stream(self, dt: float = 0.02) -> tuple[float, float]:
-        """RL policy: ONE ping -> (encoder bearing_deg, range_cm)."""
+        """ONE ping -> (encoder bearing_deg, range_cm), for the 50 Hz controller."""
         t0 = time.perf_counter()
         d_cm = self._us.distance * 100.0
         a = self.angle_deg()

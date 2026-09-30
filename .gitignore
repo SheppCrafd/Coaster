@@ -43,8 +43,7 @@ sim/rl/*.local.md
 range-live-*.png
 range-viewer-*.png
 
-# Tooling
-.playwright-mcp/
+# Run output
 runs/
 runs/tb/
 *.3mf

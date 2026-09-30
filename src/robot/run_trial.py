@@ -16,6 +16,8 @@ import csv
 import datetime as dt
 from pathlib import Path
 
+from . import course
+
 CSV_PATH = Path(__file__).resolve().parents[2] / "data" / "runs.csv"
 FIELDS = ["run_id", "date", "session", "sensor", "lighting_lux", "battery_v_start",
           "robot_mass_g", "collision", "min_clearance_cm", "reaction_dist_cm",
@@ -28,7 +30,7 @@ def main() -> None:
     ap.add_argument("--session", required=True)
     ap.add_argument("--run", required=True)
     ap.add_argument("--lighting-lux", type=int, default=0)
-    ap.add_argument("--timeout", type=float, default=65.0)   # matches sim/rl/world2d.EP_LEN_S
+    ap.add_argument("--timeout", type=float, default=course.EPISODE_TIMEOUT_S)
     ap.add_argument("--controller", choices=["reflex", "policy"], default="reflex")
     args = ap.parse_args()
 
@@ -63,7 +65,7 @@ def main() -> None:
         # No known start pose, ever -- SpinLocalizer resolves it from the known
         # room + cone map (see docs/algorithm.md). Nothing to pass in.
         tele = run_policy(args.sensor, timeout_s=args.timeout)
-        print(f"  policy ran at {tele.get('hz', '?')} Hz  ->  {tele.get('outcome', '?')}  "
+        print(f"  controller ran at {tele.get('hz', '?')} Hz  ->  {tele.get('outcome', '?')}  "
               f"(odometry pose {tele.get('pose_est')}, goal dist {tele.get('goal_dist_m')} m)")
     else:
         from src.robot.motors import Drive

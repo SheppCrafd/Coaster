@@ -1,7 +1,7 @@
 """
 gen_arena_sdf.py  --  write the Gazebo Harmonic world for the HERO cone course.
 
-Reads the same build_hero_course() the RL policy trains against (sim/course_generator.py)
+Reads the same build_hero_course() the 2-D simulator uses (sim/course_generator.py)
 and emits sim/ros2_ws/src/lekiwi_sim/worlds/arena.sdf : a 12x20 ft floor, 14
 identical traffic cones at the generated positions, a green goal disc at the
 fixed far end, and a low visual boundary.

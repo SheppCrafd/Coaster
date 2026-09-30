@@ -1,42 +1,36 @@
 """
-obs_spec.py  --  the ONE definition of the policy's observation vector.
+obs_spec.py  --  shared course constants and the scan-binning utilities.
 
-Imported by BOTH the training env (sim/rl/env.py) and the on-robot runner
-(policy_runner.py), so the numbers the network sees are built by the exact same
-code in simulation and on hardware -- there is no second copy to drift.
+Two things live here, and both are imported by the robot and the simulator so
+there is one copy of each:
 
-DESIGN: the robot is plopped ANYWHERE in the arena, any rotation, and hits go with
-NO known start pose (policy_runner dead-reckons from (0,0,0)). It has to localise
-itself in the room from geometry alone. What it gets --
+  * the fixed course constants the localiser uses: the room size
+    (COURSE_LEN_X, COURSE_WID_Y), the goal (GOAL_XY), the 14 cone centres
+    (CONES_XY), and the range ceiling (BEAM_MAX_M);
+  * build_obs() and its helpers, which bin the spinning beam into a rolling
+    range scan. This was the observation vector of a retired learned
+    controller (docs/iteration-history.md). sim/rl/env.py still builds it each
+    step, but the current pipeline (perception -> localize -> navigator) does
+    not read it.
+
+The robot is placed anywhere in the arena at any heading with no known start
+pose; odometry starts at (0,0,0). What the scan builder records --
 
     * a persistent BINNED RANGE SCAN of its own spinning beam (N_BINS bearing
       bins in the odometry-world frame; the LD19's real output, un-throttled --
       the sim feeds one swept sample per step and this accumulates it), with a
-      3rd per-bin channel -- an EDGE SCORE (Change 24) -- how sharply this bin's
+      3rd per-bin channel -- an EDGE SCORE -- how sharply this bin's
       range differs from its immediate neighbours. Cones are small, isolated
       obstacles: a beam grazing one sees a short, sharp dip against the open
       room / far wall behind it. Walls are long and locally flat: consecutive
       bins vary smoothly. This is a deterministic function of range values
-      ALREADY in the scan -- no ground truth, no privilege, identical on sim and
-      hardware -- that hands the scan encoder a sharper "wall vs. cone" cue than
-      it would have to rediscover on its own after 2 stride-2 downsamples blur
-      fine local detail away.
+      already in the scan, identical on sim and hardware.
     * its own dead-reckoned pose in that odom frame          (a self-consistent
       drifting frame, NOT a truth claim -- starts at (0,0,0) at power-on)
     * its own commanded / dead-reckoned motion
     * the goal's location in the ROOM frame                  (fixed known constant)
     * the 14 fixed cone centres in the ROOM frame            (fixed known constant --
       the only thing that breaks the room's ~180 deg symmetry)
-
-The network's job: use the edge score to tell which scan bins are cone hits, match
-those against the known cone map (sim/rl/net.py LandmarkAttn cross-attention),
-and from that estimate the (constant per run) transform between its odom frame
-and the room frame, then drive the goal-in-room into its own frame and navigate
-there past the cones. A small privileged aux head (training only, never
-exported) predicts that transform to bootstrap it -- the real-to-sim gap stays
-ZERO. (Change 23's power-on compass fix was tried and REVERTED -- see
-docs/iteration-history.md, Change 24 -- in favour of this wall/cone-aware scan
-feature, which needs no deploy-workflow change at all.)
 
 Layout (OBS_DIM = 15 + 28 + 3 + 3*N_BINS = 238):
     [0]        bearing / 180                 current spinning-beam sample
@@ -55,7 +49,7 @@ Layout (OBS_DIM = 15 + 28 + 3 + 3*N_BINS = 238):
                GOAL_Y / COURSE_WID_Y
     [15..42]   14 x (cone_x / COURSE_LEN_X,  the 14 fixed cone centres, ROOM frame,
                cone_y / COURSE_WID_Y)        normalised -- a constant map
-    [43..45]   goal_dist / diag,            (Change 33) egocentric polar goal: distance to the
+    [43..45]   goal_dist / diag,            egocentric polar goal: distance to the
                cos(gbear), sin(gbear)        goal and its bearing in the body frame, from the
                                             localiser-seeded pose
     [46..237]  N_BINS x (range / BEAM_MAX_M, age / AGE_CAP, edge_score)
@@ -64,7 +58,7 @@ Layout (OBS_DIM = 15 + 28 + 3 + 3*N_BINS = 238):
                                              each step every bin ages by 1 (clamped
                                              AGE_CAP) and the live sample overwrites
                                              its bin with age 0 and a fresh edge_score
-                                             (Change 24: 0 = smooth/wall-like,
+                                             (0 = smooth/wall-like,
                                              1 = sharply isolated/cone-like).
 """
 
@@ -76,7 +70,7 @@ BEAM_MAX_M = 12.0            # LD19 rated range -- the obs range ceiling / "no e
 N_BINS = 64                  # range-scan bearing bins (5.625 deg each), odom-world frame
 AGE_CAP = 60                 # a bin older than this many steps reads fully stale (~1.5 sweeps)
 OBS_DIM = 15 + 28 + 3 + 3 * N_BINS  # 15 base + 28 cone consts + 3 polar-goal (Ch33) + 192 scan = 238
-# (Change 24) how much closer than its neighbours a bin must read to score as
+# how much closer than its neighbours a bin must read to score as
 # fully cone-like (1.0), normalised range units (fraction of BEAM_MAX_M). A
 # typical cone (~0.05-0.1 m radius) against open room / far wall gives a much
 # bigger jump than this at ordinary approach ranges.
@@ -93,8 +87,8 @@ _CELL = MAP_MERGE_M
 # sim/domain_randomization.py's lidar_fwd_offset_m / sonar_fwd_offset_m pinned
 # values (RTSG). Reference only: build_obs bins by bearing, not by origin.
 LIDAR_FWD_M = 0.088
-SONAR_FWD_M = 0.051
-SONAR_ARM_M = 0.055
+SONAR_FWD_M = 0.088
+SONAR_ARM_M = 0.040
 
 # The room + goal are FIXED and known (frozen hero build). MUST match
 # src/robot/course.{COURSE_LEN_X, COURSE_WID_Y, GOAL_XY} and world2d/hero_layout
@@ -105,7 +99,7 @@ GOAL_XY = (5.842, 1.8288)
 _GOAL_ROOM = (GOAL_XY[0] / COURSE_LEN_X, GOAL_XY[1] / COURSE_WID_Y)   # (~0.958, 0.5)
 _COURSE_DIAG = math.hypot(COURSE_LEN_X, COURSE_WID_Y)                 # ~7.11 m -- goal-dist normaliser
 
-# The 14 hero cones -- FIXED, measured + taped, never moved. Given to the policy in
+# The 14 hero cones -- FIXED, measured + taped, never moved. Carried in
 # ROOM coords, normalised. On the real robot these are the same literals, so the
 # obs is byte-identical (RTSG stays zero). MUST match src/robot/course.CONES_XY.
 CONES_XY = (
@@ -181,7 +175,7 @@ def build_obs(b_deg: float, r_cm: float,
     b_deg, r_cm  -- the raw sensor sample (sensor physics happen upstream)
     x, y, yaw    -- the onboard dead-reckoned pose. x,y seeded (0,0) at power-on
                     (position blind). yaw seeded to the human-supplied power-on
-                    ABSOLUTE heading (Change 28) -> yaw is an absolute-heading estimate.
+                    ABSOLUTE heading -> yaw is an absolute-heading estimate.
     v_est, w_est -- dead-reckoned body velocity (from the robot's own commands)
     prev         -- (prev_v_norm, prev_omega_norm), the last action, each in [-1, 1]
     scan         -- the rolling range scan (new_scan()); N_BINS x [range_norm, age_norm, edge_score]
@@ -201,7 +195,7 @@ def build_obs(b_deg: float, r_cm: float,
         idx = int((wb + math.pi) / _BIN_W)
         if idx >= N_BINS:
             idx = N_BINS - 1
-        # (Change 24) edge score from this bin's IMMEDIATE neighbours' most
+        # edge score from this bin's IMMEDIATE neighbours' most
         # recently known ranges (whatever is currently in the persistent scan --
         # possibly a little stale mid-sweep, which is fine, this is a coarse
         # cue): a bin reading notably CLOSER than both neighbours is isolated
@@ -218,7 +212,7 @@ def build_obs(b_deg: float, r_cm: float,
         scan[idx][2] = edge
 
     dyaw = _wrap(yaw)                       # yaw = onboard heading estimate (localiser-seeded odom)
-    # (Change 33) EGOCENTRIC POLAR GOAL -- the reference-nav ingredient the obs
+    # EGOCENTRIC POLAR GOAL -- the reference-nav ingredient the obs
     # lacked. From the SAME (x,y,yaw) estimate + the fixed known GOAL_XY: how far
     # and which way the goal is IN THE ROBOT'S OWN FRAME. Identical math on sim
     # and robot (both feed the localiser-seeded odom pose) -> RTSG stays zero.

@@ -155,7 +155,7 @@ HCSR04_CAN_H = 12.0
 HCSR04_HEADER_H = 9.0     # 4-pin header protrudes from the back long edge
 
 # --------------------------------------------------------------------------- #
-# IMU -- MPU-6050 GY-521 breakout   (Change 35: onboard heading from the gyro)
+# IMU -- MPU-6050 GY-521 breakout   (onboard heading from the gyro)
 # --------------------------------------------------------------------------- #
 #   Only gyro Z is used. Must sit RIGID and LOW, within ~20 mm of the rotation
 #   centre in X and Y so chassis translation doesn't lever into the gyro as
@@ -183,7 +183,8 @@ IMU_BRACKET_WALL = 3.0
 ENC_MOTOR_BACK_PCB_L = 24.0   # encoder PCB on the motor rear (clearance check only)
 ENC_MOTOR_BACK_PCB_W = 20.0
 ENC_MOTOR_BACK_PCB_H = 9.0    # sticks out the back of the gearbox
-ENC_COUNTS_PER_WHEEL_REV = 1440.0   # (MEASURE + FREEZE) gearbox ratio * magnet poles * 4x decode
+ENC_COUNTS_PER_WHEEL_REV = 1440.0   # (MEASURE + FREEZE) counts per wheel rev as odometry.py decodes them
+                                    # (x2 on channel A); set by `python -m src.robot.calibrate odometry`
 ENC_WHEEL_RADIUS_MM      = WHEEL_DIAMETER / 2.0
 
 # --------------------------------------------------------------------------- #
@@ -289,7 +290,7 @@ CORNER_R     = 3.0    # outer vertical-edge fillet radius
 BEZEL_DEPTH  = 0.8    # recess lip depth around a seated component
 
 #   Modelled solid-volume ceiling per part (cm^3). verify_fit fails a part that
-#   comes in heavier -- the lever that keeps the lightening pockets honest.
+#   comes in heavier -- this keeps the lightening pockets from being filled back in.
 #   Set just above the achieved lightened volume; every value is below the
 #   pre-polish volume, so a regression trips the check.
 VOLUME_BUDGET_CM3 = {
@@ -311,7 +312,7 @@ VOLUME_BUDGET_CM3 = {
                                     # in generate.py); small, roughly-estimated ceiling, tighten once
                                     # a real print gives an actual volume.
     "sonar_encoder_post":   24.0,   # unchanged -- a support rib was tried here and reverted (RTSG:
-                                    # it widened the real sonar shadow past what the trained policies
+                                    # it widened the real sonar shadow past what the simulator
                                     # assume). This part needs sliced print supports; see generate.py.
     "battery_clip":         20.0,   # was 19.0 (chamfer-only; ceiling for headroom)
     "imu_bracket":           2.8,   # open frame (see generate.py) -- 2.6 cm^3 actual
@@ -322,7 +323,7 @@ VOLUME_BUDGET_CM3 = {
                                     # split version's outer sub-walls never shared any footprint at
                                     # all (a real, reported print-quality problem: two independent
                                     # ~200mm flaps). No gusset needed now that both walls are each
-                                    # genuinely one piece -- 65.9 cm^3 actual; not swept/collision-
+                                    # one piece -- 65.9 cm^3 actual; not swept/collision-
                                     # checked against anything
     "cone":                 40.0,   # course prop, not robot -- 37.9 cm^3 modelled = ~47g PLA,
                                     # under the docs/course.md 50g/cone budget; not collision-checked

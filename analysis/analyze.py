@@ -15,7 +15,7 @@ Run on the laptop (no GPU):
     # rows; every output is stamped SYNTHETIC PREVIEW):
     python analyze.py --demo ../data/runs.csv
 
-    # add a sim-vs-real panel from a frozen-policy eval CSV:
+    # add a sim-vs-real panel from a simulator eval CSV:
     python analyze.py --sim-baseline ../sim/results/rl_eval.csv ../data/runs.csv
 
 Outputs: printed report, analysis/summary.md, analysis/figures/*.png
@@ -41,15 +41,15 @@ DEMO_BANNER = (
     "> exercise the pipeline. Delete this file once real runs are scored.\n"
 )
 
-# Frozen-policy simulator result, from docs/iteration-history.md ("Result").
-# Deterministic eval, full domain randomisation, 6x sharded. Used for the
+# Simulator result, from docs/simulation.md ("Results").
+# Deterministic controller, full domain randomisation. Used for the
 # sim-vs-real panel when no --sim-baseline CSV is given. `sim/results/` is
 # gitignored, so refresh these by regenerating the eval CSV and reading it back.
 SIM_BASELINE = {
-    "note": "frozen hybrid policy, deterministic eval, full DR (docs/iteration-history.md)",
+    "note": "simulator, deterministic controller, full domain randomisation (docs/simulation.md)",
     "clear_pct": {
-        "hero":   {"lidar": 100.0, "ultrasonic": 100.0},
-        "random": {"lidar": 85.6,  "ultrasonic": 93.3},
+        "hero":   {"lidar": 100.0, "ultrasonic": 98.3},
+        "random": {"lidar": None,  "ultrasonic": None},   # not yet run on the corrected simulator
     },
 }
 
@@ -150,7 +150,7 @@ def continuous_test(df, col, lines, label):
 
 
 def _sim_clear_from_csv(path: Path) -> dict:
-    """Clear-% per (course, sensor) from a frozen-policy eval CSV.
+    """Clear-% per (course, sensor) from a simulator eval CSV.
 
     `cleared` is taken from the `notes` column (`rl cleared` / `rl collision` /
     `rl timeout` / `rl out_of_bounds`); `session` maps `rl_hero`->hero etc. Only
@@ -214,7 +214,7 @@ def main() -> None:
     ap.add_argument("--demo", action="store_true",
                     help="run on the EXAMPLE rows; stamp every output SYNTHETIC PREVIEW")
     ap.add_argument("--sim-baseline", metavar="CSV", default=None,
-                    help="frozen-policy eval CSV for the sim-vs-real panel "
+                    help="simulator eval CSV for the sim-vs-real panel "
                          "(else the published numbers baked into this script)")
     args = ap.parse_args()
 

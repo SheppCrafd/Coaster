@@ -74,7 +74,7 @@ def panel_power(ax):
     block(ax, 6, 26, 26, 12, "18650 x2 pack", "~7.4 V   motors only")
     block(ax, 6, 5, 26, 12, "USB power bank", "5 V / 2.4 A   Pi only")
     block(ax, 64, 24, 26, 15, "L298N", "+12V / VMS  &  GND")
-    block(ax, 64, 4, 26, 13, "Raspberry Pi Zero 2 W", "micro-USB power in")
+    block(ax, 64, 4, 26, 13, "Raspberry Pi 4", "USB-C power in")
 
     # V+ lead with an inline kill switch (broken wire + lever)
     wire(ax, (32, 32), (45, 32), color=C_VPLUS, arrow=False)
@@ -112,7 +112,7 @@ def panel_signal(ax):
     ax.set_aspect("equal")
     ax.axis("off")
 
-    block(ax, 8, 40, 28, 30, "Raspberry Pi Zero 2 W", "40-pin header\n(no USB-A)")
+    block(ax, 8, 40, 28, 30, "Raspberry Pi 4", "40-pin header")
 
     # --- L298N + motors ------------------------------------------------
     block(ax, 58, 83, 26, 15, "L298N driver", "under the chassis")
@@ -133,14 +133,14 @@ def panel_signal(ax):
     wire(ax, (36, 53), (58, 49), color=C_CTRL)
     tag(ax, 47, 50, "SIG 25 . 5V . GND")
 
-    # --- MPU-6050 IMU (Change 35) -- shares the I2C bus with the AS5600 --
+    # --- MPU-6050 IMU -- shares the I2C bus with the AS5600 --
     block(ax, 58, 25, 26, 13, "MPU-6050 IMU", "gyro Z\nimu_bracket", ec=C_I2C)
     wire(ax, (36, 57), (58, 31), color=C_I2C)
     tag(ax, 47, 30, "I2C . SDA 2 . SCL 3 . 3V3 . GND   (0x68)", color=C_I2C)
 
-    # --- wheel encoders (Change 35) -- in the drive motors, back to the Pi
+    # --- wheel encoders -- in the drive motors, back to the Pi
     wire(ax, (36, 44), (114, 84), color=C_CTRL)
-    tag(ax, 92, 66, "encoders: L C1/C2 = 16/20 . R C1/C2 = 21/26   (+5V, GND)")
+    tag(ax, 92, 66, "encoders: L A/B = 16/20 . R A/B = 21/26   (3V3, GND)")
 
     # --- slip-ring boundary --------------------------------------
     ax.plot([103, 103], [5, 40], color="#8a8a8a", lw=1.7, ls=(0, (5, 4)), zorder=2)
@@ -180,7 +180,7 @@ def panel_signal(ax):
     wire(ax, (dx + dw, dy + dh - 9), (110, 25), color=C_SHIFT)
     tag(ax, 95, 30, "* level-shifted", color=C_SHIFT)
 
-    # --- LD19 direct to the GPIO UART (no USB-A on this board) --
+    # --- LD19 direct to the GPIO UART --
     block(ax, 8, 12, 28, 13, "LD19 LiDAR", "360 deg DTOF")
     wire(ax, (22, 25), (22, 40), color=C_USB)
     tag(ax, 25, 33, "ribbon -> GPIO UART\nTX 14 . RX 15 . 5V . GND\n230400 8N1",

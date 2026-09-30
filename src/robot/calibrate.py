@@ -2,8 +2,8 @@
 calibrate.py  --  one interactive pass to find every tunable constant, then it
 prints the exact lines to paste into motors.py / sensors.py.
 
-    python -m src.robot.calibrate            # all four steps
-    python -m src.robot.calibrate motors     # just one:  motors | lidar | spin | sonar-offset
+    python -m src.robot.calibrate            # every step
+    python -m src.robot.calibrate motors     # just one:  odometry | motors | lidar | spin | sonar-offset
 
 Run it on the Pi, on the floor, with a 1 m tape line and a thin vertical target
 (a dowel) you can stand exactly 50 cm dead ahead of the robot's centre.
@@ -123,7 +123,50 @@ def cal_sonar_offset() -> None:
     print(f"  SONAR_FORWARD_OFFSET_DEG = {a:.1f}")
 
 
-STEPS = {"motors": cal_motors, "lidar": cal_lidar_offset,
+# --------------------------------------------------------------------------- #
+def cal_odometry() -> None:
+    """Encoder direction signs + counts per wheel revolution, then the gyro's sign.
+    The simulator reads ENC_CPR from odometry.py, so its encoder resolution follows."""
+    import math
+    from . import odometry as O
+    print("\n== ODOMETRY: ENCODERS + GYRO ==")
+    odo = O.Odometry()
+    print("Motors OFF (battery switch off). Put the robot's axle on the start of the 1 m line.")
+    input("  ENTER, then PUSH it straight forward by hand exactly 1.00 m ... ")
+    l0, r0 = odo._lcnt, odo._rcnt
+    input("  ENTER when the axle is on the 1.00 m mark ")
+    dl, dr = odo._lcnt - l0, odo._rcnt - r0
+    if dl == 0 or dr == 0:
+        print(f"  !! left {dl} / right {dr} counts -- an encoder isn't wired (GPIO16/20, 21/26) or pigpiod is off")
+        return
+    sl = O.ENC_LEFT_SIGN * (1 if dl > 0 else -1)
+    sr = O.ENC_RIGHT_SIGN * (1 if dr > 0 else -1)
+    per_m = (abs(dl) + abs(dr)) / 2.0
+    cpr = per_m * 2.0 * math.pi * O.WHEEL_RADIUS_M
+    print(f"  left {dl:+d} counts, right {dr:+d} counts over 1.00 m  ({abs(dl - dr) / per_m:.1%} apart)")
+    input("\n  Hold the robot dead still for the gyro bias, ENTER ")
+    odo.calibrate()
+    print("  You now have 8 s: turn the robot ONE full turn COUNTER-CLOCKWISE (seen from above), in place.")
+    input("  ENTER to start ")
+    ang, t_prev, t_end = 0.0, time.perf_counter(), time.perf_counter() + 8.0
+    while time.perf_counter() < t_end:
+        time.sleep(0.005)
+        now = time.perf_counter()
+        ang += odo._gyro_z() * (now - t_prev)
+        t_prev = now
+    deg = math.degrees(ang)
+    gs = O.GYRO_SIGN * (1 if deg > 0 else -1)
+    print(f"  gyro integrated {deg:+.0f} deg (expect +360; {abs(deg) / 360.0:.1%} of a turn)")
+    print("\n  # --> odometry.py")
+    print(f"  ENC_CPR = {cpr:.1f}")
+    print(f"  ENC_LEFT_SIGN = {sl:+d}")
+    print(f"  ENC_RIGHT_SIGN = {sr:+d}")
+    print(f"  GYRO_SIGN = {gs:+d}")
+    print("  # --> hardware/params.py")
+    print(f"  ENC_COUNTS_PER_WHEEL_REV = {cpr:.1f}")
+
+
+STEPS = {"odometry": cal_odometry, "motors": cal_motors, "lidar": cal_lidar_offset,
          "spin": cal_spin, "sonar-offset": cal_sonar_offset}
 
 

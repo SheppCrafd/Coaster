@@ -1,29 +1,25 @@
 """
-world2d.py  --  a fast, faithful 2-D simulator of the exact robot + course.
+world2d.py  --  a fast 2-D simulator of this robot, its sensors, and the course.
 
-The course, the reward, the success/fail rules and the randomised spawn are a
-straight port of an existing Isaac Sim cone-navigation task:
+  * course        the hero layout (sim/course_generator.py, seed 0, rounded to
+                  inches -- the physical build), or generate_course(seed) for the
+                  heldout stress test. Cones are the printed frustum (101.6 mm
+                  base, 30 mm top, 228.6 mm tall) inside a walled rectangle.
+  * spawn         anywhere by the placement rule in docs/procedure.md, any heading.
+  * outcomes      any part of the robot's outline (src/robot/footprint.py)
+                  touching a cone or wall = fail; the whole outline inside the
+                  goal disc for HOLD_S = success; EP_LEN_S = timeout.
+  * sensors       the LiDAR sees each cone at its radius at the beam's height; the
+                  ultrasonic hears the nearest surface point inside its beam;
+                  both sensors spin about the same axis as on the robot and carry
+                  the CAD-measured self-occlusion slice.
+  * odometry      gyro and wheel encoders at their real resolution.
 
-  * course        sim/course_generator.py  (the SAME pure-numpy generator) --
-                  a footprint, 14 identical cones scattered + rejection-sampled +
-                  flood-fill-validated as reachable, a FIXED goal disc at the far
-                  +x end, centred laterally.  build_hero_course() is the 12x20 ft
-                  physical build; generate_course(seed) is the training seed space.
-  * spawn         anywhere in the open area, any heading -- layout.spawn_* , which
-                  the generator randomises per seed and validates clear of every
-                  cone and the goal.
-  * outcomes      the chassis rectangle touching a cone OR a perimeter wall =
-                  fail, whole robot footprint inside the goal disc and HELD =
-                  success, else time out at 30 s.
-
-On top of that sits the deep per-episode + per-step randomisation (mapped in
-env.py from sim/domain_randomization.py) so the policy learns to navigate off the
-course geometry alone and survive a messy room and a wobbly cheap robot:
-dynamics (wheel-base, motor gain + lag, heading veer, slip, control-rate jitter,
-latency spikes, battery sag), sensor (mount bias, range noise, dropout,
-speed-scaled angular jitter, quantisation, freeze glitch, phantom near reading,
-sonar specular dropout off the slanted cones, faint lidar dropout), plus a
-handful of background clutter boxes around the course footprint.
+On top of that sits the per-episode and per-step randomisation (mapped in env.py
+from sim/domain_randomization.py): dynamics (wheel-base, motor gain and lag,
+heading veer, slip, control-rate jitter, latency spikes, battery sag) and sensor
+effects (mount bias, range noise, dropout, speed-scaled angular jitter,
+quantisation, multipath, faint LiDAR returns).
 
 Units: metres, seconds, radians. Robot frame: +x forward, +y left.
 """
@@ -39,6 +35,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))    # sim/
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "robot"))
+import footprint                                                 # noqa: E402  (shared sim+robot)
 from course_generator import (                                   # noqa: E402
     CourseGeneratorCfg, CourseLayout, generate_course,
     TRAIN_SEED_UPPER, TOTAL_SEEDS,
@@ -65,25 +63,14 @@ LIDAR_STREAM_SWEEP_DPS = 450.0   # virtual single-beam sweep rate -- MUST match 
 
 ROBOT_RADIUS = 0.16          # bounding circle -- course_generator reachability + spawn/goal clearance
 
-# LORE-ACCURATE chassis footprint, straight from hardware/params.py (mm -> m):
-# the printed deck (DECK_LEN_X 165 x DECK_WID_Y 100) PLUS the 4 wheels
-# (WHEEL_DIAMETER 66 x WHEEL_WIDTH 26) sitting at the corners on a 150 x 150
-# track/wheelbase. +X forward, +Y left, origin at the rotation centre. The true
-# outline is an I-beam / H shape -- a deck bar with a wheel at each corner -- not
-# a single rectangle. Body-frame rects (cx, cy, half_x, half_y):
-_DECK_HX,  _DECK_HY  = 0.165 / 2, 0.100 / 2       # 0.0825, 0.050
-_WHEEL_HX, _WHEEL_HY = 0.066 / 2, 0.026 / 2       # 0.033, 0.013  (radius, half-width)
-_WB2, _TR2 = 0.150 / 2, 0.150 / 2                 # 0.075  half wheelbase / half track
-ROBOT_RECTS = (
-    (0.0,   0.0,  _DECK_HX,  _DECK_HY),           # deck
-    ( _WB2,  _TR2, _WHEEL_HX, _WHEEL_HY),         # front-left wheel
-    ( _WB2, -_TR2, _WHEEL_HX, _WHEEL_HY),         # front-right
-    (-_WB2,  _TR2, _WHEEL_HX, _WHEEL_HY),         # rear-left
-    (-_WB2, -_TR2, _WHEEL_HX, _WHEEL_HY),         # rear-right
-)
-ROBOT_HALF_L = _WB2 + _WHEEL_HX     # 0.108  overall fore-aft half-extent (wheel reach)
-ROBOT_HALF_W = _TR2 + _WHEEL_HY     # 0.088  overall lateral half-extent (wheel outer face)
-ROBOT_BND_R = math.hypot(ROBOT_HALF_L, ROBOT_HALF_W)   # bounding circle, used for clutter only
+# The robot's plan-view outline -- deck, drive wheels, caster, and the ultrasonic
+# head's swept circle when fitted -- is footprint.py in src/robot, the same module
+# the robot's own course.py and navigator.py use, so a contact here is a contact there.
+# Cones taper: the printed course cone is 101.6 mm across at the floor and 30 mm at
+# the top (hardware/params CONE_BASE_D / CONE_TOP_D), so at the 95 mm sensor plane
+# the sensors see a narrower circle than the base the robot can bump. "cone" and
+# "pylon" shapes are modelled as that frustum; "barrel" as a straight cylinder.
+CONE_TOP_RATIO = 30.0 / 101.6
 SCAN_PLANE_M = 0.095         # sensor beam height -- clutter shorter than this passes UNDER the beam
 EP_LEN_S = 80.0               # 30 s nominal travel allowance (original env_cfg_base.episode_length_s)
                               # + 10 s for HOLD_S + 40 s further margin. Widening the
@@ -120,19 +107,24 @@ class Dynamics:
     motor_deadband: float = 0.0       # per-wheel PWM duty the gearbox stiction eats (0..1)
     # No skid-steer scrub terms: this is a 2WD + free-front-caster diff-drive
     # robot -- it rotates about the driven axle without scrubbing the tyres.
-    # (Change 35) IMU (MPU-6050 gyro) on the deploy spec: onboard heading now
-    # integrates the MEASURED yaw rate, not the drivetrain model. A MEMS gyro after
+    # IMU (MPU-6050 gyro): onboard heading integrates the MEASURED yaw rate,
+    # not the drivetrain model. A MEMS gyro after
     # a power-on bias calibration holds ~1-3 deg over an 18 s traverse vs the
     # model's ~20-30 deg -- the drift that broke every blind pose-follower.
     gyro_scale: float = 1.0          # rate scale-factor error (~1%)
     gyro_bias: float = 0.0           # rad/s residual bias after startup calibration
     gyro_noise: float = 0.0          # rad/s white noise (per step)
-    # (Change 35) WHEEL ENCODERS -- the IMU's partner. Onboard forward speed now
+    # WHEEL ENCODERS -- the IMU's partner. Onboard forward speed
     # comes from the measured wheel rotation, not the drivetrain command model, so
     # dead-reckoned position drifts ~1-2% of path length (~0.1 m over 5 m) instead
     # of the model's ~0.5-1 m. Standard differential-drive odometry.
     enc_scale: float = 1.0           # wheel-odometry scale error (radius / gearing, ~1-2%)
     enc_noise: float = 0.0           # m/s white noise (per step)
+    # the encoders report whole counts, and the gyro whole LSBs through a low-pass
+    # filter -- the robot's odometry.py sees exactly these, so the sim does too
+    enc_m_per_count: float = 0.0     # wheel travel per count (0 = continuous); = odometry._WHEEL_M_PER_COUNT
+    gyro_lsb_dps: float = 0.0        # MPU-6050 counts per deg/s (131 at +-250 dps; 0 = continuous)
+    gyro_dlpf_hz: float = 0.0        # MPU-6050 digital low-pass corner (44 Hz at DLPF_CFG 3; 0 = off)
 
 
 @dataclass
@@ -172,11 +164,13 @@ class SensorModel:
     blind_half_deg: float = 0.0
     blind_center_deg: float = 180.0   # 180 = dead astern (nearest real obstacle farthest there)
     omega_shake: float = 0.15         # rad/s -> m/s equivalence when folding spin into the vibration metric
+    beam_z_m: float = SCAN_PLANE_M    # height of the beam origin above the floor (print + assembly tolerance)
+    pitch_deg: float = 0.0            # lidar: scan-plane tilt (mast not perfectly level); + = beam rises with range
 
 
 # --------------------------------------------------------------------------- #
 def pick_seed(rng: random.Random, mode: str) -> int:
-    """training -> [0, TRAIN_SEED_UPPER); heldout -> [TRAIN_SEED_UPPER, TOTAL_SEEDS)."""
+    """random -> [0, TRAIN_SEED_UPPER); heldout -> [TRAIN_SEED_UPPER, TOTAL_SEEDS)."""
     if mode == "heldout":
         return rng.randrange(TRAIN_SEED_UPPER, TOTAL_SEEDS)
     return rng.randrange(0, TRAIN_SEED_UPPER)
@@ -191,6 +185,45 @@ def hero_layout() -> CourseLayout:
     if _HERO is None:
         _HERO, _ = build_hero_course()
     return _HERO
+
+
+_WHEEL_SLICES = tuple((i + 0.5) / 12 * 2.0 * footprint.WHEEL_RADIUS for i in range(12))
+
+
+def _cone_clearance(bx: float, by: float, r0: float, r1: float, h: float, kind: str) -> float:
+    """Signed clearance (<= 0 = contact) between the robot and one tapered cone whose
+    axis is at body-frame (bx, by). Every part meets the cone at its own height: the
+    deck and caster at their lowest point (a cone is widest at the floor), each drive
+    wheel slice by slice around its circular side profile, and the ultrasonic head's
+    swept circle at the head's lowest point."""
+    hyp = math.hypot
+    k = (r1 - r0) / h
+
+    def rect(rcx, rcy, rhx, rhy, cr):
+        lx = abs(bx - rcx) - rhx
+        ly = abs(by - rcy) - rhy
+        inside = lx if lx > ly else ly
+        if inside > 0.0:
+            inside = 0.0
+        return hyp(lx if lx > 0.0 else 0.0, ly if ly > 0.0 else 0.0) + inside - cr
+
+    best = math.inf
+    for (rcx, rcy, rhx, rhy), z0 in ((footprint.DECK, footprint.DECK_Z0),
+                                     (footprint.CASTER, footprint.CASTER_Z0)):
+        if z0 < h:
+            best = min(best, rect(rcx, rcy, rhx, rhy, r0 + k * z0))
+    R = footprint.WHEEL_RADIUS
+    for rcx, rcy, _rhx, rhy in (footprint.WHEEL_LEFT, footprint.WHEEL_RIGHT):
+        for z in _WHEEL_SLICES:
+            if z >= h:
+                continue
+            hx = math.sqrt(max(R * R - (z - R) ** 2, 0.0))
+            best = min(best, rect(rcx, rcy, hx, rhy, r0 + k * z))
+    z0 = footprint.SONAR_HEAD_Z0
+    if z0 < h:
+        for ccx, ccy, cr in footprint.circles(kind):
+            best = min(best, hyp(bx - ccx, by - ccy) - cr - (r0 + k * z0))
+    return best
 
 
 @dataclass
@@ -220,9 +253,8 @@ class World:
     yaw: float = 0.0
     v: float = 0.0
     w: float = 0.0
-    # ODOMETRY estimate -- what the policy sees in the obs. Open-loop dead-reckon of
-    # the raw command, fixed lag, no gain/veer/slip/wheel-clip -- mirrors
-    # src/robot/policy_runner (the robot has no wheel encoders). Drifts from truth.
+    # ODOMETRY estimate -- the robot's own dead-reckoned pose (gyro + encoders, see
+    # step()), as src/robot/policy_runner integrates it. Drifts from truth.
     ox: float = 0.0
     oy: float = 0.0
     oyaw: float = 0.0
@@ -244,7 +276,7 @@ class World:
     _ccy: object = None
     _cr: object = None
     _cr2: object = None
-    _cones_s: object = None       # [(x, y, r, r*r)]  -- scalar hot-path mirror
+    _cones_s: object = None       # [(x, y, r_base, r_base^2, r_top, height)] -- scalar hot-path mirror
     _boxes_s: object = None       # [(x, y, cos(-yaw), sin(-yaw), hx, hy)]
     _min_dc: float = BEAM_MAX_M   # nearest cone footprint clearance this step
     _min_db: float = BEAM_MAX_M   # nearest clutter footprint clearance this step
@@ -283,12 +315,11 @@ class World:
         self.yaw = _wrap(L.spawn_heading_rad + math.radians(r.uniform(-yj, yj)))
         self.v = self.w = 0.0
         # Odom is seeded FULLY BLIND at power-on -- (0,0,0), no known start pose
-        # (Change 28's human-supplied heading was reverted, see docs/iteration-history.md
-        # "PLAN LOCKED"). env.py runs the startup-spin geometric localiser
+        # (an operator-supplied heading was tried and reverted, see
+        # docs/iteration-history.md). The startup-spin geometric localiser
         # (src/robot/localize.py) right after reset() and overwrites ox/oy/oyaw
-        # with the resolved room pose; policy_runner does the byte-identical thing
-        # on the robot. (0,0,0) here == "not yet localised" (matches the standalone
-        # obs-parity harness and the robot at power-on). No RNG -> regcap stable.
+        # with the resolved room pose; policy_runner does the same on the robot.
+        # (0,0,0) here == "not yet localised", as on the robot at power-on.
         self.ox, self.oy, self.oyaw = 0.0, 0.0, 0.0
         self.ov = self.ow = 0.0
         self.bearing_deg = r.uniform(-180.0, 180.0)
@@ -328,8 +359,14 @@ class World:
         # footprint clearance run a plain Python loop over these tuples, which beats
         # numpy dispatch on 14-cone / ~10-box arrays by ~4x (see _cast_cone/_dists).
         # The numpy arrays above stay for the viewers / scene() readers.
-        self._cones_s = [(float(cx), float(cy), float(cr), float(cr2))
-                         for cx, cy, cr, cr2 in zip(self._ccx, self._ccy, self._cr, self._cr2)]
+        self._cones_s = [(float(cx), float(cy), float(cr), float(cr2),
+                          float(cr) * (CONE_TOP_RATIO if c.shape in ("cone", "pylon") else 1.0),
+                          float(c.height))
+                         for cx, cy, cr, cr2, c in zip(self._ccx, self._ccy, self._cr, self._cr2, L.cones)]
+        # odometry sensor state (whole encoder counts, filtered gyro)
+        self._enc_sl = self._enc_sr = 0.0
+        self._enc_cl = self._enc_cr = 0
+        self._gyro_f = 0.0
         self._boxes_s = [(float(cx), float(cy), float(bc), float(bs), float(hx), float(hy), bool(tall))
                          for cx, cy, bc, bs, hx, hy, tall in
                          zip(self._bcx, self._bcy, self._bc, self._bs, self._bhx, self._bhy, btall)]
@@ -377,19 +414,37 @@ class World:
         # --- onboard odometry: raw command, fixed lag, NO gain / veer / slip /
         #     wheel-clip -- byte-for-byte policy_runner's integrator. It advances by
         #     the SAME real elapsed dt as the true physics above (policy_runner
-        #     measures the loop time with perf_counter -- there is no privileged
-        #     fixed rate). The only thing odometry gets wrong is the model.
+        #     measures the loop time with perf_counter; neither assumes a fixed
+        #     rate).
         self.ow += (dt / MOTOR_TAU_ODO) * (max(-W_MAX, min(W_MAX, w_cmd)) - self.ow)  # kept: telemetry only
-        # (Change 35) ONBOARD ODOMETRY from the IMU + wheel encoders, not the
-        # drivetrain command model. HEADING integrates the measured yaw rate
-        # (gyro: scale + bias + noise); SPEED is the measured wheel rotation
-        # (encoders: scale + noise). In pinned mode all error terms are 0 and
-        # self.w/self.v are the true achieved rates -> the standalone
-        # policy_runner-style integrator in check_obs_parity reads the same.
+        # ONBOARD ODOMETRY from the IMU + wheel encoders, not the drivetrain
+        # command model. HEADING integrates the measured yaw rate (gyro: scale +
+        # bias + noise, then the chip's filter and 16-bit output); SPEED is the
+        # measured wheel rotation in whole encoder counts (plus scale + noise).
         gyro_w = self.w * d.gyro_scale + d.gyro_bias
         if d.gyro_noise:
             gyro_w += self.rng.gauss(0.0, d.gyro_noise)
-        self.ov = self.v * d.enc_scale + (self.rng.gauss(0.0, d.enc_noise) if d.enc_noise else 0.0)
+        if d.gyro_dlpf_hz:                          # on-chip low-pass, first order
+            tau = 1.0 / (2.0 * math.pi * d.gyro_dlpf_hz)
+            self._gyro_f += (dt / (tau + dt)) * (gyro_w - self._gyro_f)
+            gyro_w = self._gyro_f
+        if d.gyro_lsb_dps:                          # int16 output: whole LSBs, saturating
+            raw = round(math.degrees(gyro_w) * d.gyro_lsb_dps)
+            raw = -32768 if raw < -32768 else (32767 if raw > 32767 else raw)
+            gyro_w = math.radians(raw / d.gyro_lsb_dps)
+        if d.enc_m_per_count:                       # whole counts per wheel, as odometry.update sees them
+            half_b = d.wheel_base / 2.0
+            self._enc_sl += (self.v - self.w * half_b) * d.enc_scale * dt
+            self._enc_sr += (self.v + self.w * half_b) * d.enc_scale * dt
+            cl = math.floor(self._enc_sl / d.enc_m_per_count)
+            cr = math.floor(self._enc_sr / d.enc_m_per_count)
+            dl, dr = cl - self._enc_cl, cr - self._enc_cr
+            self._enc_cl, self._enc_cr = cl, cr
+            self.ov = 0.5 * (dl + dr) * d.enc_m_per_count / max(dt, 1e-4)
+        else:
+            self.ov = self.v * d.enc_scale
+        if d.enc_noise:
+            self.ov += self.rng.gauss(0.0, d.enc_noise)
         self.oyaw = _wrap(self.oyaw + gyro_w * dt)
         self.ox += self.ov * math.cos(self.oyaw) * dt
         self.oy += self.ov * math.sin(self.oyaw) * dt
@@ -479,20 +534,73 @@ class World:
         cones, boxes, wall_sb = self._cones_s, self._boxes_s, self.wall_setback
         rad, cos, sin, sqrt = math.radians, math.cos, math.sin, math.sqrt
         INF = math.inf
+        zs = self.sen.beam_z_m
+        sonar = self.sen.kind == "sonar"
+        tan_pitch = math.tan(rad(self.sen.pitch_deg))
+        tan_half = math.tan(rad(half_deg))
+        # Each cone is a frustum, so the circle a beam meets depends on height.
+        #  LiDAR: a pencil beam, diffuse return -> the cone's radius at the beam's
+        #   own height where it arrives (the scan plane tilts by pitch_deg).
+        #  Sonar: a smooth conical beam; the first echo is the nearest point of the
+        #   cone surface inside the beam, which on a smooth surface is also the
+        #   mirror-reflection point. The ray then meets the circle whose radius
+        #   makes its horizontal range equal that slant range.
+        eff = []
+        for cx, cy, r0, _r02, r1, h in cones:
+            if zs >= h:
+                eff.append(-1.0)
+                continue
+            k = (r1 - r0) / h                                    # dr/dz (<= 0)
+            if not sonar:
+                eff.append(r0 + k * zs)
+                continue
+            D = sqrt((x0 - cx) ** 2 + (y0 - cy) ** 2)
+            L = sqrt(h * h + (r0 - r1) ** 2)
+            dist = ((D - r0) * h + zs * (r0 - r1)) / L           # distance to the slant line
+            zf = zs - dist * (r0 - r1) / L                       # height of its foot
+            if zf < 0.0:
+                pz, pr = 0.0, r0
+            elif zf > h:
+                pz, pr = h, r1
+            else:
+                pz, pr = zf, r0 + k * zf
+            gap = D - pr
+            if gap <= 1e-6:
+                eff.append(-1.0)
+                continue
+            if (zs - pz) > gap * tan_half:                       # nearest point is below the beam
+                sh = (D - r0 - k * zs) / (1.0 - k * tan_half)    # where the beam's lower edge meets it
+                slant = sh / math.cos(rad(half_deg))
+            else:
+                slant = sqrt(gap * gap + (zs - pz) ** 2)
+            eff.append(D - slant)
         for off in offs:
             ang = yaw + rad(bearing_deg + off)
             dx, dy = cos(ang), sin(ang)
 
-            for cx, cy, _cr, cr2 in cones:                       # ray vs cone circles
+            for (cx, cy, r0, _r02, r1, h), re in zip(cones, eff):   # ray vs cone
+                if re <= 0.0:
+                    continue
                 ox = x0 - cx; oy = y0 - cy
                 b = ox * dx + oy * dy
-                disc = b * b - (ox * ox + oy * oy - cr2)
+                disc = b * b - (ox * ox + oy * oy - re * re)
                 if disc < 0.0:
                     continue
                 sq = sqrt(disc)
                 t = -b - sq
                 if t <= 1e-6:
                     t = -b + sq
+                    if t <= 1e-6:
+                        continue
+                if not sonar and tan_pitch:                     # tilted plane: re-meet at arrival height
+                    za = zs + t * tan_pitch
+                    if za <= 0.0 or za >= h:
+                        continue
+                    ra = r0 + (r1 - r0) / h * za
+                    disc = b * b - (ox * ox + oy * oy - ra * ra)
+                    if disc < 0.0:
+                        continue
+                    t = -b - sqrt(disc)
                     if t <= 1e-6:
                         continue
                 if t < best:
@@ -534,30 +642,23 @@ class World:
 
     # -- outcomes ------------------------------------------------- #
     def _dists(self) -> tuple[float, float]:
-        """Nearest signed clearance of the PHYSICAL chassis to (cones, clutter);
-        <=0 means contact. Cones use the true footprint -- the deck + 4 wheel
-        rects (ROBOT_RECTS), min clearance over all five -- because the real
-        collision is the actual body/wheel touching a cone (video-scored) and this
-        robot is an I-beam, not a slab. Clutter uses the bounding circle (n=0
-        anyway). Returns the two minima."""
+        """Nearest signed clearance of the robot outline (footprint.py) to
+        (cones, clutter); <= 0 means contact. Cones are tested against the full
+        outline -- deck, wheels, caster, and the ultrasonic head's swept circle
+        when fitted -- because the real collision is whatever part touches the
+        cone (video-scored). Clutter uses the outline's bounding circle (n = 0 on
+        the hero course). Returns the two minima."""
         x0, y0 = self.x, self.y
         hyp = math.hypot
         c, s = math.cos(self.yaw), math.sin(self.yaw)
+        kind = self.sen.kind
         md = BEAM_MAX_M
-        for cx, cy, cr, _cr2 in self._cones_s:
+        for cx, cy, r0, _r02, r1, h in self._cones_s:
             dx = cx - x0; dy = cy - y0
-            bx = dx * c + dy * s                   # cone centre in the body frame
-            by = -dx * s + dy * c
-            for rcx, rcy, rhx, rhy in ROBOT_RECTS:
-                lx = abs(bx - rcx) - rhx           # outside this rect, fore-aft
-                ly = abs(by - rcy) - rhy           # outside this rect, lateral
-                inside = lx if lx > ly else ly
-                if inside > 0.0:
-                    inside = 0.0
-                d = hyp(lx if lx > 0.0 else 0.0, ly if ly > 0.0 else 0.0) + inside - cr
-                if d < md:
-                    md = d
-        RB = ROBOT_BND_R
+            d = _cone_clearance(dx * c + dy * s, -dx * s + dy * c, r0, r1, h, kind)
+            if d < md:
+                md = d
+        RB = footprint.bounding_radius(kind)
         mdb = BEAM_MAX_M
         for bx, by, bc, bs, bhx, bhy, _tall in self._boxes_s:
             lx = x0 - bx; ly = y0 - by
@@ -575,17 +676,10 @@ class World:
         return math.hypot(self.x - self.goal_x, self.y - self.goal_y)
 
     def in_goal(self) -> bool:
-        # whole chassis rectangle inside the goal disc -- same footprint the viewer
-        # draws and collisions use, so "looks parked in the zone" == success
-        c, s = math.cos(self.yaw), math.sin(self.yaw)
-        gx, gy, gr2 = self.goal_x, self.goal_y, self.goal_r * self.goal_r
-        for dx, dy in ((ROBOT_HALF_L, ROBOT_HALF_W), (ROBOT_HALF_L, -ROBOT_HALF_W),
-                       (-ROBOT_HALF_L, -ROBOT_HALF_W), (-ROBOT_HALF_L, ROBOT_HALF_W)):
-            px = self.x + dx * c - dy * s
-            py = self.y + dx * s + dy * c
-            if (px - gx) ** 2 + (py - gy) ** 2 > gr2:
-                return False
-        return True
+        # whole robot outline inside the goal disc -- the same footprint.inside_disc
+        # the robot's course.in_goal calls, so "looks parked in the zone" == success
+        return footprint.inside_disc(self.x, self.y, self.yaw, self.sen.kind,
+                                     self.goal_x, self.goal_y, self.goal_r)
 
     def min_clearance_m(self) -> float:
         return self._min_dc if self._min_dc > 0.0 else 0.0
@@ -594,16 +688,12 @@ class World:
         return self._min_dc <= 0.0 or self._min_db <= 0.0
 
     def out_of_bounds(self) -> bool:
-        """The chassis RECTANGLE (not just the centre point) touching a perimeter
-        wall -- the sealed coroplast box has a wall on all four sides, at
-        wall_setback out from the taped footprint. Scored like a cone contact:
-        fail + reset + penalty."""
-        c, s = math.cos(self.yaw), math.sin(self.yaw)
-        ext_x = abs(ROBOT_HALF_L * c) + abs(ROBOT_HALF_W * s)   # rect's world-x half-extent
-        ext_y = abs(ROBOT_HALF_L * s) + abs(ROBOT_HALF_W * c)   # rect's world-y half-extent
-        xmin, xmax, ymin, ymax = self._wall_bounds
-        return (self.x - ext_x <= xmin or self.x + ext_x >= xmax
-                or self.y - ext_y <= ymin or self.y + ext_y >= ymax)
+        """The robot outline touching a perimeter wall (the sealed arena has a
+        wall on all four sides, at wall_setback out from the taped footprint).
+        Scored like a cone contact: fail + reset + penalty."""
+        xmin, xmax, ymin, ymax = footprint.world_extent(self.x, self.y, self.yaw, self.sen.kind)
+        wxmin, wxmax, wymin, wymax = self._wall_bounds
+        return xmin <= wxmin or xmax >= wxmax or ymin <= wymin or ymax >= wymax
 
     def succeeded(self, hold_required: int) -> bool:
         return self.hold_steps >= hold_required

@@ -1,40 +1,30 @@
-# Iteration history — the whole controller arc
+# Iteration history
 
-Every approach tried for the robot's controller, in order, with the result and
-whether it survived into the final design. Read the summary tables first; the
-detailed chronology is below them.
+Every approach tried for the robot's controller and simulator, in order, with the
+result and whether it survived into the current design. The session tables come
+first; the detailed chronology of the learned-controller work follows them.
 
-**The through-line:** months of reward, curriculum, observation, and network
-work never got an end-to-end learned policy above roughly 5% clear-rate on the
-real evaluation. The Session 3 hybrid then reached the criterion by demoting
-the network to a single small job — resolving the room's 180° front/back
-ambiguity — with everything else done by classical code on a pose estimate
-kept honest by a continuous local scan-match. **Session 4 (below) then retired
-the network entirely**: the known 14-cone map, folded directly into the same
-scan-match the network's one job used to patch, resolves the ambiguity without
-any learned component. There is no neural network, no training step, and no
-ONNX export anywhere in the current pipeline. Current technical detail:
-[`algorithm.md`](algorithm.md).
+**Summary.** Sessions 1 and 2 tried to learn navigation end to end with
+reinforcement learning and behaviour cloning; no version exceeded about 5% on the
+real evaluation. Session 3 reached the target with a hybrid: classical planning on
+a pose estimate held accurate by a continuous scan match, plus a small network
+that resolved only the room's 180° front/back ambiguity. Session 4 removed that
+network: including the known cone layout in the startup scan match resolves the
+ambiguity directly. Session 5 fixed a perception bug and several printed-part
+defects. Session 6 audited the simulator against the physical robot and corrected
+every mismatch it found. There is no learned component in the current pipeline;
+current results are in [`simulation.md`](simulation.md#results).
 
-## Success criterion
+Figures quoted in Sessions 1–5 were measured with the simulator as it stood at the
+time, before the Session 6 corrections, and are kept as a record rather than as
+current results. Several tools named there (`check_obs_parity.py`,
+`check_nav_parity.py`, `check_reward.py`, the ONNX export) were removed with the
+network in Session 4.
 
-A controller that clears **≥ 83–87%** of runs on the built `hero` course **and**
-under deploy conditions (`random` — placed anywhere in the arena, any rotation),
-for **both sensors**, with the real-to-sim gap (RTSG) at exactly zero and an
-identical training recipe for the two sensors (only the `--sensor` flag differs).
-
-## Result (criterion reached)
-
-| Evaluation (deterministic, full domain randomisation, 6× sharded) | LiDAR | Ultrasonic |
-|---|---|---|
-| `hero` — the built course; predicts the 60 physical runs | **100%** | **100%** |
-| `random` — placed anywhere, any rotation; the deploy distribution | **85.6%** | **93.3%** |
-| `heldout` — a *different* 14-cone layout; **not** a deploy condition | ~5% | ~5% |
-
-RTSG checks all pass: `check_obs_parity` (1e-6, both sensors), `check_reward`,
-`check_nav_parity` (shared driver byte-identical between sim and robot),
-`hardware/verify_fit` (all checks pass). Both `.onnx` files export with the I/O contract
-`{obs, h_in} → {action, h_out, loc}` and no privileged tensors.
+The target throughout was a controller that clears at least 83–87% of runs for
+both sensors, under the real placement protocol, with the simulated robot matching
+the physical one exactly (the "real-to-sim gap", RTSG, held at zero) and an
+identical method for both sensors.
 
 ---
 
@@ -85,11 +75,11 @@ runs plus behaviour cloning; every full-difficulty evaluation ≤ 5%.
 ## Session 3 — the hybrid pipeline — criterion reached
 
 The network does **one** learned thing (the front/back sign). Everything else is
-classical, and the pose estimate is kept honest.
+classical, and the pose estimate is kept accurate.
 
 | Change | What | Result | Verdict |
 |---|---|---|---|
-| IMU + wheel encoders (Change 35) | `src/robot/odometry.py`: MPU-6050 gyro (I²C 0x68) + dual Hall quadrature encoders (BCM 16/20/21/26); heading from measured yaw-rate, position from measured encoder speed. `world2d` gains matching per-episode noise/scale randomisation; `imu_bracket` CAD, `verify_fit` all-pass. | Heading drift ~25° → ~2°, position drift ~0.7 m → ~0.1–0.4 m over an 18 s run | **Kept.** Replaces the open-loop command-model dead-reckon. |
+| IMU + wheel encoders | `src/robot/odometry.py`: MPU-6050 gyro (I²C 0x68) + dual Hall quadrature encoders (BCM 16/20/21/26); heading from measured yaw-rate, position from measured encoder speed. `world2d` gains matching per-episode noise/scale randomisation; `imu_bracket` CAD, `verify_fit` all-pass. | Heading drift ~25° → ~2°, position drift ~0.7 m → ~0.1–0.4 m over an 18 s run | **Kept.** Replaces the open-loop command-model dead-reckon. |
 | Odometry noise model → datasheet | `gyro_bias` σ 0.0020→0.0010, `gyro_noise` 0.005→0.0035, `enc_scale` ±1.5%→±0.8%, `enc_noise` 0.004→0.003 | Halves the between-refine drift | **Kept**, flagged as datasheet-derived pending real measurement (`BUILD.md` §3.2) |
 | `Navigator` (new, `src/robot/navigator.py`) | A* on the known 14 cones + a wall-margin band + pure-pursuit + a narrow last-resort beam-reactive guard | **100% on the true pose** (40/40 `hero`); ~37% on the drifted odometry pose | **Kept.** Wall margins of 0.30 / 0.15 m were tried and were worse (they squeezed the corridor and raised collisions); settled at 0.11 m. The beam guard was retuned narrow (30° / 0.26 / 0.13 m) — a wider 55° / 0.40 m co-pilot over-braked on every cone (96% timeout). |
 | Goal-region re-localise | A stationary `SpinLocalizer.solve()` partway down the course | **Catastrophic** — a partial sweep matches the wrong room end about three times in four (`odom_err` > 5 m, robot into a wall) | **Removed** (`Navigator.want_relocalize` kept as an inert always-false attribute) |
@@ -134,7 +124,7 @@ happen.
 | `ConeMap` (new, `src/robot/perception.py`) | Seeded with the full known course layout at t=0 (`w.layout.cones` in sim / `course.CONES_XY` on the robot) so the planner starts with a complete, correct obstacle map; kept live via `perception.classify_scan` on a rolling window during the drive, for anything NOT on the known map | A real bug found by testing: early detections occasionally landed just outside the room rectangle (a wall corner misclassified as a cone-shaped arc at a glancing angle) — fixed by rejecting any seed/merge outside the known room bounds, since a real cone physically cannot be there | **Kept**, bounds-checked. |
 | `navigator.py` rebuilt against a live cone list | Occupancy grid rebuilt from `ConeMap.as_list()` instead of the hardcoded `course.CONES_XY` constant, replanned via A* every single control step (the grid is small enough — ~87×52 cells — that this costs nothing) instead of on a fixed interval | Same A* + pure-pursuit + beam-reactive layer, now sourced from a live (not privileged-static) obstacle list | **Kept.** |
 | Odom-seeding bug in `sim/rl/eval.py` (found by testing, fixed same session) | The rewritten eval script solved a startup pose but never wrote it back into the sim world's own `w.ox/oy/oyaw` — the per-step loop then read back the world's UN-seeded odom (still near the spawn-frame origin) instead of the resolved pose, corrupting every subsequent pose estimate within ~10 steps | 100% collision/timeout on the first debug run; root-caused via step-by-step pose tracing, not guessed at | **Fixed** — `w.ox, w.oy, w.oyaw = x, y, yaw` immediately after solving, before the drive loop starts. A reminder that "runs without crashing" and "runs correctly" are different bars — this pipeline needed the debug trace to catch it. |
-| Goal-hold time | `course.HOLD_S` 0.5 s → 10 s (500 steps at the 50 Hz target) | — | **Changed per direction**, not a finding. |
+| Goal-hold time | `course.HOLD_S` 0.5 s → 10 s (500 steps at the 50 Hz target) | — | **Changed** to the experiment's hold requirement; not a finding. |
 | Strip the network entirely | Deleted `sim/rl/{net,ppo,train,train_view,bc_pretrain,rollout,expert,reactive_expert,export_onnx,trainctl,check_obs_parity,check_reward,dbg_localize,view2d}.py`, all checkpoints, all training logs/results. `view_web.py` was kept and rewritten (below) — it's a generic trace-player, not training-specific | `sim/rl/eval.py` and `src/robot/policy_runner.py` rewritten to call perception → localize → navigator directly, no ONNX session anywhere | **Done.** `src/robot/avoidance.py` (the frozen 3-sector reflex reference controller) untouched — it never used the map or the network. |
 
 **Result, 60-episode eval, hero course, both sensors:** see
@@ -145,7 +135,7 @@ numbers.
 
 ## Session 5 — chasing 100%: a real `ConeMap` bug, not a viewer bug
 
-A 100-episode lidar batch measured a genuine 100% (0 collisions); sonar's
+A 100-episode LiDAR batch cleared 100% (0 collisions); sonar's
 smaller batches kept showing occasional collisions/timeouts. Debugging the
 "Range" viewer surfaced a solid, maxed-out-radius red disc that had no
 business being there, which traced back to a real perception bug rather than
@@ -154,13 +144,13 @@ a rendering one.
 | Change | What | Result | Verdict |
 |---|---|---|---|
 | Circle-fit bias spawning phantom cones | A grazing/partial-arc view of a real cone (or a room corner's range discontinuity) biases the Kasa circle fit's centre and radius outward — measured up to ~0.8 m off true centre, well past `ConeMap`'s 0.22 m merge radius. Left uncorrected, this spawned a brand-new, maxed-out-radius (0.17 m vs. a real cone's 0.051 m) phantom entry next to the real, already-locked cone instead of just adding a hit to it — sonar's wider beam hits this far more often than lidar's narrow one | Rendered as a solid, fully-opaque blob in the viewer; a spurious extra obstacle the planner had to detour around for nothing | **Fixed** — `ConeMap.seed()` now snaps any live "cone" detection to its nearest already-known/locked entry (within a generous 1.0 m cap) instead of ever spawning a duplicate. Known cones are never closer than ~0.6 m apart on the hero course, so nearest-neighbour snapping is unambiguous. |
-| Wall-corner misclassification | Some of the remaining phantoms sat right at a wall, not near any real cone — a wall corner's return can still fool the shape test. A real cone's centre is always `cone_wall_margin_m` (0.3, `course_generator.py`) + its own radius from any wall, so no legal cone can ever be that close | — | **Fixed** — `ConeMap.seed()` rejects any live (non-`known`) candidate within 0.3 m of a wall outright, checked before any merge so a string of near-wall noise can't walk an *existing* entry's averaged position into the exclusion zone one merge at a time either. Deliberately kept at the universal-safe 0.3 m bound (not tightened further) — going higher risks rejecting a genuine small-radius cone near a wall on a random/heldout course, which is a missed obstacle, not just clutter. |
-| Confidence-ramp opacity looked broken | Every hero-course cone is seeded `known=True` with `hits` starting at `confirm_hits` (3) immediately — already ~80% opaque from frame 0, so there was nothing left to visibly "ramp." | `ConeMap.as_list_with_hits()` now also returns each entry's `locked` flag | **Fixed** — the viewer renders a `locked` (known/trusted) cone at full confidence immediately (it has nothing left to prove) and reserves the fade-in ramp for genuine live-only candidates. |
+| Wall-corner misclassification | Some of the remaining phantoms sat right at a wall, not near any real cone — a wall corner's return can still fool the shape test. A real cone's centre is always `cone_wall_margin_m` (0.3, `course_generator.py`) + its own radius from any wall, so no legal cone can ever be that close | — | **Fixed** — `ConeMap.seed()` rejects any live (non-`known`) candidate within 0.3 m of a wall outright, checked before any merge so a string of near-wall noise can't walk an *existing* entry's averaged position into the exclusion zone one merge at a time either. Deliberately kept at the universal-safe 0.3 m bound (not tightened further) — going higher risks rejecting a real small-radius cone near a wall on a random/heldout course, which is a missed obstacle, not just clutter. |
+| Confidence-ramp opacity looked broken | Every hero-course cone is seeded `known=True` with `hits` starting at `confirm_hits` (3) immediately — already ~80% opaque from frame 0, so there was nothing left to visibly "ramp." | `ConeMap.as_list_with_hits()` now also returns each entry's `locked` flag | **Fixed** — the viewer renders a `locked` (known/trusted) cone at full confidence immediately (it has nothing left to prove) and reserves the fade-in ramp for live-only candidates. |
 | Diagnostic cloud showing the same wrong color | `ConeMap`'s fixes above stopped bad detections from being *trusted*, but `view_web.py`'s raw per-beam diagnostic cloud still showed `classify_scan`'s original, unfiltered label for the same points | — | **Fixed** — the cloud applies the same known-map sanity check before coloring a point "cone," downgrading an implausible call to "unknown" rather than asserting a color it can't back up. |
 | Sonar turret rotor: transducers faced the counterweight | The HC-SR04's two transducer cans were positioned innermost (radius `R+3`, toward the hub) and its PCB/header outermost (`R+7`/`R+9`, toward the tip) — backwards, since a real board's transducers always face opposite its header | Confirmed by inspecting the bore geometry: the tunnel's material intersection put the can's sensing face toward the hub, not the room | **Fixed** in `hardware/generate.py`'s `build_sonar_turret_rotor()` — swapped the offsets so the cans are outermost and the PCB/header innermost. Regenerated STLs; `verify_fit.py` still 56/56. |
 | Sonar turret rotor: no way to physically insert the sensor | Fixing the orientation above didn't fix a second, more basic problem: the sensor head was fully sealed. The HC-SR04's cavity (a 46.6 x 21.6 mm PCB pocket, a 6x16x11 mm header pocket, two round transducer bores) had no opening large enough to pass the 45x20 mm board through after printing — only the two 16.8 mm round transducer holes at the tip, way too small | Confirmed by direct ray-cast (not just eyeballing a render): every sample column across the board's full footprint hit solid material before reaching open air | **Fixed** — split the head at the transducer bore's own centreline (`arm_z`) into an open-topped cradle (stays part of `sonar_turret_rotor`) and a new `sonar_rotor_cap` part that closes over it after the module and its wires are dropped in from above, retained by 2 alignment pegs + glue/screws. Splitting exactly at the bore's centre means each half only needs a half-cylinder cut (an open channel, not an overhang) and the two halves re-form the full round hole by construction. Re-verified by the same ray-cast: 20/20 sample columns now clear all the way to the pocket floor. `verify_fit.py` 60/60 (4 new checks for the new part). |
-| `imu_bracket`'s mount holes missed the real board | Both MPU-6050 mounting holes were cut at `Y = W/2 - wall/2` (a bracket-wall-derived offset) instead of the datasheet's own `IMU_HOLE_OFFSET_Y` constant, which existed but was never referenced anywhere in `generate.py`. The real board only spans `Y = +-7.8 mm`; the holes landed at `Y = 9.3 mm` — 1.5 mm outside the board's own footprint entirely | Found during a requested sweep of every other part for the same class of assembly-access defect | Three passes, each fixing a real problem the previous one introduced or missed: (1) moved the hole cut to `IMU_HOLE_OFFSET_Y` without moving the ledge material under it -- holes landed over open space, a shallow dimple, not a through-hole; (2) moved the ledges to match, which broke the bracket's closed outer frame; (3) widened the ledges instead of relocating them -- frame closed, holes in material, but that pass ALSO still assumed a diagonal one-hole-per-side layout. **Rebuild #4 (open two-ledge frame, diagonal-hole bug fixed):** `params.py`'s own datasheet comment (`IMU_HOLE_PITCH_Y = 0`) says the real GY-521 pattern is a single row, both holes at the same Y -- the diagonal assumption was wrong from the start. An attempt at replacing the two ledges with one solid top plate fixed the hole-placement bug but, since `IMU_BRACKET_H` happens to equal `2 x IMU_BRACKET_WALL` exactly, a full-footprint plate on a full-footprint foot has ZERO air gap -- it silently became a sealed brick, caught by the user from a render ("this is what it is???"), not by any check here. Reverted to an open two-ledge frame instead. |
-| `imu_bracket` restarted from scratch as a simple plate | After 4 patches on the same post-and-ledge framework, the user asked for a full restart with a plainer design: a flat plate, thin walls sized to the real board (not an oversized frame), holes for both the board and the deck, and real room for the wires | N/A -- user-directed restart, not a found defect | **Rebuilt.** A single solid base plate under the board's ENTIRE footprint (so any real hole position is guaranteed to land in material, by construction -- no more matching a rail's position to the hole), with a thin registration rim sized to `IMU_PCB_L x IMU_PCB_W` plus a snug clearance (the board actually fits inside it, not a generic frame). One rim wall is fully open for the header + wire bundle. 2x M2.5 board holes straight through the plate at the real single-row datasheet position; 2x M3 deck-screw holes through two small end tabs beyond the rim (the deck itself is unmodified). `verify_fit.py` 60/60; 2.6 cm^3. |
+| `imu_bracket`'s mount holes missed the real board | Both MPU-6050 mounting holes were cut at `Y = W/2 - wall/2` (a bracket-wall-derived offset) instead of the datasheet's own `IMU_HOLE_OFFSET_Y` constant, which existed but was never referenced anywhere in `generate.py`. The real board only spans `Y = +-7.8 mm`; the holes landed at `Y = 9.3 mm` — 1.5 mm outside the board's own footprint entirely | Found during a requested sweep of every other part for the same class of assembly-access defect | Three passes, each fixing a real problem the previous one introduced or missed: (1) moved the hole cut to `IMU_HOLE_OFFSET_Y` without moving the ledge material under it -- holes landed over open space, a shallow dimple, not a through-hole; (2) moved the ledges to match, which broke the bracket's closed outer frame; (3) widened the ledges instead of relocating them -- frame closed, holes in material, but that pass ALSO still assumed a diagonal one-hole-per-side layout. **Rebuild #4 (open two-ledge frame, diagonal-hole bug fixed):** `params.py`'s own datasheet comment (`IMU_HOLE_PITCH_Y = 0`) says the real GY-521 pattern is a single row, both holes at the same Y -- the diagonal assumption was wrong from the start. An attempt at replacing the two ledges with one solid top plate fixed the hole-placement bug but, since `IMU_BRACKET_H` happens to equal `2 x IMU_BRACKET_WALL` exactly, a full-footprint plate on a full-footprint foot has ZERO air gap -- it silently became a sealed block, which a render review caught and no automated check did. Reverted to an open two-ledge frame instead. |
+| `imu_bracket` restarted from scratch as a simple plate | After 4 patches on the same post-and-ledge framework, the part was restarted with a plainer design: a flat plate, thin walls sized to the real board (not an oversized frame), holes for both the board and the deck, and real room for the wires | Restart for simplicity, not a new defect | **Rebuilt.** A single solid base plate under the board's ENTIRE footprint (so any real hole position is guaranteed to land in material, by construction -- no more matching a rail's position to the hole), with a thin registration rim sized to `IMU_PCB_L x IMU_PCB_W` plus a snug clearance (the board actually fits inside it, not a generic frame). One rim wall is fully open for the header + wire bundle. 2x M2.5 board holes straight through the plate at the real single-row datasheet position; 2x M3 deck-screw holes through two small end tabs beyond the rim (the deck itself is unmodified). `verify_fit.py` 60/60; 2.6 cm^3. |
 
 Net effect at this session's end: lidar independently reconfirmed at 100/100
 across two full batches; sonar reconfirmed at 40/40 (0 collisions) after the
@@ -171,8 +161,7 @@ confirmed numbers are.
 
 ### Pre-build hardware + docs sweep (before any part is printed for real)
 
-With the two IMU/rotor defects fresh, the user asked for a full sweep of
-every other part for the same class of bug ("does a real hole actually land
+Following the two IMU and rotor defects, every other part was swept for the same class of bug ("does a real hole actually land
 in real material"), verified by ray-casting the actual generated mesh (not
 code-reading, not eyeballing a render — both of those already missed real
 defects earlier this session).
@@ -186,6 +175,32 @@ defects earlier this session).
 | `sonar_encoder_post` AS5600 mount holes | **Real bug.** A support rib (added for the arm's own printability — it has no permanent support underneath, `sonar_encoder_post`'s known print-supports requirement) sits at `Y=+-8`, almost exactly on top of the AS5600 holes at `Y=+-9`. The rib reaches 10mm above the arm's own top surface, but the hole cut only reached 1mm into it — a screw would hit solid rib material after 1mm of travel. Ray-cast showed ~8.5mm of material remaining where a clean hole should show none. | **Fixed** — extended the hole cut through the rib's full height instead of relocating the rib (moving the rib risked a new collision with the spinning rotor below, already verified clear at its current position). |
 | GPIO pin map (`motors.py`/`sensors.py`/`odometry.py`) | Fine — 5,6,12,13,18,19 (motors) / 23,24,25 (sensors) / 16,20,21,26 (encoders), all distinct; I2C1 shared correctly (0x68 MPU-6050, 0x36 AS5600); no collision with UART (14/15) or I2C (2/3) pins. | None. |
 | `BUILD.md` end-to-end walkthrough | **Real gap, not a code bug.** `docs/bill-of-materials.md` already documents the actual wall plan in full: paper + 4x `wall_corner_bracket` is the primary $0 route (keeps the whole build under $300) *pending a required ultrasonic-reflectivity test*, with coroplast (~$93-128, pushes total to ~$341) as the tested fallback — and it explicitly flags that `course.md`/`experiment-design.md`/`simulation.md`/`procedure.md` all describe coroplast as if it's the only plan. `BUILD.md` never mentioned `wall_corner_bracket` at all, and never listed the validation test — a reader following it literally could build the entire 64 ft wall run without ever checking whether paper even works acoustically for the sonar arm of the experiment. Also stale: part counts said "5"/"6" (now 10, since the rotor cap + this session's parts), and the LiDAR troubleshooting line referenced `/dev/ttyUSB*` (the Zero 2 W has no USB-A; LD19 is wired direct to the UART, `/dev/serial0`). | **Fixed** — added `wall_corner_bracket` to the print list, added a new "1.7b" required test step (tape one paper panel, run `sensors.py --selftest ultrasonic` against it, pass -> paper/$0, fail -> coroplast/~$341), fixed the stale part counts, fixed the LiDAR troubleshooting line. |
+
+---
+
+## Session 6: simulator audit against the physical robot
+
+The parts order changed the robot (a Raspberry Pi 4 in place of the unavailable Pi
+Zero 2 W, and TT motors with Hall encoders in place of the chassis kit's optical
+discs), which prompted a line-by-line comparison of the simulator with the
+physical robot and the written procedure. Every mismatch found was corrected.
+
+| Found | Effect | Fix |
+|---|---|---|
+| Ultrasonic sensor position: the simulator placed the turret's spin axis 51 mm ahead of the axle with the transducer 55 mm out (randomised 45–57 and 50–60 mm); the CAD puts the axis at 88 mm, on the same mount as the LiDAR, with the transducer 40 mm out | Every earlier ultrasonic result used a sensor 37 mm further back than the real one | Simulator set to 88 mm and 40 mm, randomised by build tolerance; `verify_fit.py` now asserts both against `params.py` |
+| Cone shape: cones were straight cylinders of the base radius | The printed cones taper; at the 95 mm sensor height they are 36 mm in radius, not 51 mm | Cones modelled as the printed frustum. The LiDAR sees the radius at its beam's height (including scan-plane tilt); the ultrasonic echo comes from the nearest surface point inside its beam; contact is tested part by part at each part's height |
+| Collision outline: still the old 4WD chassis (a 165 mm deck centred on the axle and four wheels at ±75 mm) | The real deck is 185 mm and centred 25 mm ahead of the axle; the ultrasonic head's swept circle was not modelled at all | One outline, `src/robot/footprint.py`, used by the robot and the simulator: deck, two drive wheels, caster, and the ultrasonic head's swept circle when fitted |
+| Timeout: 65 s on the robot, 80 s in the simulator | Runs lasting 65–80 s counted as successes in simulation and timeouts in reality | One value, `course.EPISODE_TIMEOUT_S` = 80 s, asserted equal in the simulator |
+| Cone size randomised 0.55–1.60× in the placement test, left over from the training curriculum | The real cones are one printed size | Fixed at the printed size |
+| Placement: the simulator allowed starts inside the goal disc; the procedure does not | Trivial runs inflated the success rate | Simulator follows the written rule: axle at least 20 cm from every cone, wall, and the goal disc |
+| Sensor height and LiDAR tilt were randomised but never applied | Irrelevant with cylindrical cones; with tapered cones the beam height sets the radius the sensor sees | Both applied to the beam |
+| Encoders and gyro were continuous in the simulator | The robot reads whole encoder counts and 16-bit gyro steps behind a 44 Hz filter | All three modelled |
+| The robot checked out-of-bounds without the heading | The robot tested its outline as if it always faced down the course | Heading passed through |
+| No calibration for encoder direction, counts per revolution, or gyro direction | The two mirrored motors count in opposite directions; without a sign correction the robot reads near-zero forward speed | `python -m src.robot.calibrate odometry` added |
+| `localize.py` imported `obs_spec` in a way that only worked in the simulator | The robot's deploy loop could not start | Import fixed for both contexts |
+
+The earlier results in this document predate these corrections. The corrected
+simulator's results are in [`simulation.md`](simulation.md#results).
 
 ---
 
@@ -211,7 +226,7 @@ that one job with the known cone map instead of retraining anything.
 | Idea | Why it was cut |
 |---|---|
 | End-to-end learned navigation (9 PPO runs, behaviour cloning, DAgger) | Known-hard sparse-reward obstacle navigation; every full-difficulty evaluation ≤ 5% |
-| Operator-supplied start heading (Change 28) | Deploy must be fully blind |
+| Operator-supplied start heading | Deploy must be fully blind |
 | Goal-region `SpinLocalizer` re-solve | Catastrophic — matched the wrong room end about three times in four |
 | Strong localisation-health governor (0.55 floor) | +3% timeouts, no clear-rate gain |
 | Network position prior into the tracker | 85.6 vs 86 — the network position estimate is not accurate enough |
@@ -390,7 +405,7 @@ Raised hidden size 256 → 384, `curriculum_steps` to 3.0M, `W_APPROACH` to 6.0.
 **Hidden = 384 and `W_APPROACH = 6.0` are permanent.** *New problem:* heading
 error still stuck ~0.70.
 
-**2.8 — Restore the rolling body-frame beam cloud.** Change 2.2 over-cut the map;
+**2.8 — Restore the rolling body-frame beam cloud.** Step 2.2 over-cut the map;
 the GRU could not localise from one beam sample. Restored the 24-point body-frame
 cloud on the current observation. Also added rolling checkpoints, `--resume`, a
 keyboard control panel, and a viewer clean-up. *New problem:* the cloud got
@@ -471,7 +486,7 @@ the curriculum approached full difficulty.
 (~180°) ambiguity. Predicting heading *mod π* (`cos 2θ, sin 2θ`) is invariant to
 exactly that; the policy resolves the 2-way sign by ordinary policy gradient.
 **The mod-π target survives to the end.** *New problem:* first positive
-divergence — LiDAR heading error genuinely held 0.40–0.55 past cur 0.5 — but
+divergence — LiDAR heading error held 0.40–0.55 past cur 0.5 — but
 success still converged to the same ~4–6% floor. The bottleneck moved
 *downstream* of localisation.
 
@@ -553,7 +568,7 @@ a freeze far from the goal is no longer safe. Raised `W_IDLE` to 0.10. **Kept �
 `W_FAR` broke the R24 freeze basin.** *New problem:* the un-frozen blind policy
 is a flailing driver (~1.5% cleared) — it needs to know where the goal is.
 
-**6.2 — `SpinLocalizer` (new).** Change 28's human heading was reverted, so blind
+**6.2 — `SpinLocalizer` (new).** The operator-supplied heading (5.4) was reverted, so blind
 self-localisation is needed without learned SLAM and without a human input. On
 power-on the robot holds completely still ~1.6 s while the sensor head sweeps;
 the sparse `(bearing, range)` stream is accumulated, then a **Monte-Carlo
@@ -626,7 +641,7 @@ polar goal point backward), and there was no time to drive MSE < 0.003 and then
 PPO fine-tune.
 
 **6.9 — R32 → R33 (final uninterrupted runs).** Every deterministic *and
-stochastic* evaluation at full difficulty clears 0–5% — navigation genuinely is
+stochastic* evaluation at full difficulty clears 0–5% — navigation is
 not learned, not a mean/noise artifact. R32 (entropy 0.02) degraded to 6%
 success / 42% out-of-bounds by cur 0.67; R33 (entropy 0.035) reached full
 difficulty at ~3.5% in-training success. Final `eval.py` (300 episodes,
@@ -645,10 +660,13 @@ went to the localiser, nine LiDAR runs, and behaviour cloning).
 
 ### What stayed invariant across every iteration above
 
-- **RTSG stayed exactly zero.** `check_obs_parity` (1e-6), the spawn regression
+- **The shared observation and driving code stayed byte-identical** between sim and robot. `check_obs_parity` (1e-6), the spawn regression
   (byte-identical), the ONNX seq-vs-streamed check (5e-7, correct I/O, no
   privileged target), and `check_reward` were re-run green after every network /
-  observation / environment / reward change, for the whole project.
+  observation / environment / reward change, for the whole project. Those checks
+  covered the shared code, not the physical model; the Session 6 audit later found
+  and corrected several places where the simulated robot did not match the
+  physical one.
 - **The sensor model, `V_MAX`, `W_MAX`, `HOLD_S`, `EP_LEN_S`, `DT`, and the
   wheelbase were never touched.**
 - **Position localisation always converged** (`locP` ~0.08–0.25). **Absolute

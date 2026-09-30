@@ -6,8 +6,8 @@ COURSE_WID_Y) inflated by the LIVE cone detections perception.py has classified
 so far (not a privileged known cone-position map) + pure-pursuit steering.
 Cells the sensor hasn't swept yet are NOT assumed free -- the grid only marks a
 cell blocked around a cone actually reported this run, so the plan is only ever
-as good as what's been seen. That's what makes "guaranteed" honest: provably
-collision-free against the CURRENTLY classified obstacle set, replanned every
+as good as what's been seen. The guarantee is exactly this: collision-free
+against the CURRENTLY classified obstacle set, replanned every
 control step as new cones are detected or the pose estimate moves, backed by a
 beam-reactive layer (below) that reacts to raw range regardless of
 classification -- the safety net for whatever perception missed (occlusion
@@ -16,8 +16,8 @@ behind another cone, a dropped ambiguous cluster).
 Nothing here is privileged beyond the room rectangle + goal, which are fixed,
 measured, taped constants (course.py). `sim/rl/eval.py` and
 `src/robot/policy_runner.py` both call Navigator.action(x, y, yaw, cones, beam)
-with the SAME perception+localizer output -> the number the robot computes ==
-the number sim scores. Real-to-sim gap ZERO.
+with the SAME perception+localizer output, so the robot computes exactly what
+the simulator scores.
 
 Returns (v_norm, w_norm) in [-1, 1]^2.
 """
@@ -28,8 +28,10 @@ import math
 
 try:                          # flat import (sim/rl/eval.py adds src/robot to sys.path)
     import course
+    import footprint
 except ImportError:            # package import (src.robot.policy_runner)
     from . import course
+    from . import footprint
 
 _CELL = 0.07
 # Widened from 0.045 (measured): a real collision landed with the chassis only
@@ -89,18 +91,17 @@ class _Grid:
     fresh every replan -- cheap at this resolution (see Navigator.action)."""
     __slots__ = ("nx", "ny", "blocked")
 
-    def __init__(self, cones) -> None:
+    def __init__(self, cones, sensor: str) -> None:
         self.nx = max(2, int(_XMAX / _CELL) + 1)
         self.ny = max(2, int(_YMAX / _CELL) + 1)
         self.blocked = bytearray(self.nx * self.ny)
         for cx, cy, cr in cones:
-            # bounding-CIRCLE half-extent (hypot), not the larger axis-aligned
-            # half-width: a rotated rectangular chassis's CORNER swings out to
-            # hypot(half_L, half_W) from centre, not just max(half_L, half_W).
-            # Measured: using max() here left a real collision landing just
-            # 2.4cm inside the intended keep-out -- almost exactly the 3.1cm
-            # this under-approximation drops for this chassis's proportions.
-            rad = cr + math.hypot(course.ROBOT_HALF_L, course.ROBOT_HALF_W) + _MARGIN
+            # the outline's full bounding radius about the turn centre, not a
+            # half-width: as the robot rotates, its farthest point (a deck corner,
+            # or the ultrasonic head's swept circle) sweeps that whole radius.
+            # Measured earlier: an axis-aligned half-width here let a real
+            # collision land 2.4 cm inside the intended keep-out.
+            rad = cr + footprint.bounding_radius(sensor) + _MARGIN
             r2 = rad * rad
             i0 = max(0, int((cx - rad) / _CELL)); i1 = min(self.nx - 1, int((cx + rad) / _CELL))
             j0 = max(0, int((cy - rad) / _CELL)); j1 = min(self.ny - 1, int((cy + rad) / _CELL))
@@ -114,7 +115,7 @@ class _Grid:
         # gets only a body-half band: the goal sits 0.25 m off it, so a wide
         # east band would wall the goal off and pull the carrot short.
         wb = max(1, int(round(_WALL_MARGIN / _CELL)))
-        eb = max(1, int(round((course.ROBOT_HALF_W + 0.02) / _CELL)))
+        eb = max(1, int(round((footprint.half_width(sensor) + 0.02) / _CELL)))
         for i in range(self.nx):
             for j in range(self.ny):
                 if i < wb or i >= self.nx - eb or j < wb or j >= self.ny - wb:
@@ -184,10 +185,11 @@ class Navigator:
     `want_relocalize` is kept as an always-False attribute (with a no-op
     relocalize_done()) purely so existing callers don't need branching: a
     mid-traverse global re-solve was measured NET-NEGATIVE (see the old
-    hybrid's notes) -- drift is handled instead by the _WALL_MARGIN band + the
+    iteration history) -- drift is handled instead by the _WALL_MARGIN band + the
     beam-reactive layer + the continuous TrackingLocalizer."""
 
-    def __init__(self):
+    def __init__(self, sensor: str):
+        self._sensor = sensor
         self._path = None
         self._grid = None
         self._grid_key = None
@@ -244,7 +246,7 @@ class Navigator:
         # planning against the freshest known obstacle set, not a cached one.
         key = tuple(sorted((round(cx, 2), round(cy, 2), round(cr, 2)) for cx, cy, cr in cones))
         if key != self._grid_key or self._grid is None:
-            self._grid = _Grid(cones)
+            self._grid = _Grid(cones, self._sensor)
             self._grid_key = key
         self._path = _astar(self._grid, self._grid.cell(x, y), self._grid.cell(_GX, _GY)) \
             or [(_GX, _GY)]

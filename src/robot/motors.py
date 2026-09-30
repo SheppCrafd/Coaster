@@ -42,7 +42,7 @@ class Drive:
         self._robot.value = (ls, rs)          # (left, right) in [-1, 1]
 
     def velocity(self, v_mps: float, w_radps: float) -> None:
-        """Smooth continuous drive (used by the RL policy at 50 Hz).
+        """Smooth continuous drive (used by the 50 Hz controller).
         Differential mix, normalised so V_REF m/s -> full duty."""
         vn = v_mps / V_REF
         wn = w_radps * (WHEEL_BASE / 2.0) / V_REF

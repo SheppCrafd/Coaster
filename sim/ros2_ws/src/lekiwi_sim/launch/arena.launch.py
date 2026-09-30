@@ -1,18 +1,21 @@
 """
 arena.launch.py -- Gazebo Harmonic + the 14-cone hero course + the robot + ROS 2
-bridge + the avoider node (runs the trained RL policy).
+bridge + the avoider node.
+
+STATUS: the avoider node still targets a retired neural-network controller (it
+loads an ONNX file) and has not been run in a live session. It must be updated
+to call the current perception / localize / navigator modules before use; see
+docs/simulation.md.
 
     ros2 launch lekiwi_sim arena.launch.py sensor:=lidar episodes:=50
     ros2 launch lekiwi_sim arena.launch.py sensor:=ultrasonic episodes:=50
     # headless (batch):
     ros2 launch lekiwi_sim arena.launch.py sensor:=lidar episodes:=200 \\
         gz_extra:='-s --headless-rendering '
-    # a specific policy file:
-    ros2 launch lekiwi_sim arena.launch.py sensor:=lidar policy:=/abs/path/policy_lidar.onnx
 
 Run  python sim/gen_urdf.py  and  python sim/gen_arena_sdf.py  first so the URDF
 and world are current, then  colcon build --packages-select lekiwi_sim  and
-source install/setup.bash.  The avoider node needs  onnxruntime  in the ROS env.
+source install/setup.bash.
 """
 
 import os
@@ -66,7 +69,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("sensor", default_value="lidar"),
         DeclareLaunchArgument("policy", default_value="",
-                              description="path to policy_<sensor>.onnx (default: sim/rl/checkpoints/)"),
+                              description="path to a policy_<sensor>.onnx file (retired controller; see module docstring)"),
         DeclareLaunchArgument("episodes", default_value="50"),
         DeclareLaunchArgument("pinned", default_value="false"),
         DeclareLaunchArgument("gz_extra", default_value="",

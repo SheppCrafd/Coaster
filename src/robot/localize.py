@@ -2,7 +2,7 @@
 localize.py  --  startup geometric self-localisation: Monte-Carlo scan match
                   against the known room rectangle + the known 14-cone map.
 
-The robot is plopped ANYWHERE in the sealed rectangular arena, any rotation, with
+The robot is placed ANYWHERE in the walled rectangular arena, at any heading, with
 NO known start pose (odom seeded (0,0,0)). On power-on it holds still ~1.6 s while
 the sensor head sweeps on its own (LD19 ~450 dps / HC-SR04 turret ~1-1.6 rev/s).
 This module accumulates that sparse (bearing, range) stream and finds, by
@@ -36,7 +36,10 @@ from collections import deque
 
 import numpy as np
 
-from obs_spec import COURSE_LEN_X, COURSE_WID_Y, CONES_XY, BEAM_MAX_M
+try:                           # flat import (the simulator puts src/robot on sys.path)
+    from obs_spec import COURSE_LEN_X, COURSE_WID_Y, CONES_XY, BEAM_MAX_M
+except ImportError:             # package import on the robot (src.robot.policy_runner)
+    from .obs_spec import COURSE_LEN_X, COURSE_WID_Y, CONES_XY, BEAM_MAX_M
 
 # --- acquisition profile (shared sim + robot) -------------------------------- #
 SPIN_SECONDS = 1.6          # robot STATIONARY; LD19 sweeps ~2 revs -> every ~7 deg

@@ -3,10 +3,9 @@ eval.py  --  run the classical perception -> localize -> plan pipeline for N
              episodes in the 2-D sim, deterministic, and write results in the
              SAME schema as data/runs.csv so analysis/analyze.py works on them.
 
-No neural network. `AvoidEnv` is used purely as the physics/domain-
-randomization/course harness (`localize_on_reset=False` -- this script does
-its own startup localization); its obs/reward are gym-API leftovers from the
-retired hybrid and are ignored here.
+`AvoidEnv` provides the physics, domain randomisation, and course
+(`localize_on_reset=False`: this script does its own startup localisation, as
+the robot does). Its observation and reward outputs are not used.
 
 The known room rectangle AND the known 14-cone map (course.CONES_XY) are used
 directly: for localization (the cone layout's asymmetry is what resolves the
@@ -17,10 +16,12 @@ perception.ConeMap this seeds into ALSO keeps accepting new detections during
 the run, so anything not on the known map (a real-world stress-test object,
 or a build-tolerance-shifted cone) still gets picked up and avoided.
 
-    python sim/rl/eval.py --sensor lidar --episodes 200
-    python sim/rl/eval.py --sensor ultrasonic --course heldout
+    python sim/rl/eval.py --sensor lidar --course random --episodes 200
+    python sim/rl/eval.py --sensor ultrasonic --course hero --episodes 60
 
-Default course is the HERO course (the 12x20 ft physical build).
+--course random: the hero layout, started anywhere by the placement rule (the
+real protocol). --course hero: one fixed start pose. --course heldout: unseen
+layouts, a stress test.
 Output: sim/results/rl_eval.csv  (append; sensor column = lidar | ultrasonic)
 """
 from __future__ import annotations
@@ -104,7 +105,7 @@ def main() -> None:
 
     env = AvoidEnv(sensor, pinned=args.pinned, course_mode=args.course,
                    localize_on_reset=False)   # this script does its own startup + disambiguation
-    nav = Navigator()
+    nav = Navigator(sensor)
     for ep in range(args.episodes):
         env.reset(seed=args.seed0 + ep)
         w = env.world

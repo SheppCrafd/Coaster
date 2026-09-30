@@ -1,31 +1,28 @@
 """
 odometry.py  --  onboard pose estimate from an IMU gyro + wheel encoders.
 
-(Change 35) The policy's dead-reckoned pose is what it navigates by. Open-loop
-integration of the *commanded* (v, omega) through a motor-lag model drifts ~20-30
-deg of heading and ~0.7 m of position over an 18 s traverse -- enough that no
-policy could thread the cone field blind (five training attempts, locP floored).
-Integrating the MEASURED yaw rate (gyro) and MEASURED wheel speed (encoders)
-instead cuts that to ~1-3 deg / ~0.1 m.
+The controller navigates by its dead-reckoned pose between scan-match
+corrections. Integrating the *commanded* (v, omega) through a motor-lag model
+drifts ~20-30 deg of heading and ~0.7 m of position over an 18 s traverse;
+integrating the MEASURED yaw rate (gyro) and MEASURED wheel speed (encoders)
+cuts that to ~1-3 deg / ~0.1 m.
 
-sim/rl/world2d.World.step integrates the byte-identical quantities:
+sim/rl/world2d.World.step integrates the same quantities, including the
+encoders' whole counts and the gyro's 16-bit, 44 Hz-filtered output:
     oyaw += gyro_yaw_rate * dt
     ox   += enc_speed * cos(oyaw) * dt ;  oy += enc_speed * sin(oyaw) * dt
-    ow    = low_pass(w_cmd, MOTOR_TAU)          # obs "w_est" slot -- telemetry only
-so the real-to-sim gap stays ZERO.  sim/rl/check_obs_parity.py reads the sim's
-true achieved rates (== what a perfect gyro/encoder would report) through this
-exact recurrence and asserts the obs matches to 1e-6.
+    ow    = low_pass(w_cmd, MOTOR_TAU)          # telemetry only
 
 HARDWARE  (see hardware/params.py, hardware/README.md)
   IMU       MPU-6050 breakout on I2C1 (addr 0x68).  Gyro Z only.  Full-scale
             +-250 dps, DLPF ~44 Hz.  Bolted to `imu_bracket`, rigid, low on the
             deck, within ~20 mm of the wheel-axle centreline so lever-arm
             acceleration doesn't alias into yaw rate.
-  ENCODERS  Two dual-channel Hall quadrature encoders, one per drive gearmotor
-            (the "TT gearmotor w/ encoder" variant -- same body as the plain TT,
-            so `motor_mount` is unchanged; it just gains the 4-pin JST tail).
-            CPR after the gearbox: ENC_CPR.  Forward speed = mean of the two
-            wheel speeds.
+  ENCODERS  Two dual-channel Hall quadrature encoders, one per drive gearmotor,
+            powered from 3.3 V.  Counts per wheel revolution: ENC_CPR, and the
+            direction signs below -- all set by
+            `python -m src.robot.calibrate odometry`.  Forward speed = mean of
+            the two wheel speeds.
 
 BENCH MODE  Odometry(simulate=True) -- no I2C, no GPIO; yaw rate and speed fall
 back to the motor-lag command model so run_trial.py --controller policy still
@@ -50,7 +47,13 @@ GYRO_BIAS_CAL_S = 1.0            # power-on: average this long, robot dead still
 # BCM pins -- keep clear of motors.py (5,6,12,13,19,18) and sensors.py (23,24,25).
 ENC_LEFT_A, ENC_LEFT_B = 16, 20
 ENC_RIGHT_A, ENC_RIGHT_B = 21, 26
-ENC_CPR = 1440.0                 # counts per WHEEL revolution (gearbox * mag poles * 4x) -- MEASURE + freeze
+ENC_CPR = 1440.0                 # counts per WHEEL revolution as decoded below -- SET BY CALIBRATION
+# The two drive motors are mirror images, so driving forward turns one encoder
+# "backwards". These signs make forward travel count up on both sides, and make a
+# counter-clockwise turn (seen from above) read as a positive yaw rate.
+ENC_LEFT_SIGN = +1               # SET BY CALIBRATION: python -m src.robot.calibrate odometry
+ENC_RIGHT_SIGN = +1              # SET BY CALIBRATION
+GYRO_SIGN = +1                   # SET BY CALIBRATION
 WHEEL_RADIUS_M = 0.033          # TT wheel -- MEASURE (66 mm dia / 2)
 _WHEEL_M_PER_COUNT = (2.0 * 3.141592653589793 * WHEEL_RADIUS_M) / ENC_CPR
 
@@ -90,10 +93,10 @@ class Odometry:
 
     # -- quadrature edge callbacks (x2 decode on channel A, direction from B) -- #
     def _cb_l(self, gpio, level, tick):
-        self._lcnt += 1 if self._pi.read(ENC_LEFT_B) == level else -1
+        self._lcnt += ENC_LEFT_SIGN if self._pi.read(ENC_LEFT_B) == level else -ENC_LEFT_SIGN
 
     def _cb_r(self, gpio, level, tick):
-        self._rcnt += 1 if self._pi.read(ENC_RIGHT_B) == level else -1
+        self._rcnt += ENC_RIGHT_SIGN if self._pi.read(ENC_RIGHT_B) == level else -ENC_RIGHT_SIGN
 
     # -- raw gyro Z (rad/s, bias-removed) --------------------------------- #
     def _gyro_z(self) -> float:
@@ -102,7 +105,7 @@ class Odometry:
         raw = (hi << 8) | lo
         if raw >= 0x8000:
             raw -= 0x10000
-        return (raw / _GYRO_LSB_250DPS) * _DEG2RAD - self._bias_z
+        return GYRO_SIGN * (raw / _GYRO_LSB_250DPS) * _DEG2RAD - self._bias_z
 
     def calibrate(self, seconds: float = GYRO_BIAS_CAL_S) -> None:
         """Call while the robot is dead still (the startup spin phase). Averages

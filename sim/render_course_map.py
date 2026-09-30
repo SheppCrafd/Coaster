@@ -21,7 +21,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))   # course_generator.py sits next to this file
 
 # matplotlib is imported lazily inside render_course_png() -- build_hero_course() is
-# pure course_generator, and the RL training env pulls it in without matplotlib installed.
+# pure course_generator, and the simulator imports it without matplotlib installed.
 from course_generator import (
     CourseGeneratorCfg,
     CourseLayout,

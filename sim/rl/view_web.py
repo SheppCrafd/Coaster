@@ -13,7 +13,7 @@ ramping with its own detection count -- confidence building visually).
     python sim/rl/view_web.py --sensor lidar                       # 4 hero episodes
     python sim/rl/view_web.py --sensor ultrasonic --episodes 6 --course random --seed 700123
 
-No neural network, no checkpoint to load -- this is plain code, same as eval.py.
+It runs the same pipeline as eval.py.
 """
 from __future__ import annotations
 
@@ -34,7 +34,8 @@ from navigator import Navigator                              # noqa: E402
 from perception import ConeMap, classify_scan                # noqa: E402
 from localize import (SpinLocalizer, SPIN_SECONDS,           # noqa: E402
                       TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
-from world2d import DT_NOM, V_MAX, W_MAX, BEAM_MAX_M, ROBOT_HALF_L, ROBOT_HALF_W  # noqa: E402
+from world2d import DT_NOM, V_MAX, W_MAX, BEAM_MAX_M  # noqa: E402
+import footprint  # noqa: E402
 
 HERE = Path(__file__).parent
 TEMPLATE = HERE / "viewer_template.html"
@@ -115,7 +116,7 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
     x, y, yaw, _conf = resolved
     w.ox, w.oy, w.oyaw = x, y, yaw
 
-    nav = Navigator()
+    nav = Navigator(sensor)
     nav.new_episode()
     cone_map = ConeMap(bounds=(0.0, w.layout.length_m, 0.0, w.layout.width_m))
     for cn in w.layout.cones:
@@ -207,7 +208,8 @@ def _scene(w, sensor: str, hold_req: int = 1):
         "walls": {"xmin": 0.0, "xmax": 0.0, "ymin": 0.0, "ymax": 0.0},
         "goal": [w.goal_x, w.goal_y, w.goal_r],
         "cones": [[cn.x, cn.y, cn.radius] for cn in w.layout.cones],
-        "robot_half_l": ROBOT_HALF_L, "robot_half_w": ROBOT_HALF_W,
+        "robot_rects": [list(r) for r in footprint.RECTS],
+        "robot_circles": [list(c) for c in footprint.circles(sensor)],
         "max_range_m": w.sen.max_range_m, "beam_max_m": BEAM_MAX_M,
         "dr": {"beam_half_deg": w.sen.beam_half_deg, "ctrl_hz": w.dyn.ctrl_hz},
         "hold_req": hold_req,

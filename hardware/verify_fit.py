@@ -86,7 +86,7 @@ def main() -> None:
         check(f"[{n}] fits {P.BED_X:.0f}x{P.BED_Y:.0f}x{P.BED_Z:.0f} bed", fits,
               f"bbox sorted {ext[0]:.1f} x {ext[1]:.1f} x {ext[2]:.1f} mm")
 
-    # ---- 2b. filament budget -- keeps the lightening pockets honest ---- #
+    # ---- 2b. filament budget per part ---- #
     for n, m in parts.items():
         budget = P.VOLUME_BUDGET_CM3.get(n)
         if budget is None:
@@ -166,7 +166,7 @@ def main() -> None:
     turret_base_box = part_box("sonar_turret_base", "sonar_turret_base")
     post_box = part_box("sonar_encoder_post", "sonar_encoder_post")
 
-    # (Change 35) imu_bracket -- built origin-centred, placed at P.IMU_XY on the deck
+    # imu_bracket -- built origin-centred, placed at P.IMU_XY on the deck
     _im = parts["imu_bracket"]
     _ic = _im.bounding_box.centroid
     imu_box = Box(_im.bounding_box.extents,
@@ -179,7 +179,7 @@ def main() -> None:
         check(f"'{b.label}' stays clear of the scan plane", margin >= P.CLEARANCE_MIN,
               f"top at {b.ztop:.1f} mm -> {margin:.1f} mm below the {P.SENSOR_PLANE_Z:.0f} mm beam")
 
-    # (Change 35) IMU gyro chip must sit near the turn centre so chassis
+    # IMU gyro chip must sit near the turn centre so chassis
     # translation doesn't lever into it as apparent yaw rate.
     imu_r = (P.IMU_XY[0] ** 2 + P.IMU_XY[1] ** 2) ** 0.5
     check("MPU-6050 within 40 mm of the rotation centre", imu_r <= 40.0,
@@ -291,6 +291,52 @@ def main() -> None:
         check(f"{rel} SONAR_BLIND_HALF_DEG == params ({P.SONAR_BLIND_HALF_DEG})",
               vals == {P.SONAR_BLIND_HALF_DEG}, f"found {sorted(vals)}")
 
+    # the collision outline (src/robot/footprint.py, shared by the robot and the
+    # simulator) and the simulator's sensor positions must equal the CAD (RTSG)
+    import importlib.util as _ilu
+    _spec = _ilu.spec_from_file_location("footprint", root / "src" / "robot" / "footprint.py")
+    fp = _ilu.module_from_spec(_spec); _spec.loader.exec_module(fp)
+    mm = 1e-3
+    want = {
+        "DECK": (P.DECK_CX * mm, 0.0, P.DECK_LEN_X / 2 * mm, P.DECK_WID_Y / 2 * mm),
+        "WHEEL_LEFT": (0.0, P.TRACK_WIDTH / 2 * mm, P.WHEEL_DIAMETER / 2 * mm, P.WHEEL_WIDTH / 2 * mm),
+        "WHEEL_RIGHT": (0.0, -P.TRACK_WIDTH / 2 * mm, P.WHEEL_DIAMETER / 2 * mm, P.WHEEL_WIDTH / 2 * mm),
+        "CASTER": (P.CASTER_X * mm, 0.0, P.CASTER_BALL_D / 2 * mm, P.CASTER_BALL_D / 2 * mm),
+    }
+    for name, exp in want.items():
+        got = getattr(fp, name)
+        check(f"footprint.{name} == params", all(abs(g - e) < 5e-4 for g, e in zip(got, exp)),
+              f"footprint {got} vs params {tuple(round(e, 4) for e in exp)}")
+    check("footprint sonar spin axis == FRONT_MOUNT_CENTER_X",
+          abs(fp.SONAR_AXIS_X - P.FRONT_MOUNT_CENTER_X * mm) < 5e-4,
+          f"{fp.SONAR_AXIS_X} m vs {P.FRONT_MOUNT_CENTER_X} mm")
+    check("footprint sonar swept radius covers SONAR_SWEPT_R",
+          fp.SONAR_SWEPT_R >= P.SONAR_SWEPT_R * mm - 5e-4,
+          f"{fp.SONAR_SWEPT_R} m vs {P.SONAR_SWEPT_R:.1f} mm")
+    for name, exp in [("DECK_Z0", (P.CHASSIS_TOP_Z - P.CHASSIS_PLATE_THICKNESS) * mm),
+                      ("WHEEL_RADIUS", P.WHEEL_DIAMETER / 2 * mm),
+                      ("SONAR_HEAD_Z0", (P.SENSOR_PLANE_Z - P.SONAR_HEAD_H / 2) * mm)]:
+        got = getattr(fp, name)
+        check(f"footprint.{name} == params", abs(got - exp) < 5e-4, f"{got} m vs {exp:.4f} m")
+    w2d_src = (root / "sim" / "rl" / "world2d.py").read_text(encoding="utf-8")
+    ratio = __import__("re").search(r"CONE_TOP_RATIO = ([0-9.]+) / ([0-9.]+)", w2d_src)
+    check("sim cone taper == params CONE_TOP_D / CONE_BASE_D",
+          ratio is not None and abs(float(ratio.group(1)) / float(ratio.group(2))
+                                    - P.CONE_TOP_D / P.CONE_BASE_D) < 1e-6,
+          f"sim {ratio.group(0) if ratio else 'missing'} vs params {P.CONE_TOP_D}/{P.CONE_BASE_D}")
+    odo_src = (root / "src" / "robot" / "odometry.py").read_text(encoding="utf-8")
+    cpr = [float(v) for v in __import__("re").findall(r"^ENC_CPR = ([0-9.]+)", odo_src, flags=8)]
+    check("src/robot/odometry.py ENC_CPR == params ENC_COUNTS_PER_WHEEL_REV",
+          cpr == [P.ENC_COUNTS_PER_WHEEL_REV], f"odometry {cpr} vs params {P.ENC_COUNTS_PER_WHEEL_REV}")
+    dr_src = (root / "sim" / "domain_randomization.py").read_text(encoding="utf-8")
+    re_ = __import__("re")
+    for key, exp in [("lidar_fwd_offset_m", P.FRONT_MOUNT_CENTER_X * mm),
+                     ("sonar_fwd_offset_m", P.FRONT_MOUNT_CENTER_X * mm),
+                     ("sonar_arm_m", P.SONAR_ARM_RADIUS * mm)]:
+        pinned = [float(v) for v in re_.findall(rf'"{key}":\s*([0-9.]+)\s*,', dr_src)]
+        check(f"sim/domain_randomization.py pinned {key} == params ({exp:.3f} m)",
+              len(pinned) == 1 and abs(pinned[0] - exp) < 5e-4, f"found {pinned}")
+
     # ---- report ------------------------------------------------------ #
     n_pass = sum(1 for _, ok, _ in CHECKS if ok)
     n_fail = len(CHECKS) - n_pass
@@ -332,7 +378,7 @@ def main() -> None:
     # the arm reaches out over the spinning rotor with nothing permanent
     # allowed below it for most of its reach (tried once, reverted -- see
     # generate.py's build_sonar_turret_rotor docstring, RTSG) -- the one part
-    # that genuinely needs sliced supports.
+    # that needs sliced supports.
     _supports = {"sonar_encoder_post": "tree/organic, touching the arm underside"}
     for n, m in parts.items():
         vcm3 = m.volume / 1000.0

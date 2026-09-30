@@ -120,7 +120,7 @@ def cluster(samples):
     walk order for a cluster that happens to straddle 0/360 (e.g. bearings
     358, 359, 0, 1, 2 sort as [0, 1, 2, 358, 359] -- numerically far apart,
     physically one contiguous arc). Fix: find the single LARGEST gap in the
-    full circular scan (guaranteed, generically, to fall in genuinely empty
+    full circular scan (guaranteed, generically, to fall in empty
     space -- a real obstacle cluster is exactly where the scan is dense, not
     where the biggest gap is) and cut the circle there instead of at the
     arbitrary 0 deg mark. Every remaining consecutive pair in the resulting
@@ -235,7 +235,7 @@ class ConeMap:
     # SURFACE, not its centre, so a real centre is technically always
     # > 0.3 m out (by its own radius, minimum 0.019 m on a random/heldout
     # course). 0.3 is the universal safe ceiling -- anything higher risks
-    # rejecting a genuine small-radius cone near a wall on a random course,
+    # rejecting a real small-radius cone near a wall on a random course,
     # which is a missed obstacle (a safety issue), not just clutter. Some
     # wall-corner misfires up to ~0.45 m out can still slip past this on the
     # hero course specifically; that's an extra phantom obstacle costing a
@@ -352,5 +352,5 @@ class ConeMap:
         """(x, y, r, hits, locked) per entry -- `locked` (viewer only) lets
         the confidence-ramp render distinguish an already-trusted known cone
         (no meaningful "confidence" left to build; hits already starts at
-        `confirm_hits`) from a genuine live candidate still ramping up."""
+        `confirm_hits`) from a live candidate still ramping up."""
         return [(x, y, r, h, lk) for (x, y, r), h, lk in zip(self.cones, self.hits, self._locked)]
