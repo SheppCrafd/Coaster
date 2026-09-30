@@ -6,14 +6,6 @@ turret** (an HC-SR04 on a servo-driven rotor). Both are spinning single-beam
 scanners, so the only thing that changes between the two conditions is the
 transducer.
 
-> **Question.** How does sensor type affect an autonomous robot's ability to
-> navigate a cone course without contact?
->
-> **Hypothesis.** The LiDAR's narrow (~1°) light beam reflects off almost any
-> surface. The ultrasonic sensor's wide (~15° half-angle) sound beam can glance
-> off a cone's slanted face and can straddle two cones at once. The LiDAR build
-> should therefore complete more runs without contact, with larger clearances.
-
 ## The experiment
 
 - **One independent variable: the sensor.** The robot, code, speed, and course

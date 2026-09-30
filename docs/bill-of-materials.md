@@ -72,9 +72,9 @@ Backups: [XTAR 2600 mAh](https://imrbatteries.com/products/xtar-18650-2600mah-5a
 
 | Order | Delivered |
 |---|--:|
-| Amazon ($214.89 + ~$17.19 tax) | $232.08 |
-| PiShop ($35.00 + $11.51 ship + ~$2.80 tax) | $49.31 |
-| IMR ($7.98 + $7.04 ship + ~$0.64 tax) | $15.66 |
+| Amazon ($214.89 + approx. $17.19 tax) | $232.08 |
+| PiShop ($35.00 + $11.51 ship + approx. $2.80 tax) | $49.31 |
+| IMR ($7.98 + $7.04 ship + approx. $0.64 tax) | $15.66 |
 | Arena walls (owned paper + 4 printed brackets) | $0.00 |
 | **Total** | **$297.05** |
 
@@ -326,7 +326,7 @@ A paper roll you already own, run around the 64 ft perimeter of the 20 × 12 ft
 course and held at each corner by a printed `wall_corner_bracket`. **Test one
 paper panel against the HC-SR04 before committing the whole arena** — if the
 echo is weak or inconsistent, the walls would bias the comparison. The coroplast
-fallback (Home Depot, $10.78 per 24 × 36 in sheet, ~$93–128 for the arena) does
+fallback (Home Depot, $10.78 per 24 × 36 in sheet, approx. $93–128 for the arena) does
 **not** fit under the cap.
 
 The floor is assumed owned (hard, flat, ~240 sq ft clear).
