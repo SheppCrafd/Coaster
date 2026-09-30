@@ -507,11 +507,12 @@ turned on.
 | test | laser | ping | what it means |
 |---|---|---|---|
 | **standard start** | 100% | 100% | the fixed spot the real physical course is built around — this is the honest prediction of the 60 real runs; independently reconfirmed at real batch sizes (lidar 100/100 twice, sonar 40/40) after the `ConeMap` phantom-cone fix — see `docs/iteration-history.md` |
-| **random drop** | 86% | 93% | placed anywhere, any angle, plus cone-size variation — the "you can plop it down blind" claim. **Predates the `ConeMap` phantom-cone fix — not yet re-run under the current pipeline.** Given that fix measurably helped the standard-start number, treat this row as a stale lower bound, not a current prediction, until `--course random` is re-evaluated |
+| **random drop** | 94% | 99% | placed anywhere, any angle, plus cone-size variation — the "you can plop it down blind" claim. Re-run 2026-09-30 under the current pipeline (after the `ConeMap` phantom-cone fix): 200 episodes per sensor, both sensors on the same seeds (10000–10199) |
 | **different cone layout** | ~5% | ~5% | a *different* arrangement of cones |
 
-(Exact figures from the last confirmed sharded run before the phantom-cone fix:
-standard start 100% / 100%, random drop 85.6% / 93.3%.)
+(Exact random-drop figures, 2026-09-30: laser 188/200 = 94.0% — 6 timeouts,
+5 out-of-bounds, 1 collision; ping 198/200 = 99.0% — 2 timeouts. Before the
+phantom-cone fix the same test scored 85.6% / 93.3%.)
 
 That last row looks alarming until you see why: the route-finder and the
 correction step both use the **known, measured, taped-down** cone positions. Ask
@@ -522,8 +523,8 @@ was never part of the goal; it's just a stress test that shows the system is
 (correctly) specialised to the room it was built for.
 
 The ping sensor's random-drop misses are worth noting: **zero crashes, zero
-leaving the arena** — the 7% that don't count are "ran out of the time limit,"
-i.e. slow and cautious, not unsafe.
+leaving the arena** — the 1% that don't count ran out of the time limit, i.e.
+slow and cautious, not unsafe. The laser's 6% of misses include one collision.
 
 ### What is real versus simulated, and the checks that keep them equal
 

@@ -28,7 +28,7 @@ from . import lidar_ld19
 from .avoidance import FRONT_ARC, SIDE_MIN, SIDE_MAX
 
 # ---- pins / bus (BCM) --------------------------------------------------- #
-LIDAR_PORT = "/dev/serial0"  # Pi Zero 2 W has no USB-A: LD19 wires direct to the GPIO UART
+LIDAR_PORT = "/dev/serial0"  # LD19 wires direct to the Pi 4 GPIO UART (not the USB adapter)
 TRIG_PIN = 23
 ECHO_PIN = 24
 CRSERVO_PIN = 25

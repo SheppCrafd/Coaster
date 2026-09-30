@@ -37,7 +37,7 @@ Legend: 🖥️ Windows · 🐧 Ubuntu · 🍓 Pi · 🔩 hands-on · 📄 read
 - [ ] 🔩 Small Phillips + hex drivers, wire strippers, side cutters
 - [ ] 🔩 Multimeter (or the battery's own voltage readout)
 - [ ] 🔩 Kitchen scale (grams) — for matching robot mass between builds
-- [ ] 🔩 Soldering iron **only if** your motor kit's wires aren't pre-attached
+- [ ] 🔩 Soldering iron — needed for the GY-521 / AS5600 headers and the HC-SR04-to-slip-ring joints
 - [ ] 🔩 Phone + tripod (or a stack of books) for the overhead video
 - [ ] 🔩 Painter's tape, a 30 cm ruler, a permanent marker
 
@@ -64,11 +64,11 @@ Legend: 🖥️ Windows · 🐧 Ubuntu · 🍓 Pi · 🔩 hands-on · 📄 read
 ### 1.2 Order parts — **LiDAR FIRST** (longest shipping)
 Use the buy links in `docs/bill-of-materials.md`.
 - [ ] LDROBOT **LD19 / D300** 360° LiDAR  ← order today
-- [ ] Raspberry Pi Zero 2 W + 32 GB microSD
-- [ ] 2WD chassis kit **with encoder motors** (TT gearmotor + Hall encoder variant) + front caster · L298N · HC-SR04 (3-pack) · FS90R continuous servo · AS5600 encoder · 6-wire slip ring · **MPU-6050 / GY-521 IMU**
-- [ ] USB power bank (5000 mAh, ≥2.4 A) · 2× 18650 + 2-bay charger
-- [ ] Jumper wires + mini breadboard + resistor kit (need 1 kΩ + 2 kΩ)
-- [ ] Zip ties, double-sided foam tape, M3 nylon standoff kit
+- [ ] Raspberry Pi 4 Model B 1 GB (PiShop) + 16 GB microSD
+- [ ] 2WD chassis kit (plate + wheels + front caster) · **2× 1:48 TT motors with Hall AB encoders** (the kit's own motors go unused) · L298N · HC-SR04 · FS90R continuous servo · AS5600 encoder + magnet · 6-wire slip ring · **MPU-6050 / GY-521 IMU**
+- [ ] USB-C power bank (5 V / 3 A) · 2× protected button-top 18650 (IMR Batteries) · 2× 18650 series holder · 18650 charger
+- [ ] Breadboard + resistor kit (need 1 kΩ + 2 kΩ) · Dupont jumpers with M-F and F-F
+- [ ] Zip ties · M2 / M2.5 / M3 screw + nut assortment
 - [ ] Start the **spend log** table in `docs/bill-of-materials.md` as receipts arrive
 - [ ] Keep every receipt in `docs/receipts/`
 
@@ -152,14 +152,14 @@ the arena + course are taped down and photographed (`docs/photos/`).
 ## Phase 3 — wiring · software · sensors working
 
 ### 3.1 🔩 Wire it (follow `docs/build-guide.md` §2–5)
-- [ ] Power: 18650 pack → L298N `+12V/GND`; USB power bank → Pi micro-USB (PWR); **all grounds tied together**
+- [ ] Power: 18650 pack → L298N `+12V/GND`; USB power bank → Pi 4 USB-C; **all grounds tied together**
 - [ ] Motors: left → `OUT1/2`, right → `OUT3/4` (front caster is free-rolling)
 - [ ] Pi ↔ L298N: ENA=GPIO12, IN1=5, IN2=6, IN3=13, IN4=19, ENB=GPIO18, GND shared
 - [ ] HC-SR04: VCC=5V, TRIG=GPIO23, **ECHO through the 1 kΩ/2 kΩ divider** → GPIO24, GND
 - [ ] CR servo: signal=GPIO25, +=5V, −=GND.  AS5600: SDA=GPIO2, SCL=GPIO3, 3V3, GND (enable I2C; `i2cdetect -y 1` -> 0x36).  HC-SR04 4 wires via the slip ring
 - [ ] **MPU-6050 IMU** (Change 35): SDA=GPIO2, SCL=GPIO3, 3V3, GND — same bus, `i2cdetect -y 1` also shows **0x68**. Mount on `imu_bracket`, rigid, near the axle.
-- [ ] **Wheel encoders** (Change 35): left C1/C2 → GPIO16/20, right C1/C2 → GPIO21/26, encoder +5V/GND. `pigpiod` must be running (`sudo systemctl enable --now pigpiod`).
-- [ ] LiDAR: ribbon → GPIO UART direct (no USB-A on the Zero 2 W): TX→GPIO15, RX→GPIO14, 5V, GND
+- [ ] **Wheel encoders** (Change 35): left C1/C2 → GPIO16/20, right C1/C2 → GPIO21/26, encoder **3V3**/GND (not 5 V — at 5 V the A/B outputs would drive 5 V into the Pi's GPIO); motor M± from the same PH2.0 tail → L298N `OUT`. `pigpiod` must be running (`sudo systemctl enable --now pigpiod`).
+- [ ] LiDAR: ribbon → GPIO UART direct (kept on the UART so `LIDAR_PORT` stays `/dev/serial0`): TX→GPIO15, RX→GPIO14, 5V, GND
 
 ### 3.2 🍓 Bring up each subsystem
 - [ ] `pip install -r src/robot/requirements-pi.txt`; `sudo raspi-config nointeractive do_i2c 0`; `sudo usermod -aG dialout $USER`; re-login
@@ -321,7 +321,7 @@ videos backed up, all battery voltages in band.
 | `verify_fit.py` fails after editing params | the failing check's `detail` line; usually a footprint/height number |
 | Pi resets when motors run | grounds not tied together; Pi not on its own power bank (`build-guide.md` §2) |
 | HC-SR04 reads 0 or garbage | ECHO divider wrong / not on GPIO24; TRIG pin; 5 V vs 3.3 V |
-| LiDAR selftest empty | wrong `/dev/serial0` (UART, no USB-A on the Zero 2 W -- not `/dev/ttyUSB*`); UART not enabled (`raspi-config` -> serial hardware on, serial console off); forward offset |
+| LiDAR selftest empty | wrong `/dev/serial0` (the GPIO UART -- not `/dev/ttyUSB*`); UART not enabled (`raspi-config` -> serial hardware on, serial console off); forward offset |
 | Robot curves instead of straight | swap one side's IN pins, or trim that side's PWM in `motors.py` |
 | Gazebo: no `/scan` data | `gz-sim-sensors-system` + `--headless-rendering`; check `ros2 topic list` and `config/bridge.yaml` names |
 | `colcon build` can't find `ros_gz_*` | wrong metapackage (`ros-humble-ros-gzharmonic` on 22.04, `ros-jazzy-ros-gz` on 24.04) |

@@ -208,17 +208,21 @@ BATT_H = 21.0
 BATT_XY = (-32.0, 0.0)    # (X, Y) holder centre, under the chassis -- mass over/behind the driven axle for traction
 
 # --------------------------------------------------------------------------- #
-# Raspberry Pi Zero 2 W   (65 x 30 mm; mounting holes 58 x 23 mm. NO USB-A --
-# the LD19 wires direct to the GPIO UART instead of through its USB adapter;
-# see src/robot/sensors.py LIDAR_PORT and docs/build-guide.md sec.5)
+# Raspberry Pi 4 Model B (or 3 Model B+ -- identical footprint)   (DATASHEET:
+# 85 x 56 mm; 4x M2.5 holes on a 58 x 49 mm rectangle). Replaced the Pi Zero 2 W
+# on 2026-09-30: the Zero 2 W was out of stock at every reseller. The LD19 still
+# wires direct to the GPIO UART (/dev/serial0), so src/robot/ is unchanged.
+# LAYOUT: at PI_XY/PI_YAW below the 85 x 56 board covers X [-32, 24], Y [-42.5,
+# 42.5], so in plan view it sits over IMU_XY; the Pi rides above the IMU on its
+# standoffs and verify_fit's ">=0.4 mm air to the Pi" check passes -- keep it so.
 # --------------------------------------------------------------------------- #
-PI_BOARD_L = 65.0
-PI_BOARD_W = 30.0
+PI_BOARD_L = 85.0
+PI_BOARD_W = 56.0
 PI_HOLE_RECT_X = 58.0
-PI_HOLE_RECT_Y = 23.0
+PI_HOLE_RECT_Y = 49.0
 PI_HOLE_D = 2.7
 PI_STANDOFF_H = 8.0
-PI_COMPONENT_H = 10.0     # tallest part (populated GPIO header) above the PCB
+PI_COMPONENT_H = 16.0     # tallest part (USB-A stack) above the PCB
 PI_XY  = (-4.0, 0.0)      # (X, Y) board centre -- over the driven axle (weight on the drive wheels)
 PI_YAW = 90.0            # 90 -> Pi's 65 mm length runs along Y (across the robot)
 

@@ -7,7 +7,7 @@ it is far easier to find a wiring mistake in isolation.
 > **MPU-6050 IMU** on the I²C bus (SDA=GPIO2, SCL=GPIO3, 3V3, GND; `i2cdetect`
 > shows **0x68**), mounted rigid on the printed `imu_bracket` near the axle; and
 > **Hall wheel encoders** (left C1/C2 → GPIO16/20, right C1/C2 → GPIO21/26,
-> +5V/GND), needing `pigpiod` running. These feed the onboard motion estimate
+> **3V3**/GND — not 5 V), needing `pigpiod` running. These feed the onboard motion estimate
 > (`src/robot/odometry.py`) the blind-deploy pipeline relies on
 > (`docs/how-it-works.md`; approaches tried: `docs/iteration-history.md`).
 
@@ -50,7 +50,7 @@ it is far easier to find a wiring mistake in isolation.
  18650 x2 pack (~7.4V) ──► L298N  +12V / VMS terminal
                           L298N  GND ─────┬──────────────┐
                                           │              │
- USB power bank (5V/2.4A) ──► Pi micro-USB│              │
+ USB power bank (5V/3A) ───► Pi 4 USB-C   │              │
                           Pi GND ─────────┘              │
                                                          │
                           (every ground tied together) ──┘
@@ -175,8 +175,8 @@ Wave a book at 10 / 30 / 60 cm; the printed table should show a clear minimum ne
 
 ## 5. LiDAR (LD19 / D300)
 
-The Pi Zero 2 W has no USB-A, so the LD19 wires **direct to the GPIO UART** —
-skip the bundled USB-UART adapter entirely.
+The LD19 wires **direct to the GPIO UART** — skip the bundled USB-UART adapter,
+so `LIDAR_PORT` stays `/dev/serial0` and the driver is unchanged.
 
 1. Wire the LD19's 4-wire pigtail straight to the Pi header: **VCC → 5 V**,
    **GND → GND**, **TX → Pi RX** (GPIO15 / pin 10), **RX → Pi TX** (GPIO14 /
