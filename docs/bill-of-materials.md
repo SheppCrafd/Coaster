@@ -16,12 +16,82 @@ its row (every option already passes the same three checks).
 
 | Cart | LiDAR from | Delivered total | Under cap by |
 |---|---|--:|--:|
-| **A — the cart to buy** | youyeetoo direct, ships from China (~1–3 weeks) | **$292.04** | **$7.96** |
-| B — fast | Amazon (WayPonDEV) | $305.62 | **over by $5.62** |
+| A — budget | youyeetoo direct, ships from China (~1–3 weeks) | $292.04 | $7.96 |
+| **B — CHOSEN** (glue + tape owned) | Amazon (WayPonDEV) | **$297.05** | **$2.95** |
 
 Both assume ~8 % sales tax on goods. **Cart B only fits if you already own
 super glue and electrical tape** (rows 20–21): without them it is $297.05.
-Cart A fits either way.
+Cart A fits either way. **Cart B is the order** — see the next section.
+
+---
+
+## ★ THE ORDER — Cart B (chosen 2026-09-30)
+
+Chosen because the LiDAR is needed fast (Amazon, not the 1–3-week ship from
+China) and **super glue + electrical tape are already owned**, so rows 20–21
+are not bought. **Re-verified live on 2026-09-30, after the choice:** every
+link below loaded, showed the price listed, was in stock with an Add to Cart
+button, and the PiShop and IMR shipping quotes were re-run through real carts.
+Nothing had changed since the first pass.
+
+**Delivered total: $297.05 — $2.95 under the $300 cap.** Tax is estimated at
+8 %; above ~9 % this goes over. If it would, swap in the cheapest backup on
+any line before checking out.
+
+### Order 1 — Amazon (one cart, free shipping) · $232.08 incl. ~8 % tax
+
+| # | Item | Buy | Price | Stock (re-verified) | Backups (same checks passed) |
+|--:|---|---|--:|---|---|
+| 1 | LD19 LiDAR — WayPonDEV FHL-LD19 | [B0B1V8D36H](https://www.amazon.com/dp/B0B1V8D36H) | $69.99 | In Stock | [B0B1QCV4XR](https://www.amazon.com/dp/B0B1QCV4XR) $71.90 · [B0H8YKPWLQ](https://www.amazon.com/dp/B0H8YKPWLQ) $71.90 · [B0BMXFCDRZ](https://www.amazon.com/dp/B0BMXFCDRZ) $109.99 |
+| 3 | microSD 16 GB — Patriot LX | [B08KSTKGVX](https://www.amazon.com/dp/B08KSTKGVX) | $10.49 | In Stock | [B08KSSXKYR](https://www.amazon.com/dp/B08KSSXKYR) $12.29 · [B0CYT2DVSQ](https://www.amazon.com/dp/B0CYT2DVSQ) $16.99 · [B07YLYX4NL](https://www.amazon.com/dp/B07YLYX4NL) $17.99 · [B08GY9NYRM](https://www.amazon.com/dp/B08GY9NYRM) $25.21 |
+| 4 | 2WD chassis kit (with caster) — Emo | [B01LXY7CM3](https://www.amazon.com/dp/B01LXY7CM3) | $13.99 | In Stock | [B08RMTJ8RP](https://www.amazon.com/dp/B08RMTJ8RP) $10.99 · [B0GT4B62PZ](https://www.amazon.com/dp/B0GT4B62PZ) $16.99 · [B0HGKWKHRD](https://www.amazon.com/dp/B0HGKWKHRD) $16.99\* · [B0H2941XDK](https://www.amazon.com/dp/B0H2941XDK) $19.99\* |
+| 5 | TT motors 1:48, Hall AB encoder, 2-pack | [B0H7BZVMQ9](https://www.amazon.com/dp/B0H7BZVMQ9) | $18.99 | 19 left | [B0GYDM1RKC](https://www.amazon.com/dp/B0GYDM1RKC) $19.99 · [B0H7BZ81HH](https://www.amazon.com/dp/B0H7BZ81HH) $36.99 · [B0GYD7X9BT](https://www.amazon.com/dp/B0GYD7X9BT) $36.99 |
+| 6 | MPU-6050 / GY-521, 3-pack | [B0DTJY9B1D](https://www.amazon.com/dp/B0DTJY9B1D) | $11.37 | In Stock | [B0H74JW12P](https://www.amazon.com/dp/B0H74JW12P) $9.59 · [B00LP25V1A](https://www.amazon.com/dp/B00LP25V1A) $11.79 · [B0D2TJVMNY](https://www.amazon.com/dp/B0D2TJVMNY) $14.99 (pre-soldered) · [B0DSZN72BT](https://www.amazon.com/dp/B0DSZN72BT) $16.34 |
+| 7 | L298N, 2-pack | [B0CR6BX5QL](https://www.amazon.com/dp/B0CR6BX5QL) | $6.98 | In Stock | [B014KMHSW6](https://www.amazon.com/dp/B014KMHSW6) $6.99 · [B0C5JCF5RS](https://www.amazon.com/dp/B0C5JCF5RS) $9.99 · [B0H17HCV49](https://www.amazon.com/dp/B0H17HCV49) $9.99 · [B07BK1QL5T](https://www.amazon.com/dp/B07BK1QL5T) $11.49 |
+| 8 | HC-SR04 (5 V), 2-pack | [B0B1MJJLJP](https://www.amazon.com/dp/B0B1MJJLJP) | $5.99 | In Stock | [B0G2SLY8KK](https://www.amazon.com/dp/B0G2SLY8KK) $5.99 · [B01COSN7O6](https://www.amazon.com/dp/B01COSN7O6) $8.99 · [B09PG4HTT1](https://www.amazon.com/dp/B09PG4HTT1) $9.99 · [B0D6WBK52V](https://www.amazon.com/dp/B0D6WBK52V) $9.99 |
+| 9 | FEETECH FS90R continuous servo | [B0BZH7JK4N](https://www.amazon.com/dp/B0BZH7JK4N) | $8.99 | In Stock | [B092VN3MTX](https://www.amazon.com/dp/B092VN3MTX) $13.98 · [B09K74X3MZ](https://www.amazon.com/dp/B09K74X3MZ) $20.98 · [B0CWLJS6VG](https://www.amazon.com/dp/B0CWLJS6VG) $20.98 · [B097SZQ4CH](https://www.amazon.com/dp/B097SZQ4CH) $22.39 |
+| 10 | AS5600 + diametric magnet, 2-pack — HiLetgo | [B09KGWC1PT](https://www.amazon.com/dp/B09KGWC1PT) | $7.99 | In Stock | [B09X1KQ51J](https://www.amazon.com/dp/B09X1KQ51J) $7.99 · [B0GXK359VJ](https://www.amazon.com/dp/B0GXK359VJ) $9.49 · [B0H1MHFMZP](https://www.amazon.com/dp/B0H1MHFMZP) $12.99 · [B0FQNXHPCF](https://www.amazon.com/dp/B0FQNXHPCF) $12.99 |
+| 11 | Slip ring 12.5 mm, 6-wire | [B07KNTXYHP](https://www.amazon.com/dp/B07KNTXYHP) | $5.00 | In Stock | [B0D9L8DL1L](https://www.amazon.com/dp/B0D9L8DL1L) $9.99 · [B07H2SRMXP](https://www.amazon.com/dp/B07H2SRMXP) $9.99 · [B091GGLMH5](https://www.amazon.com/dp/B091GGLMH5) $9.99 · [B0HB1352DC](https://www.amazon.com/dp/B0HB1352DC) $19.98 |
+| 12 | Power bank, USB-C 5 V / 3 A (cable included) | [B0FVXM2W9P](https://www.amazon.com/dp/B0FVXM2W9P) | $9.99 | In Stock | [B0FCM85RXN](https://www.amazon.com/dp/B0FCM85RXN) $20.39 · [B0FJG8YKQH](https://www.amazon.com/dp/B0FJG8YKQH) $25.64 · [B0FJ5LFDJR](https://www.amazon.com/dp/B0FJ5LFDJR) $32.99 · [B0F5BN891F](https://www.amazon.com/dp/B0F5BN891F) $33.97 |
+| 13 | 2 × 18650 series holder, leads + switch | [B0F3NV69L1](https://www.amazon.com/dp/B0F3NV69L1) | $5.99 | 6 left | [B07Z7ZKVCZ](https://www.amazon.com/dp/B07Z7ZKVCZ) $5.99 · [B0GY4D6FDQ](https://www.amazon.com/dp/B0GY4D6FDQ) $7.99 · [B0BG3YLCFD](https://www.amazon.com/dp/B0BG3YLCFD) $9.99 · [B0H1H4KRCV](https://www.amazon.com/dp/B0H1H4KRCV) $12.99 |
+| 14 | 18650 charger — XTAR MC1 Plus | [B00WJGR1XM](https://www.amazon.com/dp/B00WJGR1XM) | $9.99 | In Stock | [B083QNRRWW](https://www.amazon.com/dp/B083QNRRWW) $11.99 · [B0GQLWM1YD](https://www.amazon.com/dp/B0GQLWM1YD) $12.99 · [B0B1F79KX5](https://www.amazon.com/dp/B0B1F79KX5) $15.99 · [B004R69HO8](https://www.amazon.com/dp/B004R69HO8) $18.99 |
+| 15 | Breadboard + resistor kit (1 kΩ + 2 kΩ) — REXQualis | [B078XV3RK2](https://www.amazon.com/dp/B078XV3RK2) | $9.98 | In Stock | [B01ERP6WL4](https://www.amazon.com/dp/B01ERP6WL4) $9.99 · [B073ZC68QG](https://www.amazon.com/dp/B073ZC68QG) $14.23 · [B099MQV8ZW](https://www.amazon.com/dp/B099MQV8ZW) $15.99 · [B09YRJQRFF](https://www.amazon.com/dp/B09YRJQRFF) $15.99 |
+| 16 | Dupont jumpers, 120 pcs M-F / F-F / M-M — ELEGOO | [B01EV70C78](https://www.amazon.com/dp/B01EV70C78) | $6.98 | In Stock | [B0BRTJXND9](https://www.amazon.com/dp/B0BRTJXND9) $5.97 · [B07GD1XFWV](https://www.amazon.com/dp/B07GD1XFWV) $6.98 · [B07GD1TFBR](https://www.amazon.com/dp/B07GD1TFBR) $7.98 |
+| 17 | M2 / M2.5 / M3 screw + nut assortment | [B0FF4T2HMJ](https://www.amazon.com/dp/B0FF4T2HMJ) | $8.19 | In Stock | [B0G8F366MV](https://www.amazon.com/dp/B0G8F366MV) $8.99 · [B0GHQGQKG4](https://www.amazon.com/dp/B0GHQGQKG4) $8.99 · [B0FG2DQYY7](https://www.amazon.com/dp/B0FG2DQYY7) $9.99 · [B0BP6P37QY](https://www.amazon.com/dp/B0BP6P37QY) $19.98 |
+| 18 | Zip ties, 4 in, 100 pcs — Kable Kontrol | [B078Y96PLQ](https://www.amazon.com/dp/B078Y96PLQ) | $3.99 | In Stock | [B0BC1VH4XB](https://www.amazon.com/dp/B0BC1VH4XB) $3.99 · [B01018DB2E](https://www.amazon.com/dp/B01018DB2E) $5.99 · [B0C2KGK2HR](https://www.amazon.com/dp/B0C2KGK2HR) $6.99 · [B0H7BCM2H1](https://www.amazon.com/dp/B0H7BCM2H1) $13.99 |
+| | **Amazon goods** | | **$214.89** | | + ~8 % tax $17.19 |
+
+\* Caster not stated in the listing — check the photos before choosing it.
+
+### Order 2 — PiShop.us · $49.31
+
+| # | Item | Buy | Price | Stock (re-verified) | Shipping (real cart quote) |
+|--:|---|---|--:|---|--:|
+| 2 | Raspberry Pi 4 Model B, 1 GB | [PiShop](https://www.pishop.us/product/raspberry-pi-4-model-b-1gb/) | $35.00 | IN STOCK | $11.51 USPS Priority |
+
+Backups: Pi 4 1 GB [CanaKit](https://www.canakit.com/raspberry-pi-4.html) $38.15 · Pi 3 B+ [PiShop](https://www.pishop.us/product/raspberry-pi-3-model-b-plus/) $40.00 · Pi 3 B+ [SparkFun](https://www.sparkfun.com/catalogsearch/result/?q=raspberry+pi+3+b%2B) $43.50 · Pi 4 2 GB [PiShop](https://www.pishop.us/product/raspberry-pi-4-model-b-2gb/) $55.00. All share the footprint in `params.py`; every backup costs more, so a swap here pushes Cart B over.
+
+### Order 3 — IMR Batteries · $15.66
+
+| # | Item | Buy | Price | Stock (re-verified) | Shipping (real cart quote) |
+|--:|---|---|--:|---|--:|
+| 19 | 2 × LG MJ1 3500 mAh, **protected button-top** | [IMR](https://imrbatteries.com/products/lg-mj1-18650-3500mah-10a-battery-protected-button-top) | 2 × $3.99 (sale) | Available | $7.04 UPS Ground Saver |
+
+Backups: [XTAR 2600 mAh](https://imrbatteries.com/products/xtar-18650-2600mah-5a-battery-protected-button-top) $7.99 · [EVE 35V PRO](https://imrbatteries.com/products/eve-18650-3500mah-protected-button-top) $9.99 · [Samsung 35E](https://imrbatteries.com/products/samsung-35e-18650-3500mah-8a-battery-protected-button-top) $11.99 · [Panasonic NCR18650B](https://imrbatteries.com/products/panasonic-ncr18650b-3350mah-4-87a-battery-protected-button-top) $11.99.
+**If the MJ1 sale has ended, Cart B goes over** — XTAR cells add $8.64 → $305.69.
+
+### Cart B total
+
+| Order | Delivered |
+|---|--:|
+| Amazon ($214.89 + ~$17.19 tax) | $232.08 |
+| PiShop ($35.00 + $11.51 ship + ~$2.80 tax) | $49.31 |
+| IMR ($7.98 + $7.04 ship + ~$0.64 tax) | $15.66 |
+| Arena walls (owned paper + 4 printed brackets) | $0.00 |
+| **Total** | **$297.05** |
+
+Not bought (already owned): super glue, electrical tape, and everything under
+"Already owned" below.
 
 ---
 
@@ -335,10 +405,10 @@ it is not in either total.
 
 ## Buying order
 
-1. **LiDAR** — longest lead time, especially from youyeetoo direct. Order today.
-2. **Pi 4 + microSD** — set up the OS while the rest ships.
-3. **The Amazon order** (everything else in one cart).
-4. **IMR cells** — ground shipping only (Li-ion).
+Cart B, all three orders today:
+1. **Amazon** — LiDAR, microSD and everything else in one cart.
+2. **PiShop** — Pi 4, so the OS can be set up as soon as it lands.
+3. **IMR** — the cells (ground shipping only, Li-ion). Check the MJ1 sale price first.
 
 ## Running spend log
 
