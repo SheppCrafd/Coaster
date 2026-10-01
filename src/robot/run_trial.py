@@ -3,10 +3,10 @@ run_trial.py  --  run ONE trial and append ONE row to data/runs.csv (on the Pi).
 
     python -m src.robot.run_trial --sensor lidar --session 3 --run 07 --lighting-lux 410
 
-collision / min_clearance_cm / reaction_dist_cm are left BLANK here on purpose --
-they are scored later from the overhead video, blind to the sensor label
+outcome / collision / min_clearance_cm / reaction_dist_cm are left BLANK here on
+purpose -- they are scored later from the overhead video, blind to the sensor label
 (docs/procedure.md). This script only records what the robot and operator can
-measure at run time.
+measure at run time, including what the robot itself reported (robot_outcome).
 """
 
 from __future__ import annotations
@@ -19,20 +19,43 @@ from pathlib import Path
 from . import course
 
 CSV_PATH = Path(__file__).resolve().parents[2] / "data" / "runs.csv"
-FIELDS = ["run_id", "date", "session", "sensor", "lighting_lux", "battery_v_start",
-          "robot_mass_g", "collision", "min_clearance_cm", "reaction_dist_cm",
-          "time_s", "scan_latency_ms", "notes"]
+FIELDS = ["run_id", "date", "session", "sensor", "controller", "lighting_lux",
+          "battery_v_start", "robot_mass_g", "outcome", "robot_outcome", "collision",
+          "min_clearance_cm", "reaction_dist_cm", "time_s", "scan_latency_ms", "notes"]
 
 
-def main() -> None:
+def header_problem(path: Path) -> str | None:
+    """None if `path` is missing, empty, or has exactly FIELDS as its header; else why not.
+    Appending under a different header would shift every value into the wrong column."""
+    if not path.exists() or path.stat().st_size == 0:
+        return None
+    with path.open(newline="", encoding="utf-8-sig") as f:
+        header = next(csv.reader(f), [])
+    if header == FIELDS:
+        return None
+    return (f"{path} has a different header than this script writes.\n"
+            f"  file:   {','.join(header)}\n  script: {','.join(FIELDS)}\n"
+            "  Add the missing columns to the file (empty values are fine), then re-run.")
+
+
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sensor", required=True, choices=["lidar", "ultrasonic", "fake"])
     ap.add_argument("--session", required=True)
     ap.add_argument("--run", required=True)
     ap.add_argument("--lighting-lux", type=int, default=0)
     ap.add_argument("--timeout", type=float, default=course.EPISODE_TIMEOUT_S)
-    ap.add_argument("--controller", choices=["reflex", "policy"], default="reflex")
-    args = ap.parse_args()
+    ap.add_argument("--controller", choices=["reflex", "policy"], default="policy")
+    return ap
+
+
+def main() -> None:
+    args = build_parser().parse_args()
+
+    problem = header_problem(CSV_PATH)
+    if problem:
+        print("  !! " + problem)
+        return
 
     batt = input("motor-pack voltage now (must be 7.2-8.0): ").strip()
     try:
@@ -83,8 +106,10 @@ def main() -> None:
 
     row = {
         "run_id": args.run, "date": dt.date.today().isoformat(), "session": args.session,
-        "sensor": args.sensor, "lighting_lux": args.lighting_lux,
+        "sensor": args.sensor, "controller": args.controller,
+        "lighting_lux": args.lighting_lux,
         "battery_v_start": batt, "robot_mass_g": mass,
+        "outcome": "", "robot_outcome": tele.get("outcome", ""),
         "collision": "", "min_clearance_cm": "", "reaction_dist_cm": "",
         "time_s": tele["elapsed_s"], "scan_latency_ms": tele["scan_latency_ms"],
         "notes": notes,

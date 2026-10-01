@@ -1,4 +1,4 @@
-run_id,date,session,sensor,lighting_lux,battery_v_start,robot_mass_g,collision,min_clearance_cm,reaction_dist_cm,time_s,scan_latency_ms,notes
-EX01,2026-09-01,0,lidar,420,7.8,1180,0,17.9,58.0,24.2,102,EXAMPLE ROW - delete before real analysis - cleared the goal disc
-EX02,2026-09-01,0,ultrasonic,420,7.7,1180,1,0,41.0,12.6,358,EXAMPLE ROW - clipped a cone mid-course
-EX03,2026-09-01,0,ultrasonic,415,7.6,1182,0,6.4,44.0,27.0,352,EXAMPLE ROW - squeaked between two cones and reached the goal
+run_id,date,session,sensor,controller,lighting_lux,battery_v_start,robot_mass_g,outcome,robot_outcome,collision,min_clearance_cm,reaction_dist_cm,time_s,scan_latency_ms,notes
+EX01,2026-09-01,0,lidar,policy,420,7.8,1180,cleared,cleared,0,17.9,58.0,24.2,102,EXAMPLE ROW - delete before real analysis - cleared the goal disc
+EX02,2026-09-01,0,ultrasonic,policy,420,7.7,1180,collision,timeout,1,0,41.0,12.6,358,EXAMPLE ROW - clipped a cone mid-course
+EX03,2026-09-01,0,ultrasonic,policy,415,7.6,1182,cleared,cleared,0,6.4,44.0,27.0,352,EXAMPLE ROW - squeaked between two cones and reached the goal

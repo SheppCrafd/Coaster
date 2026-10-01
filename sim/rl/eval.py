@@ -119,9 +119,10 @@ def _resolve_startup_pose(w, known_cones):
     return best
 
 
-FIELDS = ["run_id", "date", "session", "sensor", "lighting_lux", "battery_v_start",
-          "robot_mass_g", "collision", "min_clearance_cm", "reaction_dist_cm",
-          "time_s", "scan_latency_ms", "notes"]
+# The same columns as src/robot/run_trial.FIELDS, so analysis/analyze.py reads both.
+FIELDS = ["run_id", "date", "session", "sensor", "controller", "lighting_lux",
+          "battery_v_start", "robot_mass_g", "outcome", "robot_outcome", "collision",
+          "min_clearance_cm", "reaction_dist_cm", "time_s", "scan_latency_ms", "notes"]
 OUT = Path(__file__).resolve().parents[2] / "sim" / "results" / "rl_eval.csv"
 
 
@@ -138,7 +139,13 @@ def main() -> None:
     sensor = "sonar" if args.sensor in ("sonar", "ultrasonic") else "lidar"
     outp = Path(args.out)
     outp.parent.mkdir(parents=True, exist_ok=True)
-    new = not outp.exists()
+    new = not outp.exists() or outp.stat().st_size == 0
+    if not new:
+        with outp.open(newline="", encoding="utf-8-sig") as f:
+            header = next(csv.reader(f), [])
+        if header != FIELDS:
+            sys.exit(f"{outp} was written with different columns; appending would misalign "
+                     "them. Pass a new --out file (or delete the old one).")
     rows = []
 
     env = AvoidEnv(sensor, pinned=args.pinned, course_mode=args.course,
@@ -155,8 +162,10 @@ def main() -> None:
             rows.append({
                 "run_id": f"RL{ep:04d}", "date": dt.date.today().isoformat(),
                 "session": f"rl_{args.course}" + ("_pinned" if args.pinned else ""),
-                "sensor": sensor, "lighting_lux": 400, "battery_v_start": 7.6,
-                "robot_mass_g": 1180, "collision": 0, "min_clearance_cm": 0.0,
+                "sensor": sensor, "controller": "policy", "lighting_lux": 400,
+                "battery_v_start": 7.6, "robot_mass_g": 1180,
+                "outcome": "localization_failed", "robot_outcome": "localization_failed",
+                "collision": 0, "min_clearance_cm": "",          # never drove: no clearance
                 "reaction_dist_cm": "", "time_s": 0.0, "scan_latency_ms": 0.0,
                 "notes": "rl localization_failed",
             })
@@ -202,8 +211,9 @@ def main() -> None:
         rows.append({
             "run_id": f"RL{ep:04d}", "date": dt.date.today().isoformat(),
             "session": f"rl_{args.course}" + ("_pinned" if args.pinned else ""),
-            "sensor": sensor, "lighting_lux": 400, "battery_v_start": 7.6,
-            "robot_mass_g": 1180, "collision": coll,
+            "sensor": sensor, "controller": "policy", "lighting_lux": 400,
+            "battery_v_start": 7.6, "robot_mass_g": 1180,
+            "outcome": outcome, "robot_outcome": outcome, "collision": coll,
             "min_clearance_cm": 0.0 if coll else round(min_clear, 1),
             "reaction_dist_cm": reaction,
             "time_s": round(info.get("t_s", 0.0), 2),

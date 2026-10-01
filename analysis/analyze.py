@@ -66,8 +66,35 @@ def md_table(df: pd.DataFrame, index: bool = True) -> str:
     return "\n".join(f"| {r} |" for r in rows)
 
 
+OUTCOMES = {"cleared", "collision", "out_of_bounds", "timeout", "localization_failed",
+            "interrupted"}
+REQUIRED = ["run_id", "session", "sensor", "outcome", "collision", "min_clearance_cm",
+            "reaction_dist_cm", "time_s", "scan_latency_ms", "battery_v_start",
+            "robot_mass_g", "notes"]
+
+
+def _normalise_sensor(col: pd.Series) -> pd.Series:
+    """Lower-case, trimmed; the simulator's 'sonar' is the ultrasonic condition."""
+    return col.astype(str).str.strip().str.lower().replace({"sonar": "ultrasonic"})
+
+
+def _with_outcome(df: pd.DataFrame) -> pd.DataFrame:
+    """Older simulator CSVs have no outcome column; their notes read 'rl <outcome>'."""
+    if "outcome" not in df.columns and "notes" in df.columns:
+        notes = df["notes"].fillna("").astype(str).str.strip()
+        if len(notes) and notes.str.startswith("rl ").all():
+            df = df.assign(outcome=notes.str[3:])
+    return df
+
+
 def load(path: str, demo: bool = False) -> pd.DataFrame:
-    df = pd.read_csv(path)
+    if not Path(path).is_file():
+        sys.exit(f"No such file: {path}")
+    df = _with_outcome(pd.read_csv(path))
+    missing = [c for c in REQUIRED if c not in df.columns]
+    if missing:
+        sys.exit(f"{path} is missing column(s): {', '.join(missing)}. "
+                 "Expected the header written by src/robot/run_trial.py.")
     if not demo:
         df = df[df["session"].astype(str).str.strip() != "0"]
         df = df[~df["notes"].fillna("").str.upper().str.contains("EXAMPLE")]
@@ -78,11 +105,20 @@ def load(path: str, demo: bool = False) -> pd.DataFrame:
     for c in ["lighting_lux", "battery_v_start", "robot_mass_g", "collision",
               "min_clearance_cm", "reaction_dist_cm", "time_s", "scan_latency_ms"]:
         df[c] = pd.to_numeric(df[c], errors="coerce")
-    df["sensor"] = df["sensor"].str.strip().str.lower()
+    df["sensor"] = _normalise_sensor(df["sensor"])
+    df["outcome"] = df["outcome"].fillna("").astype(str).str.strip().str.lower()
 
     bad = set(df["sensor"].unique()) - {"lidar", "ultrasonic"}
     if bad:
         sys.exit(f"Unexpected sensor labels: {bad}")
+    # unscored rows would silently drop out of every test -- refuse instead
+    unscored = df[df["collision"].isna() | (df["outcome"] == "")]
+    if len(unscored):
+        sys.exit("These runs are not scored yet (blank outcome or collision): "
+                 f"{unscored['run_id'].tolist()}. Score them from the video first.")
+    odd = set(df["outcome"]) - OUTCOMES
+    if odd:
+        sys.exit(f"Unexpected outcome labels: {odd} (expected one of {sorted(OUTCOMES)})")
 
     off = df[(df["battery_v_start"] < 7.2) | (df["battery_v_start"] > 8.0)]
     if len(off):
@@ -157,10 +193,10 @@ def _sim_clear_from_csv(path: Path) -> dict:
     hero/random are deploy conditions. If the CSV mixes eval configs the numbers
     will not match the published frozen result -- regenerate a clean eval first.
     """
-    d = pd.read_csv(path)
+    d = _with_outcome(pd.read_csv(path))
     d["course"] = d["session"].astype(str).str.replace("rl_", "", regex=False)
-    d["sensor"] = d["sensor"].str.strip().str.lower()
-    d["cleared"] = (d["notes"].fillna("").str.strip().str.lower() == "rl cleared")
+    d["sensor"] = _normalise_sensor(d["sensor"])
+    d["cleared"] = d["outcome"].fillna("").astype(str).str.strip().str.lower() == "cleared"
     out = {}
     for course in ("hero", "random"):
         sub = d[d["course"] == course]
@@ -186,11 +222,12 @@ def sim_baseline_block(df: pd.DataFrame, sim_path: str | None, lines: list) -> N
         sim = SIM_BASELINE["clear_pct"]
         src = SIM_BASELINE["note"]
 
-    real = {s: 100.0 * (1.0 - g["collision"].mean())
+    real = {s: 100.0 * (g["outcome"] == "cleared").mean()
             for s, g in df.groupby("sensor")}
 
     lines.append("\n## Sim vs. real\n")
-    lines.append(f"_Simulated: {src}. Real: this run, clear-% = 100 - collision rate._\n")
+    lines.append(f"_Simulated: {src}. Real: this run. Clear-% on both sides = runs that "
+                 "held the goal disc (outcome `cleared`)._\n")
     lines.append(
         "| sensor | sim `hero` clear-% | sim `random` clear-% | real clear-% |\n"
         "|---|--:|--:|--:|")
