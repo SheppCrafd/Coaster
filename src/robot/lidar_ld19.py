@@ -19,6 +19,11 @@ from __future__ import annotations
 import struct
 import time
 
+try:
+    from sensor_timing import LD19_MAX_AGE_S, LD19_WINDOW_DEG
+except ImportError:             # package import on the robot (src.robot.*)
+    from .sensor_timing import LD19_MAX_AGE_S, LD19_WINDOW_DEG
+
 HEADER = 0x54
 VERLEN = 0x2C
 PACKET_LEN = 47
@@ -131,7 +136,8 @@ class LD19:
                 a = ((start + step * k - self._off + 180.0) % 360.0) - 180.0
                 self._cloud[int(round(a))] = (dist_mm / 10.0, now)
 
-    def sample(self, bearing_deg: float, window: int = 4, max_age_s: float = 0.3) -> float:
+    def sample(self, bearing_deg: float, window: int = LD19_WINDOW_DEG,
+               max_age_s: float = LD19_MAX_AGE_S) -> float:
         """Nearest fresh return within +/-window deg of `bearing_deg`, cm (BIG_CM if none)."""
         b = int(round(bearing_deg))
         now = time.monotonic()

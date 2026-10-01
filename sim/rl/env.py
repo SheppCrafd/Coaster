@@ -204,6 +204,7 @@ class AvoidEnv(gym.Env):
         self.action_space = spaces.Box(-1.0, 1.0, (ACT_DIM,), np.float32)
         self.world: World | None = None
         self._n = 0
+        self._t_drive0 = 0.0            # world.t when the robot started driving (start_clock)
         self._act_buf: deque = deque()
         self._scan = new_scan()         # rolling range scan (odom-world frame) -> obs
         self._omap_true = new_map()     # measured points, true world frame (viewers only)
@@ -481,6 +482,13 @@ class AvoidEnv(gym.Env):
         w.hold_steps = 0
 
     # -- gym API ------------------------------------------------ #
+    def start_clock(self) -> None:
+        """Start the episode timeout now. The timeout counts from when the robot starts
+        driving, after its startup self-location (docs/course.md, "Timeout"), exactly as
+        policy_runner starts its clock; callers that run their own startup (eval.py,
+        view_web.py) call this once the pose is resolved."""
+        self._t_drive0 = self.world.t
+
     def reset(self, *, seed=None, options=None):
         if seed is not None:
             self.rng.seed(seed)
@@ -493,6 +501,7 @@ class AvoidEnv(gym.Env):
         # contradictory obs vs any expert / goal-directed target, so ppo.py masks
         # them from the POLICY loss (value + aux still learn from them). ~15% of
         # random placements. eval / deploy never read this.
+        self.start_clock()
         w = self.world
         _herr = abs(math.atan2(math.sin(w.oyaw - w.yaw), math.cos(w.oyaw - w.yaw)))
         self._seed_ok = 1.0 if _herr < math.radians(35.0) else 0.0
@@ -584,7 +593,7 @@ class AvoidEnv(gym.Env):
         elif self.world.succeeded(self._hold_req):
             terminated = True
             info["outcome"] = "cleared"
-        elif self.world.t >= EP_LEN_S or self._n >= HARD_STEP_CAP:
+        elif self.world.t - self._t_drive0 >= EP_LEN_S or self._n >= HARD_STEP_CAP:
             truncated = True
             info["outcome"] = "timeout"
 
@@ -604,7 +613,7 @@ class AvoidEnv(gym.Env):
 
         info["min_clearance_cm"] = self.world.min_clearance_m() * 100.0
         info["goal_dist_m"] = gd
-        info["t_s"] = self.world.t
+        info["t_s"] = self.world.t - self._t_drive0     # driving time, as the robot reports it
         info["seed_ok"] = self._seed_ok          # 1 = localiser sign OK, 0 = flipped
         # PRIVILEGED, TRAINING-ONLY: the ROOM<->ODOM transform the policy must
         # recover -- translation + heading mod-PI + a SIGN bit

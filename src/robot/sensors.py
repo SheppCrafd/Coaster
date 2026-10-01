@@ -25,6 +25,7 @@ import time
 from dataclasses import dataclass
 
 from . import lidar_ld19
+from .sensor_timing import SONAR_MAX_DISTANCE_M
 from .avoidance import FRONT_ARC, SIDE_MIN, SIDE_MAX
 
 # ---- pins / bus (BCM) --------------------------------------------------- #
@@ -99,7 +100,7 @@ class UltrasonicSensor:
         from gpiozero import DistanceSensor, Servo
         import smbus2
         self._us = DistanceSensor(echo=ECHO_PIN, trigger=TRIG_PIN,
-                                  max_distance=4.0, queue_len=1)
+                                  max_distance=SONAR_MAX_DISTANCE_M, queue_len=1)
         self._servo = Servo(CRSERVO_PIN, min_pulse_width=0.5e-3, max_pulse_width=2.5e-3)
         self._bus = smbus2.SMBus(AS5600_I2C_BUS)
         self._servo.value = SONAR_SPIN_VALUE

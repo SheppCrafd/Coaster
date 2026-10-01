@@ -166,6 +166,7 @@ def main() -> None:
                                            # the per-step loop below reads w.ox/oy/oyaw back as
                                            # the dead-reckoned pose, exactly like the real robot's
                                            # odometry.Odometry does after policy_runner seeds it.
+        env.start_clock()                  # the timeout counts from here, as on the robot
         cone_map = ConeMap(bounds=(0.0, w.layout.length_m, 0.0, w.layout.width_m))
         for cn in w.layout.cones:            # THIS episode's actual known layout (hero/random/heldout)
             cone_map.seed(cn.x, cn.y, cn.radius, known=True)

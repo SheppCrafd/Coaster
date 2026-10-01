@@ -32,11 +32,12 @@ from env import AvoidEnv                                    # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src", "robot"))
 from navigator import Navigator                              # noqa: E402
 from perception import ConeMap, classify_scan                # noqa: E402
-from localize import (SpinLocalizer, SPIN_SECONDS,           # noqa: E402
-                      TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
+from localize import (TrackingLocalizer, track_step, apply_T,  # noqa: E402
+                      speed_cap_from_conf)
 from world2d import DT_NOM, V_MAX, W_MAX, BEAM_MAX_M  # noqa: E402
 import footprint  # noqa: E402
-import course  # noqa: E402
+from course import match_beam_half_deg  # noqa: E402
+from eval import _known_cones_xy, _resolve_startup_pose  # noqa: E402  (the same startup as eval/robot)
 
 HERE = Path(__file__).parent
 TEMPLATE = HERE / "viewer_template.html"
@@ -64,10 +65,6 @@ class _Cloud:
         self.points.append([round(x, 3), round(y, 3), label, step])
 
 
-def _known_cones_xy(w):
-    return [(cn.x, cn.y) for cn in w.layout.cones]
-
-
 def _plausible_cone(x: float, y: float, known_cones, layout) -> bool:
     """Same sanity check ConeMap.seed() applies before trusting a "cone" call
     (see perception.py) -- close enough to a known cone, or not suspiciously
@@ -79,28 +76,6 @@ def _plausible_cone(x: float, y: float, known_cones, layout) -> bool:
         return True
     wall_dist = min(x, layout.length_m - x, y, layout.width_m - y)
     return wall_dist >= ConeMap._WALL_EXCLUDE_M
-
-
-def _spin_acquire(w, known_cones, spin_seconds=SPIN_SECONDS):
-    loc = SpinLocalizer(beam_half_deg=course.match_beam_half_deg(w.sen.kind),
-                        known_cones=known_cones)
-    o0 = (w.ox, w.oy, w.oyaw)
-    n = int(round(spin_seconds / DT_NOM))
-    for _ in range(n):
-        w.step(0.0, 0.0)
-        b_deg, r_cm = w.beam_reading()
-        loc.feed(b_deg, r_cm, o0[2], o0[0], o0[1])
-    w.ox, w.oy, w.oyaw = o0
-    return loc
-
-
-def _resolve_startup_pose(w, known_cones):
-    loc = _spin_acquire(w, known_cones)
-    solved = loc.solve()
-    if solved is None:
-        loc = _spin_acquire(w, known_cones)
-        solved = loc.solve()
-    return solved
 
 
 def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = False):
@@ -116,6 +91,7 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
         return scene, [], "localization_failed", []
     x, y, yaw, _conf = resolved
     w.ox, w.oy, w.oyaw = x, y, yaw
+    env.start_clock()
 
     nav = Navigator(sensor)
     nav.new_episode()
@@ -125,7 +101,7 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
     cloud = _Cloud()
     class_buf: list[tuple[float, float]] = []   # rolling raw-window for the diagnostic classifier
 
-    tracker = TrackingLocalizer(beam_half_deg=course.match_beam_half_deg(w.sen.kind),
+    tracker = TrackingLocalizer(beam_half_deg=match_beam_half_deg(w.sen.kind),
                                 known_cones=known_cones)
     T = (0.0, 0.0, 0.0)
 

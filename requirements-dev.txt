@@ -1,0 +1,6 @@
+# Development only -- not needed on the robot or to run the simulator.
+#   pip install -r requirements-dev.txt
+# The test suite runs with the standard library alone:
+#   python -m unittest discover -s tests
+# hypothesis enables the property tests (they skip without it).
+hypothesis>=6.100

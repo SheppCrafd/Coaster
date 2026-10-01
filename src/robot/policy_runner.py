@@ -86,7 +86,6 @@ def _spin_acquire(sensor, drive, odo, sensor_name, spin_seconds=SPIN_SECONDS, lo
     if loc is None:
         loc = SpinLocalizer(beam_half_deg=course.match_beam_half_deg(sensor_name))
     drive.velocity(0.0, 0.0)
-    odo.calibrate()                               # robot is dead still -> null the gyro bias
     ts = time.perf_counter()
     pt = ts - DT_NOM
     while time.perf_counter() - ts < spin_seconds:
@@ -149,6 +148,11 @@ def _turn_in_place(sensor, drive, odo):
 
 def _resolve_startup_pose(sensor, drive, odo, sensor_name):
     """-> (x, y, yaw, conf) or None (localization failed)."""
+    # Null the gyro bias ONCE, while the robot is still dead still from being placed.
+    # Re-measuring it after a startup turn would bake the motors' coast-down into the
+    # bias for the whole run (the sim's gyro bias is likewise fixed for the episode).
+    drive.velocity(0.0, 0.0)
+    odo.calibrate()
     best = _scan_from_here(sensor, drive, odo, sensor_name)
     for _ in range(STARTUP_MAX_TURNS):
         if best is not None and best[3] >= STARTUP_CONF_MIN:
@@ -170,7 +174,6 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
     drive = Drive(simulate=(sensor_name == "fake"))
     odo = Odometry(simulate=(sensor_name == "fake"))
 
-    t0 = time.perf_counter()        # the episode clock includes startup, as in the sim
     resolved = _resolve_startup_pose(sensor, drive, odo, sensor_name)
     if resolved is None:
         drive.stop()
@@ -189,9 +192,11 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
     _T = (0.0, 0.0, 0.0)                               # odom->room correction transform
 
     v_est = w_est = 0.0
-    t_loop = time.perf_counter()
-    nxt = t_loop + DT_NOM
-    prev_t = t_loop - DT_NOM
+    # The timeout counts from when the robot starts driving, after startup
+    # (docs/course.md, "Timeout"); the sim's AvoidEnv.start_clock() does the same.
+    t0 = time.perf_counter()
+    nxt = t0 + DT_NOM
+    prev_t = t0 - DT_NOM
     steps = 0
     lat = []
     hold = 0
@@ -258,7 +263,7 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
         "elapsed_s": round(elapsed, 2),
         "scan_latency_ms": round(sum(lat) / len(lat), 1) if lat else 0.0,
         "turns": 0,
-        "hz": round(steps / (time.perf_counter() - t_loop), 1) if steps else 0.0,
+        "hz": round(steps / elapsed, 1) if elapsed else 0.0,
         "outcome": outcome,
         "pose_est": (round(x, 3), round(y, 3), round(math.degrees(yaw), 1)),
         "goal_dist_m": round(course.goal_dist(x, y), 3),

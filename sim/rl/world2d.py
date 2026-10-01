@@ -37,6 +37,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))    # sim/
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "robot"))
 import footprint                                                 # noqa: E402  (shared sim+robot)
+from sensor_timing import (                                      # noqa: E402  (shared sim+robot)
+    SPEED_OF_SOUND_MPS, SONAR_SAMPLE_WAIT_S, SONAR_MAX_DISTANCE_M, SONAR_NO_ECHO_PULSE_S,
+    SONAR_TRIGGER_S, LD19_SCAN_HZ, LD19_MAX_AGE_S, LD19_WINDOW_DEG)
 from course_generator import (                                   # noqa: E402
     CourseGeneratorCfg, CourseLayout, generate_course,
     TRAIN_SEED_UPPER, TOTAL_SEEDS,
@@ -265,6 +268,13 @@ class World:
     hold_steps: int = 0
     _last_reading: tuple = (0.0, BEAM_MAX_M * 100.0)
     _last_hit_name: str = ""
+    # sensor timing (src/robot/sensor_timing.py): recent true poses for the LD19's
+    # stored returns, and the HC-SR04's background ping cycle
+    _hist: list = field(default_factory=list)   # [(t, x, y, yaw)], newest last
+    _lidar_phase_deg: float = 0.0               # LD19 head angle (robot frame) at t = 0
+    _ping_next_t: float = 0.0                   # when the next ping fires
+    _ping_pending: object = None                # (t_done, range_cm) of the ping in flight
+    _ping_cm: object = None                     # latest finished ping (None before the first)
     layout: CourseLayout | None = None
     goal_x: float = 0.0
     goal_y: float = 0.0
@@ -326,6 +336,11 @@ class World:
         self.t = 0.0
         self.hold_steps = 0
         self._last_reading = (0.0, BEAM_MAX_M * 100.0)
+        self._hist = [(0.0, self.x, self.y, self.yaw)]
+        self._lidar_phase_deg = r.uniform(-180.0, 180.0)
+        self._ping_next_t = r.uniform(0.0, SONAR_SAMPLE_WAIT_S)   # the ping thread runs from power-on
+        self._ping_pending = None
+        self._ping_cm = None
 
         cj = self.cone_pos_jitter_m
         self._ccx = np.array([c.x + _g(r, cj) for c in L.cones], float)
@@ -454,6 +469,11 @@ class World:
         if self.sen.sweep_wobble:
             adv *= 1.0 + self.rng.uniform(-self.sen.sweep_wobble, self.sen.sweep_wobble)
         self.bearing_deg = (self.bearing_deg + adv + 180.0) % 360.0 - 180.0
+        self._hist.append((self.t, self.x, self.y, self.yaw))
+        while len(self._hist) > 2 and self._hist[1][0] < self.t - LD19_MAX_AGE_S - 0.05:
+            self._hist.pop(0)
+        if self.sen.kind == "sonar":
+            self._ping_cycle()
         self._min_dc, self._min_db = self._dists()
         # hold counter: +1 in the zone, -1 out (not snap-to-0) so drivetrain jitter /
         # odometry wobble at the zone edge can't keep resetting a robot that IS parked
@@ -461,21 +481,95 @@ class World:
                            else max(0, self.hold_steps - 1))
 
     # -- range beam ------------------------------------------------- #
-    def beam_reading(self) -> tuple[float, float]:
+    def _noisy_bearing(self) -> float:
+        """The sensor's reported bearing now: sweep position + mount bias + vibration
+        jitter + angle-read error."""
         s = self.sen
         # vibration metric folds spin into linear speed (lekiwi _pure_math.speed_metric)
         shake = abs(self.v) + s.omega_shake * abs(self.w)
         speed_frac = min(shake / max(s.jitter_v_ref, 1e-3), 1.5)
         jit = s.jitter_still_deg + (s.jitter_moving_deg - s.jitter_still_deg) * speed_frac
-        bearing = (self.bearing_deg + s.bearing_bias_deg
-                   + _g(self.rng, jit) + _g(self.rng, s.bearing_read_err_deg))
-        sox, soy = self._scan_origin(bearing)
-        rng_m = self._cast_cone(sox, soy, bearing, s.beam_half_deg)
-        # self-occlusion: a fixed body-frame arc where the sensor sees its own
-        # support structure -> no echo (RTSG: identical null in src/robot/sensors.py)
-        if s.blind_half_deg and abs(((bearing - s.blind_center_deg + 180.0) % 360.0)
-                                    - 180.0) <= s.blind_half_deg:
-            rng_m = BEAM_MAX_M
+        return (self.bearing_deg + s.bearing_bias_deg
+                + _g(self.rng, jit) + _g(self.rng, s.bearing_read_err_deg))
+
+    def _blind(self, bearing: float) -> bool:
+        s = self.sen
+        return bool(s.blind_half_deg) and abs(((bearing - s.blind_center_deg + 180.0) % 360.0)
+                                              - 180.0) <= s.blind_half_deg
+
+    def beam_reading(self) -> tuple[float, float]:
+        """One (bearing_deg, range_cm) sample, delivered the way the robot's sensor
+        driver delivers it (src/robot/sensors.py read_stream; timing in
+        src/robot/sensor_timing.py)."""
+        if self.sen.kind == "sonar":
+            # gpiozero: the latest FINISHED ping, paired with the rotor angle read now
+            bearing = self._noisy_bearing()
+            r_cm = BEAM_MAX_M * 100.0 if self._ping_cm is None else self._ping_cm
+            if self._blind(bearing) or not (2.0 < r_cm < SONAR_MAX_DISTANCE_M * 100.0 - 5.0):
+                r_cm = BEAM_MAX_M * 100.0
+        else:
+            # LD19: nearest stored return within +-LD19_WINDOW_DEG whole-degree slots,
+            # each the newest valid return the turning head captured there, at the
+            # robot pose and heading of that moment
+            bearing = self._noisy_bearing()
+            r_cm = BEAM_MAX_M * 100.0
+            if not self._blind(bearing):
+                b0 = int(round(bearing))
+                for d in range(-LD19_WINDOW_DEG, LD19_WINDOW_DEG + 1):
+                    v = self._ld19_slot((b0 + d + 180) % 360 - 180)
+                    if v < r_cm:
+                        r_cm = v
+        out = (bearing, r_cm)
+        self._last_reading = out
+        return out
+
+    def _pose_at(self, t: float) -> tuple[float, float, float]:
+        """True pose at time t (the newest recorded pose at or before t)."""
+        h = self._hist
+        for k in range(len(h) - 1, -1, -1):
+            if h[k][0] <= t + 1e-9:
+                return h[k][1], h[k][2], h[k][3]
+        return h[0][1], h[0][2], h[0][3]
+
+    def _ld19_slot(self, key_deg: int) -> float:
+        """lidar_ld19 cloud slot `key_deg` as sample() sees it now: the newest pass of
+        the head over that bearing that gave a valid return, no older than
+        LD19_MAX_AGE_S. The head turns clockwise (decreasing robot-frame bearing)."""
+        period = 1.0 / LD19_SCAN_HZ
+        head = self._lidar_phase_deg - 360.0 * LD19_SCAN_HZ * self.t
+        age = ((key_deg - head) % 360.0) / (360.0 * LD19_SCAN_HZ)
+        while age < LD19_MAX_AGE_S:
+            x, y, yaw = self._pose_at(self.t - age)
+            r_m = self._echo_m(float(key_deg), 0.0, x, y, yaw)
+            if r_m < BEAM_MAX_M:
+                return r_m * 100.0
+            age += period
+        return BEAM_MAX_M * 100.0
+
+    def _ping_cycle(self) -> None:
+        """gpiozero DistanceSensor's background loop: wait, ping, wait for the echo."""
+        if self._ping_pending is not None and self.t >= self._ping_pending[0]:
+            t_done, self._ping_cm = self._ping_pending
+            self._ping_pending = None
+            self._ping_next_t = t_done + SONAR_SAMPLE_WAIT_S
+        if self._ping_pending is None and self.t >= self._ping_next_t:
+            bearing = self._noisy_bearing()
+            r_m = BEAM_MAX_M if self._blind(bearing) else self._echo_m(
+                bearing, self.sen.beam_half_deg, self.x, self.y, self.yaw)
+            if r_m < SONAR_MAX_DISTANCE_M:
+                pulse = 2.0 * r_m / SPEED_OF_SOUND_MPS
+                r_cm = r_m * 100.0
+            else:                                   # no echo: the pulse times out; reads max
+                pulse = SONAR_NO_ECHO_PULSE_S
+                r_cm = SONAR_MAX_DISTANCE_M * 100.0
+            self._ping_pending = (self.t + SONAR_TRIGGER_S + pulse, r_cm)
+
+    def _echo_m(self, bearing: float, half_deg: float, x: float, y: float, yaw: float) -> float:
+        """Range (m) of one echo along robot-frame `bearing` from pose (x, y, yaw), with
+        every per-reading sensor effect; BEAM_MAX_M = no echo."""
+        s = self.sen
+        sox, soy = self._scan_origin(bearing, x, y, yaw)
+        rng_m = self._cast_cone(sox, soy, bearing, half_deg, yaw)
         hit = self._last_hit_name
         if s.kind == "lidar" and hit == "cone" and self.rng.random() < s.dark_dropout:
             rng_m = BEAM_MAX_M
@@ -498,24 +592,27 @@ class World:
             rng_m = self.rng.uniform(*s.phantom_cm) / 100.0
         if rng_m > s.max_range_m:                # past this sensor's physical reach -> no echo
             rng_m = BEAM_MAX_M
-        out = (bearing, min(rng_m, BEAM_MAX_M) * 100.0)
-        self._last_reading = out
-        return out
+        return min(rng_m, BEAM_MAX_M)
 
-    def _scan_origin(self, bearing_deg: float) -> tuple[float, float]:
+    def _scan_origin(self, bearing_deg: float, x: float = None, y: float = None,
+                     yaw: float = None) -> tuple[float, float]:
         """World point the beam leaves from: LiDAR mast / sonar turret is fwd_offset_m
         ahead of the robot centre, and the spinning sonar head orbits arm_m further
-        out along the beam it is currently on."""
+        out along the beam it is currently on. Defaults to the current pose."""
         s = self.sen
-        sox = self.x + s.fwd_offset_m * math.cos(self.yaw)
-        soy = self.y + s.fwd_offset_m * math.sin(self.yaw)
+        x = self.x if x is None else x
+        y = self.y if y is None else y
+        yaw = self.yaw if yaw is None else yaw
+        sox = x + s.fwd_offset_m * math.cos(yaw)
+        soy = y + s.fwd_offset_m * math.sin(yaw)
         if s.arm_m:
-            wa = self.yaw + math.radians(bearing_deg)
+            wa = yaw + math.radians(bearing_deg)
             sox += s.arm_m * math.cos(wa)
             soy += s.arm_m * math.sin(wa)
         return sox, soy
 
-    def _cast_cone(self, ox: float, oy: float, bearing_deg: float, half_deg: float) -> float:
+    def _cast_cone(self, ox: float, oy: float, bearing_deg: float, half_deg: float,
+                   yaw: float = None) -> float:
         # closed-form ray/circle + ray/AABB, scalar loop (14 cones / ~10 boxes is
         # far too few for numpy to pay off). Ray starts at the SCAN origin (ox, oy),
         # not the robot centre -- see beam_reading.
@@ -530,7 +627,8 @@ class World:
             offs = tuple(half_deg * k / n for k in range(-n, n + 1))
         best = BEAM_MAX_M
         self._last_hit_name = ""
-        x0, y0, yaw = ox, oy, self.yaw
+        x0, y0 = ox, oy
+        yaw = self.yaw if yaw is None else yaw
         cones, boxes, wall_sb = self._cones_s, self._boxes_s, self.wall_setback
         rad, cos, sin, sqrt = math.radians, math.cos, math.sin, math.sqrt
         INF = math.inf
