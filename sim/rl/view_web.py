@@ -36,6 +36,7 @@ from localize import (SpinLocalizer, SPIN_SECONDS,           # noqa: E402
                       TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
 from world2d import DT_NOM, V_MAX, W_MAX, BEAM_MAX_M  # noqa: E402
 import footprint  # noqa: E402
+import course  # noqa: E402
 
 HERE = Path(__file__).parent
 TEMPLATE = HERE / "viewer_template.html"
@@ -81,8 +82,8 @@ def _plausible_cone(x: float, y: float, known_cones, layout) -> bool:
 
 
 def _spin_acquire(w, known_cones, spin_seconds=SPIN_SECONDS):
-    bh = w.sen.beam_half_deg if w.sen.beam_half_deg > 2.0 else 0.5
-    loc = SpinLocalizer(beam_half_deg=bh, known_cones=known_cones)
+    loc = SpinLocalizer(beam_half_deg=course.match_beam_half_deg(w.sen.kind),
+                        known_cones=known_cones)
     o0 = (w.ox, w.oy, w.oyaw)
     n = int(round(spin_seconds / DT_NOM))
     for _ in range(n):
@@ -124,8 +125,8 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
     cloud = _Cloud()
     class_buf: list[tuple[float, float]] = []   # rolling raw-window for the diagnostic classifier
 
-    bh = w.sen.beam_half_deg if w.sen.beam_half_deg > 2.0 else 0.5
-    tracker = TrackingLocalizer(beam_half_deg=bh, known_cones=known_cones)
+    tracker = TrackingLocalizer(beam_half_deg=course.match_beam_half_deg(w.sen.kind),
+                                known_cones=known_cones)
     T = (0.0, 0.0, 0.0)
 
     frames = []

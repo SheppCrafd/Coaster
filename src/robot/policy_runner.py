@@ -55,7 +55,9 @@ from .motors import Drive
 from .odometry import Odometry
 from .navigator import Navigator
 from .perception import ConeMap
-from .localize import (SpinLocalizer, SPIN_SECONDS,
+from .localize import (SpinLocalizer, SPIN_SECONDS, STARTUP_CONF_MIN, STARTUP_MAX_WINDOWS,
+                       STARTUP_MAX_TURNS, STARTUP_TURN_DEG, STARTUP_TURN_RATE, STARTUP_TURN_MAX_S,
+                       STARTUP_SETTLE_S, carry_pose,
                        TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
 
 HZ = 50.0                  # loop-rate TARGET (pacing only -- see module docstring)
@@ -77,11 +79,12 @@ def _boost_priority() -> None:
         pass
 
 
-def _spin_acquire(sensor, drive, odo, spin_seconds=SPIN_SECONDS):
+def _spin_acquire(sensor, drive, odo, sensor_name, spin_seconds=SPIN_SECONDS, loc=None):
     """Hold still, sweep, accumulate raw samples against the known hero map
     (the real robot only ever runs the hero course -- SpinLocalizer's default
     `known_cones=None` already matches it). -> SpinLocalizer."""
-    loc = SpinLocalizer()
+    if loc is None:
+        loc = SpinLocalizer(beam_half_deg=course.match_beam_half_deg(sensor_name))
     drive.velocity(0.0, 0.0)
     odo.calibrate()                               # robot is dead still -> null the gyro bias
     ts = time.perf_counter()
@@ -98,15 +101,65 @@ def _spin_acquire(sensor, drive, odo, spin_seconds=SPIN_SECONDS):
     return loc
 
 
-def _resolve_startup_pose(sensor, drive, odo):
-    """-> (x, y, yaw, conf) or None (localization failed -- couldn't resolve
-    even with a retry)."""
-    loc = _spin_acquire(sensor, drive, odo)
-    solved = loc.solve()
-    if solved is None:
-        loc = _spin_acquire(sensor, drive, odo)   # one retry
-        solved = loc.solve()
-    return solved
+def _scan_from_here(sensor, drive, odo, sensor_name):
+    """Up to STARTUP_MAX_WINDOWS stationary sweeps from one heading -> best solve."""
+    loc = _spin_acquire(sensor, drive, odo, sensor_name)
+    best = loc.solve()
+    for _ in range(STARTUP_MAX_WINDOWS - 1):
+        if best is not None and best[3] >= STARTUP_CONF_MIN:
+            break
+        loc = _spin_acquire(sensor, drive, odo, sensor_name, loc=loc)   # stay still, add another sweep
+        s = loc.solve()
+        if s is not None and (best is None or s[3] > best[3]):
+            best = s
+    return best
+
+
+def _turn_in_place(sensor, drive, odo):
+    """Turn left by STARTUP_TURN_DEG on the gyro, then settle. -> odom displacement.
+    Same command sequence and odometry integration as sim/rl/eval._turn_in_place."""
+    x = y = yaw = 0.0
+    target = math.radians(STARTUP_TURN_DEG)
+
+    def tick(w_cmd, pt):
+        n0 = time.perf_counter()
+        dt = min(max(n0 - pt, DT_MIN), DT_MAX)
+        sensor.read_stream(dt)                        # the stream keeps flowing, unused
+        drive.velocity(0.0, w_cmd)
+        gyro_w, enc_v, _ = odo.update(dt, 0.0, w_cmd)
+        nonlocal x, y, yaw
+        yaw = (yaw + gyro_w * dt + math.pi) % (2 * math.pi) - math.pi
+        x += enc_v * math.cos(yaw) * dt
+        y += enc_v * math.sin(yaw) * dt
+        slack = DT_NOM - (time.perf_counter() - n0)
+        if slack > 0:
+            time.sleep(slack)
+        return n0
+
+    pt = time.perf_counter() - DT_NOM
+    for _ in range(int(round(STARTUP_TURN_MAX_S / DT_NOM))):
+        if abs(yaw) >= target:
+            break
+        pt = tick(STARTUP_TURN_RATE, pt)
+    for _ in range(int(round(STARTUP_SETTLE_S / DT_NOM))):
+        pt = tick(0.0, pt)
+    drive.velocity(0.0, 0.0)
+    return x, y, yaw
+
+
+def _resolve_startup_pose(sensor, drive, odo, sensor_name):
+    """-> (x, y, yaw, conf) or None (localization failed)."""
+    best = _scan_from_here(sensor, drive, odo, sensor_name)
+    for _ in range(STARTUP_MAX_TURNS):
+        if best is not None and best[3] >= STARTUP_CONF_MIN:
+            break
+        d = _turn_in_place(sensor, drive, odo)
+        if best is not None:
+            best = (*carry_pose(best[:3], d), best[3])
+        s = _scan_from_here(sensor, drive, odo, sensor_name)
+        if s is not None and (best is None or s[3] > best[3]):
+            best = s
+    return best
 
 
 def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S, on_step=None) -> dict:
@@ -117,7 +170,8 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
     drive = Drive(simulate=(sensor_name == "fake"))
     odo = Odometry(simulate=(sensor_name == "fake"))
 
-    resolved = _resolve_startup_pose(sensor, drive, odo)
+    t0 = time.perf_counter()        # the episode clock includes startup, as in the sim
+    resolved = _resolve_startup_pose(sensor, drive, odo, sensor_name)
     if resolved is None:
         drive.stop()
         sensor.close()
@@ -131,14 +185,13 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
     for cx, cy in course.CONES_XY:          # known hero map -- exact, room frame already
         cone_map.seed(cx, cy, course.CONE_RADIUS_M, known=True)
 
-    _bh = 14.0 if sensor_name in ("sonar", "ultrasonic") else 0.5
-    tracker = TrackingLocalizer(beam_half_deg=_bh)
+    tracker = TrackingLocalizer(beam_half_deg=course.match_beam_half_deg(sensor_name))
     _T = (0.0, 0.0, 0.0)                               # odom->room correction transform
 
     v_est = w_est = 0.0
-    t0 = time.perf_counter()
-    nxt = t0 + DT_NOM
-    prev_t = t0 - DT_NOM
+    t_loop = time.perf_counter()
+    nxt = t_loop + DT_NOM
+    prev_t = t_loop - DT_NOM
     steps = 0
     lat = []
     hold = 0
@@ -205,7 +258,7 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
         "elapsed_s": round(elapsed, 2),
         "scan_latency_ms": round(sum(lat) / len(lat), 1) if lat else 0.0,
         "turns": 0,
-        "hz": round(steps / elapsed, 1) if elapsed else 0.0,
+        "hz": round(steps / (time.perf_counter() - t_loop), 1) if steps else 0.0,
         "outcome": outcome,
         "pose_est": (round(x, 3), round(y, 3), round(math.degrees(yaw), 1)),
         "goal_dist_m": round(course.goal_dist(x, y), 3),

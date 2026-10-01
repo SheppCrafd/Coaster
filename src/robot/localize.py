@@ -43,6 +43,20 @@ except ImportError:             # package import on the robot (src.robot.policy_
 
 # --- acquisition profile (shared sim + robot) -------------------------------- #
 SPIN_SECONDS = 1.6          # robot STATIONARY; LD19 sweeps ~2 revs -> every ~7 deg
+# Startup is not trusted below this confidence: a wrong (usually 180-deg flipped)
+# startup pose reports ~0.0-0.05, a right one ~0.9+. Below it the robot stays still
+# and keeps adding sweeps to the same match, up to STARTUP_MAX_WINDOWS spins.
+STARTUP_CONF_MIN = 0.5
+STARTUP_MAX_WINDOWS = 4
+# If extra sweeps from one heading still leave the match below STARTUP_CONF_MIN,
+# the robot turns in place by STARTUP_TURN_DEG (measured by the gyro), settles, and
+# scans again, so the sensor samples the room along a fresh set of bearings. The
+# placement rule keeps every obstacle outside the robot's in-place swept circle.
+STARTUP_MAX_TURNS = 2
+STARTUP_TURN_DEG = 70.0
+STARTUP_TURN_RATE = 1.2     # rad/s commanded during the turn
+STARTUP_TURN_MAX_S = 3.0    # give up turning after this long (stall guard)
+STARTUP_SETTLE_S = 0.4      # zero command after the turn, before the next scan
 
 # --- map ------------------------------------------------------------------- #
 _L, _W = COURSE_LEN_X, COURSE_WID_Y
@@ -285,6 +299,15 @@ class TrackingLocalizer(SpinLocalizer):
             return None
         self.conf += _TRACK_CONF_EMA * (min(1.0, conf / 0.85) - self.conf)
         return float(X[i]), float(Y[i]), float(_wrap(D[i])), conf
+
+
+def carry_pose(pose, d) -> tuple[float, float, float]:
+    """Move a room pose by an odometry displacement d=(dx, dy, dyaw) measured from
+    an odom frame that started at (0, 0, 0) at that pose."""
+    x, y, yaw = pose
+    dx, dy, dyaw = d
+    c, s = math.cos(yaw), math.sin(yaw)
+    return (x + dx * c - dy * s, y + dx * s + dy * c, _wrap(yaw + dyaw))
 
 
 def apply_T(ox: float, oy: float, oyaw: float, T) -> tuple[float, float, float]:

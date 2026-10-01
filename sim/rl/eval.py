@@ -42,7 +42,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src", "r
 import course                                                 # noqa: E402
 from navigator import Navigator                              # noqa: E402  (SHARED with policy_runner)
 from perception import ConeMap                               # noqa: E402  (SHARED)
-from localize import (SpinLocalizer, SPIN_SECONDS,           # noqa: E402  (SHARED)
+from localize import (STARTUP_CONF_MIN, STARTUP_MAX_WINDOWS, STARTUP_MAX_TURNS, STARTUP_TURN_DEG,
+                      STARTUP_TURN_RATE, STARTUP_TURN_MAX_S, STARTUP_SETTLE_S, carry_pose, SpinLocalizer, SPIN_SECONDS,           # noqa: E402  (SHARED)
                       TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
 from world2d import DT_NOM                                   # noqa: E402
 
@@ -54,11 +55,12 @@ def _known_cones_xy(w):
     return [(cn.x, cn.y) for cn in w.layout.cones]
 
 
-def _spin_acquire(w, known_cones, spin_seconds=SPIN_SECONDS):
+def _spin_acquire(w, known_cones, spin_seconds=SPIN_SECONDS, loc=None):
     """Stationary sweep -> SpinLocalizer. Odom held fixed across the spin,
     matching the real robot's calibrate-then-hold behaviour."""
-    bh = w.sen.beam_half_deg if w.sen.beam_half_deg > 2.0 else 0.5
-    loc = SpinLocalizer(beam_half_deg=bh, known_cones=known_cones)
+    if loc is None:
+        loc = SpinLocalizer(beam_half_deg=course.match_beam_half_deg(w.sen.kind),
+                            known_cones=known_cones)
     o0 = (w.ox, w.oy, w.oyaw)
     n = int(round(spin_seconds / DT_NOM))
     for _ in range(n):
@@ -69,16 +71,52 @@ def _spin_acquire(w, known_cones, spin_seconds=SPIN_SECONDS):
     return loc
 
 
-def _resolve_startup_pose(w, known_cones):
-    """-> (x, y, yaw, conf) or None (localization failed -- couldn't resolve
-    even with a retry). The known cone map's asymmetry resolves the 180deg
-    ambiguity a wall-only match can't; see localize.py's module docstring."""
+def _scan_from_here(w, known_cones):
+    """Up to STARTUP_MAX_WINDOWS stationary sweeps from one heading -> best solve."""
     loc = _spin_acquire(w, known_cones)
-    solved = loc.solve()
-    if solved is None:
-        loc = _spin_acquire(w, known_cones)   # one retry -- a fresh sample of the same static scan
-        solved = loc.solve()
-    return solved
+    best = loc.solve()
+    for _ in range(STARTUP_MAX_WINDOWS - 1):
+        if best is not None and best[3] >= STARTUP_CONF_MIN:
+            break
+        loc = _spin_acquire(w, known_cones, loc=loc)   # stay still, add another sweep
+        s = loc.solve()
+        if s is not None and (best is None or s[3] > best[3]):
+            best = s
+    return best
+
+
+def _turn_in_place(w):
+    """Turn left by STARTUP_TURN_DEG on the gyro, then settle. -> odom displacement."""
+    w.ox, w.oy, w.oyaw = 0.0, 0.0, 0.0
+    target = math.radians(STARTUP_TURN_DEG)
+    for _ in range(int(round(STARTUP_TURN_MAX_S / DT_NOM))):
+        if abs(w.oyaw) >= target:
+            break
+        w.step(0.0, STARTUP_TURN_RATE)
+        w.beam_reading()                                # the stream keeps flowing, unused
+    for _ in range(int(round(STARTUP_SETTLE_S / DT_NOM))):
+        w.step(0.0, 0.0)
+        w.beam_reading()
+    d = (w.ox, w.oy, w.oyaw)
+    w.ox, w.oy, w.oyaw = 0.0, 0.0, 0.0
+    return d
+
+
+def _resolve_startup_pose(w, known_cones):
+    """-> (x, y, yaw, conf) or None (localization failed). The known cone map's
+    asymmetry resolves the 180deg ambiguity a wall-only match can't; see
+    localize.py's module docstring."""
+    best = _scan_from_here(w, known_cones)
+    for _ in range(STARTUP_MAX_TURNS):
+        if best is not None and best[3] >= STARTUP_CONF_MIN:
+            break
+        d = _turn_in_place(w)
+        if best is not None:
+            best = (*carry_pose(best[:3], d), best[3])
+        s = _scan_from_here(w, known_cones)
+        if s is not None and (best is None or s[3] > best[3]):
+            best = s
+    return best
 
 
 FIELDS = ["run_id", "date", "session", "sensor", "lighting_lux", "battery_v_start",
@@ -132,8 +170,8 @@ def main() -> None:
         for cn in w.layout.cones:            # THIS episode's actual known layout (hero/random/heldout)
             cone_map.seed(cn.x, cn.y, cn.radius, known=True)
 
-        _bh = w.sen.beam_half_deg if sensor == "sonar" else 0.5
-        tracker = TrackingLocalizer(beam_half_deg=_bh, known_cones=known_cones)
+        tracker = TrackingLocalizer(beam_half_deg=course.match_beam_half_deg(sensor),
+                                    known_cones=known_cones)
         _T = (0.0, 0.0, 0.0)
         done = False
         min_clear = 1e9

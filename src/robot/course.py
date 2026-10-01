@@ -45,8 +45,14 @@ CONES_XY = [
     (5.385, 1.397), (2.464, 2.972), (4.597, 1.067), (2.159, 0.787),
     (1.600, 0.508), (1.956, 2.337),
 ]
-CONE_RADIUS_M = 0.0508
+CONE_RADIUS_M = 0.0508      # base radius: what the robot can bump (planner clearance)
 CONE_HEIGHT_M = 0.2286
+
+def match_beam_half_deg(sensor: str) -> float:
+    """Beam half-width the localiser models, matching what each sensor reports:
+    the HC-SR04's ~14 deg cone, and for the LiDAR a 4 deg fan, because
+    lidar_ld19.sample() returns the nearest return within +/-4 deg of the bearing."""
+    return 14.0 if sensor in ("sonar", "ultrasonic") else 4.0
 
 # Example spawn from the build spec -- NOT the only legal one. Any point in the
 # open area >= 0.2 m clear of a cone or the goal works; the run-order sheet
