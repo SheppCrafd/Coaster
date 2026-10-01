@@ -39,6 +39,13 @@ import footprint  # noqa: E402
 from course import match_beam_half_deg  # noqa: E402
 from eval import _known_cones_xy, _resolve_startup_pose  # noqa: E402  (the same startup as eval/robot)
 
+def _positive_int(text: str) -> int:
+    n = int(text)
+    if n < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return n
+
+
 HERE = Path(__file__).parent
 TEMPLATE = HERE / "viewer_template.html"
 DEFAULT_OUT = HERE / "viewer.html"
@@ -208,7 +215,7 @@ def _jsonable(o):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sensor", choices=["lidar", "sonar", "ultrasonic"], default="lidar")
-    ap.add_argument("--episodes", type=int, default=4)
+    ap.add_argument("--episodes", type=_positive_int, default=4)
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--course", choices=["hero", "random", "heldout"], default="hero")
     ap.add_argument("--pinned", action="store_true")

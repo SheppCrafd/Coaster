@@ -61,8 +61,6 @@ at any heading. The robot starts with no knowledge of where it is: its odometry
 begins at `(0, 0, 0)` and it localises itself against the known room and cone
 map before driving. The simulator samples start poses by the same rule.
 
-`run_trial --spawn X,Y,HEADING_DEG` seeds the odometry with a known pose
-instead. It is a debugging aid, not part of the procedure.
 
 ## Outcome of a run
 

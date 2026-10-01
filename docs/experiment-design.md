@@ -53,7 +53,7 @@ Significance level **α = 0.05**, fixed before any data is collected.
 |---|---|---|---|
 | **Independent (the only one)** | Sensor type | Categorical: `LiDAR`, `Ultrasonic` | Physically swap the sensor module on the shared mount; set `--sensor` flag |
 | **Dependent (primary)** | Collision | 0 / 1 per run | Scored from overhead video, blind to sensor label |
-| Dependent (secondary) | Success rate | % of runs with no contact | Derived from the collision column |
+| Dependent (secondary) | Success rate | % of runs that held the goal disc for 10 s | The `outcome` column (`cleared`), scored from video |
 | Dependent (secondary) | Minimum clearance | cm | Overhead video + reference ruler in frame |
 | Dependent (secondary) | Reaction distance | cm | Distance to the first obstacle at the frame the robot starts turning |
 | Dependent (secondary) | Course completion time | s | Video timestamps |

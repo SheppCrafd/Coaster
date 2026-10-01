@@ -126,10 +126,17 @@ FIELDS = ["run_id", "date", "session", "sensor", "controller", "lighting_lux",
 OUT = Path(__file__).resolve().parents[2] / "sim" / "results" / "rl_eval.csv"
 
 
+def _positive_int(text: str) -> int:
+    n = int(text)
+    if n < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return n
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sensor", choices=["lidar", "sonar", "ultrasonic"], required=True)
-    ap.add_argument("--episodes", type=int, default=200)
+    ap.add_argument("--episodes", type=_positive_int, default=200)
     ap.add_argument("--pinned", action="store_true")
     ap.add_argument("--course", choices=["hero", "random", "heldout"], default="hero")
     ap.add_argument("--seed0", type=int, default=10_000)

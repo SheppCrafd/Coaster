@@ -41,6 +41,13 @@ _CONE_PALETTE = [
 ]
 
 
+
+def _seed(text: str) -> int:
+    n = int(text)
+    if n < 0:
+        raise argparse.ArgumentTypeError("must be 0 or more")
+    return n
+
 def feet_inches(meters: float) -> str:
     total_in = meters * M_TO_IN
     feet = int(total_in // 12)
@@ -285,7 +292,7 @@ def render_course_png(layout: CourseLayout, out_path: str, title: str, clearance
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--seed", type=_seed, default=0)
     parser.add_argument("--hero", action="store_true", help="Use the fixed real-world-buildable hero course instead of a raw generator seed")
     parser.add_argument("--out", type=str, default="course_map.png")
     args = parser.parse_args()
