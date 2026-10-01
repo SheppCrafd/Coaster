@@ -74,32 +74,54 @@ class LD19:
     def close(self) -> None:
         self._ser.close()
 
-    def _packets(self, deadline: float):
-        """Yield validated 47-byte packets until `deadline`."""
-        while time.monotonic() < deadline:
-            self._buf += self._ser.read(256)
-            b = self._buf
-            i, n = 0, len(b)
-            while n - i >= PACKET_LEN:
-                if b[i] != HEADER or b[i + 1] != VERLEN:
-                    i += 1
-                    continue
-                p = bytes(b[i:i + PACKET_LEN])
+    def _take_packets(self) -> list:
+        """Every complete, CRC-valid packet in the buffer, oldest first. The buffer is
+        trimmed before returning, so nothing is parsed twice."""
+        b = self._buf
+        out = []
+        i, n = 0, len(b)
+        while n - i >= PACKET_LEN:
+            if b[i] != HEADER or b[i + 1] != VERLEN:
+                i += 1
+                continue
+            p = bytes(b[i:i + PACKET_LEN])
+            if crc8(p[:46]) == p[46]:
+                out.append(p)
                 i += PACKET_LEN
-                if crc8(p[:46]) == p[46]:
-                    yield p
-            del b[:i]
+            else:
+                i += 1              # a header-like pair inside other bytes: resync on the next byte
+        del b[:i]
+        return out
+
+    def _packets(self, deadline: float):
+        """Yield validated 47-byte packets until `deadline`. Reads only bytes already
+        waiting, so a call never blocks past its deadline on the serial port."""
+        while True:
+            waiting = self._ser.in_waiting
+            if waiting:
+                self._buf += self._ser.read(waiting)
+            yield from self._take_packets()
+            if time.monotonic() >= deadline:
+                return
+            if not waiting:
+                time.sleep(0.0005)
 
     def read_sectors(self, timeout_s: float = 0.5):
         """One revolution -> (front_cm, left_cm, right_cm, rpm). Sentinel BIG_CM
         for a sector with no return."""
         f = l = r = BIG_CM
         speed_dps = 0.0
-        first_start = None
+        prev_start = None
+        swept = 0.0                 # degrees covered since the first packet of this read
         t0 = time.monotonic()
         for p in self._packets(t0 + timeout_s):
             speed_dps, start = struct.unpack_from("<HH", p, 2)
             start /= 100.0
+            if prev_start is not None:
+                swept += (start - prev_start) % 360.0
+            prev_start = start
+            if swept >= 360.0:          # this packet starts the next revolution
+                break
             end = struct.unpack_from("<H", p, 42)[0] / 100.0
             step = ((end - start) % 360.0) / (POINTS - 1)
             for k in range(POINTS):
@@ -114,10 +136,6 @@ class LD19:
                     l = min(l, d)
                 elif -SIDE_MAX <= a <= -SIDE_MIN:
                     r = min(r, d)
-            if first_start is None:
-                first_start = start
-            elif start < first_start - 10.0:        # wrapped past the start -> full rev
-                break
         return f, l, r, speed_dps / 6.0
 
     # -- streaming (for the controller: one virtual single-beam reading / step) #
@@ -134,7 +152,8 @@ class LD19:
                 if dist_mm == 0 or inten < MIN_INTENSITY:
                     continue
                 a = ((start + step * k - self._off + 180.0) % 360.0) - 180.0
-                self._cloud[int(round(a))] = (dist_mm / 10.0, now)
+                key = (int(round(a)) + 180) % 360 - 180      # 179.5..180 -> -180, as sample() looks it up
+                self._cloud[key] = (dist_mm / 10.0, now)
 
     def sample(self, bearing_deg: float, window: int = LD19_WINDOW_DEG,
                max_age_s: float = LD19_MAX_AGE_S) -> float:
