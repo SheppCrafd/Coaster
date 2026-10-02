@@ -363,6 +363,7 @@ class AvoidEnv(gym.Env):
                               jitter_v_ref=0.2, **common)
         else:
             sen = SensorModel(kind="lidar",
+                              scan_hz=cfg.lidar_scan_hz,     # LD19 rotor speed: sets sample age
                               sweep_dps=LIDAR_STREAM_SWEEP_DPS,
                               pitch_deg=cfg.lidar_pitch_err_deg,       # mast not perfectly level
                               max_range_m=12.0,              # LD19 rated range

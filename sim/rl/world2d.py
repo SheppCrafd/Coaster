@@ -134,6 +134,7 @@ class Dynamics:
 class SensorModel:
     kind: str = "lidar"
     sweep_dps: float = 450.0
+    scan_hz: float = LD19_SCAN_HZ     # lidar only: the LD19 head's rotation rate (sets sample age)
     max_range_m: float = 12.0         # physical sensing limit: LD19 12 m, HC-SR04 ~4 m. Beyond -> no echo.
     fwd_offset_m: float = 0.0         # scan origin ahead of robot centre (LiDAR mast / sonar turret)
     arm_m: float = 0.0               # sonar only: HC-SR04 head radius from the spin axis
@@ -535,9 +536,10 @@ class World:
         """lidar_ld19 cloud slot `key_deg` as sample() sees it now: the newest pass of
         the head over that bearing that gave a valid return, no older than
         LD19_MAX_AGE_S. The head turns clockwise (decreasing robot-frame bearing)."""
-        period = 1.0 / LD19_SCAN_HZ
-        head = self._lidar_phase_deg - 360.0 * LD19_SCAN_HZ * self.t
-        age = ((key_deg - head) % 360.0) / (360.0 * LD19_SCAN_HZ)
+        hz = self.sen.scan_hz
+        period = 1.0 / hz
+        head = self._lidar_phase_deg - 360.0 * hz * self.t
+        age = ((key_deg - head) % 360.0) / (360.0 * hz)
         while age < LD19_MAX_AGE_S:
             x, y, yaw = self._pose_at(self.t - age)
             r_m = self._echo_m(float(key_deg), 0.0, x, y, yaw)

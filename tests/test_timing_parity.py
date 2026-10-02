@@ -106,7 +106,7 @@ class SonarPingTiming(unittest.TestCase):
 
 class LidarSampleAge(unittest.TestCase):
     def test_reading_while_turning_comes_from_the_capture_pose(self):
-        from sensor_timing import LD19_SCAN_HZ, LD19_WINDOW_DEG
+        from sensor_timing import LD19_WINDOW_DEG
         _env, w = make_world("lidar")
         silence_sensor_noise(w)
         for _ in range(25):
@@ -119,13 +119,23 @@ class LidarSampleAge(unittest.TestCase):
             expect, now = 1200.0, 1200.0
             for d in range(-LD19_WINDOW_DEG, LD19_WINDOW_DEG + 1):
                 k = (b0 + d + 180) % 360 - 180
-                head = w._lidar_phase_deg - 360.0 * LD19_SCAN_HZ * w.t
-                age = ((k - head) % 360.0) / (360.0 * LD19_SCAN_HZ)
+                hz = w.sen.scan_hz
+                head = w._lidar_phase_deg - 360.0 * hz * w.t
+                age = ((k - head) % 360.0) / (360.0 * hz)
                 expect = min(expect, 100.0 * w._echo_m(float(k), 0.0, *w._pose_at(w.t - age)))
                 now = min(now, 100.0 * w._echo_m(float(k), 0.0, w.x, w.y, w.yaw))
             self.assertAlmostEqual(r, expect, places=6)
             differs += abs(now - expect) > 1.0
         self.assertGreater(differs, 0)                     # the age is visible while turning
+
+    def test_rotor_speed_drawn_for_the_episode_sets_the_age(self):
+        """The randomised LD19 rotor speed must reach the age model."""
+        rates = set()
+        for seed in range(10003, 10013):
+            env, w = make_world("lidar", seed=seed)
+            self.assertTrue(7.0 <= w.sen.scan_hz <= 12.0)       # domain_randomization range
+            rates.add(round(w.sen.scan_hz, 3))
+        self.assertGreater(len(rates), 1)
 
     def test_slot_age_never_exceeds_the_driver_limit(self):
         from sensor_timing import LD19_MAX_AGE_S
