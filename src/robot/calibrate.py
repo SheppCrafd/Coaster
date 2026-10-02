@@ -88,7 +88,42 @@ def cal_lidar_offset() -> None:
 
 
 # --------------------------------------------------------------------------- #
+def _as5600_raw(bus) -> int:
+    hi = bus.read_byte_data(S.AS5600_ADDR, 0x0C)
+    lo = bus.read_byte_data(S.AS5600_ADDR, 0x0D)
+    return ((hi & 0x0F) << 8) | lo
+
+
+def direction_sign(raw_before: int, raw_after: int) -> int:
+    """Sign that makes a counter-clockwise hand turn from raw_before to raw_after read
+    positive, taking the shorter way round the 4096-count circle."""
+    d = ((raw_after - raw_before + 2048) % 4096) - 2048
+    return 1 if d > 0 else -1
+
+
+def cal_sonar_dir() -> None:
+    """Which way the AS5600 counts. The simulator's bearings are counter-clockwise
+    (+90 = left), so the sonar's must be too, whichever way the magnet is mounted."""
+    print("\n== SONAR ANGLE DIRECTION ==")
+    import smbus2
+    bus = smbus2.SMBus(S.AS5600_I2C_BUS)
+    input("  Servo unpowered. Hold the rotor still, then ENTER")
+    r0 = _as5600_raw(bus)
+    input("  Turn the rotor about a QUARTER TURN COUNTER-CLOCKWISE (seen from above), then ENTER")
+    r1 = _as5600_raw(bus)
+    bus.close()
+    moved = abs(((r1 - r0 + 2048) % 4096) - 2048) * 360.0 / 4096.0
+    if moved < 30.0:
+        print(f"  !! the encoder only moved {moved:.0f} deg -- turn it further and retry")
+        return
+    S.SONAR_SPIN_SIGN = direction_sign(r0, r1)      # later steps in this run use it
+    print("\n  # --> sensors.py")
+    print(f"  SONAR_SPIN_SIGN = {S.SONAR_SPIN_SIGN:+d}")
+
+
 def cal_spin() -> None:
+    """Spin rate AND direction: the rotor must turn counter-clockwise, as the simulated
+    one does (sim sweep_dps > 0). Run `sonar-dir` first so the angle sign is right."""
     print("\n== SONAR SPIN RATE ==")
     from gpiozero import Servo
     import smbus2
@@ -101,6 +136,7 @@ def cal_spin() -> None:
         return (((hi & 0x0F) << 8) | lo) * 360.0 / 4096.0
 
     val = S.SONAR_SPIN_VALUE
+    flipped = False
     try:
         while True:
             servo.value = val
@@ -112,8 +148,16 @@ def cal_spin() -> None:
                 prev = a
             dt_s = time.perf_counter() - t0
             hz = abs(unwrapped) / 360.0 / dt_s
-            sign = 1 if unwrapped > 0 else -1
-            print(f"  value={val:+.2f} -> {hz:.2f} rev/s  (sign {sign:+d})  target 1.25")
+            ccw = S.SONAR_SPIN_SIGN * unwrapped > 0       # counter-clockwise, seen from above
+            print(f"  value={val:+.2f} -> {hz:.2f} rev/s {'counter-clockwise' if ccw else 'CLOCKWISE'}"
+                  "  target 1.25 counter-clockwise")
+            if not ccw:
+                if flipped:
+                    print("  !! the rotor reads clockwise both ways -- run `sonar-dir` again, "
+                          "and check the AS5600 magnet")
+                    return
+                val, flipped = -val, True                   # same speed, the other way
+                continue
             if abs(hz - 1.25) < 0.1:
                 break
             val = max(-1.0, min(1.0, val * 1.25 / max(hz, 0.2)))
@@ -123,7 +167,6 @@ def cal_spin() -> None:
         bus.close()
     print("\n  # --> sensors.py")
     print(f"  SONAR_SPIN_VALUE = {val:.2f}")
-    print(f"  SONAR_SPIN_SIGN  = {sign:+d}")
 
 
 # --------------------------------------------------------------------------- #
@@ -132,10 +175,10 @@ def cal_sonar_offset() -> None:
     import smbus2
     bus = smbus2.SMBus(S.AS5600_I2C_BUS)
     input("  Hand-rotate the rotor so the HC-SR04 faces DEAD AHEAD, then ENTER")
-    hi = bus.read_byte_data(S.AS5600_ADDR, 0x0C)
-    lo = bus.read_byte_data(S.AS5600_ADDR, 0x0D)
+    raw = _as5600_raw(bus)
     bus.close()
-    a = (((hi & 0x0F) << 8) | lo) * 360.0 / 4096.0
+    # the offset that makes sensors.sonar_bearing() read 0 here, for either sign
+    a = S.sonar_bearing(raw, offset_deg=0.0)
     print("\n  # --> sensors.py")
     print(f"  SONAR_FORWARD_OFFSET_DEG = {a:.1f}")
 
@@ -184,7 +227,7 @@ def cal_odometry() -> None:
 
 
 STEPS = {"odometry": cal_odometry, "motors": cal_motors, "lidar": cal_lidar_offset,
-         "spin": cal_spin, "sonar-offset": cal_sonar_offset}
+         "sonar-dir": cal_sonar_dir, "spin": cal_spin, "sonar-offset": cal_sonar_offset}
 
 
 def main() -> None:

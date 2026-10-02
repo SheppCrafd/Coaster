@@ -149,10 +149,17 @@ side.
 
 ### Calibration and test
 
-`python -m src.robot.calibrate spin` sets the servo command for about 1.25 rev/s
-(`SONAR_SPIN_VALUE`) and the angle direction (`SONAR_SPIN_SIGN`);
-`python -m src.robot.calibrate sonar-offset` sets `SONAR_FORWARD_OFFSET_DEG`, the
-encoder reading when the HC-SR04 faces straight ahead.
+Run these three in order:
+
+1. `python -m src.robot.calibrate sonar-dir`: turn the unpowered rotor a quarter
+   turn counter-clockwise by hand. This sets `SONAR_SPIN_SIGN` so bearings count
+   counter-clockwise (+90° = left), the same as the simulator, however the magnet
+   is mounted.
+2. `python -m src.robot.calibrate spin`: sets the servo command for about
+   1.25 rev/s, counter-clockwise (`SONAR_SPIN_VALUE`). If the rotor turns the
+   other way, the step reverses the command itself.
+3. `python -m src.robot.calibrate sonar-offset`: with the HC-SR04 facing straight
+   ahead, sets `SONAR_FORWARD_OFFSET_DEG` so that direction reads 0°.
 
 ```bash
 python -m src.robot.sensors --selftest ultrasonic
@@ -178,7 +185,10 @@ used.
 4. Bolt the LD19 to `lidar_mast` (3 × M2.5), with its forward mark facing ahead.
    Slide the mast onto the deck's dovetail and fit the retention screw.
    `python -m src.robot.calibrate lidar` measures the remaining angle offset
-   (`LIDAR_FORWARD_OFFSET_DEG`).
+   (`LIDAR_FORWARD_OFFSET_DEG`) with a dowel dead ahead, then asks for the dowel
+   on the robot's left and checks it reads +90°. The LD19 measures angles
+   clockwise and the robot counter-clockwise; this check confirms the driver's
+   conversion on your hardware.
 
 ```bash
 python -m src.robot.sensors --selftest lidar

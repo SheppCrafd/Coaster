@@ -39,8 +39,8 @@ AS5600_I2C_BUS = 1
 # ---- calibrated constants (set by src/robot/calibrate.py) ------------- #
 LIDAR_FORWARD_OFFSET_DEG = 0.0
 SONAR_FORWARD_OFFSET_DEG = 0.0
-SONAR_SPIN_VALUE = 0.35
-SONAR_SPIN_SIGN = +1
+SONAR_SPIN_VALUE = 0.35     # servo command; its sign makes the rotor turn counter-clockwise
+SONAR_SPIN_SIGN = +1        # AS5600 raw direction that reads counter-clockwise as positive
 
 BIG_CM = 1200.0     # >= world2d.BEAM_MAX_M*100 -> maps to "no echo" (LD19 rated 12 m)
 STREAM_SWEEP_DPS = 450.0     # virtual single-beam sweep rate (deg/s); 9 deg/step at 50 Hz.
@@ -57,6 +57,17 @@ SONAR_BLIND_HALF_DEG = 3.75
 SONAR_BLIND_CENTER_DEG = 180.0      # dead astern, in the raw AS5600 (rotor-vs-base) frame
 LIDAR_BLIND_HALF_DEG = 0.0
 LIDAR_BLIND_CENTER_DEG = 180.0
+
+
+def sonar_bearing(raw_counts: int, sign: int = None, offset_deg: float = None) -> float:
+    """AS5600 raw count (0..4095) -> rotor bearing, degrees counter-clockwise from
+    dead ahead, in [-180, 180). `sign` makes counter-clockwise positive (set by
+    `calibrate sonar-dir`); `offset_deg` is sign * raw angle with the head dead ahead
+    (`calibrate sonar-offset`)."""
+    sign = SONAR_SPIN_SIGN if sign is None else sign
+    offset_deg = SONAR_FORWARD_OFFSET_DEG if offset_deg is None else offset_deg
+    a = sign * raw_counts * 360.0 / 4096.0 - offset_deg
+    return ((a + 180.0) % 360.0) - 180.0
 
 
 def _in_blind_arc(deg: float, center: float, half: float) -> bool:
@@ -110,9 +121,7 @@ class UltrasonicSensor:
     def angle_deg(self) -> float:
         hi = self._bus.read_byte_data(AS5600_ADDR, 0x0C)
         lo = self._bus.read_byte_data(AS5600_ADDR, 0x0D)
-        raw = ((hi & 0x0F) << 8) | lo
-        a = SONAR_SPIN_SIGN * raw * 360.0 / 4096.0 - SONAR_FORWARD_OFFSET_DEG
-        return ((a + 180.0) % 360.0) - 180.0
+        return sonar_bearing(((hi & 0x0F) << 8) | lo)
 
     def read(self) -> tuple[float, float, float]:
         t0 = time.perf_counter()

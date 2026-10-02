@@ -73,7 +73,8 @@ python -m src.robot.calibrate
 `calibrate` walks through each step and prints the constants to paste into
 `odometry.py`, `motors.py`, `sensors.py`, and `hardware/params.py`. Steps can be
 run on their own: `python -m src.robot.calibrate odometry` (also `motors`,
-`lidar`, `spin`, `sonar-offset`).
+`lidar`, `sonar-dir`, `spin`, `sonar-offset`; run the three sonar steps in that
+order).
 
 ## Test the robot
 
