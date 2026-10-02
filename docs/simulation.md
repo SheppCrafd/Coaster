@@ -40,7 +40,9 @@ from `src/robot/`. Nothing in the control path is reimplemented.
 | Gyro | 16-bit output (131 counts per °/s), saturating at ±250 °/s, behind the MPU-6050's 44 Hz on-chip low-pass filter. |
 | Drive mixing | The wheel-duty mix and clip from `motors.Drive.velocity`, so a hard turn while driving loses speed exactly as it does on the robot. |
 | Timing | The simulator integrates odometry and the sensor sweep over the same real loop time the robot measures. |
-| Run limits | The same 80 s timeout and 10 s goal hold as the robot (`src/robot/course.py`). |
+| Ultrasonic data rate | gpiozero's ping cycle: 60 ms wait, then the echo's round trip (or the HC-SR04's no-echo timeout). The controller reads the latest finished ping every step, paired with the rotor angle at that moment, exactly as `sensors.py` does (`src/robot/sensor_timing.py`). |
+| LiDAR data age | The LD19's head turns clockwise at its randomised rotor speed; each whole-degree slot holds the newest return captured there, from the robot's pose at that moment, up to 0.3 s old, as `lidar_ld19.py` keeps them. |
+| Run limits | The same 80 s timeout and 10 s goal hold as the robot (`src/robot/course.py`). The timeout starts when the robot starts driving, after its startup self-location, on both. |
 | Start placement | Anywhere in the arena with the rear axle at least 20 cm from every cone edge, wall, and the goal circle, at any heading, as in `docs/procedure.md`. |
 
 `hardware/verify_fit.py` asserts that the outline, sensor positions, part

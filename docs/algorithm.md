@@ -85,6 +85,15 @@ hypothesis twice. Its confidence combines the fraction of readings that fit and
 the margin over the best rival hypothesis in a different place. A near-tie
 reports low confidence instead of committing to a possibly wrong pose.
 
+Startup does not drive on a low-confidence pose. Below a confidence of 0.5
+(`localize.STARTUP_CONF_MIN`; wrong poses score about 0.0-0.05, right ones about
+0.9), the robot stays still and adds up to three more sweeps to the same match.
+If that still isn't enough, it turns about 70° in place on the gyro, settles, and
+scans again, up to twice, so the sensor samples the room along new bearings;
+earlier solutions are carried through the turn by odometry and the most confident
+one is kept. The gyro bias is measured once, before the first sweep, while the
+robot is still. Simulator and robot run the identical sequence.
+
 `TrackingLocalizer` runs the same scan match while driving, restricted to a
 small window (±0.20 m, ±3°) around the current correction and refreshed every
 14 steps over the last ~1.6 s of samples. The window is too small to reach the

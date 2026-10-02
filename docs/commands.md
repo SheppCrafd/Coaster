@@ -63,6 +63,19 @@ Writes `sim/rl/viewer.html`, a self-contained playback page showing the sensor
 sweep, wall/cone classification, the cone map, and localisation confidence.
 `--course` and `--seed` work as in `eval.py`.
 
+## Run the tests
+
+```bash
+python -m unittest discover -s tests
+```
+
+The suite needs only what the simulator needs (plus pandas and scipy for the
+analysis tests, which skip without them). `pip install -r requirements-dev.txt`
+adds hypothesis for the property tests; `HYP_N=2000` runs them harder.
+It covers the LD19 driver against a fake serial port, the sim/robot timing and
+sensor-delivery match, sensor angle conventions and calibration maths, the
+analysis and run-log format, and the command-line argument checks.
+
 ## Robot setup (on the Pi, once)
 
 ```bash

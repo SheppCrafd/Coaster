@@ -143,8 +143,11 @@ candidate whose predictions best match what it measured.
 Because the cone layout is part of the floor plan, the same search settles
 which way is forward. From most positions the result is accurate to within a
 few centimetres. From an unlucky spot with few cones in view, the match can come
-back low-confidence rather than wrong; the robot treats low confidence as a
-signal to drive more cautiously (see "The confidence brake" below).
+back low-confidence rather than wrong. The robot then doesn't set off: it keeps
+still and sweeps a few more times, and if it is still unsure, turns part of the
+way round and looks again from the new angle. Only then does it drive, and
+it still treats low confidence as a signal to drive more cautiously (see "The
+confidence brake" below).
 
 ### The drift problem
 

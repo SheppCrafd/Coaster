@@ -92,6 +92,7 @@ src/robot/                code that runs on the robot's Raspberry Pi
   footprint.py            the robot's outline, shared with the simulator
   course.py               the course's fixed numbers: cones, goal, bounds, timeout
   sensors.py              LiDAR and ultrasonic drivers behind one interface
+  sensor_timing.py        when each sensor's data arrives, shared with the simulator
   odometry.py             gyro heading and wheel-encoder speed
   calibrate.py            interactive calibration of every tunable constant
   run_trial.py            runs one trial and appends a row to data/runs.csv
@@ -104,6 +105,7 @@ sim/
                           the current controller)
 analysis/analyze.py       statistics and charts from data/runs.csv
 data/runs.csv             the run log
+tests/                    regression tests: python -m unittest discover -s tests
 ```
 
 ## Getting started
