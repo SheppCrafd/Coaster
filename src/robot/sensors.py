@@ -47,13 +47,13 @@ STREAM_SWEEP_DPS = 450.0     # virtual single-beam sweep rate (deg/s); 9 deg/ste
                             # MUST match sim/rl/world2d.LIDAR_STREAM_SWEEP_DPS
 
 # ---- self-occlusion: a fixed body-frame arc where the sensor sees its own
-# structure (sonar: the AS5600 encoder post; lidar: the LD19 ribbon sector), not
+# structure (sonar: the AS5600 encoder gantry; lidar: the LD19 ribbon sector), not
 # the room -> report "no echo". RTSG: these MUST equal hardware/params.py
 # (SONAR_BLIND_*) and sim/domain_randomization.py's PINNED values -- the sim
 # (sim/rl/world2d.beam_reading) nulls the identical arc. hardware/verify_fit.py
 # asserts SONAR_BLIND_HALF_DEG == the CAD shadow and that this file and the
 # simulator use the same value.
-SONAR_BLIND_HALF_DEG = 3.75
+SONAR_BLIND_HALF_DEG = 2.92
 SONAR_BLIND_CENTER_DEG = 180.0      # dead astern, in the raw AS5600 (rotor-vs-base) frame
 LIDAR_BLIND_HALF_DEG = 0.0
 LIDAR_BLIND_CENTER_DEG = 180.0
@@ -149,7 +149,7 @@ class UltrasonicSensor:
         d_cm = self._us.distance * 100.0
         a = self.angle_deg()
         self.last_scan_latency_ms = (time.perf_counter() - t0) * 1000.0
-        # self-occlusion: the AS5600 encoder post -> no echo in a fixed rear arc
+        # self-occlusion: the AS5600 encoder gantry -> no echo in a fixed rear arc
         # (RTSG: sim/rl/world2d.beam_reading nulls the identical arc)
         if _in_blind_arc(a, SONAR_BLIND_CENTER_DEG, SONAR_BLIND_HALF_DEG):
             return a, BIG_CM

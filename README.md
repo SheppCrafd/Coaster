@@ -80,10 +80,12 @@ docs/
   iteration-history.md    approaches tried, with results
   safety.md               laser class, battery handling, moving-robot safety
 hardware/
-  params.py               every dimension of the robot, in one place
-  generate.py             builds the printable STLs into hardware/stl/
-  verify_fit.py           fit, clearance, and sim-vs-CAD checks -> FIT_REPORT.md
+  cad/sensorbot.scad      OpenSCAD source of every printed part
+  build_stl.py            renders the parts into hardware/stl/ (needs OpenSCAD)
   stl/                    printable parts, including the course cones
+  robot_assembled.glb     every printed part in place, for any 3D viewer
+  params.py               the dimensions the simulator and exports use
+  verify_fit.py           fit, clearance, and sim-vs-CAD checks -> FIT_REPORT.md
 src/robot/                code that runs on the robot's Raspberry Pi
   policy_runner.py        the deploy loop: perceive, localise, plan, drive at 50 Hz
   perception.py           wall/cone classification and the cone map

@@ -15,9 +15,9 @@ encoders' whole counts and the gyro's 16-bit, 44 Hz-filtered output:
 
 HARDWARE  (see hardware/params.py, hardware/README.md)
   IMU       MPU-6050 breakout on I2C1 (addr 0x68).  Gyro Z only.  Full-scale
-            +-250 dps, DLPF ~44 Hz.  Bolted to `imu_bracket`, rigid, low on the
-            deck, within ~20 mm of the wheel-axle centreline so lever-arm
-            acceleration doesn't alias into yaw rate.
+            +-250 dps, DLPF ~44 Hz.  Screwed flat to the deck under the Pi, chip
+            up (Z axis vertical), on the robot's centreline 7 mm ahead of the
+            wheel axle, so lever-arm acceleration doesn't alias into yaw rate.
   ENCODERS  Two dual-channel Hall quadrature encoders, one per drive gearmotor,
             powered from 3.3 V.  Counts per wheel revolution: ENC_CPR, and the
             direction signs below -- all set by

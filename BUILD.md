@@ -61,16 +61,19 @@ Links, prices, and backups: `docs/bill-of-materials.md`.
 - [ ] Breadboard with resistor kit (1 kΩ and 2 kΩ needed), Dupont jumpers (M-F and F-F), zip ties, M2/M2.5/M3 screws and nuts
 - [ ] Log each order in the spend table in `docs/bill-of-materials.md`; keep receipts in `docs/receipts/`
 
-### 1.3 Generate and check the parts (laptop)
-- [ ] `python hardware/generate.py` builds all 10 parts without error
-- [ ] `python hardware/verify_fit.py`: **every check passes**. If not, stop and fix `hardware/params.py`.
+### 1.3 Render and check the parts (laptop)
+- [ ] Install OpenSCAD 2025 or later, and `pip install trimesh manifold3d shapely`
+- [ ] Measure the chassis kit's acrylic plate height (floor to top face), then `python hardware/build_stl.py --plate-top <mm>` renders all 18 parts without error
+- [ ] `python hardware/verify_fit.py`: **every check passes**. If not, stop and fix `hardware/cad/sensorbot.scad` (and `hardware/params.py` to match).
 - [ ] `python sim/gen_urdf.py` prints "XML OK"; `python sim/gen_usd.py` prints "USD opens clean"
 
 ### 1.4 Print
-Settings and orientations per part: `hardware/README.md`. PLA or PETG, 0.2 mm layers, at least 3 walls, at least 25% infill.
-- [ ] Robot parts: `deck`, `lidar_mast`, `sonar_turret_base`, `sonar_turret_rotor`, `sonar_rotor_cap`, `sonar_encoder_post`, `battery_clip`, `imu_bracket`. All print without supports **except `sonar_encoder_post`**, which needs tree supports under its arm.
-- [ ] `cone` × 14 and `wall_corner_bracket` × 4. Before printing the brackets, set `WALL_BRACKET_SLOT_GAP` in `hardware/params.py` to your paper's thickness plus clearance.
-- [ ] Test-fit an M3 screw in a `deck` hole and M2.5 screws in the `lidar_mast` holes; ream lightly if tight.
+Parts and what they do: `hardware/README.md`. PLA, 0.2 mm layers, at least 3 walls, at least 25% infill. Every part prints without supports in the orientation of its STL.
+- [ ] **First, two `tol_coupon`s.** Slide one's dovetail into the other's groove, drop an M3 nut into the pocket, drive screws into the pilot holes and press in the peg. If anything is too tight or loose, adjust the `T_*` tolerance values in `hardware/cad/sensorbot.scad`, re-render and print the coupons again.
+- [ ] Chassis: `deck`, `turret_shim`, `turret_rail`, `belly_frame`, `battery_tray`, `bank_cradle`, `harness_plug`.
+- [ ] Ultrasonic module: `us_base`, `us_rotor`, `us_head_carrier`, `us_counterweight`, `us_pinion`, `us_gantry`.
+- [ ] LiDAR module: `lidar_base`, `lidar_ballast_lid`.
+- [ ] `cone` × 14 and `wall_corner` × 4. Before printing the wall corners, set `paper_gap` in `sensorbot.scad` to your paper's thickness plus clearance.
 
 ### 1.5 Raspberry Pi first boot (while parts ship)
 Detail: `docs/build-guide.md` §1.
@@ -99,12 +102,12 @@ would change the ultrasonic results, not just the wall.
 
 ## Phase 2: mechanical build
 
+Follow the assembly order in `hardware/README.md`; it lists every screw by size.
 - [ ] Assemble the chassis with the Hall-encoder motors (not the kit's plain motors), the rear wheels, and the front caster.
-- [ ] Mount the `deck` with M3 screws through its slots into the chassis plate.
-- [ ] Mount the `battery_clip` under the chassis, drop in the 18650 holder, and zip-tie it.
-- [ ] Mount the L298N under the chassis beside the battery (M3).
-- [ ] Mount the Pi on the `deck`'s printed bosses (4 × M2.5).
-- [ ] Put the kill switch in the battery pack's positive lead.
+- [ ] Mark the 15 acrylic-plate holes (`hardware/README.md`, "Screws") through the printed parts and drill any the plate doesn't have (3.4 mm).
+- [ ] Deck, belly frame and cradle onto the acrylic (steps 1-2), then the IMU, Pi 4 and L298N (steps 3-5), then the shim and rail (step 6).
+- [ ] Slide the battery tray into the belly frame with the 18650 holder in it, and clip the holder's inline switch into the clip on the deck's rear-left corner.
+- [ ] Slide the power bank into the cradle.
 - [ ] Build the arena: tape the outline, stand the walls on the tape, tape a ruler flat in one corner.
 - [ ] Place the 14 cones from `docs/course.md`, draw around each base, and tape the goal disc.
 - [ ] Set up the camera with the whole course in frame; mark the tripod feet.
@@ -120,7 +123,7 @@ would change the ultrasonic results, not just the wall.
 - [ ] Motors: each encoder motor's M+/M− to the L298N (`OUT1/2` left, `OUT3/4` right).
 - [ ] Pi to L298N: ENA = GPIO12, IN1 = 5, IN2 = 6, IN3 = 13, IN4 = 19, ENB = GPIO18.
 - [ ] Wheel encoders: left A/B to GPIO16/20, right A/B to GPIO21/26, VCC to **3V3** (at 5 V their outputs would put 5 V on the Pi's pins), GND.
-- [ ] MPU-6050: SDA = GPIO2, SCL = GPIO3, 3V3, GND. Mounted on `imu_bracket`.
+- [ ] MPU-6050: SDA = GPIO2, SCL = GPIO3, 3V3, GND. Screwed flat to the deck under the Pi, chip up.
 - [ ] HC-SR04 (through the slip ring): VCC = 5 V, TRIG = GPIO23, ECHO through the 1 kΩ / 2 kΩ divider to GPIO24, GND.
 - [ ] Servo: signal = GPIO25, 5 V, GND. AS5600: SDA = GPIO2, SCL = GPIO3, 3V3, GND.
 - [ ] LD19 to the Pi's UART: LiDAR TX to GPIO15, RX to GPIO14, 5 V, GND.
@@ -132,10 +135,10 @@ would change the ultrasonic results, not just the wall.
 - [ ] `python -m src.robot.calibrate`: work through every step and paste the printed constants into `odometry.py`, `motors.py`, `sensors.py`, and `hardware/params.py`.
 
 ### 3.3 Mount the sensors
-- [ ] LD19 on `lidar_mast` (3 × M2.5); slide the mast onto the deck's dovetail from the side; one M3 retention screw.
-- [ ] Turret: servo into `sonar_turret_base`; `sonar_turret_rotor` onto the horn and slip ring; magnet glued into the crown. Lay the HC-SR04 and its four wires into the rotor's cradle, then fit `sonar_rotor_cap` over the alignment pegs (glue or two small screws). `sonar_encoder_post` holds the AS5600 about 1.5 mm above the magnet. Slide the turret onto the same dovetail; one M3 retention screw.
+- [ ] Build the ultrasonic module on the bench (`hardware/README.md`, assembly steps 7-12) and the LiDAR module (LD19 on its pedestal, 3 × M2.5 × 8).
+- [ ] Fit a module: slide it onto the rail from the robot's right side until the latch clicks, then push the harness plug onto the dock. To remove it, unplug the harness, press the latch tip and slide it off.
 - [ ] Measure: LiDAR scan plane and HC-SR04 axis both **95 ± 3 mm** above the floor.
-- [ ] Weigh both configurations; add coins to the ballast tray until they match within ±10 g. Record both masses.
+- [ ] Weigh the robot with each module; adjust the nuts in the LiDAR module's ballast box until the two match within ±10 g. Record both masses.
 
 ### 3.4 Measure the build, and update the simulator to match
 The simulator uses datasheet values or estimates wherever a part has not been
@@ -144,8 +147,9 @@ measured. Measure each item below and enter the result where shown, then re-run
 
 | Measure | How | Enter into |
 |---|---|---|
-| Chassis plate height, wheel diameter, track width, caster position and diameter | Ruler and calipers | `hardware/params.py` (`CHASSIS_TOP_Z`, `WHEEL_DIAMETER`, `TRACK_WIDTH`, `CASTER_X`, `CASTER_BALL_D`) and the matching values in `src/robot/footprint.py` |
-| LD19 optical-window height above its base | Calipers | `params.py` `LIDAR_BASE_TO_SCANPLANE` |
+| Acrylic plate height, thickness and outline; wheel diameter and track width; caster position and swivel radius; motor body extent | Ruler and calipers | the MEASURE values at the top of `hardware/cad/sensorbot.scad` (`plate_*`, `wheel_d`, `track`, `caster_x`, `caster_r`, `motor_*`) and the same values in `hardware/params.py` and `src/robot/footprint.py`; then `build_stl.py --plate-top <mm>` |
+| LD19 optical-window height above its base | Calipers | `sensorbot.scad` `ld_optic_h` |
+| Every other MEASURE value in `sensorbot.scad` (slip ring, servo horn, HC-SR04, AS5600 board, power bank, inline switch, Dupont housings) | Calipers | `sensorbot.scad`; re-render and re-run `verify_fit.py` before printing |
 | Encoder counts per wheel turn, encoder and gyro directions | `python -m src.robot.calibrate odometry` | `odometry.py`, `params.py` `ENC_COUNTS_PER_WHEEL_REV` |
 | Odometry distance error | Push the robot along a taped 2.00 m line five times; compare with the encoder distance | the `enc_scale` range in `sim/rl/env.py` |
 | Gyro bias drift and noise | Log the gyro for 60 s with the robot still, after the startup calibration | `gyro_bias` and `gyro_noise` in `sim/rl/env.py` |

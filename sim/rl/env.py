@@ -354,7 +354,7 @@ class AvoidEnv(gym.Env):
                               jitter_moving_deg=0.1 if z else r.uniform(0.8, 2.5),
                               ring_min_cm=0.0 if z else cfg.sonar_ring_min_cm,
                               phantom_prob=0.0 if z else cfg.sonar_multipath_prob,
-                              # self-occlusion: the AS5600 encoder post -- STRUCTURAL,
+                              # self-occlusion: the AS5600 encoder gantry -- STRUCTURAL,
                               # stays on in pinned mode. RTSG: src/robot/sensors.py
                               # nulls the identical arc; hardware/verify_fit.py asserts
                               # the half-angle == the CAD shadow.

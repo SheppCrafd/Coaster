@@ -134,7 +134,7 @@ def panel_signal(ax):
     tag(ax, 47, 50, "SIG 25 . 5V . GND")
 
     # --- MPU-6050 IMU -- shares the I2C bus with the AS5600 --
-    block(ax, 58, 25, 26, 13, "MPU-6050 IMU", "gyro Z\nimu_bracket", ec=C_I2C)
+    block(ax, 58, 25, 26, 13, "MPU-6050 IMU", "gyro Z\nflat on deck", ec=C_I2C)
     wire(ax, (36, 57), (58, 31), color=C_I2C)
     tag(ax, 47, 30, "I2C . SDA 2 . SCL 3 . 3V3 . GND   (0x68)", color=C_I2C)
 

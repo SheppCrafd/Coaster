@@ -1,105 +1,157 @@
 # Fit verification report
 
-**74/74 checks passed** (ALL PASS)
+Plate top at 45.0 mm (`python hardware/build_stl.py --plate-top`).
+
+**122/122 checks passed** (ALL PASS)
 
 | ok | check | detail |
 |:--:|---|---|
-| PASS | [deck] watertight solid | watertight=True volume=73.4 cm^3 |
-| PASS | [lidar_mast] watertight solid | watertight=True volume=35.8 cm^3 |
-| PASS | [sonar_turret_base] watertight solid | watertight=True volume=35.9 cm^3 |
-| PASS | [sonar_turret_rotor] watertight solid | watertight=True volume=49.7 cm^3 |
-| PASS | [sonar_rotor_cap] watertight solid | watertight=True volume=4.0 cm^3 |
-| PASS | [sonar_encoder_post] watertight solid | watertight=True volume=23.2 cm^3 |
-| PASS | [battery_clip] watertight solid | watertight=True volume=17.6 cm^3 |
-| PASS | [imu_bracket] watertight solid | watertight=True volume=2.6 cm^3 |
-| PASS | [deck] fits 250x250x250 bed | bbox sorted 18.0 x 100.0 x 185.0 mm |
-| PASS | [lidar_mast] fits 250x250x250 bed | bbox sorted 22.0 x 47.9 x 58.8 mm |
-| PASS | [sonar_turret_base] fits 250x250x250 bed | bbox sorted 23.0 x 40.0 x 111.9 mm |
-| PASS | [sonar_turret_rotor] fits 250x250x250 bed | bbox sorted 35.7 x 54.0 x 100.0 mm |
-| PASS | [sonar_rotor_cap] fits 250x250x250 bed | bbox sorted 10.0 x 11.0 x 54.0 mm |
-| PASS | [sonar_encoder_post] fits 250x250x250 bed | bbox sorted 24.0 x 84.5 x 96.0 mm |
-| PASS | [battery_clip] fits 250x250x250 bed | bbox sorted 15.6 x 46.0 x 84.0 mm |
-| PASS | [imu_bracket] fits 250x250x250 bed | bbox sorted 5.4 x 22.4 x 42.0 mm |
-| PASS | [deck] volume within the 75 cm^3 budget | 73.4 cm^3 |
-| PASS | [lidar_mast] volume within the 36 cm^3 budget | 35.8 cm^3 |
-| PASS | [sonar_turret_base] volume within the 37 cm^3 budget | 35.9 cm^3 |
-| PASS | [sonar_turret_rotor] volume within the 56 cm^3 budget | 49.7 cm^3 |
-| PASS | [sonar_rotor_cap] volume within the 6 cm^3 budget | 4.0 cm^3 |
-| PASS | [sonar_encoder_post] volume within the 24 cm^3 budget | 23.2 cm^3 |
-| PASS | [battery_clip] volume within the 20 cm^3 budget | 17.6 cm^3 |
-| PASS | [imu_bracket] volume within the 3 cm^3 budget | 2.6 cm^3 |
-| PASS | [deck] visible edges chamfered | 92 bevel faces |
-| PASS | [lidar_mast] visible edges chamfered | 94 bevel faces |
-| PASS | [sonar_turret_base] visible edges chamfered | 204 bevel faces |
-| PASS | [sonar_turret_rotor] visible edges chamfered | 548 bevel faces |
-| PASS | [sonar_rotor_cap] visible edges chamfered | 136 bevel faces |
-| PASS | [sonar_encoder_post] visible edges chamfered | 514 bevel faces |
-| PASS | [battery_clip] visible edges chamfered | 108 bevel faces |
-| PASS | [imu_bracket] visible edges chamfered | 268 bevel faces |
-| PASS | LiDAR scan plane at 95 mm (+-3) | 95.0 mm  (deck 49.0 + mast 22.0 + 24.0 base->window) |
-| PASS | HC-SR04 acoustic axis at 95 mm (+-3) | 95.0 mm  (rotor hub 81.0 + arm rise 14.0) |
-| PASS | both sensors within 3 mm of each other | LiDAR 95.0 vs ultrasonic 95.0 mm |
-| PASS | sonar_turret_rotor arm reaches the sensor plane | rotor z-max 35.7 mm local |
-| PASS | AS5600 magnet gap in the 0.5-4 mm window (TUNE POST_Z to your board) | nominal gap 2.5 mm |
-| PASS | 'Raspberry Pi 4' stays clear of the scan plane | top at 74.5 mm -> 20.5 mm below the 95 mm beam |
-| PASS | 'L298N (under chassis)' stays clear of the scan plane | top at 43.0 mm -> 52.0 mm below the 95 mm beam |
-| PASS | 'ballast tray' stays clear of the scan plane | top at 63.0 mm -> 32.0 mm below the 95 mm beam |
-| PASS | 'sonar_turret_base' stays clear of the scan plane | top at 72.0 mm -> 23.0 mm below the 95 mm beam |
-| PASS | 'imu_bracket' stays clear of the scan plane | top at 54.4 mm -> 40.6 mm below the 95 mm beam |
-| PASS | MPU-6050 within 40 mm of the rotation centre | IMU at r=28 mm from the z-axis |
-| PASS | imu_bracket has >=0.4 mm air to the Pi | IMU X[-21,21] Y[-39,-17] vs Pi X[-32,24] Y[-42,42] |
-| PASS | encoder-post pillar is outside the rotor's swept circle | pillar inner face r=74 mm, swept circle r=55 mm |
-| PASS | encoder-post arm clears the spinning HC-SR04 vertically | arm underside 110.5 mm vs head top 106.0 mm -> 4.5 mm |
-| PASS | [LiDAR config] independent parts have >=0.4 mm air | clear |
-| PASS | [ultrasonic config] independent parts have >=0.4 mm air | clear |
-| PASS | sonar_turret_base pocket + flange geometry fits the CR servo | pocket 23.4x12.8 mm; base height 23.0 mm |
-| PASS | 'lidar_mast' footprint is within the deck outline | X [64, 112]  Y [-29, 29]  vs deck X [-68, 118] x +-50 |
-| PASS | 'Raspberry Pi 4' footprint is within the deck outline | X [-32, 24]  Y [-42, 42]  vs deck X [-68, 118] x +-50 |
-| PASS | 'ballast tray' footprint is within the deck outline | X [-64, -40]  Y [-39, 39]  vs deck X [-68, 118] x +-50 |
-| PASS | 'sonar_turret_base' footprint is within the deck outline | X [-0, 112]  Y [-20, 20]  vs deck X [-68, 118] x +-50 |
-| PASS | 'sonar_encoder_post' footprint is within the deck outline | X [-2, 94]  Y [-12, 12]  vs deck X [-68, 118] x +-50 |
-| PASS | 'imu_bracket' footprint is within the deck outline | X [-21, 21]  Y [-39, -17]  vs deck X [-68, 118] x +-50 |
-| PASS | spinning rotor clears the turret base + encoder post at every angle | max interpenetration 0.0 mm^3 at -1 deg (0-360 by 15) |
-| PASS | sonar shadow from the encoder post stays small | CAD shadow half-angle 3.75 deg (transducer at r=40 mm) |
-| PASS | SONAR_BLIND_HALF_DEG equals the measured CAD shadow (RTSG) | CAD 3.75 deg vs params 3.75 deg -- sim/rl/world2d.beam_reading nulls +-this |
-| PASS | sim/domain_randomization.py SONAR_BLIND_HALF_DEG == params (3.75) | found [3.75] |
-| PASS | src/robot/sensors.py SONAR_BLIND_HALF_DEG == params (3.75) | found [3.75] |
-| PASS | footprint.DECK == params | footprint (0.025, 0.0, 0.0925, 0.05) vs params (0.025, 0.0, 0.0925, 0.05) |
-| PASS | footprint.WHEEL_LEFT == params | footprint (0.0, 0.075, 0.033, 0.013) vs params (0.0, 0.075, 0.033, 0.013) |
-| PASS | footprint.WHEEL_RIGHT == params | footprint (0.0, -0.075, 0.033, 0.013) vs params (0.0, -0.075, 0.033, 0.013) |
-| PASS | footprint.CASTER == params | footprint (0.13, 0.0, 0.006, 0.006) vs params (0.13, 0.0, 0.006, 0.006) |
-| PASS | footprint sonar spin axis == FRONT_MOUNT_CENTER_X | 0.088 m vs 88.0 mm |
-| PASS | footprint sonar swept radius covers SONAR_SWEPT_R | 0.0551 m vs 55.1 mm |
-| PASS | footprint.DECK_Z0 == params | 0.041 m vs 0.0410 m |
-| PASS | footprint.WHEEL_RADIUS == params | 0.033 m vs 0.0330 m |
-| PASS | footprint.SONAR_HEAD_Z0 == params | 0.084 m vs 0.0840 m |
-| PASS | sim cone taper == params CONE_TOP_D / CONE_BASE_D | sim CONE_TOP_RATIO = 30.0 / 101.6 vs params 30.0/101.6 |
-| PASS | src/robot/odometry.py ENC_CPR == params ENC_COUNTS_PER_WHEEL_REV | odometry [1440.0] vs params 1440.0 |
-| PASS | sim/domain_randomization.py pinned lidar_fwd_offset_m == params (0.088 m) | found [0.088] |
-| PASS | sim/domain_randomization.py pinned sonar_fwd_offset_m == params (0.088 m) | found [0.088] |
-| PASS | sim/domain_randomization.py pinned sonar_arm_m == params (0.040 m) | found [0.04] |
+| PASS | [deck] one watertight solid | watertight=True, 1 bodies |
+| PASS | [deck] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [deck] fits the 250 mm bed | 26 x 138 x 213 mm |
+| PASS | [turret_shim] one watertight solid | watertight=True, 1 bodies |
+| PASS | [turret_shim] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [turret_shim] fits the 250 mm bed | 10 x 46 x 87 mm |
+| PASS | [turret_rail] one watertight solid | watertight=True, 1 bodies |
+| PASS | [turret_rail] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [turret_rail] fits the 250 mm bed | 7 x 54 x 87 mm |
+| PASS | [harness_plug] one watertight solid | watertight=True, 1 bodies |
+| PASS | [harness_plug] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [harness_plug] fits the 250 mm bed | 14 x 21 x 23 mm |
+| PASS | [belly_frame] one watertight solid | watertight=True, 1 bodies |
+| PASS | [belly_frame] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [belly_frame] fits the 250 mm bed | 27 x 62 x 122 mm |
+| PASS | [battery_tray] one watertight solid | watertight=True, 1 bodies |
+| PASS | [battery_tray] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [battery_tray] fits the 250 mm bed | 12 x 46 x 86 mm |
+| PASS | [bank_cradle] one watertight solid | watertight=True, 1 bodies |
+| PASS | [bank_cradle] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [bank_cradle] fits the 250 mm bed | 27 x 80 x 116 mm |
+| PASS | [us_base] one watertight solid | watertight=True, 1 bodies |
+| PASS | [us_base] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [us_base] fits the 250 mm bed | 37 x 46 x 82 mm |
+| PASS | [us_gantry] one watertight solid | watertight=True, 1 bodies |
+| PASS | [us_gantry] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [us_gantry] fits the 250 mm bed | 15 x 70 x 75 mm |
+| PASS | [us_rotor] one watertight solid | watertight=True, 1 bodies |
+| PASS | [us_rotor] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [us_rotor] fits the 250 mm bed | 40 x 43 x 44 mm |
+| PASS | [us_head_carrier] one watertight solid | watertight=True, 1 bodies |
+| PASS | [us_head_carrier] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [us_head_carrier] fits the 250 mm bed | 9 x 36 x 49 mm |
+| PASS | [us_counterweight] one watertight solid | watertight=True, 1 bodies |
+| PASS | [us_counterweight] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [us_counterweight] fits the 250 mm bed | 18 x 22 x 30 mm |
+| PASS | [us_pinion] one watertight solid | watertight=True, 1 bodies |
+| PASS | [us_pinion] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [us_pinion] fits the 250 mm bed | 4 x 30 x 30 mm |
+| PASS | [lidar_base] one watertight solid | watertight=True, 1 bodies |
+| PASS | [lidar_base] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [lidar_base] fits the 250 mm bed | 28 x 54 x 79 mm |
+| PASS | [lidar_ballast_lid] one watertight solid | watertight=True, 1 bodies |
+| PASS | [lidar_ballast_lid] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [lidar_ballast_lid] fits the 250 mm bed | 2 x 21 x 39 mm |
+| PASS | [tol_coupon] one watertight solid | watertight=True, 1 bodies |
+| PASS | [tol_coupon] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [tol_coupon] fits the 250 mm bed | 10 x 31 x 48 mm |
+| PASS | [cone] one watertight solid | watertight=True, 1 bodies |
+| PASS | [cone] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [cone] fits the 250 mm bed | 102 x 102 x 229 mm |
+| PASS | [wall_corner] one watertight solid | watertight=True, 1 bodies |
+| PASS | [wall_corner] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [wall_corner] fits the 250 mm bed | 50 x 103 x 103 mm |
+| PASS | course cone size == params (base, top, height) | base 101.6, top 30.0, height 228.6 mm vs 101.6, 30.0, 228.6 |
+| PASS | CAD plate_top == params | CAD 45.0 vs params 45.0 |
+| PASS | CAD plate_t == params | CAD 3.0 vs params 3.0 |
+| PASS | CAD plate_x0 == params | CAD -62.0 vs params -62.0 |
+| PASS | CAD plate_x1 == params | CAD 150.0 vs params 150.0 |
+| PASS | CAD plate_hw_mid == params | CAD 58.0 vs params 58.0 |
+| PASS | CAD plate_hw_front == params | CAD 76.0 vs params 76.0 |
+| PASS | CAD track == params | CAD 150.0 vs params 150.0 |
+| PASS | CAD wheel_d == params | CAD 66.0 vs params 66.0 |
+| PASS | CAD wheel_w == params | CAD 26.0 vs params 26.0 |
+| PASS | CAD caster_x == params | CAD 130.0 vs params 130.0 |
+| PASS | CAD caster_r == params | CAD 16.0 vs params 16.0 |
+| PASS | CAD motor_x0 == params | CAD -69.0 vs params -69.0 |
+| PASS | CAD motor_x1 == params | CAD 11.0 vs params 11.0 |
+| PASS | CAD motor_in_y == params | CAD 34.0 vs params 34.0 |
+| PASS | CAD deck_top == params | CAD 48.0 vs params 48.0 |
+| PASS | CAD Z_PLANE == params | CAD 95.0 vs params 95.0 |
+| PASS | CAD AXIS_X == params | CAD 88.0 vs params 88.0 |
+| PASS | CAD ORBIT_R == params | CAD 40.0 vs params 40.0 |
+| PASS | CAD Z_HEAD0 == params | CAD 84.2 vs params 84.2 |
+| PASS | CAD HC_PF == params | CAD 28.2 vs params 28.2 |
+| PASS | CAD us_can_h == params | CAD 12.0 vs params 12.0 |
+| PASS | CAD us_can_cc == params | CAD 26.0 vs params 26.0 |
+| PASS | CAD us_can_d == params | CAD 16.0 vs params 16.0 |
+| PASS | ultrasonic assembly: no interfering parts | clear |
+| PASS | LiDAR assembly: no interfering parts | clear |
+| PASS | rotor group and pinion clear everything through 360 deg | clear at every 5 deg |
+| PASS | SONAR_SWEPT_R == the transducer can rim, and covers the printed rotor parts | can rim 45.35 mm, printed parts 42.72 mm, params 45.35 mm |
+| PASS | head's lowest point == SONAR_HEAD_Z0 | 84.20 vs 84.2 |
+| PASS | LD19 window at SENSOR_PLANE_Z (seat + optic height) | seat 71.01 + 24.0 = 95.01 |
+| PASS | LiDAR assembly: nothing static reaches the scan band | all below z 90 |
+| PASS | ultrasonic assembly: only the encoder gantry reaches the scan band | gantry only |
+| PASS | ultrasonic blind slice (ray-cast) == params.SONAR_BLIND_HALF_DEG | 2.92 deg half-angle centred at 180.00 vs 2.92 at 180.0 |
+| PASS | [deck] inside the collision outline at every height (lowest 45.0) | 0.0 mm^2 outside |
+| PASS | [belly_frame] inside the collision outline at every height (lowest 15.0) | 0.0 mm^2 outside |
+| PASS | [battery_tray] inside the collision outline at every height (lowest 18.0) | 0.0 mm^2 outside |
+| PASS | [bank_cradle] inside the collision outline at every height (lowest 15.0) | 0.0 mm^2 outside |
+| PASS | [harness_plug] inside the collision outline at every height (lowest 48.0) | 0.0 mm^2 outside |
+| PASS | [turret_shim] inside the collision outline at every height (lowest 48.0) | 0.0 mm^2 outside |
+| PASS | [turret_rail] inside the collision outline at every height (lowest 56.0) | 0.0 mm^2 outside |
+| PASS | [us_base] inside the collision outline at every height (lowest 59.0) | 0.0 mm^2 outside |
+| PASS | [us_gantry] inside the collision outline at every height (lowest 68.0) | 0.0 mm^2 outside |
+| PASS | [lidar_base] inside the collision outline at every height (lowest 59.0) | 0.0 mm^2 outside |
+| PASS | [lidar_ballast_lid] inside the collision outline at every height (lowest 84.5) | 0.0 mm^2 outside |
+| PASS | [us_rotor] inside the collision outline at every height (lowest 75.0) | 0.0 mm^2 outside |
+| PASS | [us_head_carrier] inside the collision outline at every height (lowest 84.2) | 0.0 mm^2 outside |
+| PASS | [us_counterweight] inside the collision outline at every height (lowest 84.2) | 0.0 mm^2 outside |
+| PASS | [us_pinion] inside the collision outline at every height (lowest 78.5) | 0.0 mm^2 outside |
+| PASS | outline deck_rear == measured deck | measured (-98.0, 37.0, -58.0, 58.0, 45.0) vs (-98.0, 37.0, -58.0, 58.0, 45.0) |
+| PASS | outline belly_frame == measured belly_frame | measured (-84.0, 38.0, -31.0, 31.0, 15.0) vs (-84.0, 38.0, -31.0, 31.0, 15.0) |
+| PASS | outline battery_tray == measured battery_tray | measured (-90.0, -4.0, -22.9, 22.9, 18.0) vs (-90.0, -4.0, -22.9, 22.9, 18.0) |
+| PASS | outline cradle_floor == measured bank_cradle | measured (32.0, 111.6, -49.8, 49.8, 15.0) vs (32.0, 111.6, -49.8, 49.8, 15.0) |
+| PASS | outline cradle_ears == measured bank_cradle | measured (32.0, 111.6, -57.8, 57.8, 31.0) vs (32.0, 111.6, -57.8, 57.8, 31.0) |
+| PASS | outline harness_plug == measured harness_plug | measured (18.0, 39.0, 45.1, 58.7, 48.0) vs (18.0, 39.0, 45.1, 58.7, 48.0) |
+| PASS | deck front lies within the acrylic plate's front box | deck front to X 115.0, |Y| 69.0 |
+| PASS | footprint.BOXES == params.OUTLINE | 10 boxes vs 10 |
+| PASS | footprint WHEEL_LEFT == params | (0.0, 0.075, 0.033, 0.013) vs (0.0, 0.075, 0.033, 0.013) |
+| PASS | footprint WHEEL_RIGHT == params | (0.0, -0.075, 0.033, 0.013) vs (0.0, -0.075, 0.033, 0.013) |
+| PASS | footprint CASTER == params | (0.13, 0.0, 0.016, 0.0) vs (0.13, 0.0, 0.016, 0.0) |
+| PASS | footprint sonar head == params | (0.088, 0.04535, 0.0842) vs (0.088, 0.04535, 0.0842) |
+| PASS | sim/domain_randomization.py sonar blind half-angle == params (2.92) | found [2.92] |
+| PASS | src/robot/sensors.py sonar blind half-angle == params (2.92) | found [2.92] |
+| PASS | randomised blind half-angle range brackets params | "sonar_blind_half_deg":    (2.5,   3.4 |
+| PASS | sim pinned lidar_fwd_offset_m == params (0.088 m) | found [0.088] |
+| PASS | sim pinned sonar_fwd_offset_m == params (0.088 m) | found [0.088] |
+| PASS | sim pinned sonar_arm_m == params (0.040 m) | found [0.04] |
+| PASS | sim cone taper == params CONE_TOP_D / CONE_BASE_D | CONE_TOP_RATIO = 30.0 / 101.6 |
+| PASS | odometry ENC_CPR == params ENC_COUNTS_PER_WHEEL_REV | odometry [1440.0] vs params 1440.0 |
 
-## Key assembled heights (mm above the floor)
+## Printed parts
 
-- deck top surface: 49.0
-- LiDAR module base: 71.0
-- **LiDAR scan plane: 95.0**
-- **HC-SR04 acoustic axis: 95.0**
-- tallest electronics (L298N): 43.0  (52.0 mm below the beam)
+Every part prints in the orientation it is exported in, without supports.
 
-## Print orientations & filament
+| part | size (mm) | volume | PLA (solid) |
+|---|---|--:|--:|
+| deck | 213 x 138 x 26 | 68.2 cm³ | 84.6 g |
+| turret_shim | 87 x 46 x 10 | 17.8 cm³ | 22.0 g |
+| turret_rail | 87 x 54 x 7 | 11.4 cm³ | 14.1 g |
+| harness_plug | 21 x 14 x 23 | 3.4 cm³ | 4.3 g |
+| belly_frame | 122 x 62 x 27 | 37.1 cm³ | 45.9 g |
+| battery_tray | 86 x 46 x 12 | 9.2 cm³ | 11.4 g |
+| bank_cradle | 80 x 116 x 27 | 19.8 cm³ | 24.5 g |
+| us_base | 82 x 46 x 37 | 33.2 cm³ | 41.2 g |
+| us_gantry | 75 x 70 x 15 | 13.8 cm³ | 17.1 g |
+| us_rotor | 43 x 40 x 44 | 15.2 cm³ | 18.8 g |
+| us_head_carrier | 36 x 49 x 9 | 6.5 cm³ | 8.0 g |
+| us_counterweight | 18 x 30 x 22 | 8.5 cm³ | 10.6 g |
+| us_pinion | 30 x 30 x 4 | 1.5 cm³ | 1.9 g |
+| lidar_base | 79 x 54 x 28 | 36.5 cm³ | 45.3 g |
+| lidar_ballast_lid | 21 x 39 x 2 | 1.6 cm³ | 2.0 g |
+| tol_coupon | 48 x 31 x 10 | 6.7 cm³ | 8.4 g |
+| cone | 102 x 102 x 229 | 36.4 cm³ | 45.1 g |
+| wall_corner | 103 x 103 x 50 | 40.2 cm³ | 49.9 g |
 
-Edge treatment: outer vertical corners filleted 3 mm, top edges chamfered 1 mm, component pockets get a bezel lip. No concave/inside-corner fillets (they misprint on layer 2). Every part below is support-free in its listed orientation EXCEPT sonar_encoder_post. Visual reference: LeRobot LeKiwi / SO-101.
-
-| part | orient | supports | solid vol | ~mass PLA @ 20% |
-|---|---|---|--:|--:|
-| deck | as modelled (flat), coffered underside | none | 73.4 cm^3 | ~38 g |
-| lidar_mast | as modelled (base down), hollow shell + side windows | none | 35.8 cm^3 | ~19 g |
-| sonar_turret_base | as modelled (base down), pocketed plate | none | 35.9 cm^3 | ~19 g |
-| sonar_turret_rotor | hub down (bores bridge < 16 mm), I-sectioned arm + mirrored counterweight | none | 49.7 cm^3 | ~26 g |
-| sonar_rotor_cap | as modelled | none | 4.0 cm^3 | ~2 g |
-| sonar_encoder_post | L lying flat, ribs up; thin lens-section pillar outside the swept circle | tree/organic, touching the arm underside | 23.2 cm^3 | ~12 g |
-| battery_clip | channel opening up | none | 17.6 cm^3 | ~9 g |
-| imu_bracket | as modelled (flat) | none | 2.6 cm^3 | ~1 g |
-
-_All dimensions trace to `hardware/params.py`. Values marked (MEASURE) there must be confirmed on your chassis before the final print._
+_Values marked (MEASURE) in `hardware/params.py` and `hardware/cad/sensorbot.scad` must be confirmed on the real kit and parts before the final print._

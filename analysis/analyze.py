@@ -48,8 +48,8 @@ DEMO_BANNER = (
 SIM_BASELINE = {
     "note": "simulator, deterministic controller, full domain randomisation (docs/simulation.md)",
     "clear_pct": {
-        "hero":   {"lidar": 100.0, "ultrasonic": 98.3},
-        "random": {"lidar": None,  "ultrasonic": None},   # not yet run on the corrected simulator
+        "hero":   {"lidar": 100.0, "ultrasonic": 80.0},   # 60 runs each, 2026-10-02
+        "random": {"lidar": 98.5,  "ultrasonic": 90.5},   # 200 runs each, 2026-10-02
     },
 }
 

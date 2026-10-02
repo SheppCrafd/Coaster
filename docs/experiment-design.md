@@ -63,8 +63,8 @@ Significance level **α = 0.05**, fixed before any data is collected.
 
 | Controlled | Value / method |
 |---|---|
-| Robot chassis, wheels, motors | One robot (2WD + front caster). The sensor module swaps on a shared dovetail mount (slide + 1 retention screw); nothing else is touched |
-| Robot mass | Weighed after each swap; coins in the deck's ballast tray make the two builds' mass equal within ±10 g |
+| Robot chassis, wheels, motors | One robot (2WD + front caster). The sensor module swaps on a shared dovetail mount (slide on until the latch clicks, plug in the harness; no tools); nothing else is touched |
+| Robot mass | Weighed after each swap; nuts in the LiDAR module's ballast box make the two builds' mass equal within ±10 g |
 | Drive speed | Fixed PWM duty → target **0.25 m/s**; re-verified over a 1 m taped run at the start of every session |
 | Controller | One **fully classical** controller (perception + localizer + navigator, §7, `docs/algorithm.md` — no neural network), consuming the identical 2-number `(bearing, range)` stream at 50 Hz and emitting `(v, ω)` at 50 Hz. Identical code for both sensors, frozen at the pilot tag. Only the sensor driver in `sensors.py` differs between conditions. A frozen hand-coded reflex (`avoidance.py`, STOP = 30 cm) is retained as an optional reference, scored separately |
 | Sensor height & aim | LiDAR scan plane **and** HC-SR04 acoustic axis both at **95 mm** above the floor (set by the printed mounts — see `hardware/`), on the robot centreline, facing straight ahead at rest |

@@ -6,44 +6,66 @@ the simulator (sim/rl/world2d.py) -- measures against this outline, so a contact
 in one is a contact in the other.
 
 Body frame: +X forward, +Y left, origin = driven-axle midpoint (the turn centre),
-metres. The outline is a union of axis-aligned rectangles plus, when the
-ultrasonic module is fitted, the circle its spinning head sweeps. The head spins
-at ~1.25 rev/s, so anything inside that circle at head height is struck within
-one revolution, so the whole circle is the contact footprint.
+metres. The outline is a union of axis-aligned boxes, the two drive wheels, the
+circle the caster sweeps as it swivels and, when the ultrasonic module is fitted,
+the circle its spinning head sweeps. The head spins at ~1.25 rev/s, so anything
+inside that circle at head height is struck within one revolution: the whole
+circle is the contact footprint.
 
-Every value mirrors hardware/params.py; hardware/verify_fit.py asserts they match.
+Each box and circle carries the height of its lowest point. A course cone is widest
+at the floor, so a part meets a cone at the part's lowest point.
+
+Every value mirrors hardware/params.py; hardware/verify_fit.py asserts they match
+and that every printed part lies inside this outline.
 """
 
 from __future__ import annotations
 
 import math
 
-# (centre_x, centre_y, half_x, half_y)
-DECK = (0.025, 0.0, 0.0925, 0.050)            # params DECK_CX, DECK_LEN_X / 2, DECK_WID_Y / 2
-WHEEL_LEFT = (0.0, 0.075, 0.033, 0.013)       # params TRACK_WIDTH / 2, WHEEL_DIAMETER / 2, WHEEL_WIDTH / 2
-WHEEL_RIGHT = (0.0, -0.075, 0.033, 0.013)
-CASTER = (0.130, 0.0, 0.006, 0.006)           # params CASTER_X, CASTER_BALL_D / 2
-RECTS = (DECK, WHEEL_LEFT, WHEEL_RIGHT, CASTER)
-
-# ultrasonic module: spin axis (params FRONT_MOUNT_CENTER_X) and swept radius (params SONAR_SWEPT_R)
-SONAR_AXIS_X = 0.088
-SONAR_SWEPT_R = 0.0551
-
-# Heights, for contact with the tapered cones (a cone is widest at the floor, so a
-# part meets it at the part's lowest point). Metres above the floor.
-DECK_Z0 = 0.041         # underside of the chassis plate the deck sits on: params CHASSIS_TOP_Z - 4 mm plate
-CASTER_Z0 = 0.0         # the caster runs on the floor
+# (centre_x, centre_y, half_x, half_y, z0): params.OUTLINE, in metres
+BOXES = (
+    (-0.0130, 0.0, 0.0490, 0.0580, 0.042),    # plate_mid
+    (0.0930, 0.0, 0.0570, 0.0760, 0.042),     # plate_front
+    (-0.0305, 0.0, 0.0675, 0.0580, 0.045),    # deck_rear
+    (-0.0230, 0.0, 0.0610, 0.0310, 0.015),    # belly_frame
+    (-0.0470, 0.0, 0.0430, 0.0229, 0.018),    # battery_tray
+    (0.0718, 0.0, 0.0398, 0.0498, 0.015),     # cradle_floor
+    (0.0718, 0.0, 0.0398, 0.0578, 0.031),     # cradle_ears
+    (0.0285, 0.05190, 0.0105, 0.00680, 0.048),  # harness_plug
+    (-0.0290, 0.0480, 0.0400, 0.0140, 0.022),   # motor_left
+    (-0.0290, -0.0480, 0.0400, 0.0140, 0.022),  # motor_right
+)
 WHEEL_RADIUS = 0.033    # drive wheels, seen side-on, are discs of this radius touching the floor
-SONAR_HEAD_Z0 = 0.084   # lowest point of the swept head: params SENSOR_PLANE_Z - SONAR_HEAD_H / 2
+WHEEL_LEFT = (0.0, 0.075, WHEEL_RADIUS, 0.013)    # params TRACK_WIDTH / 2, WHEEL_WIDTH / 2
+WHEEL_RIGHT = (0.0, -0.075, WHEEL_RADIUS, 0.013)
+WHEELS = (WHEEL_LEFT, WHEEL_RIGHT)
+
+# every box in plan, wheels included: (centre_x, centre_y, half_x, half_y)
+RECTS = tuple(b[:4] for b in BOXES) + WHEELS
+
+# caster: the circle its fork sweeps about the swivel axis, down to the floor
+CASTER = (0.130, 0.0, 0.016, 0.0)                 # (centre_x, centre_y, radius, z0)
+# ultrasonic module: spin axis (params SPIN_AXIS_X), swept radius (params
+# SONAR_SWEPT_R, a transducer can's front rim) and the head's lowest point
+SONAR_AXIS_X = 0.088
+SONAR_SWEPT_R = 0.04535
+SONAR_HEAD_Z0 = 0.0842
 
 
 def _is_sonar(sensor: str) -> bool:
     return sensor in ("sonar", "ultrasonic")
 
 
+def circles_z(sensor: str) -> tuple:
+    """(centre_x, centre_y, radius, z0) circles in the outline for this sensor."""
+    head = ((SONAR_AXIS_X, 0.0, SONAR_SWEPT_R, SONAR_HEAD_Z0),) if _is_sonar(sensor) else ()
+    return (CASTER,) + head
+
+
 def circles(sensor: str) -> tuple:
-    """(centre_x, centre_y, radius) circles that belong to the outline for this sensor."""
-    return ((SONAR_AXIS_X, 0.0, SONAR_SWEPT_R),) if _is_sonar(sensor) else ()
+    """(centre_x, centre_y, radius) circles in the outline for this sensor."""
+    return tuple(c[:3] for c in circles_z(sensor))
 
 
 def bounding_radius(sensor: str) -> float:

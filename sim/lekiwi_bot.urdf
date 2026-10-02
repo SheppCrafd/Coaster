@@ -9,8 +9,8 @@
       <material name="chassis"><color rgba="0.20 0.22 0.25 1"/></material>
     </visual>
     <visual>
-      <origin xyz="0.0250 0 0.0470"/>
-      <geometry><box size="0.1850 0.1000 0.0040"/></geometry>
+      <origin xyz="0.0085 0 0.0465"/>
+      <geometry><box size="0.2130 0.1380 0.0030"/></geometry>
       <material name="deck"><color rgba="0.85 0.85 0.88 1"/></material>
     </visual>
     <collision>

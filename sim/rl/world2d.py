@@ -161,7 +161,7 @@ class SensorModel:
     absorb_dropout: float = 0.0       # kept for API compat (no soft targets on this course)
     dark_dropout: float = 0.0         # lidar: faint dropout off a cone
     # self-occlusion: a FIXED body-frame arc where the sensor sees its own
-    # structure (sonar: the AS5600 encoder post; lidar: the LD19 ribbon-exit
+    # structure (sonar: the AS5600 encoder gantry; lidar: the LD19 ribbon-exit
     # sector) instead of the room -> no echo. RTSG: src/robot/sensors.py nulls
     # the identical arc on the reported angle. Half-angle is the CAD shadow
     # measured by hardware/verify_fit.py (== hardware/params.SONAR_BLIND_HALF_DEG).
@@ -196,10 +196,10 @@ _WHEEL_SLICES = tuple((i + 0.5) / 12 * 2.0 * footprint.WHEEL_RADIUS for i in ran
 
 def _cone_clearance(bx: float, by: float, r0: float, r1: float, h: float, kind: str) -> float:
     """Signed clearance (<= 0 = contact) between the robot and one tapered cone whose
-    axis is at body-frame (bx, by). Every part meets the cone at its own height: the
-    deck and caster at their lowest point (a cone is widest at the floor), each drive
-    wheel slice by slice around its circular side profile, and the ultrasonic head's
-    swept circle at the head's lowest point."""
+    axis is at body-frame (bx, by). Every part meets the cone at its own height: each
+    outline box and the caster's swivel circle at its lowest point (a cone is widest at
+    the floor), each drive wheel slice by slice around its circular side profile, and
+    the ultrasonic head's swept circle at the head's lowest point."""
     hyp = math.hypot
     k = (r1 - r0) / h
 
@@ -212,20 +212,18 @@ def _cone_clearance(bx: float, by: float, r0: float, r1: float, h: float, kind: 
         return hyp(lx if lx > 0.0 else 0.0, ly if ly > 0.0 else 0.0) + inside - cr
 
     best = math.inf
-    for (rcx, rcy, rhx, rhy), z0 in ((footprint.DECK, footprint.DECK_Z0),
-                                     (footprint.CASTER, footprint.CASTER_Z0)):
+    for rcx, rcy, rhx, rhy, z0 in footprint.BOXES:
         if z0 < h:
             best = min(best, rect(rcx, rcy, rhx, rhy, r0 + k * z0))
     R = footprint.WHEEL_RADIUS
-    for rcx, rcy, _rhx, rhy in (footprint.WHEEL_LEFT, footprint.WHEEL_RIGHT):
+    for rcx, rcy, _rhx, rhy in footprint.WHEELS:
         for z in _WHEEL_SLICES:
             if z >= h:
                 continue
             hx = math.sqrt(max(R * R - (z - R) ** 2, 0.0))
             best = min(best, rect(rcx, rcy, hx, rhy, r0 + k * z))
-    z0 = footprint.SONAR_HEAD_Z0
-    if z0 < h:
-        for ccx, ccy, cr in footprint.circles(kind):
+    for ccx, ccy, cr, z0 in footprint.circles_z(kind):
+        if z0 < h:
             best = min(best, hyp(bx - ccx, by - ccy) - cr - (r0 + k * z0))
     return best
 

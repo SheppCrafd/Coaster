@@ -17,7 +17,7 @@ and never moved.
   and the simulator assumes them on every side with no gaps. Nothing else stands
   in the arena.
   - Planned material: a paper roll held at each corner by a printed
-    `wall_corner_bracket`. **Before building the full perimeter, test one paper
+    `wall_corner`. **Before building the full perimeter, test one paper
     panel with the HC-SR04** (`BUILD.md` §1.7b). If the echo is weak or erratic,
     use coroplast instead (`docs/bill-of-materials.md`, "Arena").
 - **Goal disc:** 3 ft in diameter, centred at X = 5.84 m (19′2″),
@@ -52,11 +52,11 @@ reading leaves that band.
 1. **Course:** all 14 cones are on their outlines.
 2. **Battery:** motor pack at **7.2–8.0 V**. If lower, swap in the charged pair
    and charge the other.
-3. **Sensor:** the correct module for this run (see run order) is on the front
-   mount, retention screw tight.
+3. **Sensor:** the correct module for this run (see run order) is on the
+   mount, the latch clicked home and the harness plugged in.
 4. **Mass** (first run of each session and after every sensor swap): weigh the
-   robot and match the recorded target within ±10 g using coins in the ballast
-   tray.
+   robot and match the recorded target within ±10 g by adding or removing nuts
+   in the LiDAR module's ballast box.
 5. **Speed** (first run of each session): drive the 1 m taped line; it should take
    about 4.0 s.
 6. **Placement:** set the robot down with the **midpoint of its rear axle at least
@@ -92,8 +92,8 @@ which sensor starts each session:
 | 6 | U L U L U L U L U L |
 
 Alternating every run keeps battery level, floor dust, and time of day from
-lining up with one sensor. A swap is one retention screw on the front mount plus
-the mass check in step 4.
+lining up with one sensor. A swap needs no tools (unplug the harness, press the
+latch, slide the module off and the other on) plus the mass check in step 4.
 
 ---
 

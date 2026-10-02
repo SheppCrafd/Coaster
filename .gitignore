@@ -47,3 +47,4 @@ range-viewer-*.png
 runs/
 runs/tb/
 *.3mf
+hardware/build/

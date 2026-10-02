@@ -77,7 +77,7 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "sonar_spin_wobble":       (0.00,  0.15,  "run",   "fractional rev-to-rev period jitter of the CR servo"),
     "encoder_angle_err_deg":   (0.3,   3.0,   "run",   "AS5600 read + slip-ring wobble + latency -> rotor-angle error"),
     "sos_temp_scale":          (0.982, 1.018, "build", "speed-of-sound scale vs room temp (10-28 C); HC-SR04 assumes 20 C"),
-    "sonar_blind_half_deg":    (3.2,   4.3,   "build", "encoder-post acoustic shadow, dead astern (deg, half-angle); CAD nominal 3.75, hardware/params.SONAR_BLIND_HALF_DEG + verify_fit"),
+    "sonar_blind_half_deg":    (2.5,   3.4,   "build", "encoder-gantry acoustic shadow, dead astern (deg, half-angle); CAD nominal 2.92, hardware/params.SONAR_BLIND_HALF_DEG + verify_fit"),
 
     # ---- LiDAR self-occlusion ----
     "lidar_blind_half_deg":    (0.0,   3.0,   "build", "LD19 ribbon-exit blind sector (deg, half-angle); small"),
@@ -129,8 +129,8 @@ _PINNED = {
     "sonar_spin_hz": 1.25, "sonar_spin_wobble": 0.0, "encoder_angle_err_deg": 0.0,
     "sos_temp_scale": 1.0,
     # self-occlusion is STRUCTURAL, not noise -> the nominal shadow stays ON even
-    # in the "perfect sim" baseline (the encoder post physically exists in every run).
-    "sonar_blind_half_deg": 3.75, "lidar_blind_half_deg": 0.0,
+    # in the "perfect sim" baseline (the encoder gantry physically exists in every run).
+    "sonar_blind_half_deg": 2.92, "lidar_blind_half_deg": 0.0,
     "vib_range_noise_m": 0.0, "vib_angle_noise_deg": 0.0,
     "motor_gain": 1.0, "motor_cog_noise": 0.0, "heading_bias_deg_per_s": 0.0,
     "floor_friction": 0.9,
@@ -259,7 +259,7 @@ def sonar_postprocess(angle_meas_deg: float, dist_m, cfg, moving: bool,
     lost = (no_echo or dist_m is None or dist_m >= 3.99
             or (hard_angled and rng.random() < getattr(cfg, "sonar_specular_dropout", 0.0))
             or (soft and rng.random() < cfg.sonar_absorb_dropout)
-            # self-occlusion: the encoder post, a fixed rear body-frame arc
+            # self-occlusion: the encoder gantry, a fixed rear body-frame arc
             or (_blind and abs((angle_meas_deg - SONAR_BLIND_CENTER_DEG + 180) % 360 - 180) <= _blind))
     if lost:
         # ringing can still throw a bogus near reading right after firing

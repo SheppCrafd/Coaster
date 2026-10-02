@@ -106,8 +106,8 @@ ordinary step-by-step code.
 
 A two-wheel-drive chassis with a free caster at the front. It turns about the
 rear axle by driving one wheel faster than the other. On top are the spinning
-sensor, a Raspberry Pi 4 computer, and a ballast tray; coins in the tray make the
-robot weigh the same whichever sensor is fitted.
+sensor and a Raspberry Pi 4 computer. The LiDAR module carries a small box of
+steel nuts, so the robot weighs the same whichever sensor is fitted.
 
 Two sensors track the robot's own motion:
 
@@ -250,13 +250,14 @@ randomised factor on.
 
 | Test | LiDAR | Ultrasonic | What it measures |
 |---|---|---|---|
-| **Placed anywhere** (`--course random`) | not yet run | not yet run | The real protocol: started anywhere by the placement rule, any heading. This is the prediction for the 60 real runs. |
-| **Fixed start** (`--course hero`) | **60/60 cleared** (mean closest approach 16.9 cm) | **59/60 cleared**; 1 wall contact (mean closest approach 16.6 cm) | One fixed start pose, as a reference. |
+| **Placed anywhere** (`--course random`) | **197/200 cleared (98.5%)**; 0 cone contacts, 2 wall contacts, 1 timeout (mean closest approach 17.0 cm) | **181/200 cleared (90.5%)**; 11 cone contacts, 4 wall contacts, 4 timeouts (mean closest approach 12.5 cm) | The real protocol: started anywhere by the placement rule, any heading. This is the prediction for the 60 real runs. |
+| **Fixed start** (`--course hero`) | **60/60 cleared** (mean closest approach 20.4 cm) | **48/60 cleared**; 10 cone contacts, 2 wall contacts (mean closest approach 6.2 cm) | One fixed start pose, as a reference. |
 | **Different cone layout** (`--course heldout`) | ~5% | ~5% | A layout the robot was not given; measured before the Session 6 corrections. |
 
-The fixed-start results were produced on 2026-09-30 with the corrected simulator
-(the Layer 4 rules above). The placed-anywhere run is the next step; its results go in
-this table and in the lab notebook before any real runs.
+These were produced on 2026-10-02 with the printed parts' real outline and each
+sensor's real data timing (the Layer 4 rules above). The ultrasonic's contacts come
+mostly from that timing: it gets a new range only every 70-100 ms, paired with the
+rotor's current bearing, which has moved on by then.
 
 The "different cone layout" test uses a cone arrangement the robot was not given.
 It fails almost every time because the planner and the localiser both rely on the

@@ -47,11 +47,15 @@ map, so it is expected to fail there; it is a stress test only.
 ## Check the build geometry
 
 ```bash
-python hardware/generate.py      # regenerate the STLs from hardware/params.py
-python hardware/verify_fit.py    # fit, clearance, and sim-vs-CAD checks -> hardware/FIT_REPORT.md
+python hardware/build_stl.py --plate-top 45.0   # render the parts from hardware/cad/sensorbot.scad
+python hardware/verify_fit.py                   # fit, clearance, and sim-vs-CAD checks -> hardware/FIT_REPORT.md
 ```
 
-Every check must pass before printing, and after any change to `params.py`.
+`--plate-top` is the measured height of the chassis kit's acrylic plate (floor to
+top face, 40-52 mm); it changes the turret shim. `build_stl.py` needs OpenSCAD
+2025 or later on the PATH (or set `OPENSCAD`); `verify_fit.py` needs
+`pip install trimesh manifold3d shapely`. Every check must pass before printing,
+and after any change to `sensorbot.scad` or `params.py`.
 
 ## Watch simulated runs
 

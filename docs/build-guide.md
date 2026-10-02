@@ -89,10 +89,10 @@ swap that motor's M+ and M−. Speed and straight-line trim are set later by
 
 ## 4. Ultrasonic turret
 
-The HC-SR04 rides on `sonar_turret_rotor`, spun continuously by the FS90R servo.
-Its four wires pass through the slip ring so they never wind up. The AS5600 on
-`sonar_encoder_post` reads a magnet in the rotor's crown and reports the rotor
-angle over I²C.
+The HC-SR04 rides on `us_rotor`, in `us_head_carrier`. The FS90R servo turns the
+rotor through a 28:34 gear pair (`us_pinion` on the servo horn). Its four wires pass
+through the slip ring so they never wind up. The AS5600 on `us_gantry` reads a
+magnet in the top of the rotor's hub and reports the rotor angle over I²C.
 
 ### HC-SR04, through the slip ring
 
@@ -116,7 +116,7 @@ side.
 | + | 5 V |
 | − | GND |
 
-### AS5600 (stationary post, no slip ring)
+### AS5600 (stationary gantry, no slip ring)
 
 | AS5600 | Pi |
 |---|---|
@@ -129,23 +129,27 @@ side.
 
 ### Assembly
 
-1. Screw the servo into `sonar_turret_base`, shaft up.
-2. Seat the slip ring's stator in the base's lid and couple its rotor to
-   `sonar_turret_rotor`; press the rotor onto the servo horn. The ring on the
-   rotor's underside should rest lightly on the lid, which carries the rotor's
-   weight while the horn drives it. Turned by hand, it should spin smoothly
-   without wobble or binding.
-3. Glue the diametric magnet into the pocket in the rotor's crown. Bolt
-   `sonar_encoder_post` to the base's two rear bosses with the AS5600 face-down,
-   about 1.5 mm above the magnet. `i2cdetect` should still show 0x36 as the rotor
-   turns.
-4. The sensor head is two pieces. Route the HC-SR04's four wires toward the hub,
-   lay the module in the rotor arm's open cradle, and fit `sonar_rotor_cap` over
-   the two alignment pegs (glue or two small screws). The rotor's printed
-   counterweight balances the arm; if it still spins unevenly with the real
-   module and wiring fitted, add a small weight to the light side.
-5. Slide the turret base onto the deck's dovetail from the side and fit the one
-   M3 retention screw (`hardware/README.md`, "Swapping sensors").
+The module is built on the bench, then slid onto the robot. Every screw is in
+`hardware/README.md` ("Screws", "Assembly order", steps 7-12).
+
+1. Screw the servo into its pocket in `us_base`, shaft up (2 × M2 × 8).
+2. Fit the horn with the servo's own screw, and drop `us_pinion` over it.
+3. Screw the slip ring's flange onto the collar's journal (2 × M2 × 6).
+4. On `us_rotor`: screw on `us_head_carrier` (2 × M3 × 8), drop the HC-SR04 in
+   from the top and pin it with two pieces of 1.75 mm filament, then fit the
+   carrier top (2 × M3 × 16). Fit `us_counterweight` through its slot
+   (2 × M3 × 16), load the trim wells with M3 nuts and drive the four M3 × 20 trim
+   bolts up from below. Glue the diametric magnet into the top of the hub.
+5. Press the rotor onto the journal so its boss seats in the slip ring's socket.
+   A dab of dry PTFE lube on the graphite thrust face helps. Turned by hand, the
+   rotor should spin freely and the gears mesh without binding. If it spins
+   unevenly with the wiring fitted, move nuts between the trim wells.
+6. Screw the AS5600 onto `us_gantry` (2 × M3 × 8), then the gantry onto the base
+   from below (2 × M3 × 12). The chip sits about 2 mm above the magnet;
+   `i2cdetect` should still show 0x36 as the rotor turns.
+7. Slide the module onto the rail from the robot's right side until the latch
+   clicks, then push the harness plug onto the dock (`hardware/README.md`,
+   "Swapping sensors").
 
 ### Calibration and test
 
@@ -179,11 +183,14 @@ used.
    LD19's TX is 3.3 V logic, so it connects directly.
 2. The device is `/dev/serial0` (`LIDAR_PORT` in `src/robot/sensors.py`), enabled
    in §1.
-3. `src/robot/lidar_ld19.py` is the driver: a background reader that parses the
-   47-byte packets (230400 8N1), checks each packet's CRC-8, interpolates the
-   angle of every point, and keeps a rolling revolution.
-4. Bolt the LD19 to `lidar_mast` (3 × M2.5), with its forward mark facing ahead.
-   Slide the mast onto the deck's dovetail and fit the retention screw.
+3. `src/robot/lidar_ld19.py` is the driver: each control step it reads the bytes
+   waiting on the serial port, parses the 47-byte packets (230400 8N1), checks
+   each packet's CRC-8, converts every point's angle to the robot's
+   counter-clockwise frame, and keeps the newest return at each bearing.
+4. Screw the LD19 to `lidar_base`'s pedestal (3 × M2.5 × 8), with its forward mark
+   facing ahead, fill the ballast box and press on its lid. Slide the module onto
+   the rail from the robot's right side until the latch clicks, and push the
+   harness plug onto the dock.
    `python -m src.robot.calibrate lidar` measures the remaining angle offset
    (`LIDAR_FORWARD_OFFSET_DEG`) with a dowel dead ahead, then asks for the dowel
    on the robot's left and checks it reads +90°. The LD19 measures angles
@@ -204,7 +211,9 @@ from the gyro, forward speed from the wheel encoders.
 
 ### MPU-6050
 
-Mount the board flat and rigid on `imu_bracket`, near the rear axle.
+Screw the board flat onto its pads on the deck, under the Pi, chip up
+(2 × M3 × 8): its Z axis must point straight up, because the robot reads yaw from
+the gyro's Z axis.
 
 | MPU-6050 | Pi |
 |---|---|
@@ -250,8 +259,8 @@ paste them into `odometry.py` and `hardware/params.py`.
 - [ ] Nothing but the sensor reaches the 95 mm plane; wires are routed low.
 - [ ] Everything on the deck is fastened and does not shift between runs.
 - [ ] The kill switch can be reached without chasing the robot.
-- [ ] Both configurations weigh the same within ±10 g, using coins in the deck's
-      ballast tray. Record both masses.
+- [ ] Both configurations weigh the same within ±10 g, using spare nuts in the
+      LiDAR module's ballast box. Record both masses.
 
 ---
 
