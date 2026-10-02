@@ -65,7 +65,24 @@ def cal_lidar_offset() -> None:
         print("  !! no return in the 20-80 cm band -- reposition the dowel and retry")
         return
     a, dcm = hit
-    print(f"  nearest return: {dcm:.0f} cm at raw bearing {a:.1f} deg")
+    print(f"  nearest return: {dcm:.0f} cm at bearing {a:.1f} deg")
+
+    # Direction check: a forward offset alone can't tell a mirrored scan from a
+    # correct one, so confirm that a target on the LEFT reads about +90 deg.
+    print("\nNow move the dowel ~50 cm to the robot's LEFT (90 deg counter-clockwise from ahead).")
+    input("  ENTER to read the LiDAR")
+    dev = lidar_ld19.LD19(S.LIDAR_PORT, forward_offset_deg=0.0)
+    left = dev.nearest_bearing(timeout_s=3.0)
+    dev.close()
+    if left is None:
+        print("  !! no return in the 20-80 cm band -- reposition the dowel and retry")
+        return
+    lb = ((left[0] - a + 180.0) % 360.0) - 180.0    # its bearing once the offset is applied
+    print(f"  left dowel reads {lb:+.1f} deg (expect +90)")
+    if abs(lb - 90.0) > 15.0:
+        print("  !! the LiDAR's angle direction doesn't match the robot frame (left should be +90).")
+        print("     Check lidar_ld19.robot_bearing before running any trial.")
+        return
     print("\n  # --> sensors.py")
     print(f"  LIDAR_FORWARD_OFFSET_DEG = {a:.1f}")
 

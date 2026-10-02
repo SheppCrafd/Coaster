@@ -133,6 +133,44 @@ class Cloud(unittest.TestCase):
         self.assertEqual(d.sample(-180.0, window=0), 70.0)
 
 
+class Handedness(unittest.TestCase):
+    """The LD19 measures clockwise; the robot frame is counter-clockwise (+90 = left)."""
+
+    def test_clockwise_angle_becomes_counter_clockwise_bearing(self):
+        self.assertAlmostEqual(L.robot_bearing(90.0), -90.0)      # LD19 90 deg cw = robot's right
+        self.assertAlmostEqual(L.robot_bearing(270.0), 90.0)      # 270 cw = left
+        self.assertAlmostEqual(L.robot_bearing(0.0), 0.0)
+
+    def test_a_return_on_the_right_lands_in_the_right_sector(self):
+        d = device()
+        # 12 returns from raw 80..91 deg clockwise: the robot's right-hand side
+        d._ser.data += packet(80.0, 91.0, [600] * 12) + packet(0.0, 11.0, [0] * 12) * 30
+        front, left, right, _rpm = d.read_sectors(timeout_s=0.2)
+        self.assertEqual(right, 60.0)
+        self.assertEqual(left, L.BIG_CM)
+
+    def test_cloud_and_calibration_agree(self):
+        d = device()
+        d._ser.data += packet(265.0, 275.0, [500] * 12)          # a dowel on the robot's left
+        d.poll(max_ms=20)
+        self.assertEqual(d.sample(90.0, window=5), 50.0)
+        d2 = device()
+        d2._ser.data += packet(265.0, 275.0, [500] * 12)
+        bearing, dist = d2.nearest_bearing(timeout_s=0.05)
+        self.assertAlmostEqual(bearing, 90.0, delta=6.0)
+        self.assertEqual(dist, 50.0)
+
+    def test_forward_offset_round_trip(self):
+        d = device()
+        d._ser.data += packet(10.0, 10.0, [450] * 12)           # dowel dead ahead, mount turned 10 deg
+        offset, _ = d.nearest_bearing(timeout_s=0.05)
+        d2 = device()
+        d2._off = offset
+        d2._ser.data += packet(10.0, 10.0, [450] * 12)
+        d2.poll(max_ms=20)
+        self.assertEqual(d2.sample(0.0, window=0), 45.0)
+
+
 class Budget(unittest.TestCase):
     def test_poll_returns_within_its_budget_at_the_real_byte_rate(self):
         d = device(TimedSerial(rev(1000) * 40))

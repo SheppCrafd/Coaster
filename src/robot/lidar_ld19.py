@@ -55,6 +55,17 @@ _CRC = [
 ]
 
 
+def robot_bearing(raw_deg: float, offset_deg: float = 0.0) -> float:
+    """LD19 angle -> robot bearing in degrees, in [-180, 180).
+
+    The LD19 measures angles CLOCKWISE seen from above (LDROBOT LD19 development
+    manual, "left-handed coordinate system"). The robot, its odometry, the localiser
+    and the simulator all use counter-clockwise bearings, +90 = left, so the angle is
+    negated here. `offset_deg` is the counter-clockwise bearing the LD19 reports for
+    a target dead ahead (python -m src.robot.calibrate lidar)."""
+    return ((-raw_deg - offset_deg + 180.0) % 360.0) - 180.0
+
+
 def crc8(data: bytes) -> int:
     c = 0
     for b in data:
@@ -128,7 +139,7 @@ class LD19:
                 dist_mm, inten = struct.unpack_from("<HB", p, 6 + k * 3)
                 if dist_mm == 0 or inten < MIN_INTENSITY:
                     continue
-                a = ((start + step * k - self._off + 180.0) % 360.0) - 180.0
+                a = robot_bearing(start + step * k, self._off)
                 d = dist_mm / 10.0
                 if -FRONT_ARC <= a <= FRONT_ARC:
                     f = min(f, d)
@@ -151,7 +162,7 @@ class LD19:
                 dist_mm, inten = struct.unpack_from("<HB", p, 6 + k * 3)
                 if dist_mm == 0 or inten < MIN_INTENSITY:
                     continue
-                a = ((start + step * k - self._off + 180.0) % 360.0) - 180.0
+                a = robot_bearing(start + step * k, self._off)
                 key = (int(round(a)) + 180) % 360 - 180      # 179.5..180 -> -180, as sample() looks it up
                 self._cloud[key] = (dist_mm / 10.0, now)
 
@@ -169,9 +180,10 @@ class LD19:
 
     def nearest_bearing(self, timeout_s: float = 2.0, lo_cm: float = 20.0,
                         hi_cm: float = 80.0):
-        """CALIBRATION ONLY: raw bearing (deg) of the single closest return in
-        [lo_cm, hi_cm]. Stand a dowel dead ahead, run this, that bearing is the
-        forward offset. Returns (bearing_deg, dist_cm) or None."""
+        """CALIBRATION ONLY: robot bearing (deg, counter-clockwise, no forward offset
+        applied) of the single closest return in [lo_cm, hi_cm]. Stand a dowel dead
+        ahead, run this, and that bearing is the forward offset.
+        Returns (bearing_deg, dist_cm) or None."""
         best = None
         for p in self._packets(time.monotonic() + timeout_s):
             _, start = struct.unpack_from("<HH", p, 2)
@@ -183,7 +195,7 @@ class LD19:
                 d = dist_mm / 10.0
                 if dist_mm == 0 or inten < MIN_INTENSITY or not (lo_cm <= d <= hi_cm):
                     continue
-                a = ((start + step * k + 180.0) % 360.0) - 180.0
+                a = robot_bearing(start + step * k)
                 if best is None or d < best[1]:
                     best = (a, d)
         return best
