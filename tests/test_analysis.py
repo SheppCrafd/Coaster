@@ -95,6 +95,22 @@ class Analyze(unittest.TestCase):
         df = analyze.load(self.write(rows))
         self.assertEqual(df[df.sensor == "lidar"]["min_clearance_cm"].dropna().tolist(), [20.0])
 
+    def test_no_collisions_in_either_group(self):
+        """The likeliest real result for a good robot must not crash the analysis."""
+        from unittest import mock
+        rows = [row(f"L{i}", "lidar", "cleared", 0, clearance=10.0 + i) for i in range(6)]
+        rows += [row(f"U{i}", "ultrasonic", "cleared", 0, clearance=8.0 + i) for i in range(6)]
+        path = self.write(rows)
+        out = Path(self.tmp.name)
+        with mock.patch.object(analyze, "SUMMARY_MD", out / "summary.md"), \
+                mock.patch.object(analyze, "FIG_DIR", out / "figures"), \
+                mock.patch.object(analyze.sys, "argv", ["analyze.py", path]), \
+                support.quiet():
+            analyze.main()
+        text = (out / "summary.md").read_text(encoding="utf-8")
+        self.assertIn("do not apply", text)
+        self.assertIn("Minimum clearance", text)
+
     def test_clear_messages_for_bad_input(self):
         with self.assertRaises(SystemExit) as cm:
             analyze.load(str(Path(self.tmp.name) / "nope.csv"))

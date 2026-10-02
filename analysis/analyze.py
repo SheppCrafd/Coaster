@@ -270,7 +270,15 @@ def main() -> None:
     lines.append(md_table(tbl) + "\n")
     n1 = int(tbl.loc["lidar"].sum()); k1 = int(tbl.loc["lidar", "collision(1)"])
     n2 = int(tbl.loc["ultrasonic"].sum()); k2 = int(tbl.loc["ultrasonic", "collision(1)"])
-    if min(n1, n2) > 0:
+    if min(n1, n2) > 0 and (tbl.values.sum(axis=0) == 0).any():
+        # every run in both groups ended the same way (typically: no collisions at all);
+        # the rates are identical and there is nothing for a test of independence to test
+        lines.append(
+            f"\nLiDAR collision rate {k1}/{n1} = {k1/n1:.0%}  ·  "
+            f"Ultrasonic {k2}/{n2} = {k2/n2:.0%}\n\n"
+            "Every run in both groups has the same collision value, so the rates are "
+            "identical and the chi-square / Fisher tests do not apply (fail to reject H0).\n")
+    elif min(n1, n2) > 0:
         chi2, p_chi, _, _ = stats.chi2_contingency(tbl.values, correction=True)
         _, p_fish = stats.fisher_exact(tbl.values)
         v = np.sqrt(chi2 / tbl.values.sum())
