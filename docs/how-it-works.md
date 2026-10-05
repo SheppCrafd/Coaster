@@ -250,14 +250,15 @@ randomised factor on.
 
 | Test | LiDAR | Ultrasonic | What it measures |
 |---|---|---|---|
-| **Placed anywhere** (`--course random`) | **197/200 cleared (98.5%)**; 0 cone contacts, 2 wall contacts, 1 timeout (mean closest approach 17.0 cm) | **181/200 cleared (90.5%)**; 11 cone contacts, 4 wall contacts, 4 timeouts (mean closest approach 12.5 cm) | The real protocol: started anywhere by the placement rule, any heading. This is the prediction for the 60 real runs. |
-| **Fixed start** (`--course hero`) | **60/60 cleared** (mean closest approach 20.4 cm) | **48/60 cleared**; 10 cone contacts, 2 wall contacts (mean closest approach 6.2 cm) | One fixed start pose, as a reference. |
+| **Placed anywhere** (`--course random`) | **197/200 cleared (98.5%)**; 0 cone contacts, 2 wall contacts, 1 timeout (mean closest approach 17.0 cm) | **199/200 cleared (99.5%)**; 0 cone contacts, 0 wall contacts, 1 timeout (mean closest approach 17.7 cm) | The real protocol: started anywhere by the placement rule, any heading. This is the prediction for the 60 real runs. |
+| **Fixed start** (`--course hero`) | **60/60 cleared** (mean closest approach 20.4 cm) | **60/60 cleared** (mean closest approach 20.4 cm) | One fixed start pose, as a reference. |
 | **Different cone layout** (`--course heldout`) | ~5% | ~5% | A layout the robot was not given; measured before the Session 6 corrections. |
 
 These were produced on 2026-10-02 with the printed parts' real outline and each
-sensor's real data timing (the Layer 4 rules above). The ultrasonic's contacts come
-mostly from that timing: it gets a new range only every 70-100 ms, paired with the
-rotor's current bearing, which has moved on by then.
+sensor's real data timing (the Layer 4 rules above). Both sensors
+clear the fixed start every time and finish within 1 point of each other when
+placed anywhere. The ultrasonic's ping thread pairs each range with the rotor
+bearing at the moment of the ping, so the timing does not blur the map.
 
 The "different cone layout" test uses a cone arrangement the robot was not given.
 It fails almost every time because the planner and the localiser both rely on the

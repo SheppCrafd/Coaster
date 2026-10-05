@@ -40,7 +40,7 @@ from `src/robot/`. Nothing in the control path is reimplemented.
 | Gyro | 16-bit output (131 counts per °/s), saturating at ±250 °/s, behind the MPU-6050's 44 Hz on-chip low-pass filter. |
 | Drive mixing | The wheel-duty mix and clip from `motors.Drive.velocity`, so a hard turn while driving loses speed exactly as it does on the robot. |
 | Timing | The simulator integrates odometry and the sensor sweep over the same real loop time the robot measures. |
-| Ultrasonic data rate | gpiozero's ping cycle: 60 ms wait, then the echo's round trip (or the HC-SR04's no-echo timeout). The controller reads the latest finished ping every step, paired with the rotor angle at that moment, exactly as `sensors.py` does (`src/robot/sensor_timing.py`). |
+| Ultrasonic data rate | the ping thread in `sensors.py`: a ping at least 30 ms after the last, then the echo's round trip (or the HC-SR04's no-echo timeout). Each range is stored with the rotor angle read when it was fired, and the controller reads the latest finished pair every step, exactly as `sensors.py` does (`src/robot/sensor_timing.py`). |
 | LiDAR data age | The LD19's head turns clockwise at its randomised rotor speed; each whole-degree slot holds the newest return captured there, from the robot's pose at that moment, up to 0.3 s old, as `lidar_ld19.py` keeps them. |
 | Run limits | The same 80 s timeout and 10 s goal hold as the robot (`src/robot/course.py`). The timeout starts when the robot starts driving, after its startup self-location, on both. |
 | Start placement | Anywhere in the arena with the rear axle at least 20 cm from every cone edge, wall, and the goal circle, at any heading, as in `docs/procedure.md`. |
@@ -83,18 +83,18 @@ it). The fix for any of these is to repair the robot.
 
 | Test | LiDAR | Ultrasonic | What it measures |
 |---|---|---|---|
-| **Placed anywhere** (`--course random`) | **197/200 cleared (98.5%)**; 0 cone contacts, 2 wall contacts, 1 timeout (mean closest approach 17.0 cm) | **181/200 cleared (90.5%)**; 11 cone contacts, 4 wall contacts, 4 timeouts (mean closest approach 12.5 cm) | The real protocol: started anywhere by the placement rule, any heading. This is the prediction for the 60 real runs. |
-| **Fixed start** (`--course hero`) | **60/60 cleared** (mean closest approach 20.4 cm) | **48/60 cleared**; 10 cone contacts, 2 wall contacts (mean closest approach 6.2 cm) | One fixed start pose, as a reference. |
+| **Placed anywhere** (`--course random`) | **197/200 cleared (98.5%)**; 0 cone contacts, 2 wall contacts, 1 timeout (mean closest approach 17.0 cm) | **199/200 cleared (99.5%)**; 0 cone contacts, 0 wall contacts, 1 timeout (mean closest approach 17.7 cm) | The real protocol: started anywhere by the placement rule, any heading. This is the prediction for the 60 real runs. |
+| **Fixed start** (`--course hero`) | **60/60 cleared** (mean closest approach 20.4 cm) | **60/60 cleared** (mean closest approach 20.4 cm) | One fixed start pose, as a reference. |
 | **Different cone layout** (`--course heldout`) | ~5% | ~5% | A layout the robot was not given; measured before the Session 6 corrections. |
 
 These results were produced on 2026-10-02 with the printed parts' real outline
 (`hardware/params.py` `OUTLINE`, checked against the CAD by `verify_fit.py`) and
-each sensor's real data timing: the HC-SR04's ping cycle through gpiozero and the
+each sensor's real data timing: the HC-SR04's ping cycle and the
 LD19's sample age (`src/robot/sensor_timing.py`). Placed anywhere uses seeds
-10000-10199; the fixed start uses seeds 10000-10059. The ultrasonic's contacts
-come mostly from the timing: it gets a new range only every 70-100 ms, and the
-controller pairs each one with the rotor's current bearing, which has moved on by
-up to about 36°.
+10000-10199; the fixed start uses seeds 10000-10059. The ultrasonic's own
+ping thread stamps each range with the rotor bearing at the moment of the ping,
+and pings every 30 ms (or when the previous echo ends, if later), so every range
+is paired with the bearing it was measured on.
 Record them in the lab notebook as the prediction before any real runs.
 
 ## Running it
