@@ -4,12 +4,15 @@ sensor_timing.py  --  when each sensor's data actually arrives on the robot.
 The robot and the simulator both import these numbers, so the simulated sensors
 deliver data at the same rate and with the same age as the real ones.
 
-HC-SR04 (through gpiozero.DistanceSensor, gpiozero 2.0):
-  a background thread waits SONAR_SAMPLE_WAIT_S, fires a ping, and waits for the
+HC-SR04 (sensors.UltrasonicSensor's own ping thread, edge times from pigpio):
+  every SONAR_PING_PERIOD_S (or when the previous echo pulse ends, if later) it reads
+  the rotor angle, fires a ping and waits for the
   echo; the echo pulse lasts the sound's round trip, or about SONAR_NO_ECHO_PULSE_S
-  when nothing answers. `.distance` returns the latest finished ping, clamped to
-  SONAR_MAX_DISTANCE_M. The 50 Hz controller therefore reads each ping several
-  times, paired with the rotor angle at the moment it reads it.
+  when nothing answers. The finished echo is stored with the angle read at the moment
+  of the ping, and the 50 Hz controller reads the latest (angle, range) pair, so a
+  range is always paired with the bearing it was actually measured on.
+  The period is shorter than gpiozero's 60 ms default: nothing past SONAR_MAX_DISTANCE_M
+  is wanted, so the previous echo has died out (23 ms at 4 m) before the next ping.
 
 LD19:
   the head turns at LD19_SCAN_HZ, clockwise seen from above. Each return is stored
@@ -19,7 +22,7 @@ LD19:
 
 SPEED_OF_SOUND_MPS = 343.26          # gpiozero DistanceSensor.speed_of_sound
 
-SONAR_SAMPLE_WAIT_S = 0.06           # gpiozero DistanceSensor: sample_wait between pings
+SONAR_PING_PERIOD_S = 0.030          # minimum time from one ping to the next (a 4 m echo is back in 23 ms)
 SONAR_MAX_DISTANCE_M = 4.0           # sensors.UltrasonicSensor max_distance
 SONAR_NO_ECHO_PULSE_S = 0.038        # HC-SR04 echo pulse when no echo returns
 SONAR_TRIGGER_S = 0.0005             # trigger pulse + time for the echo line to rise

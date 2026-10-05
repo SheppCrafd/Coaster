@@ -21,11 +21,13 @@ Calibrate the offsets / speed first:  python -m src.robot.calibrate
 from __future__ import annotations
 
 import sys
+import threading
 import time
 from dataclasses import dataclass
 
 from . import lidar_ld19
-from .sensor_timing import SONAR_MAX_DISTANCE_M
+from .sensor_timing import (SONAR_MAX_DISTANCE_M, SONAR_PING_PERIOD_S, SONAR_NO_ECHO_PULSE_S,
+                            SPEED_OF_SOUND_MPS)
 from .avoidance import FRONT_ARC, SIDE_MIN, SIDE_MAX
 
 # ---- pins / bus (BCM) --------------------------------------------------- #
@@ -108,15 +110,51 @@ class LidarSensor:
 # --------------------------------------------------------------------------- #
 class UltrasonicSensor:
     def __init__(self):
-        from gpiozero import DistanceSensor, Servo
+        from gpiozero import Servo
+        import pigpio
         import smbus2
-        self._us = DistanceSensor(echo=ECHO_PIN, trigger=TRIG_PIN,
-                                  max_distance=SONAR_MAX_DISTANCE_M, queue_len=1)
         self._servo = Servo(CRSERVO_PIN, min_pulse_width=0.5e-3, max_pulse_width=2.5e-3)
         self._bus = smbus2.SMBus(AS5600_I2C_BUS)
+        self._pi = pigpio.pi()
+        self._pi.set_mode(TRIG_PIN, pigpio.OUTPUT)
+        self._pi.set_mode(ECHO_PIN, pigpio.INPUT)
+        self._rise = None
+        self._fall = None
+        self._echo_cb = self._pi.callback(ECHO_PIN, pigpio.EITHER_EDGE, self._on_echo_edge)
+        self._latest = (0.0, BIG_CM)          # (rotor bearing when pinged, range_cm)
+        self._running = True
         self._servo.value = SONAR_SPIN_VALUE
         self.last_scan_latency_ms = 0.0
         time.sleep(1.0)                       # spin-up
+        self._thread = threading.Thread(target=self._ping_loop, daemon=True)
+        self._thread.start()
+
+    def _on_echo_edge(self, gpio, level, tick):
+        if level == 1:
+            self._rise = tick
+        elif level == 0:
+            self._fall = tick
+
+    def _ping_loop(self) -> None:
+        """Every SONAR_PING_PERIOD_S (or when the last echo pulse ends): read the rotor angle, fire a 10 us
+        trigger, time the echo pulse with pigpio's microsecond edge ticks, and publish
+        (angle at the ping, range). sim/rl/world2d._ping_cycle models exactly this."""
+        while self._running:
+            self._rise = self._fall = None
+            angle = self.angle_deg()
+            t_fire = time.perf_counter()
+            self._pi.gpio_trigger(TRIG_PIN, 10, 1)
+            t_end = time.perf_counter() + SONAR_NO_ECHO_PULSE_S + 0.002
+            while self._fall is None and time.perf_counter() < t_end:
+                time.sleep(0.0005)
+            rise, fall = self._rise, self._fall
+            if rise is not None and fall is not None:
+                dt_us = (fall - rise) & 0xFFFFFFFF
+                d_cm = dt_us * 1e-6 * SPEED_OF_SOUND_MPS / 2.0 * 100.0
+            else:
+                d_cm = BIG_CM
+            self._latest = (angle, d_cm if 2.0 < d_cm < SONAR_MAX_DISTANCE_M * 100.0 - 5.0 else BIG_CM)
+            time.sleep(max(0.0, t_fire + SONAR_PING_PERIOD_S - time.perf_counter()))
 
     def angle_deg(self) -> float:
         hi = self._bus.read_byte_data(AS5600_ADDR, 0x0C)
@@ -129,9 +167,8 @@ class UltrasonicSensor:
         prev = self.angle_deg()
         unwrapped = 0.0
         while abs(unwrapped) < 362.0 and (time.perf_counter() - t0) < 3.0:
-            d_cm = self._us.distance * 100.0
-            a = self.angle_deg()
-            if 2.0 < d_cm < 395.0 and not _in_blind_arc(a, SONAR_BLIND_CENTER_DEG, SONAR_BLIND_HALF_DEG):
+            a, d_cm = self._latest
+            if d_cm < BIG_CM and not _in_blind_arc(a, SONAR_BLIND_CENTER_DEG, SONAR_BLIND_HALF_DEG):
                 if -FRONT_ARC <= a <= FRONT_ARC:
                     f = min(f, d_cm)
                 elif SIDE_MIN <= a <= SIDE_MAX:
@@ -144,22 +181,25 @@ class UltrasonicSensor:
         return f, l, r
 
     def read_stream(self, dt: float = 0.02) -> tuple[float, float]:
-        """ONE ping -> (encoder bearing_deg, range_cm), for the 50 Hz controller."""
+        """The latest finished ping -> (rotor bearing when it was fired, range_cm), for the
+        50 Hz controller. Never blocks: the ping thread does the waiting."""
         t0 = time.perf_counter()
-        d_cm = self._us.distance * 100.0
-        a = self.angle_deg()
+        a, d_cm = self._latest
         self.last_scan_latency_ms = (time.perf_counter() - t0) * 1000.0
         # self-occlusion: the AS5600 encoder gantry -> no echo in a fixed rear arc
         # (RTSG: sim/rl/world2d.beam_reading nulls the identical arc)
         if _in_blind_arc(a, SONAR_BLIND_CENTER_DEG, SONAR_BLIND_HALF_DEG):
             return a, BIG_CM
-        return a, (d_cm if 2.0 < d_cm < 395.0 else BIG_CM)
+        return a, d_cm
 
     def close(self) -> None:
+        self._running = False
         try:
             self._servo.value = 0.0
             self._servo.detach()
         finally:
+            self._echo_cb.cancel()
+            self._pi.stop()
             self._bus.close()
 
 

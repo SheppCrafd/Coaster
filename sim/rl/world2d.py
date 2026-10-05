@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))    # sim/
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "robot"))
 import footprint                                                 # noqa: E402  (shared sim+robot)
 from sensor_timing import (                                      # noqa: E402  (shared sim+robot)
-    SPEED_OF_SOUND_MPS, SONAR_SAMPLE_WAIT_S, SONAR_MAX_DISTANCE_M, SONAR_NO_ECHO_PULSE_S,
+    SPEED_OF_SOUND_MPS, SONAR_PING_PERIOD_S, SONAR_MAX_DISTANCE_M, SONAR_NO_ECHO_PULSE_S,
     SONAR_TRIGGER_S, LD19_SCAN_HZ, LD19_MAX_AGE_S, LD19_WINDOW_DEG)
 from course_generator import (                                   # noqa: E402
     CourseGeneratorCfg, CourseLayout, generate_course,
@@ -272,8 +272,9 @@ class World:
     _hist: list = field(default_factory=list)   # [(t, x, y, yaw)], newest last
     _lidar_phase_deg: float = 0.0               # LD19 head angle (robot frame) at t = 0
     _ping_next_t: float = 0.0                   # when the next ping fires
-    _ping_pending: object = None                # (t_done, range_cm) of the ping in flight
+    _ping_pending: object = None                # (t_done, range_cm, bearing) of the ping in flight
     _ping_cm: object = None                     # latest finished ping (None before the first)
+    _ping_bearing: float = 0.0                  # the rotor bearing when that ping was fired
     layout: CourseLayout | None = None
     goal_x: float = 0.0
     goal_y: float = 0.0
@@ -337,9 +338,10 @@ class World:
         self._last_reading = (0.0, BEAM_MAX_M * 100.0)
         self._hist = [(0.0, self.x, self.y, self.yaw)]
         self._lidar_phase_deg = r.uniform(-180.0, 180.0)
-        self._ping_next_t = r.uniform(0.0, SONAR_SAMPLE_WAIT_S)   # the ping thread runs from power-on
+        self._ping_next_t = r.uniform(0.0, SONAR_PING_PERIOD_S)   # the ping thread runs from power-on
         self._ping_pending = None
         self._ping_cm = None
+        self._ping_bearing = 0.0
 
         cj = self.cone_pos_jitter_m
         self._ccx = np.array([c.x + _g(r, cj) for c in L.cones], float)
@@ -501,9 +503,11 @@ class World:
         driver delivers it (src/robot/sensors.py read_stream; timing in
         src/robot/sensor_timing.py)."""
         if self.sen.kind == "sonar":
-            # gpiozero: the latest FINISHED ping, paired with the rotor angle read now
-            bearing = self._noisy_bearing()
-            r_cm = BEAM_MAX_M * 100.0 if self._ping_cm is None else self._ping_cm
+            # the latest FINISHED ping, with the rotor angle read when it was fired
+            if self._ping_cm is None:
+                bearing, r_cm = self._noisy_bearing(), BEAM_MAX_M * 100.0
+            else:
+                bearing, r_cm = self._ping_bearing, self._ping_cm
             if self._blind(bearing) or not (2.0 < r_cm < SONAR_MAX_DISTANCE_M * 100.0 - 5.0):
                 r_cm = BEAM_MAX_M * 100.0
         else:
@@ -547,11 +551,11 @@ class World:
         return BEAM_MAX_M * 100.0
 
     def _ping_cycle(self) -> None:
-        """gpiozero DistanceSensor's background loop: wait, ping, wait for the echo."""
+        """sensors.UltrasonicSensor's ping thread: wait, read the angle, ping, wait for the echo."""
         if self._ping_pending is not None and self.t >= self._ping_pending[0]:
-            t_done, self._ping_cm = self._ping_pending
+            t_done, self._ping_cm, self._ping_bearing, t_fire = self._ping_pending
             self._ping_pending = None
-            self._ping_next_t = t_done + SONAR_SAMPLE_WAIT_S
+            self._ping_next_t = max(t_done, t_fire + SONAR_PING_PERIOD_S)   # as the robot's loop
         if self._ping_pending is None and self.t >= self._ping_next_t:
             bearing = self._noisy_bearing()
             r_m = BEAM_MAX_M if self._blind(bearing) else self._echo_m(
@@ -562,7 +566,7 @@ class World:
             else:                                   # no echo: the pulse times out; reads max
                 pulse = SONAR_NO_ECHO_PULSE_S
                 r_cm = SONAR_MAX_DISTANCE_M * 100.0
-            self._ping_pending = (self.t + SONAR_TRIGGER_S + pulse, r_cm)
+            self._ping_pending = (self.t + SONAR_TRIGGER_S + pulse, r_cm, bearing, self.t)
 
     def _echo_m(self, bearing: float, half_deg: float, x: float, y: float, yaw: float) -> float:
         """Range (m) of one echo along robot-frame `bearing` from pose (x, y, yaw), with

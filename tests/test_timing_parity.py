@@ -76,8 +76,8 @@ class GyroCalibration(unittest.TestCase):
 
 
 class SonarPingTiming(unittest.TestCase):
-    def test_range_updates_at_the_ping_rate_and_pairs_with_the_angle_now(self):
-        from sensor_timing import SONAR_SAMPLE_WAIT_S
+    def test_range_updates_at_the_ping_rate_and_pairs_with_the_angle_at_the_ping(self):
+        from sensor_timing import SONAR_PING_PERIOD_S
         _env, w = make_world("sonar")
         silence_sensor_noise(w)
         w.sen.blind_half_deg = 0.0
@@ -87,16 +87,17 @@ class SonarPingTiming(unittest.TestCase):
         for _ in range(400):
             w.step(0.0, 0.0)
             b, r = w.beam_reading()
-            self.assertAlmostEqual(b, w.bearing_deg, places=9)   # bearing = rotor angle now
-            if w._ping_pending is not None and w._ping_pending[0] not in seen:
-                seen.add(w._ping_pending[0])
-                done_times.append(w._ping_pending[0])
+            if w._ping_cm is not None:
+                self.assertEqual(b, w._ping_bearing)         # bearing = rotor angle when pinged
+            if w._ping_pending is not None and w._ping_pending[3] not in seen:
+                seen.add(w._ping_pending[3])
+                done_times.append(w._ping_pending[3])        # when each ping was fired
             if w._ping_cm is not None and r < 1199.0:
                 self.assertEqual(r, w._ping_cm)              # the latest FINISHED ping, held
         gaps = [b - a for a, b in zip(done_times, done_times[1:])]
         self.assertGreater(len(gaps), 20)
-        # consecutive pings finish at least the gpiozero wait apart (plus the next echo)
-        self.assertGreaterEqual(min(gaps), SONAR_SAMPLE_WAIT_S - 1e-9)
+        # consecutive pings are fired at least one ping period apart
+        self.assertGreaterEqual(min(gaps), SONAR_PING_PERIOD_S - 1e-9)
 
     def test_no_reading_before_the_first_ping_finishes(self):
         _env, w = make_world("sonar")
