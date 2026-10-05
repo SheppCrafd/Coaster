@@ -32,6 +32,7 @@ import datetime as dt
 import math
 import os
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -120,6 +121,66 @@ def _resolve_startup_pose(w, known_cones):
 
 
 # The same columns as src/robot/run_trial.FIELDS, so analysis/analyze.py reads both.
+SOFT_FREE_MB = 2000      # below this much free RAM, trim and slow down in proportion
+MIN_FREE_MB = 800        # below this much free RAM, wait for other programs to give some back
+
+
+def _be_polite() -> None:
+    """Run at low priority so whatever else is open stays responsive."""
+    try:
+        import psutil
+        psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS if os.name == "nt" else 10)
+    except Exception:
+        pass
+
+
+def _trim_memory() -> None:
+    """Hand back what this process isn't using right now."""
+    import gc
+    gc.collect()
+    if os.name == "nt":
+        try:
+            import ctypes
+            k32 = ctypes.windll.kernel32
+            k32.GetCurrentProcess.restype = ctypes.c_void_p
+            k32.SetProcessWorkingSetSize(ctypes.c_void_p(k32.GetCurrentProcess()),
+                                         ctypes.c_size_t(-1), ctypes.c_size_t(-1))
+        except Exception:
+            pass
+
+
+_pressure = ""
+
+
+def _announce(state: str) -> None:
+    """Print a live-log line only when the memory state changes."""
+    global _pressure
+    if state.split(":")[0] != _pressure.split(":")[0]:
+        print(f"  memory {state.split(':')[0] or 'ok, full speed'}"
+              + (f" ({state.split(':', 1)[1].strip()})" if ':' in state else ""), flush=True)
+    _pressure = state
+
+
+def _wait_for_memory() -> None:
+    """Ease off as RAM gets short, and pause (never abort) when it is nearly gone.
+    Between SOFT_FREE_MB and MIN_FREE_MB: trim this process and slow down in proportion.
+    Below MIN_FREE_MB: wait for other programs to give some back. No-op without psutil."""
+    try:
+        import psutil
+    except ImportError:
+        return
+    free = psutil.virtual_memory().available / 2 ** 20
+    if MIN_FREE_MB <= free < SOFT_FREE_MB:
+        _trim_memory()
+        _announce(f"slowed: {free:.0f} MB free")
+        time.sleep(0.2 * (SOFT_FREE_MB - free) / (SOFT_FREE_MB - MIN_FREE_MB))
+    elif free >= SOFT_FREE_MB:
+        _announce("")
+    while psutil.virtual_memory().available < MIN_FREE_MB * 2 ** 20:
+        _announce(f"waiting: under {MIN_FREE_MB} MB free")
+        time.sleep(2.0)
+
+
 FIELDS = ["run_id", "date", "session", "sensor", "controller", "lighting_lux",
           "battery_v_start", "robot_mass_g", "outcome", "robot_outcome", "collision",
           "min_clearance_cm", "reaction_dist_cm", "time_s", "scan_latency_ms", "notes"]
@@ -158,7 +219,9 @@ def main() -> None:
     env = AvoidEnv(sensor, pinned=args.pinned, course_mode=args.course,
                    localize_on_reset=False)   # this script does its own startup + disambiguation
     nav = Navigator(sensor)
+    _be_polite()
     for ep in range(args.episodes):
+        _wait_for_memory()
         env.reset(seed=args.seed0 + ep)
         w = env.world
         nav.new_episode()
@@ -176,6 +239,7 @@ def main() -> None:
                 "reaction_dist_cm": "", "time_s": 0.0, "scan_latency_ms": 0.0,
                 "notes": "rl localization_failed",
             })
+            print(f"[{ep + 1}/{args.episodes}] seed {args.seed0 + ep}  localization_failed", flush=True)
             continue
         x, y, yaw, _loc_conf = resolved
         w.ox, w.oy, w.oyaw = x, y, yaw     # seed the world's own odom with the resolved pose --
@@ -210,6 +274,8 @@ def main() -> None:
             x, y, yaw = w.ox, w.oy, w.oyaw
             done = term or trunc
             _step += 1
+            if _step % 100 == 0:
+                _wait_for_memory()
             min_clear = min(min_clear, info["min_clearance_cm"])
             if reaction == "" and w.v > 0.02 and info["min_clearance_cm"] < 60:
                 reaction = round(info["min_clearance_cm"], 1)
@@ -227,6 +293,10 @@ def main() -> None:
             "scan_latency_ms": round(1000.0 / w.dyn.ctrl_hz, 1),
             "notes": f"rl {outcome}",
         })
+        ok = sum(1 for r in rows if r["outcome"] == "cleared")
+        print(f"[{ep + 1}/{args.episodes}] seed {args.seed0 + ep}  {outcome:<10} "
+              f"{info.get('t_s', 0.0):5.1f} s  clear {rows[-1]['min_clearance_cm']} cm  "
+              f"running {ok}/{len(rows)}", flush=True)
 
     with outp.open("a", newline="", encoding="utf-8") as f:
         wtr = csv.DictWriter(f, fieldnames=FIELDS)
