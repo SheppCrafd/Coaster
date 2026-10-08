@@ -1,195 +1,215 @@
 # Build guide and command reference
 
-Wiring, Raspberry Pi setup, a test for each subsystem, and the laptop commands for
-the simulator, the CAD checks, and the tests (section 9). Bring up one
-subsystem at a time and test it before adding the next; a wiring mistake is much
-easier to find in isolation. `BUILD.md` is the overall checklist; this document
-has the detail.
+This guide takes you from a bare Raspberry Pi to a tested robot, one part at a time.
+Test each part before you add the next: a wiring mistake is much easier to find when only
+one thing is connected. `BUILD.md` is the checklist for the whole project; this guide
+has the detail for each step.
 
-Wiring diagram: `docs/wiring_diagram.png`, one numbered wire per row (W1 to W48)
-with its start pin, its colour and its end pin, regenerated with
-`python hardware/wiring_diagram.py`. `docs/wiring.html` has the same wiring as
-connection tables.
+The wiring is drawn in `docs/wiring_diagram.png`: one numbered wire per row (W1 to W48),
+with the pin it starts on, its colour, and the pin it ends on. `docs/wiring.html` shows
+the same wiring as tables. To redraw the picture, run `python hardware/wiring_diagram.py`.
+Section 9 at the end lists the commands for the computer simulation and the checks you run
+on your laptop.
 
 ---
 
-## 1. Raspberry Pi setup
+## 1. Set up the Raspberry Pi
 
-Every command in a PowerShell block runs on the laptop. The Pi-side work is in the
-scripts in `pi/`, which you copy over with `scp` and run with `ssh -t`. `ssh` and `scp`
-ship with Windows 10 and 11. `$pi` and `$key` (set below) last only as long as the PowerShell window: in a new window, run the two lines that define them again. `<user>` below is the Pi account name (`sheppcrafd` on the
-current robot). Nothing secret is stored in the repository: the scripts ask for the
-Wi-Fi name and the hotspot password when they run.
+The Raspberry Pi (the "Pi") is the small computer on the robot. It has no screen or keyboard.
+You set it up from your laptop, over Wi-Fi. There are only two steps, plus one optional step at
+the end.
 
-### 1.1 First boot
+**You need:**
+- the Pi, its 5 V power supply (a phone-style USB-C charger or a power bank, never the robot's battery pack), and the microSD card
+- a way to plug the microSD card into your laptop
+- the name and password of a Wi-Fi network that both the laptop and the Pi can join
+- time: most of the work is waiting for downloads
 
-1. In **Raspberry Pi Imager** choose your Pi 4, **Raspberry Pi OS Lite (64-bit)** and the
-   microSD card, then fill in the customisation steps:
+### 1.1 Put the operating system on the card
+
+1. Install **Raspberry Pi Imager** (free, from raspberrypi.com/software) and open it.
+2. Choose **Raspberry Pi 4** as the device, **Raspberry Pi OS Lite (64-bit)** as the system, and your
+   microSD card as the storage. Everything on the card will be erased.
+3. When Imager asks for settings, fill in these:
    - **Hostname:** `robot`
-   - **Localisation:** the capital city for your timezone. This also sets the Wi-Fi
-     regulatory domain; without it the radio stays blocked.
-   - **User:** `<user>` and a password. Keep the password: `sudo` still asks for it
-     after SSH passwords are turned off.
-   - **Wi-Fi:** your normal network's name and password.
-   - **Remote access:** turn SSH on and choose password authentication. The key comes
-     in 1.3.
-2. Write the card, put it in the Pi, and power it from the 5 V supply (never the
-   battery pack). Wait a minute or two, then `ping robot.local`.
-3. If your Imager has no SSH or user step, use the boot partition instead. After writing,
-   re-insert the card; Windows shows the FAT partition as `bootfs`. In PowerShell:
+   - **Location:** the capital city nearest you. This also tells the Wi-Fi which country's rules to
+     use. If you skip it, the Wi-Fi stays switched off.
+   - **User name and password:** pick a short user name in lowercase letters (for example your first
+     name). Write the name and the password down.
+   - **Wi-Fi:** the name and password of your network.
+   - **SSH (remote access):** turn it on, and choose to log in with a password.
+4. Click **Write** and wait until Imager says it is finished.
+5. Put the card in the Pi and plug in the power supply.
+
+**If Windows asks for an administrator password** when you click Write, and you do not have one,
+Imager cannot write the card on this computer. Write the card on another computer, then carry on.
+
+**If your version of Imager has no user name or SSH settings**, do this instead. After writing, take the
+card out and put it back in. Windows shows a small drive called `bootfs`. Note its drive letter (below it is
+`E:`) and paste this in PowerShell, changing the letter and `<user>` to your user name:
+```powershell
+$boot = 'E:\'      # the bootfs drive letter
+$openssl = "$env:ProgramFiles\Git\usr\bin\openssl.exe"   # comes with Git for Windows
+$hash = & $openssl passwd -6      # asks you to type the password twice
+$utf8 = New-Object System.Text.UTF8Encoding $false
+[IO.File]::WriteAllText("${boot}ssh", '', $utf8)
+[IO.File]::WriteAllText("${boot}userconf.txt", "<user>:$hash`n", $utf8)
+```
+This creates two small files that switch SSH on and create your user. It cannot set the Wi-Fi. For Wi-Fi,
+use Imager's Wi-Fi settings, or plug the Pi into your router with a network cable and run
+`sudo nmcli device wifi connect '<network name>' --ask` once.
+
+### 1.2 Run the setup
+
+Wait two minutes after you power the Pi on. Then open PowerShell **in the top folder of the project** and run
+this one command:
+```powershell
+powershell -ExecutionPolicy Bypass -File pi\install.ps1
+```
+It does everything for you, one step at a time, and prints what it is doing. It asks you for:
+1. **Your Pi user name** (the one you chose in Imager).
+2. **The Pi's password.** You type it a few times. This is normal.
+3. **The name of your normal Wi-Fi network,** exactly as it is written, including capital letters.
+4. **A new password for the `Robot-Fallback` network.** Make one up, with 8 to 63 characters, and type it twice.
+   `Robot-Fallback` is a Wi-Fi network that the Pi starts itself if it cannot join yours for about a minute,
+   so you can still reach it.
+5. **A GitHub code.** The script shows a short code and a web address. Open the address in a browser on your
+   laptop, sign in to GitHub if asked, and type in the code. This lets the Pi download the robot's program.
+
+**You should see** `DONE. The Pi is ready.` in green at the end. Just above it is a list of checks. Good results look
+like this: the name is `robot`, the Wi-Fi is connected, `pigpiod` is `active`, `throttled=0x0` (the power supply is
+strong enough), and `ALL ROBOT PYTHON PACKAGES OK`. One empty result is expected: `i2cdetect` shows no devices
+until you wire up the sensors later.
+
+**If it stops with a message,** read the message. It says what failed. Fix the problem and run the same command
+again. Running it again is safe, and it carries on from the start.
+
+**What the script does:**
+- finds the Pi on your Wi-Fi, and makes a "key" for logging in, so you do not need the password after this
+- installs the programs and settings the robot needs, and turns on the Pi's serial port and I2C port
+  (the two ways the sensors talk to it)
+- builds a helper program that reads the wheel sensors (`pigpio`)
+- sets up the Wi-Fi safety net, and a timer that restarts the Pi if it freezes
+- restarts the Pi, and installs the robot's program in the `~/robot` folder
+- runs `verify.sh`, a read-only check you can run again at any time:
+  `ssh -t -i "$env:USERPROFILE\.ssh\id_ed25519_robot" <user>@robot.local "bash verify.sh"`
+
+Nothing it does can make the robot move. The robot's program does not start by itself.
+
+### 1.3 Optional last step: turn off password login
+
+This makes the Pi safer: only your key can log in. Do it only once you have logged in with the key at least
+once. If you lock yourself out, the only fix is to write the card again.
+
+1. Open PowerShell and run these three lines. Replace `<user>` with your Pi user name. Leave this window
+   open. If something goes wrong later, it is your way back in (type `bash lockdown.sh undo` in it).
    ```powershell
-   $boot = 'E:\'      # the bootfs drive letter
-   $openssl = "$env:ProgramFiles\Git\usr\bin\openssl.exe"   # ships with Git for Windows
-   $hash = & $openssl passwd -6      # asks for the password twice
-   $utf8 = New-Object System.Text.UTF8Encoding $false
-   [IO.File]::WriteAllText("${boot}ssh", '', $utf8)
-   [IO.File]::WriteAllText("${boot}userconf.txt", "<user>:$hash`n", $utf8)
+   $pi = '<user>@robot.local'
+   $key = "$env:USERPROFILE\.ssh\id_ed25519_robot"
+   ssh -i $key -o IdentitiesOnly=yes $pi
    ```
-   The files must have no byte-order mark and LF line endings, which is why the commands
-   use `WriteAllText` and not `Out-File`. This method has no Wi-Fi setting: Raspberry Pi
-   OS no longer reads `wpa_supplicant.conf`. Use the Imager's Wi-Fi step, or plug in
-   Ethernet and run `sudo nmcli device wifi connect '<name>' --ask` once.
-4. If you re-flash a card, clear the old host key: `ssh-keygen -R robot.local`.
+2. Open a **second** PowerShell window, run the same first two lines (`$pi = ...` and `$key = ...`), and then:
+   ```powershell
+   ssh -t -i $key -o IdentitiesOnly=yes $pi "bash lockdown.sh"
+   ```
+   It lists the keys that will keep working and asks you to type `LOCKDOWN`.
+3. Check it from a **third** window (run the first two lines there too). The first command should work. The
+   second should end with `Permission denied`:
+   ```powershell
+   ssh -i $key -o IdentitiesOnly=yes $pi "echo key login works"
+   ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password $pi
+   ```
 
-### 1.2 Run the setup script
-
-The script updates the Pi and installs the packages; enables the UART and I2C and turns
-Bluetooth off; builds pigpio v79 from source as a service (Raspberry Pi OS Trixie has no
-`pigpio` package; the wheel encoders and the HC-SR04 both use it); sets the hardware
-watchdog, the journald limits and SSH-after-network ordering; and sets up Wi-Fi recovery:
-if the normal network is gone for about a minute and one retry fails, the Pi starts a
-`Robot-Fallback` hotspot at `10.42.0.1`. It asks for the normal Wi-Fi name (the saved
-profile from 1.1 must exist) and for the hotspot password (8 to 63 characters). On the
-laptop, from the repository root:
-```powershell
-$pi = '<user>@robot.local'
-scp pi/setup.sh pi/project.sh pi/verify.sh "${pi}:"
-ssh -t $pi "bash setup.sh && sudo reboot"
-```
-`dtoverlay=disable-bt` moves Bluetooth off the main UART. Without it, `/dev/serial0` on a
-Pi 4 is the mini UART, whose baud rate follows the CPU clock and corrupts the LiDAR's
-230400-baud stream. The recovery check does not move the Pi back to the normal network
-once the hotspot is up; reboot it after the normal network returns. No robot program
-starts at boot: nothing on the Pi may move the robot unless you run it.
-
-### 1.3 Key login
-
-After the reboot, still in PowerShell. This creates a key just for the robot (press Enter
-at the passphrase prompt for none), installs it, and tests it:
-```powershell
-$key = "$env:USERPROFILE\.ssh\id_ed25519_robot"
-New-Item -ItemType Directory -Force "$env:USERPROFILE\.ssh" | Out-Null
-if (-not (Test-Path $key)) { ssh-keygen -t ed25519 -f $key -C robot }
-scp "${key}.pub" "${pi}:robot-key.pub"
-ssh $pi "install -d -m 700 ~/.ssh && { echo; tr -d '\r' < ~/robot-key.pub; } >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && rm ~/robot-key.pub"
-ssh -i $key -o IdentitiesOnly=yes -o PasswordAuthentication=no -o BatchMode=yes $pi "echo key login works"
-```
-Continue only if the last command prints `key login works`. The password still works at
-this point.
-
-### 1.4 Install the project
-
-The repository is private, so the clone needs a GitHub login first. The script runs
-`gh auth login` (it prints a code and a link; open the link in a browser on the laptop and
-enter the code), clones into `~/robot`, builds the virtual environment, installs
-`src/robot/requirements-pi.txt` and imports every package:
-```powershell
-ssh -t -i $key -o IdentitiesOnly=yes $pi "bash project.sh"
-```
-
-### 1.5 Verify
-
-Read-only; run it again any time:
-```powershell
-ssh -t -i $key -o IdentitiesOnly=yes $pi "bash verify.sh"
-```
-Expect: hostname `robot`, `aarch64`, Debian 13; `wlan0` connected; serial hardware `0`,
-console `1`, I2C `0`; `/dev/serial0` and `/dev/i2c-1`; pigpiod `79`, enabled and active;
-the three watchdog values `30s`, `10s`, `2min`; `sshd` config ok; `avahi-daemon` and
-`robot-network-recovery.timer` enabled and active; ext4 `clean`; `throttled=0x0`; no
-failed units; `ALL ROBOT PYTHON PACKAGES OK`; `git` on `main` with a clean tree.
-`i2cdetect -y 1` shows nothing until the AS5600 (`0x36`) and MPU-6050 (`0x68`) are wired.
-
-### 1.6 Last step: turn off SSH passwords and root login
-
-Do this only after 1.3 printed `key login works`. Keep a **second** window logged in with
-the key (`ssh -i $key -o IdentitiesOnly=yes $pi`) as your way back in: an open session
-survives the change, and `bash lockdown.sh undo` in it reverts it. Then, in the first
-window:
-```powershell
-scp pi/lockdown.sh "${pi}:"
-ssh -t -i $key -o IdentitiesOnly=yes $pi "bash lockdown.sh"
-```
-The script lists the keys that will keep working, makes you type `LOCKDOWN`, checks the
-configuration, and undoes itself if the effective settings are not all `no`. Then confirm
-from a new window that the key still works and a password does not:
-```powershell
-ssh -i $key -o IdentitiesOnly=yes $pi "echo key login works"
-ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password $pi    # must say: Permission denied
-```
-If the hotspot is ever needed, connect the laptop to `Robot-Fallback` and run
-`ssh -i $key -o IdentitiesOnly=yes <user>@10.42.0.1`.
+**If the Pi ever drops off your Wi-Fi:** join the laptop to the `Robot-Fallback` network, using the password you
+chose, then run `ssh -i $key -o IdentitiesOnly=yes <user>@10.42.0.1`. The Pi does not go back to your normal network
+by itself once it has started this network. Restart it after your normal network works again.
 
 ---
 
 ## 2. Power
 
+The robot has two separate power supplies. The Pi gets its own, so that the motors cannot
+disturb it.
+
 ```
- 18650 × 2 pack (~7.4 V) ──► kill switch ──► L298N +12V / GND
- USB-C power bank (5 V / 3 A) ─────────────► Pi 4 USB-C
+ two 18650 cells (about 7.4 V) ──► kill switch ──► L298N motor driver (+12V and GND)
+ USB-C power bank (5 V, 3 A) ───────────────────► Raspberry Pi (USB-C socket)
  every ground joined: battery −, L298N GND, Pi GND
 ```
 
-- The Pi has its own supply. **Do not** power it from the L298N's 5 V regulator:
-  motor current makes that rail sag and resets the Pi mid-run.
-- Leave the L298N's `5V-EN` jumper on; its regulator powers only the driver's own
-  logic.
-- The kill switch goes in the battery pack's positive lead, so the motors can be
-  cut instantly.
+- **Join all the grounds.** "Ground" (GND, or the minus wire) is the common return path.
+  The three parts must share one, or their signals will not make sense to each other.
+- **Do not power the Pi from the motor driver's 5 V output.** When the motors draw current
+  that output dips, and the Pi restarts in the middle of a run.
+- **Leave the small plastic jumper marked `5V-EN` on the motor driver.** Its 5 V output
+  powers only the driver's own circuits.
+- **The kill switch goes in the battery pack's plus (red) wire.** Switching it off cuts the
+  power to the motors at once.
 
----
-
-## 3. Motors and L298N
-
-Each encoder motor has a 6-pin cable carrying both the motor and the encoder:
-M+ and M− go to the L298N (left motor to `OUT1/OUT2`, right to `OUT3/OUT4`); the
-encoder pins are wired in §6. The caster is passive.
-
-| L298N | Pi (BCM) | Purpose |
-|---|---|---|
-| ENA | GPIO 12 | left speed (PWM) |
-| IN1 | GPIO 5 | left direction |
-| IN2 | GPIO 6 | left direction |
-| IN3 | GPIO 13 | right direction |
-| IN4 | GPIO 19 | right direction |
-| ENB | GPIO 18 | right speed (PWM) |
-| GND | GND | shared ground (required) |
-
-Test:
-```bash
-python -c "from gpiozero import Robot; from time import sleep; \
-r=Robot(left=(5,6,12), right=(13,19,18)); r.forward(0.4); sleep(1); r.stop()"
+**From this section on, most test commands run on the Pi.** To get to the Pi, open
+PowerShell on your laptop and run these lines. Then run the second set to get to the robot's
+program. When you are done, type `exit` to come back to your laptop.
+```powershell
+$pi = '<user>@robot.local'
+$key = "$env:USERPROFILE\.ssh\id_ed25519_robot"
+ssh -i $key -o IdentitiesOnly=yes $pi
 ```
-The robot should roll forward for about a second. If a wheel turns backward,
-swap that motor's M+ and M−. Speed and straight-line trim are set later by
-`python -m src.robot.calibrate motors` (target 0.25 m/s: a 1 m line in about
-4 s).
+```bash
+cd ~/robot
+source .venv/bin/activate
+```
+After the second set, the start of the line shows `(.venv)`. The commands marked `bash` in
+this guide run on the Pi at that point.
 
 ---
 
-## 4. Ultrasonic turret
+## 3. Motors and the L298N motor driver
 
-The HC-SR04 rides on `us_rotor`, in `us_head_carrier`. The FS90R servo turns the
-rotor through a 28:34 gear pair (`us_pinion` on the servo horn). Its four wires pass
-through the slip ring so they never wind up. The AS5600 on `us_gantry` reads a
-magnet in the top of the rotor's hub and reports the rotor angle over I²C.
+Each motor has a cable with six wires: two carry power to the motor, and four belong to the
+wheel-turn sensor ("encoder"). The two power wires (M+ and M−) go to the L298N. The left
+motor goes to `OUT1` and `OUT2`, and the right motor to `OUT3` and `OUT4`. The sensor wires
+are in section 6. The caster (the small front wheel) has no wires.
 
-### HC-SR04, through the slip ring
+Connect the L298N to the Pi like this. The numbers are the Pi's pin numbers ("GPIO" numbers,
+the labels used in the Pi's pin diagrams):
 
-The HC-SR04's four pins connect to four of the slip ring's rotor wires; the
-matching stator wires go to the Pi. ECHO is a 5 V signal, so it passes through a
-divider (1 kΩ from ECHO to the GPIO, 2 kΩ from the GPIO to GND) on the stator
-side.
+| L298N pin | Pi pin | What it does |
+|---|---|---|
+| ENA | GPIO 12 | left motor speed |
+| IN1 | GPIO 5 | left motor direction |
+| IN2 | GPIO 6 | left motor direction |
+| IN3 | GPIO 13 | right motor direction |
+| IN4 | GPIO 19 | right motor direction |
+| ENB | GPIO 18 | right motor speed |
+| GND | GND | shared ground (you must connect this) |
+
+**Test it.** First lift the robot so its wheels are off the table, and keep your hand near the
+kill switch. Then run this on the Pi. It is one long line:
+```bash
+python -c "from gpiozero import Robot; from time import sleep; r=Robot(left=(5,6,12), right=(13,19,18)); r.forward(0.4); sleep(1); r.stop()"
+```
+**You should see** both wheels turn forward for about one second, then stop. If one wheel turns
+backward, swap that motor's M+ and M− wires. Later, `python -m src.robot.calibrate motors` sets
+the exact speed and corrects any pull to one side. The target speed is 0.25 m/s, which covers a
+1 m line in about 4 seconds.
+
+---
+
+## 4. The ultrasonic head
+
+The HC-SR04 sound sensor sits on a turning part called `us_rotor`, inside `us_head_carrier`. A
+small servo motor (the FS90R) turns the rotor through two gears, with `us_pinion` on the
+servo's arm. The sensor's four wires pass through a slip ring, a connector that lets wires
+enter a spinning part without twisting. The AS5600 angle sensor sits on `us_gantry`. It
+reads a small magnet in the top of the rotor and tells the Pi the rotor's angle.
+
+### HC-SR04 (through the slip ring)
+
+The HC-SR04's four pins connect to four of the slip ring's wires on the spinning side. The
+matching wires on the fixed side go to the Pi. The ECHO signal is 5 V, which is too much for
+the Pi's pin. So it goes through a "voltage divider", two resistors that cut the voltage. On
+the fixed side, put a 1 kΩ resistor between ECHO and the Pi pin, and a 2 kΩ resistor between
+that Pi pin and GND.
 
 | HC-SR04 | Pi |
 |---|---|
@@ -198,7 +218,7 @@ side.
 | ECHO | GPIO 24, through the divider |
 | GND | GND |
 
-### Servo (stationary side, no slip ring)
+### Servo (fixed side; it does not go through the slip ring)
 
 | Servo wire | Pi |
 |---|---|
@@ -206,7 +226,7 @@ side.
 | + | 5 V |
 | − | GND |
 
-### AS5600 (stationary gantry, no slip ring)
+### AS5600 (on the fixed gantry; it does not go through the slip ring)
 
 | AS5600 | Pi |
 |---|---|
@@ -215,95 +235,101 @@ side.
 | SDA | GPIO 2 |
 | SCL | GPIO 3 |
 
-`i2cdetect -y 1` should show **0x36**.
+On the Pi, run `i2cdetect -y 1`. **You should see** the number `36` in the grid. That is the
+AS5600 answering.
 
 ### Assembly
 
-The module is built on the bench, then slid onto the robot. Every screw is in
-`hardware/README.md` ("Screws", "Assembly order", steps 7-12).
+Build this module on the bench first, then slide it onto the robot. Every screw is listed in
+`hardware/README.md` ("Screws" and "Assembly order", steps 7 to 12).
 
-1. Screw the servo into its pocket in `us_base`, shaft up (2 × M2 × 8).
-2. Fit the horn with the servo's own screw, and drop `us_pinion` over it.
-3. Screw the slip ring's flange onto the collar's journal (2 × M2 × 6).
-4. On `us_rotor`: screw on `us_head_carrier` (2 × M3 × 8), drop the HC-SR04 in
-   from the top and pin it with two pieces of 1.75 mm filament, then fit the
-   carrier top (2 × M3 × 16). Fit `us_counterweight` through its slot
-   (2 × M3 × 16), load the trim wells with M3 nuts and drive the four M3 × 20 trim
-   bolts up from below. Glue the diametric magnet into the top of the hub.
-5. Press the rotor onto the journal so its boss seats in the slip ring's socket.
-   A dab of dry PTFE lube on the graphite thrust face helps. Turned by hand, the
-   rotor should spin freely and the gears mesh without binding. If it spins
-   unevenly with the wiring fitted, move nuts between the trim wells.
-6. Screw the AS5600 onto `us_gantry` (2 × M3 × 8), then the gantry onto the base
-   from below (2 × M3 × 12). The chip sits about 2 mm above the magnet;
-   `i2cdetect` should still show 0x36 as the rotor turns.
-7. Slide the module onto the rail from the robot's right side until the latch
-   clicks, then push the harness plug onto the dock (`hardware/README.md`,
-   "Swapping sensors").
+1. Screw the servo into its pocket in `us_base`, with its shaft pointing up (2 screws, M2 × 8).
+2. Fit the servo's arm with the screw that comes with it. Drop `us_pinion` over the arm.
+3. Screw the slip ring's flange onto the collar's rounded stub (2 screws, M2 × 6).
+4. Work on `us_rotor`:
+   - Screw on `us_head_carrier` (2 screws, M3 × 8).
+   - Drop the HC-SR04 in from the top and hold it with two short pieces of 1.75 mm filament.
+   - Fit the carrier top (2 screws, M3 × 16).
+   - Fit `us_counterweight` through its slot (2 screws, M3 × 16).
+   - Put M3 nuts in the small wells and drive the four M3 × 20 bolts up from below. This balances the rotor.
+   - Glue the round magnet into the top of the hub.
+5. Press the rotor onto the stub so that its boss sits in the slip ring's socket. A dab of dry
+   PTFE lubricant on the graphite face helps. Turn it by hand. It should spin freely and the gears
+   should not bind. If it spins unevenly once the wires are fitted, move nuts between the wells.
+6. Screw the AS5600 onto `us_gantry` (2 screws, M3 × 8), then screw the gantry onto the base from
+   below (2 screws, M3 × 12). The chip should sit about 2 mm above the magnet. `i2cdetect`
+   should still show `36` while you turn the rotor.
+7. Slide the module onto the rail from the robot's right side until the latch clicks. Then push
+   the harness plug onto the dock (see "Swapping sensors" in `hardware/README.md`).
 
-### Calibration and test
+### Calibrate and test
 
-Run these three in order:
+Run these three commands on the Pi, in this order. Each one asks you to do something and tells
+you what to do.
 
-1. `python -m src.robot.calibrate sonar-dir`: turn the unpowered rotor a quarter
-   turn counter-clockwise by hand. This sets `SONAR_SPIN_SIGN` so bearings count
-   counter-clockwise (+90° = left), the same as the simulator, however the magnet
-   is mounted.
-2. `python -m src.robot.calibrate spin`: sets the servo command for about
-   1.25 rev/s, counter-clockwise (`SONAR_SPIN_VALUE`). If the rotor turns the
-   other way, the step reverses the command itself.
-3. `python -m src.robot.calibrate sonar-offset`: with the HC-SR04 facing straight
-   ahead, sets `SONAR_FORWARD_OFFSET_DEG` so that direction reads 0°.
+1. `python -m src.robot.calibrate sonar-dir`. Turn the rotor by hand, with the power off, a
+   quarter turn **anticlockwise** (counter-clockwise, as seen from above). This teaches the
+   program which way is which, so that +90° is to the left, the same as in the simulation, no
+   matter how the magnet was glued.
+2. `python -m src.robot.calibrate spin`. This finds the servo setting that turns the rotor at
+   about 1.25 turns a second, anticlockwise. If the rotor turns the other way, the step reverses it itself.
+3. `python -m src.robot.calibrate sonar-offset`. With the HC-SR04 pointing straight ahead, this
+   sets the angle so that straight ahead reads 0°.
 
+Then test the sensor:
 ```bash
 python -m src.robot.sensors --selftest ultrasonic
 ```
-Hold a book at 10, 30, and 60 cm. The output should show a clear minimum near 0°
-and "--" (no echo) elsewhere, refreshing about once a second.
+Hold a book 10, 30 and 60 cm in front of the sensor. **You should see** a clear low number near
+0° and `--` (meaning no echo) at other angles. The display refreshes about once a second.
 
 ---
 
-## 5. LiDAR (LD19)
+## 5. The LiDAR (LD19)
 
-The LD19 connects directly to the Pi's UART; its bundled USB adapter is not
-used.
+The LD19 plugs directly into the Pi's serial port. You do not use the small USB adapter that
+comes with it.
 
-1. Wire the LD19's four-wire cable: **VCC → 5 V**, **GND → GND**, **LiDAR TX →
-   GPIO 15** (Pi RX), **LiDAR RX → GPIO 14** (Pi TX; unused by the driver). The
-   LD19's TX is 3.3 V logic, so it connects directly.
-2. The device is `/dev/serial0` (`LIDAR_PORT` in `src/robot/sensors.py`), enabled
-   in §1.
-3. `src/robot/lidar_ld19.py` is the driver: each control step it reads the bytes
-   waiting on the serial port, parses the 47-byte packets (230400 8N1), checks
-   each packet's CRC-8, converts every point's angle to the robot's
-   counter-clockwise frame, and keeps the newest return at each bearing.
-4. Screw the LD19 to `lidar_base`'s pedestal (3 × M2.5 × 8), with its forward mark
-   facing ahead, fill the ballast box and press on its lid. Slide the module onto
-   the rail from the robot's right side until the latch clicks, and push the
-   harness plug onto the dock.
-   `python -m src.robot.calibrate lidar` measures the remaining angle offset
-   (`LIDAR_FORWARD_OFFSET_DEG`) with a dowel dead ahead, then asks for the dowel
-   on the robot's left and checks it reads +90°. The LD19 measures angles
-   clockwise and the robot counter-clockwise; this check confirms the driver's
-   conversion on your hardware.
+1. Wire the LD19's four-wire cable like this:
+   - the 5 V wire to **5 V**
+   - GND to **GND**
+   - the LiDAR's TX (transmit) wire to **GPIO 15** (the Pi's receive pin)
+   - the LiDAR's RX (receive) wire to **GPIO 14** (the Pi's transmit pin; the program does not use it)
 
+   The LD19's signal is 3.3 V, so it connects straight to the Pi.
+2. The program reads it from `/dev/serial0`, set by `LIDAR_PORT` in `src/robot/sensors.py`. The Pi setup in
+   section 1 already switched this on.
+3. The file `src/robot/lidar_ld19.py` is the driver. On every update it:
+   - reads the bytes waiting on the serial port
+   - decodes the 47-byte packets (230400 baud, 8N1)
+   - checks each packet for damage (the "CRC-8" check)
+   - turns each angle into the robot's anticlockwise convention
+   - keeps the newest reading at each angle
+4. Screw the LD19 onto the pedestal on `lidar_base` (3 screws, M2.5 × 8), with its forward mark
+   pointing ahead. Fill the weight box and press on its lid. Slide the module onto the rail from the
+   robot's right side until the latch clicks, then push the harness plug onto the dock.
+5. Run `python -m src.robot.calibrate lidar`. It asks you to hold a dowel straight ahead and measures
+   the remaining angle error (`LIDAR_FORWARD_OFFSET_DEG`). Then it asks you to hold the dowel on the
+   robot's left and checks it reads +90°. The LD19 counts angles clockwise and the robot counts
+   anticlockwise, so this check confirms that the program's conversion is right on your hardware.
+
+Then test the sensor:
 ```bash
 python -m src.robot.sensors --selftest lidar
 ```
-Place a box 50 cm ahead: the output should show a clear minimum near 0°.
+Put a box 50 cm in front. **You should see** a clear low number near 0°.
 
 ---
 
-## 6. IMU and wheel encoders
+## 6. The turn sensor and the wheel-turn sensors
 
-These give the robot its own motion estimate (`src/robot/odometry.py`): heading
-from the gyro, forward speed from the wheel encoders.
+These give the robot its own idea of how it is moving (`src/robot/odometry.py`). The turn sensor
+(a gyroscope) gives the direction it faces, and the wheel sensors give its speed.
 
-### MPU-6050
+### MPU-6050 turn sensor
 
-Screw the board flat onto its pads on the deck, under the Pi, chip up
-(2 × M3 × 8): its Z axis must point straight up, because the robot reads yaw from
-the gyro's Z axis.
+Screw the board flat to its pads on the deck, under the Pi, with the chip facing up (2 screws,
+M3 × 8). Its Z axis must point straight up, because the robot reads its turning from that axis.
 
 | MPU-6050 | Pi |
 |---|---|
@@ -312,73 +338,72 @@ the gyro's Z axis.
 | SDA | GPIO 2 |
 | SCL | GPIO 3 |
 
-It shares the I²C bus with the AS5600; `i2cdetect -y 1` should show **0x68** as
-well as 0x36.
+It shares its two wires with the AS5600. On the Pi, `i2cdetect -y 1` should now show **68** as
+well as 36.
 
-### Wheel encoders
+### Wheel-turn sensors (encoders)
 
-| Encoder pin | Pi |
+| Sensor pin | Pi |
 |---|---|
-| Left A / B | GPIO 16 / GPIO 20 |
-| Right A / B | GPIO 21 / GPIO 26 |
+| Left A and B | GPIO 16 and GPIO 20 |
+| Right A and B | GPIO 21 and GPIO 26 |
 | VCC | **3.3 V** |
 | GND | GND |
 
-Power the encoders from **3.3 V**, not 5 V: their outputs swing to their supply
-voltage, and the Pi's pins tolerate only 3.3 V. The `pigpiod` service must be
-running (§1).
+Power these from **3.3 V, not 5 V**. Their signals swing up to whatever voltage they are powered at,
+and the Pi's pins can only take 3.3 V. The `pigpiod` program must be running (the setup in section 1
+made it start by itself).
 
-### Calibration
+### Calibrate
 
 ```bash
 python -m src.robot.calibrate odometry
 ```
-With the motors switched off, push the robot along a 1.00 m line, then turn it
-one full turn counter-clockwise by hand. The script prints the encoder counts
-per wheel revolution and the direction signs for both encoders and the gyro;
-paste them into `odometry.py` and `hardware/params.py`.
+With the motors switched off, push the robot by hand along a 1.00 m line. Then turn it one full turn
+anticlockwise. The script prints how many counts make one wheel turn, and which way each wheel sensor and
+the turn sensor count. Paste those numbers into `odometry.py` and `hardware/params.py`.
 
 ---
 
-## 7. Mounting checklist
+## 7. Check the build
 
-- [ ] `python hardware/verify_fit.py` passes.
-- [ ] The LiDAR scan plane and the HC-SR04 axis are both 95 ± 3 mm above the
-      floor.
-- [ ] Both sensors face straight ahead at rest, on the robot's centreline.
-- [ ] Nothing but the sensor reaches the 95 mm plane; wires are routed low.
-- [ ] Everything on the deck is fastened and does not shift between runs.
-- [ ] The kill switch can be reached without chasing the robot.
-- [ ] Both configurations weigh the same within ±10 g, using spare nuts in the
-      LiDAR module's ballast box. Record both masses.
+- [ ] `python hardware/verify_fit.py` passes (run it on your laptop)
+- [ ] The LiDAR's scanning level and the HC-SR04's centre line are both 95 mm above the floor, within 3 mm
+- [ ] Both sensors point straight ahead when at rest, on the robot's centre line
+- [ ] Nothing except the sensor reaches the 95 mm level, and the wires run low
+- [ ] Everything on the deck is fastened and does not shift between runs
+- [ ] You can reach the kill switch without chasing the robot
+- [ ] The robot weighs the same, within 10 g, with either module. Use spare nuts in the LiDAR module's weight box to match them. Write both weights down.
 
 ---
 
-## 8. Running
+## 8. Run the robot
 
+Run this on the Pi:
 ```bash
 python -m src.robot.run_trial --sensor <lidar|ultrasonic> --controller policy --session N --run NN
 ```
+Replace `<lidar|ultrasonic>` with `lidar` or `ultrasonic`, `N` with the session number, and `NN` with the
+run number (for example `--session 1 --run 03`).
 
-`run_trial` checks that the sensor is returning data, waits for Enter, runs the
-50 Hz control loop, prompts for the values it cannot measure, and appends one
-row to `data/runs.csv`. Omit `--controller policy` for a run of the reference
-reflex. Copy `data/runs.csv` off the Pi after every session.
+The program checks that the sensor is sending data, then waits for you to press Enter. It then drives the
+course, updating 50 times a second. At the end it asks for the values it cannot measure, and adds one row to
+`data/runs.csv`. Leave out `--controller policy` to run the simple reference program instead. After every
+session, copy `data/runs.csv` off the Pi.
 
 ### Before the first trial
 
+Run these on the Pi, from the `~/robot` folder with `(.venv)` showing:
 ```bash
-# on the Pi, in the project folder with the virtual environment active
 python -m src.robot.calibrate
-python -m src.robot.policy_runner fake     # the full pipeline with no hardware; the loop should hold about 50 Hz
-python -m src.robot.run_trial --sensor lidar --controller policy --session 0 --run 00   # practice run; session 0 is discarded
+python -m src.robot.policy_runner fake     # runs the whole program with no hardware; it should hold about 50 updates a second
+python -m src.robot.run_trial --sensor lidar --controller policy --session 0 --run 00   # a practice run; session 0 is thrown away
 ```
 
-`calibrate` walks through each step and prints the constants to paste into
-`odometry.py`, `motors.py`, `sensors.py`, and `hardware/params.py`. Steps can be
-run on their own: `python -m src.robot.calibrate odometry` (also `motors`,
-`lidar`, `sonar-dir`, `spin`, `sonar-offset`; run the three sonar steps in that
-order).
+`calibrate` goes through each step, and prints the numbers to paste into `odometry.py`, `motors.py`,
+`sensors.py` and `hardware/params.py`. You can also run one step on its own, for example
+`python -m src.robot.calibrate odometry`. The other steps are `motors`, `lidar`, `sonar-dir`, `spin` and
+`sonar-offset`. Run the three ultrasonic ones in that order.
 
 ---
 
@@ -388,11 +413,14 @@ These run in PowerShell on Windows. Background: [`simulation.md`](simulation.md)
 
 ### Laptop setup (once)
 
+If you have not already done it in `BUILD.md` step 0.2, run this in PowerShell in the top folder:
 ```powershell
-python -m venv .venv-rl
-.venv-rl\Scripts\Activate.ps1        # Linux/macOS: source .venv-rl/bin/activate
-pip install -r sim/rl/requirements-rl.txt
-pip install -r analysis/requirements.txt     # for analyze.py
+powershell -ExecutionPolicy Bypass -File setup-laptop.ps1
+```
+It installs Python if needed, makes the private Python workspace (`.venv-rl`), installs every package, and runs
+the project's self-check. In each new PowerShell window, switch the workspace on first:
+```powershell
+.venv-rl\Scripts\Activate.ps1
 ```
 
 ### Simulate

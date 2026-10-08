@@ -1,215 +1,210 @@
 # Printed parts
 
-Fifteen printed parts mount the sensors and electronics on a 2WD chassis kit with a
-front caster: seven on the chassis, six in the ultrasonic module and two in the LiDAR
-module. Three more are a printer test coupon and the course props (`cone`,
-`wall_corner`). Everything is PLA.
+Fifteen 3D-printed parts hold the sensors and electronics on a 2-wheel chassis kit with a
+front caster wheel. Seven go on the chassis, six make up the ultrasonic module, and two make
+up the LiDAR module. Three more things are printed as well: a test piece for your printer
+and the course props (`cone` and `wall_corner`). Everything is printed in PLA plastic.
 
 ```
-cad/sensorbot.scad   OpenSCAD source of every part. Values marked MEASURE depend on
-                     the kit and parts you have; confirm them before the final print.
-build_stl.py         python hardware/build_stl.py   -> stl/*.stl, robot_assembled.glb
-verify_fit.py        python hardware/verify_fit.py  -> FIT_REPORT.md
-params.py            the dimensions the simulator and exports use, checked against the CAD
-stl/                 the rendered parts, in print orientation (never edited by hand)
-robot_assembled.glb  every printed part in its assembled position (metres, +Z up)
-FIT_REPORT.md        the latest verification result
+cad/sensorbot.scad   The design file for every part. A number marked MEASURE depends on the kit
+                     and parts you have. Measure it and type it in before you print.
+build_stl.py         Run it as python hardware/build_stl.py. It makes stl/*.stl and robot_assembled.glb.
+verify_fit.py        Run it as python hardware/verify_fit.py. It writes FIT_REPORT.md.
+params.py            The sizes the simulation and the exports use. verify_fit.py checks them against the design.
+stl/                 The finished printable parts, already turned the way they print. Do not edit by hand.
+robot_assembled.glb  Every printed part in its place (in metres, with +Z up). Opens in any 3D viewer.
+FIT_REPORT.md        The result of the latest check.
 ```
 
-## Workflow
+## How to make the parts
 
-```bash
-# OpenSCAD 2025 or later on the PATH, or set OPENSCAD to its full path
-# (PowerShell: $env:OPENSCAD = "C:\path\to\openscad.exe")
+Run these on your laptop, in the top folder, with `(.venv-rl)` showing. If you have not
+installed the packages and OpenSCAD yet, do step 0.2 in `BUILD.md` first.
+```powershell
+# OpenSCAD 2025 or later must be on the PATH, or give its full path:
+# $env:OPENSCAD = "C:\path\to\openscad.exe"
 pip install trimesh manifold3d shapely
 python hardware/build_stl.py --plate-top 45.0
-python hardware/verify_fit.py        # every check must pass
+python hardware/verify_fit.py        # every check must say PASS
 ```
 
-**Measure the plate height first.** `--plate-top` is the height from the floor to the
-top face of the chassis kit's acrylic plate. The CAD accepts 40 to 52 mm; only the
-turret shim (and what sits on the deck) changes with it, and the sensors stay at
-95 mm. If your plate is above 52 mm, notch the acrylic under the servo rather than
-changing the parts. Measure the other MEASURE values in `sensorbot.scad` too
-(`BUILD.md` §3.4 lists them), change them there and in `params.py`, rebuild, and
-re-verify before printing.
+**Measure before you print.** Printing a part that does not fit wastes hours and plastic.
+Measure these first, then type them in as described.
 
-## Parts
+1. **The height of the chassis kit's clear plate.** Measure from the floor to the top of the
+   plate, in millimetres. This is the number after `--plate-top` (use your number in place of
+   `45.0`). The design accepts 40 to 52 mm. Only the spacer `turret_shim` (and whatever sits on
+   the deck) changes with it. The sensors stay at 95 mm. If your plate is higher than 52 mm,
+   cut a notch in the plate under the servo instead of changing the parts.
+2. **Every other `MEASURE` number** in `sensorbot.scad`. `BUILD.md` step 3.4 lists them. Change
+   each one in `sensorbot.scad` and in `params.py`, run `build_stl.py` again, and run
+   `verify_fit.py` again. Print only when every check says PASS.
 
-| Part | Purpose |
+## The parts
+
+| Part | What it does |
 |---|---|
 | **Chassis** | |
-| `deck` | Main plate on the kit's acrylic. Carries the Pi 4, the L298N, the IMU (flat, under the Pi, on the robot's centreline), the harness dock and the clip for the battery holder's inline switch. Countersunk M3 screws clamp deck, acrylic, belly frame and cradle together into captive nuts. |
-| `turret_shim` | Spacer between the deck and the rail; the only part whose height follows `--plate-top`. Pinned to both. |
-| `turret_rail` | The fixed half of the sensor mount: a male dovetail with a preload strip, a hard stop, and a snap latch that holds the module. |
-| `harness_plug` | Keyed plug on the module's wiring pigtail; mates with the dock on the deck one way only. |
-| `belly_frame` | Under the acrylic: holds the battery tray in grooves and the front of the electronics. |
-| `battery_tray` | Holds the 2 × 18650 holder; slides out of the belly frame for charging and clicks home. |
-| `bank_cradle` | Under the front of the acrylic: holds the USB-C power bank for the Pi. The bank slides out sideways over two lips. |
+| `deck` | The main plate that sits on the kit's clear plate. It carries the Pi, the motor driver (L298N), the turn sensor (flat, under the Pi, on the robot's centre line), the socket for the sensor wiring, and the clip for the battery holder's on/off switch. Flat-head M3 screws clamp the deck, the plate, the belly frame and the cradle together, into nuts held in slots. |
+| `turret_shim` | A spacer between the deck and the rail. It is the only part whose height follows `--plate-top`. It is pinned to both. |
+| `turret_rail` | The fixed half of the sensor mount. It is a sliding joint (a "dovetail") with a spring strip, a stop, and a snap latch that holds the module in place. |
+| `harness_plug` | A plug on the end of the module's wires. It fits the socket on the deck one way round only. |
+| `belly_frame` | Under the clear plate. It holds the battery tray in grooves and the front of the electronics. |
+| `battery_tray` | Holds the holder for two 18650 cells. It slides out of the belly frame for charging, and clicks back in. |
+| `bank_cradle` | Under the front of the clear plate. It holds the USB-C power bank that powers the Pi. The bank slides out sideways over two lips. |
 | **Ultrasonic module** | |
-| `us_base` | Module plate with the female dovetail, the servo towers and the bearing collar. |
-| `us_rotor` | Spins on the collar's journal, driven by the pinion; carries the slip ring's rotating end and the encoder magnet. |
-| `us_head_carrier` | Holds the HC-SR04, transducers at 95 mm and 40 mm from the spin axis. |
-| `us_counterweight` | Balances the head; trimmed with M3 nuts. |
-| `us_pinion` | 28-tooth gear on the FS90R servo horn, driving the rotor's 34 teeth. |
-| `us_gantry` | Holds the AS5600 encoder over the magnet. Its neck is the only thing in the ultrasonic's view (see below). |
+| `us_base` | The module's base plate. It has the matching half of the sliding joint, the towers for the servo, and the collar that the rotor turns on. |
+| `us_rotor` | The turning part. It spins on the collar, driven by the small gear, and carries the spinning end of the slip ring and the magnet. |
+| `us_head_carrier` | Holds the HC-SR04, with its two sound transducers (the round "eyes") 95 mm and 40 mm from the spin axis. |
+| `us_counterweight` | Balances the head. You adjust it with M3 nuts. |
+| `us_pinion` | A 28-tooth gear on the servo's arm. It drives the rotor's 34 teeth. |
+| `us_gantry` | Holds the AS5600 angle sensor over the magnet. Its narrow neck is the only part in the ultrasonic sensor's view (see "Parts that block the view"). |
 | **LiDAR module** | |
-| `lidar_base` | Module plate with the female dovetail and the pedestal that puts the LD19's window at 95 mm; a ballast box behind it. |
-| `lidar_ballast_lid` | Press-fit lid over the ballast box. |
+| `lidar_base` | The module's base plate. It has the matching half of the sliding joint and a pedestal that puts the LD19's window at 95 mm. Behind it is a box for weights. |
+| `lidar_ballast_lid` | A press-fit lid for the weight box. |
 | **Other** | |
-| `tol_coupon` | **Print two first.** A dovetail slice, a nut pocket, pilot holes and a press-fit peg: check your printer against the tolerance parameters (`T_*` in `sensorbot.scad`) before printing the rest. |
-| `cone` × 14 | Course cone (see "Course cones" below). |
-| `wall_corner` × 4 | Holds the paper arena wall at each corner; taped to the floor. |
+| `tol_coupon` | **Print two of these first.** It is a small test piece with a sliding joint, a nut pocket, small screw holes, and a press-fit peg. It shows you whether your printer's accuracy matches the design (the `T_*` numbers in `sensorbot.scad`) before you print the rest. |
+| `cone` × 14 | The course cones (see "Course cones" below). |
+| `wall_corner` × 4 | Holds the paper wall at each corner. It is taped to the floor. |
 
-Every part prints in the orientation it is exported in, without supports.
+Every part prints in the position it is saved in, without supports.
 
 ![The printed parts in place, ultrasonic and LiDAR builds](../docs/robot_assembly.png)
-`FIT_REPORT.md` lists each part's size, volume and solid mass.
+
+`FIT_REPORT.md` lists each part's size, volume and weight.
 
 ## Screws
 
-Every screw is a Phillips pan head from the M2 / M2.5 / M3 kit on the bill of
-materials (row 17); a Phillips #1 driver reaches every one. The ids are the
-`FASTENERS` entries in `sensorbot.scad`, where each one's position, direction and the
-parts it passes through are listed; `sensorbot.scad` asserts that every screw is in
-the kit and has enough thread.
+Every screw is a Phillips pan-head screw from the M2, M2.5 and M3 screw kit in the parts list
+(row 17). A Phillips #1 screwdriver fits all of them. In the design file, `sensorbot.scad`
+lists each screw (the `FASTENERS` entries) with its position, its direction, and the parts it
+goes through. It also checks that every screw is in the kit and long enough.
 
-| Screw | Count | Where |
+| Screw | How many | Where |
 |---|--:|---|
-| M3 × 8 | 10 | IMU (2), L298N (4), AS5600 (2), HC-SR04 carrier to rotor (2) |
-| M3 × 12 | 10 | belly frame (4) and cradle (4) through deck and acrylic; gantry (2) |
+| M3 × 8 | 10 | turn sensor (2), motor driver (4), AS5600 (2), HC-SR04 carrier to rotor (2) |
+| M3 × 12 | 10 | belly frame (4) and cradle (4), through the deck and the clear plate; gantry (2) |
 | M3 × 16 | 7 | shim and rail (3), carrier top (2), counterweight (2) |
-| M3 × 20 | 4 | counterweight trim bolts |
-| M2.5 × 8 | 7 | Pi 4 (4), LD19 (3) |
-| M2 × 8 | 2 | FS90R servo flange |
+| M3 × 20 | 4 | the counterweight's adjusting bolts |
+| M2.5 × 8 | 7 | Pi (4), LD19 (3) |
+| M2 × 8 | 2 | servo flange |
 | M2 × 6 | 2 | slip-ring flange |
-| M2 × 4 | 1 | servo horn (the screw supplied with the servo) |
+| M2 × 4 | 1 | servo arm (the screw that comes with the servo) |
 
-Nuts: 19 M3 nuts in captive traps, plus the LiDAR ballast.
+You also need 19 M3 nuts to sit in the slots, plus the nuts you use as weights in the LiDAR module.
 
-**Acrylic plate holes.** Fifteen M3 screws pass through the kit's acrylic plate,
-each in a 3.4 mm hole at these positions (mm, from the midpoint of the rear axle,
-+X forward, +Y left). Mark them through the printed parts and drill any the kit
-plate doesn't already have:
-belly frame (10, ±28) and (−50, ±28); cradle (36, ±53.8) and (107.6, ±53.8);
-turret (56.5, 15), (109, −18) and (109, 16); L298N (50.8, 27.8), (50.8, 65.2),
-(88.2, 27.8) and (88.2, 65.2).
+**Holes in the clear plate.** Fifteen M3 screws pass through the kit's clear plate. Each goes
+through a 3.4 mm hole. The table gives the positions in millimetres, measured from the middle of
+the rear axle, with +X pointing forward and +Y pointing left. Mark each position by pushing a pen
+through the printed part, and drill any hole the kit plate does not already have:
 
-## Assembly order
+- belly frame: (10, ±28) and (−50, ±28)
+- cradle: (36, ±53.8) and (107.6, ±53.8)
+- turret: (56.5, 15), (109, −18) and (109, 16)
+- motor driver: (50.8, 27.8), (50.8, 65.2), (88.2, 27.8) and (88.2, 65.2)
 
-The order matters: several screws are covered by parts that go on later.
+## Building order
 
-1. Press M3 nuts into the traps under the deck (turret and L298N screws), in the
-   belly frame and in the cradle.
-2. Put the deck on the acrylic with the belly frame and cradle underneath, and
-   screw them together: the four belly-frame screws, then the four cradle screws.
-   Do the rear-left cradle screw before the harness plug, and the front two
-   belly-frame screws before the Pi.
-3. Screw the GY-521 (IMU) flat onto its pads, chip up (2 × M3 × 8, self-tapping).
-4. Mount the Pi 4 (4 × M2.5 × 8). 5. Mount the L298N (4 × M3 × 8).
-6. Fit the shim and rail (3 × M3 × 16), before either sensor module.
+The order matters. Some screws are hidden by parts that go on later.
 
-Ultrasonic module, on the bench:
+1. Press M3 nuts into the slots under the deck (for the turret and motor-driver screws), in the
+   belly frame, and in the cradle.
+2. Put the deck on the clear plate, with the belly frame and the cradle underneath. Screw them
+   together: the four belly-frame screws first, then the four cradle screws. Fit the rear-left cradle
+   screw before the harness plug. Fit the front two belly-frame screws before the Pi.
+3. Screw the GY-521 turn sensor flat onto its pads, chip up (2 screws, M3 × 8, which cut their own thread).
+4. Mount the Pi (4 screws, M2.5 × 8).
+5. Mount the motor driver (4 screws, M3 × 8).
+6. Fit the shim and the rail (3 screws, M3 × 16). Do this before you fit either sensor module.
 
-7. Servo into its pocket (2 × M2 × 8).
-8. Horn onto the spline with the servo's own screw; drop the pinion over the horn.
-9. Slip ring onto the collar's journal (2 × M2 × 6).
-10. Rotor: screw the head carrier to the rotor (2 × M3 × 8) before the HC-SR04
-    drops in, then the carrier top (2 × M3 × 16). Fit the counterweight through its
-    slot (2 × M3 × 16). Drop 1 to 5 M3 nuts into each trim well and drive the four
-    M3 × 20 trim bolts up from below through them. Then press the rotor onto the
-    journal, its boss into the slip ring's socket.
-11. AS5600 onto the gantry from below (2 × M3 × 8).
-12. Gantry onto the base from below (2 × M3 × 12).
+The ultrasonic module (build it on the bench):
 
-LiDAR module, on the bench: fill the ballast box (see below), press on its lid, and
-screw the LD19 to its pedestal (3 × M2.5 × 8).
+7. Put the servo in its pocket (2 screws, M2 × 8).
+8. Fit the arm on the servo's splined shaft with the servo's own screw. Drop the small gear over the arm.
+9. Screw the slip ring onto the collar's rounded stub (2 screws, M2 × 6).
+10. The rotor: screw the head carrier to the rotor (2 screws, M3 × 8) before you drop in the HC-SR04.
+    Then fit the carrier top (2 screws, M3 × 16). Fit the counterweight through its slot (2 screws,
+    M3 × 16). Drop 1 to 5 M3 nuts into each small well, and drive the four M3 × 20 bolts up from below
+    through them. Then press the rotor onto the stub, with its boss in the slip ring's socket.
+11. Fit the AS5600 onto the gantry from below (2 screws, M3 × 8).
+12. Fit the gantry onto the base from below (2 screws, M3 × 12).
 
-13. Slide the module onto the rail (below). 14. Push the harness plug onto the dock.
+The LiDAR module (build it on the bench): fill the weight box (see below), press on its lid, and screw the
+LD19 to its pedestal (3 screws, M2.5 × 8).
+
+13. Slide the module onto the rail (see "Swapping sensors").
+14. Push the harness plug onto its socket.
 
 ## Swapping sensors
 
-Both modules share one tool-free mount: a dovetail along Y on `turret_rail` and a
-matching socket in each module's plate. To fit a module, slide it onto the rail from
-the robot's right-hand side (−Y) until it reaches the stop and the latch clicks;
-then plug its harness into the dock. To remove it, unplug the harness, press the
-latch tip (the ribbed end sticking out past the rail's right edge) and slide the
-module off. A preload strip on the rail's flexure takes up the clearance, so the
-module seats in the same place every time.
+Both modules use the same tool-free mount: a sliding joint along Y on `turret_rail`, and a matching
+socket in each module's base. **To fit a module,** slide it onto the rail from the robot's right-hand
+side (the −Y side) until it reaches the stop and the latch clicks. Then plug its wires into the socket.
+**To take it off,** unplug the wires, press the tip of the latch (the ribbed end sticking out past the
+right-hand edge of the rail), and slide the module off. A spring strip on the rail takes up any slack, so a
+module sits in exactly the same place every time.
 
-The two modules must weigh the same. The LiDAR module is lighter, so fill its
-ballast box with spare nuts from the screw kit: start with 60 M3 nuts and
-40 M2.5 nuts (about 30 g; the box holds up to 55 g), then add or remove nuts until
-the whole robot matches within 10 g with either module fitted.
+The two modules must weigh the same. The LiDAR module is lighter. So fill its weight box with spare nuts
+from the screw kit. Start with 60 M3 nuts and 40 M2.5 nuts (about 30 g; the box holds up to 55 g). Then add
+or remove nuts until the whole robot weighs the same within 10 g with either module on.
 
-## Sensor self-occlusion
+## Parts that block the view
 
-Each spinning sensor sees a little of its own mount once per revolution:
+Each spinning sensor sees a little of its own mount once per turn:
 
-- **Ultrasonic:** the encoder gantry's neck. `verify_fit.py` ray-casts the HC-SR04's
-  beam from its orbit through the rendered parts and measures the shadow:
-  **2.92° half-angle**, directly behind the robot. It checks that
-  `params.SONAR_BLIND_HALF_DEG`, `sim/domain_randomization.py` and
-  `src/robot/sensors.py` all use that value.
-- **LiDAR:** the LD19's cable exit, a small slice randomised between 0 and 3° in the
-  simulator.
+- **Ultrasonic:** the neck of the angle-sensor gantry. `verify_fit.py` fires a pretend beam from the HC-SR04's
+  path through the finished parts and measures the shadow: **2.92° to each side**, straight behind the robot.
+  It checks that `params.SONAR_BLIND_HALF_DEG`, `sim/domain_randomization.py` and `src/robot/sensors.py` all use
+  that number.
+- **LiDAR:** the place where the LD19's cable leaves it. In the simulation this is a small blind slice, set to a
+  random value between 0° and 3° each run.
 
-The simulator and the robot discard returns inside the same slice by the same rule.
+The simulation and the robot ignore readings inside the same slice, by the same rule.
 
 ## What verify_fit checks
 
-- Every part is one watertight solid, on the bed, and fits a 250 mm printer.
-- The CAD's datums and kit dimensions equal `params.py`.
-- No two parts interpenetrate in either assembly (except the dovetail preload and the
-  ballast lid's crush ribs, which are designed overlaps), and the rotor and pinion
-  clear everything through a full turn.
-- The LD19 window sits at 95 mm, and nothing else reaches the scan band except the
-  encoder gantry.
-- The ultrasonic blind slice, ray-cast, equals the value the simulator uses.
-- The simulator's collision outline (`src/robot/footprint.py`) covers every printed
-  part at its own height, each part's box equals its measured size, and the outline
-  equals `params.OUTLINE`.
+- Every part is one solid piece with no holes in its surface, sits flat on the print bed, and fits a 250 mm printer.
+- The design's reference points and kit sizes match `params.py`.
+- No two parts overlap in either build (except the spring strip on the joint and the press-fit ribs on the weight-box
+  lid, which are meant to overlap). The rotor and the small gear clear everything through a full turn.
+- The LD19's window sits at 95 mm, and nothing else reaches the sensors' level except the angle-sensor gantry.
+- The ultrasonic blind slice, measured on the real parts, matches the number the simulation uses.
+- The simulation's collision outline (`src/robot/footprint.py`) covers every printed part at its own height. Each part's
+  box matches its measured size, and the outline matches `params.OUTLINE`.
 
 ## Material
 
-PLA, 0.2 mm layers, at least 3 perimeters, at least 25% infill. Build volume
-250 × 250 × 250 mm; the largest robot part, the deck, is 213 × 138 mm.
+Use PLA, with 0.2 mm layers, at least 3 outer walls, and at least 25% infill. The printer needs to fit
+250 × 250 × 250 mm. The largest robot part is the deck, at 213 × 138 mm.
 
 ## Course cones
 
-The 14 course cones are printed from `hardware/stl/cone.stl`, which
-`hardware/build_stl.py` renders from `cone()` in `hardware/cad/sensorbot.scad`.
-They are course props, not robot parts, so `verify_fit.py` doesn't
-collision-check them, but they pass the same watertight, single-body and
-bed-fit checks as every printed part, and it checks their size against
-`hardware/params.py`.
+The 14 course cones are printed from `hardware/stl/cone.stl`. `hardware/build_stl.py` makes that file from the
+`cone()` part in `hardware/cad/sensorbot.scad`. The cones are props for the course, not robot parts, so
+`verify_fit.py` does not check them for collisions. They do get the same checks as every printed part (one solid
+piece, fits the print bed), and the check also compares their size with `hardware/params.py`.
 
-### Specification
+### Size
 
-The course specification is [`docs/procedure.md`](../docs/procedure.md#the-course).
+The course layout is in [`docs/procedure.md`](../docs/procedure.md#the-course).
 
-- **101.6 mm (4 in) across at the base, 30 mm across at the open top,
-  228.6 mm (9 in) tall.**
-- All 14 identical and one colour.
-- A plain taper with no flange wider than the base.
+- **101.6 mm (4 in) across at the base, 30 mm across at the open top, 228.6 mm (9 in) tall.**
+- All 14 are identical and one colour.
+- A plain slope, with no flange wider than the base.
 
-The taper matters: the simulator models each cone as this exact frustum, so the
-sensors see the cone's width at their own height (about 72 mm at 95 mm).
-`hardware/verify_fit.py` checks that the simulator's taper matches `params.py`.
-Changing any cone dimension means changing it in `sensorbot.scad` and
-`params.py`, regenerating the course map
-(`python sim/render_course_map.py --hero --out docs/course_map.png`), and
-re-running the simulator.
+The slope matters. The simulation models each cone as exactly this shape, so the sensors see the cone's width at their
+own height (about 72 mm at 95 mm). `hardware/verify_fit.py` checks that the simulation's slope matches `params.py`. If you
+change any cone size, change it in `sensorbot.scad` and in `params.py`, redraw the course map
+(`python sim/render_course_map.py --hero --out docs/course_map.png`), and run the simulation again.
 
 ### Printing
 
-- A hollow shell with 0.6 mm walls and six internal ribs; the outside stays a
-  clean frustum. Print with **0% infill**.
-- A solid 0.6 mm floor; open at the top.
-- About 45 g of PLA per cone (`hardware/FIT_REPORT.md` lists the modelled mass).
-- Ballast each cone after printing (washers or sand in the hollow interior) so it
-  doesn't tip, using the same amount in every cone.
+- Each cone is a hollow shell with 0.6 mm walls and six ribs inside. The outside stays a clean slope. Print with **0% infill**.
+- It has a solid 0.6 mm floor, and is open at the top.
+- Each cone uses about 45 g of PLA (`hardware/FIT_REPORT.md` lists the calculated weight).
+- After printing, add weight to each cone (washers or sand in the hollow inside) so it does not tip over. Use the same
+  amount in every cone.
 
-```bash
-python hardware/build_stl.py    # writes hardware/stl/cone.stl with the other parts
+```powershell
+python hardware/build_stl.py    # writes hardware/stl/cone.stl together with the other parts
 ```

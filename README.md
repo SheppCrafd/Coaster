@@ -1,112 +1,113 @@
-# LiDAR vs. ultrasonic: obstacle avoidance on one robot
+# LiDAR vs. ultrasonic: which sensor helps a robot avoid obstacles better?
 
-A controlled experiment comparing two obstacle sensors on the same small robot:
-a 360° time-of-flight **LiDAR** (LDROBOT LD19) and a 360° **spinning ultrasonic
-turret** (an HC-SR04 on a servo-driven rotor). Both are spinning single-beam
-scanners, so the only thing that changes between the two conditions is the
-transducer.
+This project tests two kinds of distance sensor on the same small robot:
+
+- **LiDAR** measures distance with a spinning laser. The model here is the LDROBOT LD19.
+- **Ultrasonic** measures distance with sound, like a bat. The model here is the HC-SR04,
+  turned by a small motor so it can look all the way round, just as the LiDAR does.
+
+Both sensors spin and measure one direction at a time. So the only thing that differs
+between the two test conditions is how the sensor measures distance.
+
+**Start here:** open [`BUILD.md`](BUILD.md) and work through it from Phase 0. It is a
+checklist that takes you from ordering parts to a finished write-up, and it assumes no
+experience. Order the LiDAR first, because it takes the longest to arrive.
 
 ## The experiment
 
-- **One independent variable: the sensor.** The robot, code, speed, and course
-  are identical for every run. The sensor module slides onto a shared front
-  mount held by one screw.
-- **One fixed course.** A 20 × 12 ft walled arena with 14 identical printed
-  cones and a goal disc at the far end ([`docs/procedure.md`](docs/procedure.md#the-course)).
-- **60 scored runs:** 30 per sensor, alternating sensor every run, scored blind
-  from overhead video ([`docs/procedure.md`](docs/procedure.md)).
-- **Blind start.** The robot is placed anywhere in the arena at any heading and
-  must work out where it is before driving.
+- **Only one thing changes: the sensor.** The robot, the program, the speed and the course
+  are the same for every run. A sensor module slides onto the front of the robot and is
+  held by one screw, so swapping it needs no tools.
+- **One fixed course.** It is a walled area of 20 × 12 ft with 14 identical printed cones
+  and a target circle at the far end ([`docs/procedure.md`](docs/procedure.md#the-course)).
+- **60 scored runs:** 30 for each sensor, switching sensor on every run. The runs are scored
+  from video by someone who does not know which sensor was used
+  ([`docs/procedure.md`](docs/procedure.md)).
+- **The robot starts anywhere.** You put it down at any spot and any direction. It has to
+  work out where it is before it drives.
 
-Full design, statistics plan, and threats to validity:
+The full plan, the maths for comparing the results, and the weak points of the design are in
 [`docs/experiment-design.md`](docs/experiment-design.md).
 
 ## How the robot drives
 
-The controller is classical and deterministic; the same code runs on both
-builds and in the simulator.
+The robot's program is written by hand, with fixed rules. It does not learn. The same program
+runs on both sensors and in the computer simulation. Each time it updates (50 times a second),
+it does three things:
 
-1. **Perceive.** A geometric classifier separates wall returns from cone returns
-   in the spinning `(bearing, range)` stream.
-2. **Localise.** At startup the robot spins in place and matches its scan
-   against the known room and cone map. The cone layout is asymmetric, which
-   also resolves the room's front/back ambiguity. A continuous scan match then
-   corrects odometry drift for the rest of the run.
-3. **Plan and steer.** An A* path, replanned every control step against the
-   known and newly detected cones, is followed with pure-pursuit steering. A
-   short-range reactive layer slows or stops the robot if the beam shows
-   something close.
+1. **See.** It sorts the readings into "wall" and "cone".
+2. **Know where it is.** At the start, the robot turns on the spot and compares what it sees
+   with a stored map of the room and the cones. The cones are laid out in a lopsided pattern,
+   so the robot can tell which way round the room is. While it drives, it keeps checking
+   the map, so small errors in its wheel counts do not add up.
+3. **Plan and steer.** It finds a path to the target that avoids the cones, and steers along
+   it. It re-plans on every update. If something shows up very close, it slows down or stops.
 
-Plain-language walkthrough and technical detail: [`docs/how-it-works.md`](docs/how-it-works.md).
-Every approach tried
-along the way, with results: [`docs/iteration-history.md`](docs/iteration-history.md).
+A plain-English explanation, with the technical detail at the end:
+[`docs/how-it-works.md`](docs/how-it-works.md). Every approach that was tried along the way,
+with results: [`docs/iteration-history.md`](docs/iteration-history.md).
 
-## Simulation
+## The simulation
 
-A 2-D simulator (`sim/rl/`) models the robot, both sensors, and the course from
-the same dimensions the printed parts are built from (`hardware/params.py`),
-and runs the robot's own perception, localisation, and navigation code. Every
-physical effect with a known value is modelled directly: tapered cones seen at
-the sensor's height, the ultrasonic head's swept circle, encoder and gyro
-resolution, self-occlusion by the sensor mounts. Effects that vary between
-builds or runs (sensor noise, motor gain, latency, battery sag, floor friction)
-are randomised across datasheet or estimated ranges, to be narrowed once the
-parts are measured.
-`hardware/verify_fit.py` checks that the simulator's geometry matches the CAD.
-Current results and how to reproduce them: [`docs/simulation.md`](docs/simulation.md)
-and [`docs/build-guide.md`](docs/build-guide.md).
+Before the real runs, a computer simulation predicts how each sensor will do. It models the
+robot, both sensors and the course, using the same sizes as the printed parts
+(`hardware/params.py`). It runs the robot's real program, not a copy. It includes every
+physical effect with a known value, such as the cones' sloped sides at the height of the
+sensor and the parts of the robot that block the view. Effects that vary from build to build
+or run to run (sensor noise, motor strength, delays, battery sag, floor grip) are set to a
+random value from a realistic range for each run. You narrow those ranges once the parts are
+measured. The script `hardware/verify_fit.py` checks that the simulation's sizes match the
+3D design.
+
+Results and how to repeat them: [`docs/simulation.md`](docs/simulation.md) and
+[`docs/build-guide.md`](docs/build-guide.md), section 9.
 
 ## Budget
 
-**$297.05 delivered, against a $300 cap** for the robot, both sensors, and the
-arena. Parts list with verified links and backups:
+The parts cost **$297.05 delivered, against a limit of $300**. That covers the robot, both
+sensors, and the arena. The parts list, with checked links and backup choices, is in
 [`docs/bill-of-materials.md`](docs/bill-of-materials.md).
 
-## Repository layout
+## What is in this folder
 
 ```
-BUILD.md                  step-by-step checklist from parts order to finished experiment
+BUILD.md                  the checklist: from ordering parts to a finished experiment
 docs/
-  experiment-design.md    question, variables, controls, statistics plan
-  bill-of-materials.md    parts, prices, verified links
-  build-guide.md          wiring, Pi setup, subsystem tests, simulator and test commands
-  wiring.html             wiring diagram and per-subsystem connection tables
-  procedure.md            arena and course, per-run protocol, scoring, safety
-  how-it-works.md         plain-language explanation, then the algorithm in detail
-  simulation.md           the simulator, what it models, and its results
-  iteration-history.md    approaches tried, with results
+  experiment-design.md    the question, what is controlled, how the results are compared
+  bill-of-materials.md    the parts, their prices, and checked links
+  build-guide.md          setting up the Pi, wiring, testing each part, and the laptop commands
+  wiring.html             the wiring diagram, with a table of connections for each part
+  procedure.md            the arena and course, what to do on each run, scoring, and safety
+  how-it-works.md         a plain-English explanation, then the technical detail
+  simulation.md           what the simulation models, and its results
+  iteration-history.md    the approaches that were tried, with results
 hardware/
-  cad/sensorbot.scad      OpenSCAD source of every printed part
-  build_stl.py            renders the parts into hardware/stl/ (needs OpenSCAD)
-  stl/                    printable parts, including the course cones
+  cad/sensorbot.scad      the design file for every printed part
+  build_stl.py            turns the design file into printable parts (needs OpenSCAD)
+  stl/                    the printable parts, including the course cones
   robot_assembled.glb     every printed part in place, for any 3D viewer
-  params.py               the dimensions the simulator and exports use
-  verify_fit.py           fit, clearance, and sim-vs-CAD checks -> FIT_REPORT.md
-src/robot/                code that runs on the robot's Raspberry Pi
-  policy_runner.py        the deploy loop: perceive, localise, plan, drive at 50 Hz
-  perception.py           wall/cone classification and the cone map
-  localize.py             startup self-location and continuous drift correction
-  navigator.py            A* planning, pure-pursuit steering, reactive layer
-  footprint.py            the robot's outline, shared with the simulator
-  course.py               the course's fixed numbers: cones, goal, bounds, timeout
-  sensors.py              LiDAR and ultrasonic drivers behind one interface
-  sensor_timing.py        when each sensor's data arrives, shared with the simulator
-  odometry.py             gyro heading and wheel-encoder speed
-  calibrate.py            interactive calibration of every tunable constant
-  run_trial.py            runs one trial and appends a row to data/runs.csv
+  params.py               the sizes the simulation and the exports use
+  verify_fit.py           checks that the parts fit, and that the simulation matches the design
+pi/                       scripts you run on the Raspberry Pi to set it up
+src/robot/                the program that runs on the robot's Raspberry Pi
+  policy_runner.py        the main loop: see, locate, plan, drive (50 times a second)
+  perception.py           sorts readings into walls and cones, and keeps the cone map
+  localize.py             works out where the robot is at the start, and while it drives
+  navigator.py            plans the path, steers along it, and handles close obstacles
+  footprint.py            the robot's outline, shared with the simulation
+  course.py               the course's fixed numbers: cones, target, edges, time limit
+  sensors.py              the LiDAR and ultrasonic drivers, behind one common interface
+  sensor_timing.py        when each sensor's data arrives, shared with the simulation
+  odometry.py             works out the robot's turning and speed from the turn sensor and the wheels
+  calibrate.py            walks you through measuring every setting that needs tuning
+  run_trial.py            does one run and adds a row to data/runs.csv
 sim/
-  rl/world2d.py           the 2-D physics and sensor simulator
-  rl/eval.py              runs the robot's pipeline for N simulated episodes
-  rl/view_web.py          renders simulated episodes as an HTML playback page
-  domain_randomization.py the randomised physical factors and their ranges
-  ros2_ws/                Gazebo Harmonic + ROS 2 package (not yet updated for
-                          the current controller)
-analysis/analyze.py       statistics and charts from data/runs.csv
-data/runs.csv             the run log
-tests/                    regression tests: python -m unittest discover -s tests
+  rl/world2d.py           the 2-D simulation of the robot, the sensors and the course
+  rl/eval.py              runs the robot's program through many simulated attempts
+  rl/view_web.py          turns simulated attempts into a web page you can watch
+  domain_randomization.py the random factors and their ranges
+  ros2_ws/                an optional Gazebo check on Ubuntu (not yet updated for the current program)
+analysis/analyze.py       the statistics and charts from data/runs.csv
+data/runs.csv             the log of real runs
+tests/                    checks that the code still works: python -m unittest discover -s tests
 ```
-
-## Getting started
-
-Work through [`BUILD.md`](BUILD.md) from Phase 0. Order the LiDAR first; it has
-the longest shipping time.
