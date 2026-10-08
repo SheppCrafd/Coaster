@@ -79,13 +79,13 @@ Parts and what they do: `hardware/README.md`. PLA, 0.2 mm layers, at least 3 wal
 - [ ] `cone` × 14 and `wall_corner` × 4. Before printing the wall corners, set `paper_gap` in `sensorbot.scad` to your paper's thickness plus clearance.
 
 ### 1.5 Raspberry Pi first boot (while parts ship)
-Detail: `docs/build-guide.md` §1.
-- [ ] Imager: Raspberry Pi OS Lite (64-bit), hostname `robot`, SSH on, Wi-Fi and locale set
-- [ ] `ssh <your user>@robot.local`, then `sudo apt update && sudo apt full-upgrade -y && sudo apt install -y python3-pip python3-venv git swig liblgpio-dev i2c-tools build-essential`
-- [ ] Enable the UART for the LiDAR: `sudo raspi-config nonint do_serial_hw 0 && sudo raspi-config nonint do_serial_cons 1`, add `dtoverlay=disable-bt` to `/boot/firmware/config.txt`, reboot. Without the overlay, `/dev/serial0` on a Pi 4 is the mini UART, whose baud rate follows the CPU clock and corrupts the LD19's 230400-baud stream.
-- [ ] Enable I²C: `sudo raspi-config nonint do_i2c 0`; add the user to the hardware groups: `sudo usermod -aG dialout,gpio,i2c,spi $USER`
-- [ ] Copy the repo to the Pi, create a virtual environment, `pip install -r src/robot/requirements-pi.txt`
-- [ ] build pigpio v79 from source and enable its service (`docs/build-guide.md` §1; Trixie has no package): `sudo systemctl enable --now pigpiod`. The wheel encoders and the HC-SR04 use it
+Detail and every command: `docs/build-guide.md` §1. Laptop commands are PowerShell; the Pi runs the scripts in `pi/`.
+- [ ] Imager: Raspberry Pi OS Lite (64-bit), hostname `robot`, user, Wi-Fi, locale (capital city), SSH on with a password. If the Imager has no SSH or user step, use the `bootfs` method in build-guide §1.1. Boot the Pi from its 5 V supply and `ping robot.local`
+- [ ] `setup.sh` (`scp`, then `ssh -t`): packages, UART on and Bluetooth off (`dtoverlay=disable-bt`; without it `/dev/serial0` is the mini UART and corrupts the LD19's 230400-baud stream), I2C, hardware groups, pigpio v79 as a service, watchdog, journald limits, SSH after network, Wi-Fi recovery and the `Robot-Fallback` hotspot. It asks for the Wi-Fi name and the hotspot password. Reboot
+- [ ] Dedicated ed25519 key: generate, install, and test that key login works (build-guide §1.3)
+- [ ] `project.sh`: `gh auth login` (private repository), clone to `~/robot`, virtual environment, `pip install -r src/robot/requirements-pi.txt`, import check
+- [ ] `verify.sh` passes (identity, network, UART, I2C, pigpio, watchdog, SSH, timers, throttling, failed services, imports, git)
+- [ ] Last, only after key login works: `lockdown.sh` turns off SSH passwords and root login (build-guide §1.6)
 
 ### 1.6 Arena supplies
 Spec: `docs/procedure.md#the-course`.

@@ -15,30 +15,120 @@ connection tables.
 
 ## 1. Raspberry Pi setup
 
-1. Install **Raspberry Pi Imager** on the laptop.
-2. Flash **Raspberry Pi OS Lite (64-bit)** to the microSD card. In Imager's
-   settings, set the hostname to `robot`, enable SSH, and set Wi-Fi and locale.
-3. Boot the Pi and connect from the laptop: `ssh <your user>@robot.local`.
-4. Run the setup script. It updates the Pi, installs the packages, enables the UART and
-   I2C, and builds pigpio v79 from source as a service (Raspberry Pi OS Trixie has no
-   `pigpio` package; the wheel encoders and the HC-SR04 both use it). On the laptop, in
-   PowerShell, from the repository root:
+Every command in a PowerShell block runs on the laptop. The Pi-side work is in the
+scripts in `pi/`, which you copy over with `scp` and run with `ssh -t`. `ssh` and `scp`
+ship with Windows 10 and 11. `<user>` below is the Pi account name (`sheppcrafd` on the
+current robot). Nothing secret is stored in the repository: the scripts ask for the
+Wi-Fi name and the hotspot password when they run.
+
+### 1.1 First boot
+
+1. In **Raspberry Pi Imager** choose your Pi 4, **Raspberry Pi OS Lite (64-bit)** and the
+   microSD card, then fill in the customisation steps:
+   - **Hostname:** `robot`
+   - **Localisation:** the capital city for your timezone. This also sets the Wi-Fi
+     regulatory domain; without it the radio stays blocked.
+   - **User:** `<user>` and a password. Keep the password: `sudo` still asks for it
+     after SSH passwords are turned off.
+   - **Wi-Fi:** your normal network's name and password.
+   - **Remote access:** turn SSH on and choose password authentication. The key comes
+     in 1.3.
+2. Write the card, put it in the Pi, and power it from the 5 V supply (never the
+   battery pack). Wait a minute or two, then `ping robot.local`.
+3. If your Imager has no SSH or user step, use the boot partition instead. After writing,
+   re-insert the card; Windows shows the FAT partition as `bootfs`. In PowerShell:
    ```powershell
-   scp pi/setup.sh <your user>@robot.local:setup.sh
-   ssh -t <your user>@robot.local "bash setup.sh && sudo reboot"
+   $boot = 'E:\'      # the bootfs drive letter
+   $openssl = "$env:ProgramFiles\Git\usr\bin\openssl.exe"   # ships with Git for Windows
+   $hash = & $openssl passwd -6      # asks for the password twice
+   $utf8 = New-Object System.Text.UTF8Encoding $false
+   [IO.File]::WriteAllText("${boot}ssh", '', $utf8)
+   [IO.File]::WriteAllText("${boot}userconf.txt", "<user>:$hash`n", $utf8)
    ```
-   The script is plain bash because it runs on the Pi. `ssh` and `scp` ship with Windows 10
-   and 11.
-   `dtoverlay=disable-bt` moves Bluetooth off the main UART. Without it,
-   `/dev/serial0` on a Pi 4 is the mini UART, whose baud rate follows the CPU
-   clock and corrupts the LiDAR's 230400-baud stream.
-5. Install the project:
-   ```bash
-   git clone <repository URL> ~/robot
-   cd ~/robot
-   python3 -m venv .venv && source .venv/bin/activate
-   pip install -r src/robot/requirements-pi.txt
-   ```
+   The files must have no byte-order mark and LF line endings, which is why the commands
+   use `WriteAllText` and not `Out-File`. This method has no Wi-Fi setting: Raspberry Pi
+   OS no longer reads `wpa_supplicant.conf`. Use the Imager's Wi-Fi step, or plug in
+   Ethernet and run `sudo nmcli device wifi connect '<name>' --ask` once.
+4. If you re-flash a card, clear the old host key: `ssh-keygen -R robot.local`.
+
+### 1.2 Run the setup script
+
+The script updates the Pi and installs the packages; enables the UART and I2C and turns
+Bluetooth off; builds pigpio v79 from source as a service (Raspberry Pi OS Trixie has no
+`pigpio` package; the wheel encoders and the HC-SR04 both use it); sets the hardware
+watchdog, the journald limits and SSH-after-network ordering; and sets up Wi-Fi recovery:
+if the normal network is gone for about a minute and one retry fails, the Pi starts a
+`Robot-Fallback` hotspot at `10.42.0.1`. It asks for the normal Wi-Fi name (the saved
+profile from 1.1 must exist) and for the hotspot password (8 to 63 characters). On the
+laptop, from the repository root:
+```powershell
+$pi = '<user>@robot.local'
+scp pi/setup.sh pi/project.sh pi/verify.sh "${pi}:"
+ssh -t $pi "bash setup.sh && sudo reboot"
+```
+`dtoverlay=disable-bt` moves Bluetooth off the main UART. Without it, `/dev/serial0` on a
+Pi 4 is the mini UART, whose baud rate follows the CPU clock and corrupts the LiDAR's
+230400-baud stream. The recovery check does not move the Pi back to the normal network
+once the hotspot is up; reboot it after the normal network returns. No robot program
+starts at boot: nothing on the Pi may move the robot unless you run it.
+
+### 1.3 Key login
+
+After the reboot, still in PowerShell. This creates a key just for the robot (press Enter
+at the passphrase prompt for none), installs it, and tests it:
+```powershell
+$key = "$env:USERPROFILE\.ssh\id_ed25519_robot"
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.ssh" | Out-Null
+if (-not (Test-Path $key)) { ssh-keygen -t ed25519 -f $key -C robot }
+scp "${key}.pub" "${pi}:robot-key.pub"
+ssh $pi "install -d -m 700 ~/.ssh && { echo; tr -d '\r' < ~/robot-key.pub; } >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && rm ~/robot-key.pub"
+ssh -i $key -o IdentitiesOnly=yes -o PasswordAuthentication=no -o BatchMode=yes $pi "echo key login works"
+```
+Continue only if the last command prints `key login works`. The password still works at
+this point.
+
+### 1.4 Install the project
+
+The repository is private, so the clone needs a GitHub login first. The script runs
+`gh auth login` (it prints a code and a link; open the link in a browser on the laptop and
+enter the code), clones into `~/robot`, builds the virtual environment, installs
+`src/robot/requirements-pi.txt` and imports every package:
+```powershell
+ssh -t -i $key -o IdentitiesOnly=yes $pi "bash project.sh"
+```
+
+### 1.5 Verify
+
+Read-only; run it again any time:
+```powershell
+ssh -t -i $key -o IdentitiesOnly=yes $pi "bash verify.sh"
+```
+Expect: hostname `robot`, `aarch64`, Debian 13; `wlan0` connected; serial hardware `0`,
+console `1`, I2C `0`; `/dev/serial0` and `/dev/i2c-1`; pigpiod `79`, enabled and active;
+the three watchdog values `30s`, `10s`, `2min`; `sshd` config ok; `avahi-daemon` and
+`robot-network-recovery.timer` enabled and active; ext4 `clean`; `throttled=0x0`; no
+failed units; `ALL ROBOT PYTHON PACKAGES OK`; `git` on `main` with a clean tree.
+`i2cdetect -y 1` shows nothing until the AS5600 (`0x36`) and MPU-6050 (`0x68`) are wired.
+
+### 1.6 Last step: turn off SSH passwords and root login
+
+Do this only after 1.3 printed `key login works`. Keep a **second** window logged in with
+the key (`ssh -i $key -o IdentitiesOnly=yes $pi`) as your way back in: an open session
+survives the change, and `bash lockdown.sh undo` in it reverts it. Then, in the first
+window:
+```powershell
+scp pi/lockdown.sh "${pi}:"
+ssh -t -i $key -o IdentitiesOnly=yes $pi "bash lockdown.sh"
+```
+The script lists the keys that will keep working, makes you type `LOCKDOWN`, checks the
+configuration, and undoes itself if the effective settings are not all `no`. Then confirm
+from a new window that the key still works and a password does not:
+```powershell
+ssh -i $key -o IdentitiesOnly=yes $pi "echo key login works"
+ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password $pi    # must say: Permission denied
+```
+If the hotspot is ever needed, connect the laptop to `Robot-Fallback` and run
+`ssh -i $key -o IdentitiesOnly=yes <user>@10.42.0.1`.
 
 ---
 
