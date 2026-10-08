@@ -1,10 +1,10 @@
-# Python
+# Python files that are made automatically, and the private Python workspaces
 __pycache__/
 *.pyc
 .venv/
 .venv-rl/
 
-# Trained models and generated artifacts
+# Files that the programs make themselves (they can be made again)
 sim/rl/checkpoints/
 sim/rl/viewer.html
 sim/rl/viewer_*.html
@@ -17,33 +17,33 @@ analysis/figures/
 analysis/summary.md
 sim/controllers/avoider/*.class
 
-# ROS 2 build output
+# What the ROS 2 build makes
 sim/ros2_ws/build/
 sim/ros2_ws/install/
 sim/ros2_ws/log/
 sim/ros2_ws/src/lekiwi_sim/description/
 
-# Behaviour-cloning run logs (regenerated per run)
+# Logs from an older way of training (made again on every run)
 sim/rl/bc_logs/
 
-# Run data and media collected during the experiment
+# Data and media collected during the experiment (receipts, photos and videos stay on your own computer)
 docs/photos/
 docs/receipts/
 videos/
 *.mp4
 
-# Working notes and progress tracking (not part of the public record)
+# Private working notes (not part of the project)
 progress.py
 sim/rl/ladder_log.md
 sim/rl/ladder_log_runs/
 sim/rl/NIGHT_REPORT.md
 sim/rl/*.local.md
 
-# Development screenshots
+# Screenshots taken while building the viewer
 range-live-*.png
 range-viewer-*.png
 
-# Run output
+# Output from runs, and files from the 3D printer program and the 3D build
 runs/
 runs/tb/
 *.3mf

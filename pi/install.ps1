@@ -12,11 +12,20 @@ function Check($what) {
         throw "$what did not work (code $LASTEXITCODE). Read the lines above this message, fix the problem, then run this script again. Running it again is safe."
     }
 }
-function PiIsUp { [bool](Test-Connection -ComputerName robot.local -Count 1 -Quiet -ErrorAction SilentlyContinue) }
-function WaitFor($wantUp, $seconds) {
+function PiIsUp {
+    # Ask the Pi itself: it counts as "up" only when it accepts our key login. (A plain ping can be blocked.)
+    $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    ssh @use -o BatchMode=yes -o ConnectTimeout=4 $pi 'true' 2>$null | Out-Null
+    $ok = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = $old
+    $global:LASTEXITCODE = 0
+    return $ok
+}
+function PiAnswersPing { [bool](Test-Connection -ComputerName robot.local -Count 1 -Quiet -ErrorAction SilentlyContinue) }
+function WaitFor($wantUp, $seconds, $ping = $false) {
     $end = (Get-Date).AddSeconds($seconds)
     while ((Get-Date) -lt $end) {
-        if ((PiIsUp) -eq $wantUp) { return $true }
+        if ($(if ($ping) { PiAnswersPing } else { PiIsUp }) -eq $wantUp) { return $true }
         Start-Sleep -Seconds 5
     }
     return $false
@@ -29,8 +38,8 @@ $ask = @('-o', 'StrictHostKeyChecking=accept-new')                  # first conn
 $use = @('-i', $key, '-o', 'IdentitiesOnly=yes') + $ask             # after that: use the key
 
 Say 'Step 1 of 6: looking for the Pi'
-ssh-keygen -R robot.local 2>$null | Out-Null                         # forget any older card
-if (-not (WaitFor $true 120)) {
+cmd /c "ssh-keygen -R robot.local >nul 2>&1"; $global:LASTEXITCODE = 0     # forget any older card
+if (-not (WaitFor $true 120 $true)) {
     throw "The laptop cannot find 'robot.local'. Check that the Pi has power, that its green light is flashing, and that this laptop uses the same Wi-Fi as the Pi. Wait two minutes and run this script again."
 }
 Write-Host 'Found the Pi.'
@@ -59,9 +68,10 @@ Say 'Step 4 of 6: waiting for the Pi to restart'
 if (-not (WaitFor $false 90)) {
     throw "The Pi did not restart, so the setup program probably stopped early (code $code). Read the lines above, then run this script again."
 }
-Write-Host 'The Pi is restarting.'
+Write-Host 'The Pi is restarting. Waiting for it to come back (up to 7 minutes)...'
 if (-not (WaitFor $true 420)) { throw 'The Pi has not come back after 7 minutes. Unplug its power, plug it in again, wait two minutes, and run this script again.' }
-Start-Sleep -Seconds 25
+Write-Host 'The Pi is back.'
+Start-Sleep -Seconds 10
 
 Say 'Step 5 of 6: installing the robot program'
 Write-Host 'This shows a short code and a web address. Open the address in a browser on this laptop and type in the code.'

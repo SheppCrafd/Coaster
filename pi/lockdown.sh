@@ -1,11 +1,11 @@
 #!/bin/bash
-# LAST STEP. Disables SSH password login and root login. Only run this after
-# key login has been tested from the laptop (docs/build-guide.md section 1).
-# `bash lockdown.sh undo` removes the change; run it from a session that is
-# still open, because an established session survives the reload.
+# THE LAST STEP. It turns off SSH password login and root login. Run it only after you have
+# tested key login from the laptop (docs/build-guide.md, section 1.3).
+# `bash lockdown.sh undo` reverses it. Run that from a session that is still open,
+# because a connection that is already open stays open when the settings reload.
 set -euo pipefail
 
-CONF=/etc/ssh/sshd_config.d/00-robot-hardening.conf   # 00: sshd keeps the first value it reads
+CONF=/etc/ssh/sshd_config.d/00-robot-hardening.conf   # the name starts with 00 because the SSH server keeps the first value it reads
 
 if [ "${1:-}" = "undo" ]; then
   sudo rm -f "$CONF"
@@ -35,7 +35,7 @@ if ! sudo sshd -t; then
   exit 1
 fi
 
-# The effective values must say "no"; otherwise another file wins and the lockdown is not real.
+# The settings now in effect must all say "no". If not, another file is overriding this one, and the lockdown is not real.
 EFFECTIVE="$(sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) ')"
 echo "$EFFECTIVE"
 if [ "$(echo "$EFFECTIVE" | grep -c ' no$')" -ne 3 ]; then

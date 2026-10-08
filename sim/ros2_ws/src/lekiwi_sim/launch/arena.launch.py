@@ -1,20 +1,19 @@
 """
-arena.launch.py -- Gazebo Harmonic + the 14-cone hero course + the robot + ROS 2
-bridge + the avoider node.
+arena.launch.py -- starts Gazebo Harmonic with the standard 14-cone course, the robot, the
+ROS 2 bridge, and the avoider node.
 
-STATUS: the avoider node still targets a retired neural-network controller (it
-loads an ONNX file) and has not been run in a live session. It must be updated
-to call the current perception / localize / navigator modules before use; see
-docs/simulation.md.
+STATUS: The avoider node was written for an older controller based on a neural network (it
+loads an ONNX file), and it has not been run in a live session. Before you use it, it must be
+changed to call the current perception, localize and navigator modules; see docs/simulation.md.
 
     ros2 launch lekiwi_sim arena.launch.py sensor:=lidar episodes:=50
     ros2 launch lekiwi_sim arena.launch.py sensor:=ultrasonic episodes:=50
-    # headless (batch):
+    # without a window (for batch runs):
     ros2 launch lekiwi_sim arena.launch.py sensor:=lidar episodes:=200 \\
         gz_extra:='-s --headless-rendering '
 
-Run  python sim/gen_urdf.py  and  python sim/gen_arena_sdf.py  first so the URDF
-and world are current, then  colcon build --packages-select lekiwi_sim  and
+First run  python sim/gen_urdf.py  and  python sim/gen_arena_sdf.py  so that the robot file and
+the world file are up to date. Then run  colcon build --packages-select lekiwi_sim  and
 source install/setup.bash.
 """
 
@@ -52,7 +51,7 @@ def generate_launch_description():
     spawn = Node(
         package="ros_gz_sim", executable="create", output="screen",
         arguments=["-world", "arena", "-file", urdf, "-name", "lekiwi_bot",
-                   "-x", "0", "-y", "0", "-z", "0.05"],   # footprint centre; the node re-poses per episode
+                   "-x", "0", "-y", "0", "-z", "0.05"],   # the middle of the course; the node moves the robot at the start of each run
     )
 
     bridge = Node(
@@ -69,11 +68,11 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("sensor", default_value="lidar"),
         DeclareLaunchArgument("policy", default_value="",
-                              description="path to a policy_<sensor>.onnx file (retired controller; see module docstring)"),
+                              description="the path to a policy_<sensor>.onnx file (for the retired controller; see the description at the top of this file)"),
         DeclareLaunchArgument("episodes", default_value="50"),
         DeclareLaunchArgument("pinned", default_value="false"),
         DeclareLaunchArgument("gz_extra", default_value="",
-                              description="extra gz sim args, e.g. '-s --headless-rendering '"),
+                              description="extra arguments for Gazebo, for example '-s --headless-rendering '"),
         gz, bridge, spawn,
-        TimerAction(period=6.0, actions=[avoider]),   # let Gazebo + spawn settle
+        TimerAction(period=6.0, actions=[avoider]),   # wait for Gazebo and the robot to settle
     ])

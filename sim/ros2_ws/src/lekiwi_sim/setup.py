@@ -18,8 +18,8 @@ setup(
     install_requires=["setuptools"],
     zip_safe=True,
     maintainer="micahnw",
-    maintainer_email="aviwallis@outlook.com",
-    description="LiDAR vs. ultrasonic obstacle avoidance -- Gazebo Harmonic + ROS 2",
+    maintainer_email="noreply@example.com",
+    description="LiDAR versus ultrasonic obstacle avoidance: Gazebo Harmonic and ROS 2",
     license="MIT",
     entry_points={
         "console_scripts": [

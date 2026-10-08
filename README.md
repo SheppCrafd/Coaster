@@ -45,7 +45,7 @@ it does three things:
 
 A plain-English explanation, with the technical detail at the end:
 [`docs/how-it-works.md`](docs/how-it-works.md). Every approach that was tried along the way,
-with results: [`docs/iteration-history.md`](docs/iteration-history.md).
+with results: [`ITERATION_HISTORY.md`](ITERATION_HISTORY.md).
 
 ## The simulation
 
@@ -80,7 +80,7 @@ docs/
   procedure.md            the arena and course, what to do on each run, scoring, and safety
   how-it-works.md         a plain-English explanation, then the technical detail
   simulation.md           what the simulation models, and its results
-  iteration-history.md    the approaches that were tried, with results
+  (ITERATION_HISTORY.md, at the top level, holds every change and decision)
 hardware/
   cad/sensorbot.scad      the design file for every printed part
   build_stl.py            turns the design file into printable parts (needs OpenSCAD)

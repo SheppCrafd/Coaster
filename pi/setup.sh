@@ -1,7 +1,8 @@
 #!/bin/bash
-# One-time Raspberry Pi OS (Trixie) setup for the robot. Run on the Pi; see docs/build-guide.md.
-# Prompts for the normal Wi-Fi name and a password for the Robot-Fallback hotspot.
-# Nothing here moves the robot: no robot service is installed.
+# Sets up the Raspberry Pi for the robot. Run it once, on the Pi. pi/install.ps1 runs it for you;
+# see docs/build-guide.md, section 1.
+# It asks for the name of your normal Wi-Fi network, and for a password for the Robot-Fallback hotspot.
+# Nothing here can make the robot move: it installs no program that starts by itself.
 set -euo pipefail
 
 FALLBACK="Robot-Fallback"
@@ -10,9 +11,10 @@ FALLBACK="Robot-Fallback"
 command -v nmcli >/dev/null || { echo "NetworkManager (nmcli) not found."; exit 1; }
 sudo -v
 
-# --- Prompts first, so a typo costs nothing --------------------------------
-# The normal Wi-Fi profile must already exist (set in Imager). Find it by SSID.
-read -r -p "Normal Wi-Fi name (SSID): " WIFI_SSID
+# --- Ask the questions first, so a typing mistake costs nothing -------------
+# The saved Wi-Fi settings for your normal network must already exist (you typed them in Raspberry Pi Imager).
+# This finds them by the network name.
+read -r -p "Name of your normal Wi-Fi network (type it exactly): " WIFI_SSID
 NORMAL=""
 while IFS= read -r uuid; do
   [ -n "$uuid" ] || continue
@@ -37,13 +39,13 @@ while :; do
   break
 done
 
-# --- Packages ---------------------------------------------------------------
+# --- Install programs --------------------------------------------------------
 sudo apt update && sudo apt full-upgrade -y
 sudo apt install -y python3-pip python3-venv git gh swig liblgpio-dev i2c-tools \
   build-essential avahi-daemon openssh-server
 sudo systemctl enable --now avahi-daemon
 
-# --- Interfaces -------------------------------------------------------------
+# --- Switch on the serial port and the I2C port (the ways the sensors talk to the Pi) ----
 sudo raspi-config nonint do_serial_hw 0      # enable the UART
 sudo raspi-config nonint do_serial_cons 1    # no login console on it
 sudo raspi-config nonint do_i2c 0            # enable I2C
@@ -53,11 +55,14 @@ sudo systemctl disable --now hciuart.service 2>/dev/null || true
 sudo usermod -aG dialout,gpio,i2c,spi "$USER"
 
 # --- pigpio -----------------------------------------------------------------
-# Trixie has no pigpio package: build v79 from source and run it as a service.
+# Raspberry Pi OS "Trixie" has no pigpio package. So we build version 79 from its source code and run it as a service.
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-curl -fL https://github.com/joan2937/pigpio/archive/refs/tags/V79.tar.gz -o "$WORK/pigpio.tar.gz"
+curl -fL https://github.com/joan2937/pigpio/archive/refs/tags/v79.tar.gz -o "$WORK/pigpio.tar.gz"
 tar -xzf "$WORK/pigpio.tar.gz" -C "$WORK"
+# Its install step also tries to install a Python helper using "distutils", which this Python no longer has.
+# The robot gets its Python helper from pip later, so we remove that step.
+sed -i '/setup.py install/d' "$WORK/pigpio-79/Makefile"
 (cd "$WORK/pigpio-79" && make && sudo make install)
 sudo tee /etc/systemd/system/pigpiod.service >/dev/null <<'UNIT'
 [Unit]
@@ -76,7 +81,7 @@ UNIT
 sudo systemctl daemon-reload
 sudo systemctl enable --now pigpiod
 
-# --- Watchdog, journald, SSH ordering ---------------------------------------
+# --- Restart the Pi if it freezes, limit the size of the logs, and make SSH wait for the network -----
 sudo install -d /etc/systemd/system.conf.d
 sudo tee /etc/systemd/system.conf.d/robot-watchdog.conf >/dev/null <<'CONF'
 [Manager]
@@ -100,11 +105,12 @@ After=network-online.target
 Wants=network-online.target
 CONF
 
-# --- Wi-Fi: keep the normal profile, add the fallback hotspot ---------------
+# --- Wi-Fi: keep the normal network, and add the backup hotspot -----------------------
 sudo nmcli connection modify "$NORMAL" connection.autoconnect yes connection.autoconnect-retries -1
 
-# "connection add" does not switch the radio to AP mode, so this SSH session survives.
-# (nmcli device wifi hotspot would start the AP at once and drop it.)
+# "connection add" only saves the hotspot settings. It does not switch the Wi-Fi to hotspot mode, so
+# your SSH session stays connected. (The command "nmcli device wifi hotspot" would start the
+# hotspot at once and cut you off.)
 AP_ARGS=(802-11-wireless.ssid "$FALLBACK" 802-11-wireless.mode ap 802-11-wireless.band bg
          802-11-wireless.channel 6 ipv4.method shared ipv6.method ignore
          wifi-sec.key-mgmt wpa-psk wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp
@@ -116,7 +122,7 @@ else
 fi
 unset HOTSPOT_PW HOTSPOT_PW2
 
-# --- Wi-Fi recovery: normal -> wait 60 s -> retry once -> fallback ----------
+# --- Wi-Fi recovery: try the normal network, wait 60 s, try once more, then start the hotspot ----
 printf 'NORMAL=%q\nFALLBACK=%q\n' "$NORMAL" "$FALLBACK" | sudo tee /etc/robot-network.conf >/dev/null
 sudo tee /usr/local/sbin/robot-network-recovery.sh >/dev/null <<'SCRIPT'
 #!/bin/bash
@@ -168,4 +174,4 @@ sudo systemctl daemon-reexec
 sudo systemctl restart systemd-journald
 sudo systemctl enable --now robot-network-recovery.timer
 
-echo "Done. Reboot the Pi: sudo reboot"
+echo "Setup finished. The Pi restarts next."

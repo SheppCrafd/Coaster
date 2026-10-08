@@ -1,76 +1,78 @@
 """
-odometry.py  --  onboard pose estimate from an IMU gyro + wheel encoders.
+odometry.py  --  works out how the robot has moved, from a turn sensor (gyro) and the wheel sensors.
 
-The controller navigates by its dead-reckoned pose between scan-match
-corrections. Integrating the *commanded* (v, omega) through a motor-lag model
-drifts ~20-30 deg of heading and ~0.7 m of position over an 18 s traverse;
-integrating the MEASURED yaw rate (gyro) and MEASURED wheel speed (encoders)
-cuts that to ~1-3 deg / ~0.1 m.
+Between position corrections, the controller steers by this estimate ("dead reckoning").
+One way to estimate it is to take the speeds the controller COMMANDED and pass them
+through a model of how slowly the motors respond. Over an 18 s trip that drifts by about
+20 to 30 degrees of heading and about 0.7 m of position. This file uses the MEASURED
+turn rate (from the gyro) and the MEASURED wheel speed (from the wheel sensors) instead.
+That cuts the drift to about 1 to 3 degrees and about 0.1 m.
 
-sim/rl/world2d.World.step integrates the same quantities, including the
-encoders' whole counts and the gyro's 16-bit, 44 Hz-filtered output:
+sim/rl/world2d.World.step adds up the same quantities. It includes the wheel sensors'
+whole counts and the gyro's 16-bit, 44 Hz-filtered output:
     oyaw += gyro_yaw_rate * dt
     ox   += enc_speed * cos(oyaw) * dt ;  oy += enc_speed * sin(oyaw) * dt
-    ow    = low_pass(w_cmd, MOTOR_TAU)          # telemetry only
+    ow    = low_pass(w_cmd, MOTOR_TAU)          # for display only
 
-HARDWARE  (see hardware/params.py, hardware/README.md)
-  IMU       MPU-6050 breakout on I2C1 (addr 0x68).  Gyro Z only.  Full-scale
-            +-250 dps, DLPF ~44 Hz.  Screwed flat to the deck under the Pi, chip
-            up (Z axis vertical), on the robot's centreline 7 mm ahead of the
-            wheel axle, so lever-arm acceleration doesn't alias into yaw rate.
-  ENCODERS  Two dual-channel Hall quadrature encoders, one per drive gearmotor,
-            powered from 3.3 V.  Counts per wheel revolution: ENC_CPR, and the
-            direction signs below -- all set by
-            `python -m src.robot.calibrate odometry`.  Forward speed = mean of
+THE HARDWARE (see hardware/params.py and hardware/README.md)
+  Turn sensor (IMU)  An MPU-6050 board on the I2C bus (address 0x68). Only its Z gyro
+            is used. Range +-250 degrees per second, filtered at about 44 Hz. It is
+            screwed flat to the deck under the Pi, chip up (Z axis vertical), on the
+            robot's centre line 7 mm ahead of the wheel axle. That position keeps the
+            sideways push of the robot's acceleration from leaking into the turn rate.
+  Wheel sensors (encoders)  Two Hall-effect sensors with two signal channels each, one on
+            each drive motor, powered from 3.3 V. ENC_CPR is the counts per wheel
+            turn. The direction signs below are also set by
+            `python -m src.robot.calibrate odometry`. Forward speed is the average of
             the two wheel speeds.
 
-BENCH MODE  Odometry(simulate=True) -- no I2C, no GPIO; yaw rate and speed fall
-back to the motor-lag command model so run_trial.py --controller policy still
-runs with nothing wired up.
+BENCH MODE  Odometry(simulate=True) uses no I2C and no GPIO pins. The turn rate and
+speed come from the motor-delay model of the commands. This lets
+run_trial.py --controller policy run with nothing wired up.
 """
 
 from __future__ import annotations
 
 import time
 
-# --- IMU ---------------------------------------------------------------- #
+# --- turn sensor (IMU) -------------------------------------------------- #
 MPU_ADDR = 0x68
 MPU_PWR_MGMT_1 = 0x6B
 MPU_GYRO_CONFIG = 0x1B
 MPU_CONFIG = 0x1A
 MPU_GYRO_ZOUT_H = 0x47
-_GYRO_LSB_250DPS = 131.0          # LSB per deg/s at FS_SEL=0
+_GYRO_LSB_250DPS = 131.0          # counts per degree per second, in the +-250 range
 _DEG2RAD = 3.141592653589793 / 180.0
-GYRO_BIAS_CAL_S = 1.0            # power-on: average this long, robot dead still
+GYRO_BIAS_CAL_S = 1.0            # at power-on, average the gyro for this long while the robot is perfectly still
 
-# --- wheel encoders --------------------------------------------------- #
-# BCM pins -- keep clear of motors.py (5,6,12,13,19,18) and sensors.py (23,24,25).
+# --- wheel sensors (encoders) ------------------------------------------ #
+# Pi GPIO pin numbers. They do not overlap the pins in motors.py (5, 6, 12, 13, 19, 18) or sensors.py (23, 24, 25).
 ENC_LEFT_A, ENC_LEFT_B = 16, 20
 ENC_RIGHT_A, ENC_RIGHT_B = 21, 26
-ENC_CPR = 1440.0                 # counts per WHEEL revolution as decoded below -- SET BY CALIBRATION
-# The two drive motors are mirror images, so driving forward turns one encoder
-# "backwards". These signs make forward travel count up on both sides, and make a
-# counter-clockwise turn (seen from above) read as a positive yaw rate.
-ENC_LEFT_SIGN = +1               # SET BY CALIBRATION: python -m src.robot.calibrate odometry
-ENC_RIGHT_SIGN = +1              # SET BY CALIBRATION
-GYRO_SIGN = +1                   # SET BY CALIBRATION
-WHEEL_RADIUS_M = 0.033          # TT wheel -- MEASURE (66 mm dia / 2)
+ENC_CPR = 1440.0                 # counts per WHEEL turn, as counted below. Calibration sets it
+# The two drive motors are mirror images, so one wheel sensor counts "backwards" when the
+# robot drives forward. These signs fix that: forward travel counts up on both sides, and
+# a turn to the left (seen from above) gives a positive turn rate.
+ENC_LEFT_SIGN = +1               # set by calibration: python -m src.robot.calibrate odometry
+ENC_RIGHT_SIGN = +1              # set by calibration
+GYRO_SIGN = +1                   # set by calibration
+WHEEL_RADIUS_M = 0.033          # radius of the TT wheel: 66 mm across / 2 (MEASURE this)
 _WHEEL_M_PER_COUNT = (2.0 * 3.141592653589793 * WHEEL_RADIUS_M) / ENC_CPR
 
-# obs "w_est" slot is the command low-pass, same as world2d.ow -- MUST match
-# world2d.MOTOR_TAU_ODO / policy_runner.MOTOR_TAU.
+# The "w_est" value is a smoothed copy of the turn command, the same as world2d.ow. It
+# MUST match world2d.MOTOR_TAU_ODO and policy_runner.MOTOR_TAU.
 MOTOR_TAU = 0.12
 
 
 class Odometry:
-    """update(dt, v_cmd, w_cmd) -> (yaw_rate_radps, fwd_speed_mps, w_est_telemetry).
-    policy_runner integrates yaw_rate + fwd_speed into (x, y, yaw); w_est only
-    fills an obs slot."""
+    """update(dt, v_cmd, w_cmd) returns (turn_rate_rad_per_s, forward_speed_m_per_s, w_est_for_display).
+    policy_runner adds the turn rate and the forward speed up into (x, y, yaw). w_est only
+    fills one slot of the program's input."""
 
     def __init__(self, simulate: bool = False) -> None:
         self.simulate = simulate
         self._w_est = 0.0
-        self._v_lag = 0.0            # sim fallback only
+        self._v_lag = 0.0            # used only in bench mode
         self._bias_z = 0.0
         self._bus = None
         self._pi = None
@@ -79,9 +81,9 @@ class Odometry:
         if not simulate:
             import smbus2
             self._bus = smbus2.SMBus(1)
-            self._bus.write_byte_data(MPU_ADDR, MPU_PWR_MGMT_1, 0x00)   # wake
-            self._bus.write_byte_data(MPU_ADDR, MPU_CONFIG, 0x03)       # DLPF ~44 Hz
-            self._bus.write_byte_data(MPU_ADDR, MPU_GYRO_CONFIG, 0x00)  # +-250 dps
+            self._bus.write_byte_data(MPU_ADDR, MPU_PWR_MGMT_1, 0x00)   # wake the sensor up
+            self._bus.write_byte_data(MPU_ADDR, MPU_CONFIG, 0x03)       # filter at about 44 Hz
+            self._bus.write_byte_data(MPU_ADDR, MPU_GYRO_CONFIG, 0x00)  # range +-250 degrees per second
             time.sleep(0.05)
             import pigpio
             self._pi = pigpio.pi()
@@ -91,14 +93,14 @@ class Odometry:
             self._pi.callback(ENC_LEFT_A, pigpio.EITHER_EDGE, self._cb_l)
             self._pi.callback(ENC_RIGHT_A, pigpio.EITHER_EDGE, self._cb_r)
 
-    # -- quadrature edge callbacks (x2 decode on channel A, direction from B) -- #
+    # -- wheel sensor callbacks: count every edge of channel A; channel B gives the direction -- #
     def _cb_l(self, gpio, level, tick):
         self._lcnt += ENC_LEFT_SIGN if self._pi.read(ENC_LEFT_B) == level else -ENC_LEFT_SIGN
 
     def _cb_r(self, gpio, level, tick):
         self._rcnt += ENC_RIGHT_SIGN if self._pi.read(ENC_RIGHT_B) == level else -ENC_RIGHT_SIGN
 
-    # -- raw gyro Z (rad/s, bias-removed) --------------------------------- #
+    # -- the turn rate from the gyro's Z axis (rad/s), with the constant offset removed -- #
     def _gyro_z(self) -> float:
         hi = self._bus.read_byte_data(MPU_ADDR, MPU_GYRO_ZOUT_H)
         lo = self._bus.read_byte_data(MPU_ADDR, MPU_GYRO_ZOUT_H + 1)
@@ -108,9 +110,9 @@ class Odometry:
         return GYRO_SIGN * (raw / _GYRO_LSB_250DPS) * _DEG2RAD - self._bias_z
 
     def calibrate(self, seconds: float = GYRO_BIAS_CAL_S) -> None:
-        """Call while the robot is dead still (the startup spin phase). Averages
-        the gyro Z to remove the constant bias -- the term that would otherwise
-        integrate straight into heading drift."""
+        """Call this while the robot is perfectly still (during the start-up turn on the
+        spot). It averages the gyro's Z reading to find its constant offset. Without this,
+        the offset would add up into a steadily growing heading error."""
         if self.simulate:
             return
         self._bias_z = 0.0
@@ -121,9 +123,9 @@ class Odometry:
             time.sleep(0.002)
         self._bias_z = acc / max(n, 1)
 
-    # -- one control step ------------------------------------------------ #
+    # -- one step of the control loop ------------------------------------- #
     def update(self, dt: float, v_cmd: float, w_cmd: float):
-        # obs "w_est" -- command low-pass, matches world2d.ow (telemetry slot)
+        # "w_est" is a smoothed copy of the turn command. It matches world2d.ow (a display value).
         self._w_est += (dt / MOTOR_TAU) * (w_cmd - self._w_est)
         if self.simulate:
             self._v_lag += (dt / MOTOR_TAU) * (v_cmd - self._v_lag)

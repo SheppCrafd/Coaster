@@ -1,4 +1,4 @@
-"""Shared setup for the test suite: import paths, a quiet fake robot, and a noise-free sensor."""
+"""Shared set-up for the tests: where to find the code, a quiet fake robot, and a sensor with no noise."""
 import contextlib
 import io
 import sys
@@ -11,12 +11,12 @@ for p in (REPO / "sim" / "rl", REPO / "sim", REPO / "src" / "robot", REPO):
 
 
 def quiet():
-    """Silence the fake Drive's per-command prints."""
+    """Stops the fake Drive from printing a line for every command."""
     return contextlib.redirect_stdout(io.StringIO())
 
 
 def make_world(sensor: str, seed: int = 10003, course: str = "random"):
-    """A reset simulator world (and its env) for `sensor`."""
+    """A freshly reset simulated world (and its env) for `sensor`."""
     from env import AvoidEnv
     env = AvoidEnv(sensor, pinned=False, course_mode=course, localize_on_reset=False)
     env.reset(seed=seed)
@@ -24,8 +24,8 @@ def make_world(sensor: str, seed: int = 10003, course: str = "random"):
 
 
 def silence_sensor_noise(w) -> None:
-    """Zero every random per-reading effect so a reading is a pure function of geometry
-    and timing."""
+    """Switches off every random effect on a reading, so that a reading depends only on the
+    shapes and the timing."""
     s = w.sen
     for name in ("bearing_bias_deg", "bearing_read_err_deg", "jitter_still_deg",
                  "jitter_moving_deg", "range_bias_m", "range_noise_m", "range_quant_m",

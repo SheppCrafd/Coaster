@@ -1,12 +1,12 @@
 """
-calibrate.py  --  one interactive pass to find every tunable constant, then it
-prints the exact lines to paste into motors.py / sensors.py.
+calibrate.py  --  one guided pass that finds every setting that needs tuning. At the end
+it prints the exact lines to paste into motors.py, sensors.py and the other files.
 
     python -m src.robot.calibrate            # every step
-    python -m src.robot.calibrate motors     # just one:  odometry | motors | lidar | spin | sonar-offset
+    python -m src.robot.calibrate motors     # just one step: odometry, motors, lidar, sonar-dir, spin or sonar-offset
 
-Run it on the Pi, on the floor, with a 1 m tape line and a thin vertical target
-(a dowel) you can stand exactly 50 cm dead ahead of the robot's centre.
+Run it on the Pi, on the floor. You need a 1 m line of tape and a thin upright target
+(a dowel) that you can stand exactly 50 cm straight ahead of the robot's centre.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ def cal_motors() -> None:
             speed *= 0.25 / max(mps, 0.05)
             speed = max(0.15, min(1.0, speed))
             if veer == "l":
-                lt = max(0.7, lt - 0.04)         # veers left -> ease the left motor
+                lt = max(0.7, lt - 0.04)         # it pulls to the left, so ease off the left motor
             elif veer == "r":
                 rt = max(0.7, rt - 0.04)
             if abs(mps - 0.25) < 0.02 and veer == "n":
@@ -67,8 +67,8 @@ def cal_lidar_offset() -> None:
     a, dcm = hit
     print(f"  nearest return: {dcm:.0f} cm at bearing {a:.1f} deg")
 
-    # Direction check: a forward offset alone can't tell a mirrored scan from a
-    # correct one, so confirm that a target on the LEFT reads about +90 deg.
+    # Direction check. A forward offset alone cannot tell a mirrored scan from a correct
+    # one, so check that a target on the LEFT reads about +90 degrees.
     print("\nNow move the dowel ~50 cm to the robot's LEFT (90 deg counter-clockwise from ahead).")
     input("  ENTER to read the LiDAR")
     dev = lidar_ld19.LD19(S.LIDAR_PORT, forward_offset_deg=0.0)
@@ -77,7 +77,7 @@ def cal_lidar_offset() -> None:
     if left is None:
         print("  !! no return in the 20-80 cm band -- reposition the dowel and retry")
         return
-    lb = ((left[0] - a + 180.0) % 360.0) - 180.0    # its bearing once the offset is applied
+    lb = ((left[0] - a + 180.0) % 360.0) - 180.0    # its direction once the offset is applied
     print(f"  left dowel reads {lb:+.1f} deg (expect +90)")
     if abs(lb - 90.0) > 15.0:
         print("  !! the LiDAR's angle direction doesn't match the robot frame (left should be +90).")
@@ -95,15 +95,15 @@ def _as5600_raw(bus) -> int:
 
 
 def direction_sign(raw_before: int, raw_after: int) -> int:
-    """Sign that makes a counter-clockwise hand turn from raw_before to raw_after read
-    positive, taking the shorter way round the 4096-count circle."""
+    """Returns the sign that makes an anticlockwise turn by hand, from raw_before to
+    raw_after, read as positive. It takes the shorter way round the 4096-count circle."""
     d = ((raw_after - raw_before + 2048) % 4096) - 2048
     return 1 if d > 0 else -1
 
 
 def cal_sonar_dir() -> None:
-    """Which way the AS5600 counts. The simulator's bearings are counter-clockwise
-    (+90 = left), so the sonar's must be too, whichever way the magnet is mounted."""
+    """Finds which way the AS5600 counts. The simulation's directions are anticlockwise
+    (+90 is left), so the ultrasonic head's must be too, however the magnet is mounted."""
     print("\n== SONAR ANGLE DIRECTION ==")
     import smbus2
     bus = smbus2.SMBus(S.AS5600_I2C_BUS)
@@ -122,8 +122,8 @@ def cal_sonar_dir() -> None:
 
 
 def cal_spin() -> None:
-    """Spin rate AND direction: the rotor must turn counter-clockwise, as the simulated
-    one does (sim sweep_dps > 0). Run `sonar-dir` first so the angle sign is right."""
+    """Finds the spin speed AND direction. The head must turn anticlockwise, as the
+    simulated one does (sweep_dps above 0). Run `sonar-dir` first, so the angle sign is right."""
     print("\n== SONAR SPIN RATE ==")
     from gpiozero import Servo
     import smbus2
@@ -148,7 +148,7 @@ def cal_spin() -> None:
                 prev = a
             dt_s = time.perf_counter() - t0
             hz = abs(unwrapped) / 360.0 / dt_s
-            ccw = S.SONAR_SPIN_SIGN * unwrapped > 0       # counter-clockwise, seen from above
+            ccw = S.SONAR_SPIN_SIGN * unwrapped > 0       # True if it turns anticlockwise, seen from above
             print(f"  value={val:+.2f} -> {hz:.2f} rev/s {'counter-clockwise' if ccw else 'CLOCKWISE'}"
                   "  target 1.25 counter-clockwise")
             if not ccw:
@@ -156,7 +156,7 @@ def cal_spin() -> None:
                     print("  !! the rotor reads clockwise both ways -- run `sonar-dir` again, "
                           "and check the AS5600 magnet")
                     return
-                val, flipped = -val, True                   # same speed, the other way
+                val, flipped = -val, True                   # same speed, the other direction
                 continue
             if abs(hz - 1.25) < 0.1:
                 break
@@ -177,7 +177,7 @@ def cal_sonar_offset() -> None:
     input("  Hand-rotate the rotor so the HC-SR04 faces DEAD AHEAD, then ENTER")
     raw = _as5600_raw(bus)
     bus.close()
-    # the offset that makes sensors.sonar_bearing() read 0 here, for either sign
+    # This is the offset that makes sensors.sonar_bearing() read 0 here, for either sign
     a = S.sonar_bearing(raw, offset_deg=0.0)
     print("\n  # --> sensors.py")
     print(f"  SONAR_FORWARD_OFFSET_DEG = {a:.1f}")
@@ -185,8 +185,8 @@ def cal_sonar_offset() -> None:
 
 # --------------------------------------------------------------------------- #
 def cal_odometry() -> None:
-    """Encoder direction signs + counts per wheel revolution, then the gyro's sign.
-    The simulator reads ENC_CPR from odometry.py, so its encoder resolution follows."""
+    """Finds the wheel sensors' direction signs and counts per wheel turn, then the gyro's sign.
+    The simulation reads ENC_CPR from odometry.py, so its wheel-sensor resolution follows."""
     import math
     from . import odometry as O
     print("\n== ODOMETRY: ENCODERS + GYRO ==")

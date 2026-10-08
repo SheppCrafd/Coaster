@@ -1,13 +1,15 @@
 """
-lidar_ld19.py  --  minimal driver for the LDROBOT LD19 / D300 / STL-19P.
+lidar_ld19.py  --  a small driver for the LDROBOT LD19 (also sold as the D300 and STL-19P).
 
-No threads, no point cloud. read_sectors() reads packets for one revolution and
-returns just three numbers -- the nearest return straight ahead, to the left,
-and to the right -- which is all avoidance.decide() ever needs.
+It uses no threads and builds no full map of points. read_sectors() reads the data
+packets for one full turn and returns just three numbers: the nearest reading straight
+ahead, to the left, and to the right. That is all avoidance.decide() needs.
 
-The LD19 streams 47-byte packets at 230400 8N1 with no handshake: header, 12
-(distance_mm, intensity) samples, a start and end angle (0.01 deg), a timestamp,
-and a CRC-8 over the first 46 bytes (LDROBOT's table, same on LD06/LD19/D300).
+The LD19 sends 47-byte data packets at 230400 baud (8 data bits, no parity, 1 stop bit),
+with no handshake. Each packet holds a header, 12 samples of (distance in mm, strength),
+a start angle and an end angle (in hundredths of a degree), a time stamp, and a check
+value ("CRC-8") over the first 46 bytes. The check uses LDROBOT's table, which is the
+same on the LD06, LD19 and D300.
 
     dev = LD19("/dev/serial0", forward_offset_deg=OFFSET)
     front, left, right, rpm = dev.read_sectors()   # cm, cm, cm, rev/min
@@ -28,10 +30,10 @@ HEADER = 0x54
 VERLEN = 0x2C
 PACKET_LEN = 47
 POINTS = 12
-BIG_CM = 1200.0     # >= world2d.BEAM_MAX_M*100 -> maps to "no echo" (LD19 rated 12 m)
+BIG_CM = 1200.0     # at least world2d.BEAM_MAX_M*100. It means "no echo" (the LD19 reaches 12 m)
 MIN_INTENSITY = 5
 
-# sectors (robot frame, deg): FRONT |a|<=20, LEFT 30..90, RIGHT -90..-30
+# The three zones, as angles in the robot's frame: FRONT |a| <= 20, LEFT 30 to 90, RIGHT -90 to -30 (degrees)
 FRONT_ARC = 20
 SIDE_MIN, SIDE_MAX = 30, 90
 
@@ -56,13 +58,14 @@ _CRC = [
 
 
 def robot_bearing(raw_deg: float, offset_deg: float = 0.0) -> float:
-    """LD19 angle -> robot bearing in degrees, in [-180, 180).
+    """Turns an LD19 angle into the robot's direction, in degrees between -180 and 180.
 
-    The LD19 measures angles CLOCKWISE seen from above (LDROBOT LD19 development
-    manual, "left-handed coordinate system"). The robot, its odometry, the localiser
-    and the simulator all use counter-clockwise bearings, +90 = left, so the angle is
-    negated here. `offset_deg` is the counter-clockwise bearing the LD19 reports for
-    a target dead ahead (python -m src.robot.calibrate lidar)."""
+    The LD19 counts angles CLOCKWISE as seen from above (the LDROBOT LD19 manual calls
+    this a "left-handed coordinate system"). The robot, its position tracking, the
+    position-finding step and the simulation all count ANTICLOCKWISE, where +90 is to
+    the left. So the angle is flipped here. `offset_deg` is the anticlockwise direction
+    that the LD19 reports for a target straight ahead (find it with
+    python -m src.robot.calibrate lidar)."""
     return ((-raw_deg - offset_deg + 180.0) % 360.0) - 180.0
 
 
@@ -80,14 +83,14 @@ class LD19:
         self._ser = serial.Serial(port, baud, timeout=0.1)
         self._off = forward_offset_deg
         self._buf = bytearray()
-        self._cloud: dict[int, tuple[float, float]] = {}   # int_deg -> (cm, monotonic_t)
+        self._cloud: dict[int, tuple[float, float]] = {}   # whole degrees -> (distance in cm, time it was read)
 
     def close(self) -> None:
         self._ser.close()
 
     def _take_packets(self) -> list:
-        """Every complete, CRC-valid packet in the buffer, oldest first. The buffer is
-        trimmed before returning, so nothing is parsed twice."""
+        """Returns every complete packet in the buffer that passes the check, oldest first.
+        The buffer is trimmed before returning, so no packet is read twice."""
         b = self._buf
         out = []
         i, n = 0, len(b)
@@ -100,13 +103,13 @@ class LD19:
                 out.append(p)
                 i += PACKET_LEN
             else:
-                i += 1              # a header-like pair inside other bytes: resync on the next byte
+                i += 1              # these two bytes only looked like a packet start; try the next byte
         del b[:i]
         return out
 
     def _packets(self, deadline: float):
-        """Yield validated 47-byte packets until `deadline`. Reads only bytes already
-        waiting, so a call never blocks past its deadline on the serial port."""
+        """Hands over each good 47-byte packet, until `deadline`. It reads only the bytes
+        already waiting, so a call never waits past its deadline for the serial port."""
         while True:
             waiting = self._ser.in_waiting
             if waiting:
@@ -118,12 +121,12 @@ class LD19:
                 time.sleep(0.0005)
 
     def read_sectors(self, timeout_s: float = 0.5):
-        """One revolution -> (front_cm, left_cm, right_cm, rpm). Sentinel BIG_CM
-        for a sector with no return."""
+        """Reads one full turn and returns (front_cm, left_cm, right_cm, turns per minute).
+        A zone with no reading gets the value BIG_CM."""
         f = l = r = BIG_CM
         speed_dps = 0.0
         prev_start = None
-        swept = 0.0                 # degrees covered since the first packet of this read
+        swept = 0.0                 # degrees turned since the first packet of this call
         t0 = time.monotonic()
         for p in self._packets(t0 + timeout_s):
             speed_dps, start = struct.unpack_from("<HH", p, 2)
@@ -131,7 +134,7 @@ class LD19:
             if prev_start is not None:
                 swept += (start - prev_start) % 360.0
             prev_start = start
-            if swept >= 360.0:          # this packet starts the next revolution
+            if swept >= 360.0:          # this packet starts the next turn
                 break
             end = struct.unpack_from("<H", p, 42)[0] / 100.0
             step = ((end - start) % 360.0) / (POINTS - 1)
@@ -149,9 +152,9 @@ class LD19:
                     r = min(r, d)
         return f, l, r, speed_dps / 6.0
 
-    # -- streaming (for the controller: one virtual single-beam reading / step) #
+    # -- streaming mode: the controller gets one pretend single-beam reading per step -- #
     def poll(self, max_ms: float = 6.0) -> None:
-        """Ingest whatever packets are waiting into a short-lived rolling cloud."""
+        """Takes in whatever packets are waiting, and stores their readings for a short time."""
         for p in self._packets(time.monotonic() + max_ms / 1000.0):
             _, start = struct.unpack_from("<HH", p, 2)
             start /= 100.0
@@ -163,12 +166,13 @@ class LD19:
                 if dist_mm == 0 or inten < MIN_INTENSITY:
                     continue
                 a = robot_bearing(start + step * k, self._off)
-                key = (int(round(a)) + 180) % 360 - 180      # 179.5..180 -> -180, as sample() looks it up
+                key = (int(round(a)) + 180) % 360 - 180      # 179.5 to 180 becomes -180, the way sample() looks it up
                 self._cloud[key] = (dist_mm / 10.0, now)
 
     def sample(self, bearing_deg: float, window: int = LD19_WINDOW_DEG,
                max_age_s: float = LD19_MAX_AGE_S) -> float:
-        """Nearest fresh return within +/-window deg of `bearing_deg`, cm (BIG_CM if none)."""
+        """Returns the nearest recent reading within +/-window degrees of `bearing_deg`, in cm
+        (BIG_CM if there is none)."""
         b = int(round(bearing_deg))
         now = time.monotonic()
         best = BIG_CM
@@ -180,10 +184,10 @@ class LD19:
 
     def nearest_bearing(self, timeout_s: float = 2.0, lo_cm: float = 20.0,
                         hi_cm: float = 80.0):
-        """CALIBRATION ONLY: robot bearing (deg, counter-clockwise, no forward offset
-        applied) of the single closest return in [lo_cm, hi_cm]. Stand a dowel dead
-        ahead, run this, and that bearing is the forward offset.
-        Returns (bearing_deg, dist_cm) or None."""
+        """FOR CALIBRATION ONLY. Finds the single closest reading between lo_cm and hi_cm
+        and returns its direction (degrees, anticlockwise, with no forward offset applied).
+        Stand a dowel straight ahead and run this; the direction it returns is the forward
+        offset. It returns (direction_deg, distance_cm), or None if nothing is found."""
         best = None
         for p in self._packets(time.monotonic() + timeout_s):
             _, start = struct.unpack_from("<HH", p, 2)

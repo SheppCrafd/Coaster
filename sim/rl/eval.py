@@ -1,28 +1,29 @@
 """
-eval.py  --  run the classical perception -> localize -> plan pipeline for N
-             episodes in the 2-D sim, deterministic, and write results in the
-             SAME schema as data/runs.csv so analysis/analyze.py works on them.
+eval.py  --  runs the robot's whole program (see, find its position, plan) for N
+             simulated runs. It is rule-based, so the same settings give the same
+             results. It writes the results in the SAME columns as data/runs.csv, so
+             analysis/analyze.py can read them.
 
-`AvoidEnv` provides the physics, domain randomisation, and course
-(`localize_on_reset=False`: this script does its own startup localisation, as
-the robot does). Its observation and reward outputs are not used.
+`AvoidEnv` provides the physics, the random variations, and the course
+(`localize_on_reset=False`: this script does its own start-up position finding, as
+the robot does). The input values and rewards that AvoidEnv produces are not used.
 
-The known room rectangle AND the known 14-cone map (course.CONES_XY) are used
-directly: for localization (the cone layout's asymmetry is what resolves the
-180deg ambiguity a wall-only match can't -- see localize.py's docstring) and
-to seed the planner's obstacle map (so the plan is collision-free against the
-full known course from step 0, not just what's been driven past). The
-perception.ConeMap this seeds into ALSO keeps accepting new detections during
-the run, so anything not on the known map (a real-world stress-test object,
-or a build-tolerance-shifted cone) still gets picked up and avoided.
+The known rectangle of the room AND the known 14-cone map (course.CONES_XY) are used
+directly. They are used to find the position (the lopsided layout of the cones is what
+settles which end of the room is which, which the walls alone cannot do; see the description
+at the top of localize.py). They also fill in the planner's map of obstacles, so the plan
+avoids the whole known course from step 0, not just the parts the robot has passed. The
+perception.ConeMap that they go into ALSO keeps accepting new detections during the
+run. So anything that is not on the known map still gets noticed and avoided, such as an
+extra object put there as a test, or a cone that sits a little off because of build tolerances.
 
     python sim/rl/eval.py --sensor lidar --course random --episodes 200
     python sim/rl/eval.py --sensor ultrasonic --course hero --episodes 60
 
---course random: the hero layout, started anywhere by the placement rule (the
-real protocol). --course hero: one fixed start pose. --course heldout: unseen
-layouts, a stress test.
-Output: sim/results/rl_eval.csv  (append; sensor column = lidar | ultrasonic)
+--course random: the standard layout, with the robot started anywhere by the rule for
+placing it (the real procedure). --course hero: one fixed start position. --course heldout:
+layouts the robot has not seen, as a stress test.
+Output: sim/results/rl_eval.csv  (rows are added at the end; the sensor column says lidar or ultrasonic)
 """
 from __future__ import annotations
 
@@ -42,23 +43,24 @@ from env import AvoidEnv                                    # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src", "robot"))
 import course                                                 # noqa: E402
 from navigator import Navigator                              # noqa: E402  (SHARED with policy_runner)
-from perception import ConeMap                               # noqa: E402  (SHARED)
+from perception import ConeMap                               # noqa: E402  (SHARED too)
 from localize import (STARTUP_CONF_MIN, STARTUP_MAX_WINDOWS, STARTUP_MAX_TURNS, STARTUP_TURN_DEG,
-                      STARTUP_TURN_RATE, STARTUP_TURN_MAX_S, STARTUP_SETTLE_S, carry_pose, SpinLocalizer, SPIN_SECONDS,           # noqa: E402  (SHARED)
+                      STARTUP_TURN_RATE, STARTUP_TURN_MAX_S, STARTUP_SETTLE_S, carry_pose, SpinLocalizer, SPIN_SECONDS,           # noqa: E402  (SHARED too)
                       TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
 from world2d import DT_NOM                                   # noqa: E402
 
 
 def _known_cones_xy(w):
-    """THIS episode's actual cone layout (hero/random/heldout), as (x, y)
-    pairs -- what the localizer must match against, NOT the hardcoded hero
-    course.CONES_XY constant (only correct for --course hero)."""
+    """The cone layout of THIS run (standard, random or unseen), as (x, y) pairs. This is
+    what the position finder must match against. It is NOT the fixed course.CONES_XY list,
+    which is only correct for --course hero."""
     return [(cn.x, cn.y) for cn in w.layout.cones]
 
 
 def _spin_acquire(w, known_cones, spin_seconds=SPIN_SECONDS, loc=None):
-    """Stationary sweep -> SpinLocalizer. Odom held fixed across the spin,
-    matching the real robot's calibrate-then-hold behaviour."""
+    """A sweep while standing still, collected into a SpinLocalizer. The robot's own position
+    counter is held fixed during the sweep, matching what the real robot does (it measures
+    the gyro's offset, then holds still)."""
     if loc is None:
         loc = SpinLocalizer(beam_half_deg=course.match_beam_half_deg(w.sen.kind),
                             known_cones=known_cones)
@@ -73,13 +75,14 @@ def _spin_acquire(w, known_cones, spin_seconds=SPIN_SECONDS, loc=None):
 
 
 def _scan_from_here(w, known_cones):
-    """Up to STARTUP_MAX_WINDOWS stationary sweeps from one heading -> best solve."""
+    """Takes up to STARTUP_MAX_WINDOWS sweeps while standing still, all facing one direction,
+    and returns the best result."""
     loc = _spin_acquire(w, known_cones)
     best = loc.solve()
     for _ in range(STARTUP_MAX_WINDOWS - 1):
         if best is not None and best[3] >= STARTUP_CONF_MIN:
             break
-        loc = _spin_acquire(w, known_cones, loc=loc)   # stay still, add another sweep
+        loc = _spin_acquire(w, known_cones, loc=loc)   # stay still and add another sweep
         s = loc.solve()
         if s is not None and (best is None or s[3] > best[3]):
             best = s
@@ -87,14 +90,15 @@ def _scan_from_here(w, known_cones):
 
 
 def _turn_in_place(w):
-    """Turn left by STARTUP_TURN_DEG on the gyro, then settle. -> odom displacement."""
+    """Turns left by STARTUP_TURN_DEG, measured by the gyro, then stands still for a moment.
+    Returns how far the robot's own position counter moved."""
     w.ox, w.oy, w.oyaw = 0.0, 0.0, 0.0
     target = math.radians(STARTUP_TURN_DEG)
     for _ in range(int(round(STARTUP_TURN_MAX_S / DT_NOM))):
         if abs(w.oyaw) >= target:
             break
         w.step(0.0, STARTUP_TURN_RATE)
-        w.beam_reading()                                # the stream keeps flowing, unused
+        w.beam_reading()                                # keep the readings flowing, but do not use them
     for _ in range(int(round(STARTUP_SETTLE_S / DT_NOM))):
         w.step(0.0, 0.0)
         w.beam_reading()
@@ -104,9 +108,10 @@ def _turn_in_place(w):
 
 
 def _resolve_startup_pose(w, known_cones):
-    """-> (x, y, yaw, conf) or None (localization failed). The known cone map's
-    asymmetry resolves the 180deg ambiguity a wall-only match can't; see
-    localize.py's module docstring."""
+    """Returns (x, y, yaw, confidence), or None if the robot could not find its position. The
+    lopsided layout of the known cone map settles which end of the room is which (a half-turn
+    of 180 degrees), which a match against the walls alone cannot do. See the description at the
+    top of localize.py."""
     best = _scan_from_here(w, known_cones)
     for _ in range(STARTUP_MAX_TURNS):
         if best is not None and best[3] >= STARTUP_CONF_MIN:
@@ -120,13 +125,12 @@ def _resolve_startup_pose(w, known_cones):
     return best
 
 
-# The same columns as src/robot/run_trial.FIELDS, so analysis/analyze.py reads both.
-SOFT_FREE_MB = 2000      # below this much free RAM, trim and slow down in proportion
-MIN_FREE_MB = 800        # below this much free RAM, wait for other programs to give some back
+SOFT_FREE_MB = 2000      # below this much free memory, give memory back and slow down in proportion
+MIN_FREE_MB = 800        # below this much free memory, wait for other programs to free some
 
 
 def _be_polite() -> None:
-    """Run at low priority so whatever else is open stays responsive."""
+    """Runs at low priority, so whatever else is open stays quick to respond."""
     try:
         import psutil
         psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS if os.name == "nt" else 10)
@@ -135,7 +139,7 @@ def _be_polite() -> None:
 
 
 def _trim_memory() -> None:
-    """Hand back what this process isn't using right now."""
+    """Gives back the memory this program is not using right now."""
     import gc
     gc.collect()
     if os.name == "nt":
@@ -153,7 +157,7 @@ _pressure = ""
 
 
 def _announce(state: str) -> None:
-    """Print a live-log line only when the memory state changes."""
+    """Prints a line to the live log, but only when the memory state changes."""
     global _pressure
     if state.split(":")[0] != _pressure.split(":")[0]:
         print(f"  memory {state.split(':')[0] or 'ok, full speed'}"
@@ -162,9 +166,9 @@ def _announce(state: str) -> None:
 
 
 def _wait_for_memory() -> None:
-    """Ease off as RAM gets short, and pause (never abort) when it is nearly gone.
-    Between SOFT_FREE_MB and MIN_FREE_MB: trim this process and slow down in proportion.
-    Below MIN_FREE_MB: wait for other programs to give some back. No-op without psutil."""
+    """Eases off as memory gets short, and pauses (never stops for good) when it is nearly gone.
+    Between SOFT_FREE_MB and MIN_FREE_MB: it gives back memory and slows down in proportion.
+    Below MIN_FREE_MB: it waits for other programs to free some. It does nothing without psutil."""
     try:
         import psutil
     except ImportError:
@@ -181,6 +185,7 @@ def _wait_for_memory() -> None:
         time.sleep(2.0)
 
 
+# The same columns as FIELDS in src/robot/run_trial.py, so analysis/analyze.py reads both.
 FIELDS = ["run_id", "date", "session", "sensor", "controller", "lighting_lux",
           "battery_v_start", "robot_mass_g", "outcome", "robot_outcome", "collision",
           "min_clearance_cm", "reaction_dist_cm", "time_s", "scan_latency_ms", "notes"]
@@ -217,7 +222,7 @@ def main() -> None:
     rows = []
 
     env = AvoidEnv(sensor, pinned=args.pinned, course_mode=args.course,
-                   localize_on_reset=False)   # this script does its own startup + disambiguation
+                   localize_on_reset=False)   # this script does its own start-up position finding, and settles which end is which
     nav = Navigator(sensor)
     _be_polite()
     for ep in range(args.episodes):
@@ -235,20 +240,20 @@ def main() -> None:
                 "sensor": sensor, "controller": "policy", "lighting_lux": 400,
                 "battery_v_start": 7.6, "robot_mass_g": 1180,
                 "outcome": "localization_failed", "robot_outcome": "localization_failed",
-                "collision": 0, "min_clearance_cm": "",          # never drove: no clearance
+                "collision": 0, "min_clearance_cm": "",          # it never drove, so there is no clearance
                 "reaction_dist_cm": "", "time_s": 0.0, "scan_latency_ms": 0.0,
                 "notes": "rl localization_failed",
             })
             print(f"[{ep + 1}/{args.episodes}] seed {args.seed0 + ep}  localization_failed", flush=True)
             continue
         x, y, yaw, _loc_conf = resolved
-        w.ox, w.oy, w.oyaw = x, y, yaw     # seed the world's own odom with the resolved pose --
-                                           # the per-step loop below reads w.ox/oy/oyaw back as
-                                           # the dead-reckoned pose, exactly like the real robot's
-                                           # odometry.Odometry does after policy_runner seeds it.
-        env.start_clock()                  # the timeout counts from here, as on the robot
+        w.ox, w.oy, w.oyaw = x, y, yaw     # set the world's own position counter to the position that was found.
+                                           # The loop below reads w.ox, w.oy and w.oyaw back as the
+                                           # estimated position, exactly like the real robot's
+                                           # odometry.Odometry does after policy_runner sets it.
+        env.start_clock()                  # the time limit counts from here, as on the robot
         cone_map = ConeMap(bounds=(0.0, w.layout.length_m, 0.0, w.layout.width_m))
-        for cn in w.layout.cones:            # THIS episode's actual known layout (hero/random/heldout)
+        for cn in w.layout.cones:            # the known layout of THIS run (standard, random or unseen)
             cone_map.seed(cn.x, cn.y, cn.radius, known=True)
 
         tracker = TrackingLocalizer(beam_half_deg=course.match_beam_half_deg(sensor),
@@ -268,9 +273,9 @@ def main() -> None:
             act = np.asarray(nav.action(px, py, pyaw, cones=cone_map.as_list(),
                                         beam=(b_deg, r_cm), speed_cap=_cap), np.float32)
             _o, _r, term, trunc, info = env.step(act)
-            # keep the dead-reckoned (x, y, yaw) walking forward the SAME way
-            # the real robot's odometry integrates its own commands (world2d
-            # already advanced its own w.ox/oy/oyaw the identical way -- reuse it).
+            # Keep the estimated (x, y, yaw) moving forward the SAME way the real robot's
+            # position tracking adds up its own movements. (world2d already moved its own
+            # w.ox, w.oy and w.oyaw in exactly the same way, so reuse them.)
             x, y, yaw = w.ox, w.oy, w.oyaw
             done = term or trunc
             _step += 1

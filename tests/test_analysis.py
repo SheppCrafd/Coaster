@@ -1,4 +1,4 @@
-"""analysis/analyze.py and the run logs it reads (data/runs.csv from run_trial, eval.py CSVs)."""
+"""Tests for analysis/analyze.py and the run logs it reads (data/runs.csv from run_trial.py, and the results files from eval.py)."""
 import csv
 import importlib.util
 import tempfile
@@ -96,7 +96,7 @@ class Analyze(unittest.TestCase):
         self.assertEqual(df[df.sensor == "lidar"]["min_clearance_cm"].dropna().tolist(), [20.0])
 
     def test_no_collisions_in_either_group(self):
-        """The likeliest real result for a good robot must not crash the analysis."""
+        """The most likely real result for a good robot (no collisions at all) must not crash the analysis."""
         from unittest import mock
         rows = [row(f"L{i}", "lidar", "cleared", 0, clearance=10.0 + i) for i in range(6)]
         rows += [row(f"U{i}", "ultrasonic", "cleared", 0, clearance=8.0 + i) for i in range(6)]

@@ -1,19 +1,19 @@
 """
-view_web.py  --  render the classical pipeline's rollouts as a self-contained
-web page (the "Range" instrument).
+view_web.py  --  turns the robot program's simulated runs into one web page that you can play back
+(the "Range" viewer).
 
-Runs the SAME perception -> localize -> plan pipeline sim/rl/eval.py scores,
-for a few episodes, then bakes the per-step trace into sim/rl/viewer.html --
-a single file you can open straight off disk (no server) or hand to someone.
-Shows, per step: the live wall/cone classification of every beam return
-(colored dots, true world frame -- diagnostic only, never fed back into the
-algorithm) and perception.ConeMap's current belief (each cone's opacity
-ramping with its own detection count -- confidence building visually).
+It runs the SAME program (see, find the position, plan) that sim/rl/eval.py scores, for a few
+runs. Then it saves every step into sim/rl/viewer.html. That is a single file that you can open
+straight from disk (no server needed) or send to someone. For each step it shows two things.
+One is the live wall-or-cone call for every beam reading (coloured dots, in the true room
+frame; for diagnosis only, and never fed back to the program). The other is what
+perception.ConeMap currently believes (each cone fades in as its number of detections
+grows, so you can watch the confidence build).
 
-    python sim/rl/view_web.py --sensor lidar                       # 4 hero episodes
+    python sim/rl/view_web.py --sensor lidar                       # 4 runs on the standard course
     python sim/rl/view_web.py --sensor ultrasonic --episodes 6 --course random --seed 700123
 
-It runs the same pipeline as eval.py.
+It runs the same program as eval.py.
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ from localize import (TrackingLocalizer, track_step, apply_T,  # noqa: E402
 from world2d import DT_NOM, V_MAX, W_MAX, BEAM_MAX_M  # noqa: E402
 import footprint  # noqa: E402
 from course import match_beam_half_deg  # noqa: E402
-from eval import _known_cones_xy, _resolve_startup_pose  # noqa: E402  (the same startup as eval/robot)
+from eval import _known_cones_xy, _resolve_startup_pose  # noqa: E402  (the same start-up as eval.py and the robot)
 
 def _positive_int(text: str) -> int:
     n = int(text)
@@ -50,19 +50,19 @@ HERE = Path(__file__).parent
 TEMPLATE = HERE / "viewer_template.html"
 DEFAULT_OUT = HERE / "viewer.html"
 
-_CLOUD_MERGE_M = 0.05   # dedup grid for the diagnostic true-frame classification cloud
+_CLOUD_MERGE_M = 0.05   # the grid size used to drop repeated points in the diagnostic cloud (true room frame)
 
 
 class _Cloud:
-    """A per-episode TRUE-world-frame point cloud with a classification label
-    and the step it first appeared, for the viewer only -- never read by the
-    algorithm. Dedups nearby repeat hits on a small grid so a long episode's
-    cloud doesn't explode in size. Stored ONCE per episode (not per frame);
-    the viewer filters by step <= current frame to show it building up live."""
+    """A cloud of points for one run, in the TRUE room frame. Each point has a label
+    (wall, cone or unknown) and the step when it first appeared. It is for the viewer only; the
+    program never reads it. Nearby repeat points are dropped using a small grid, so a long run's
+    cloud does not grow huge. It is stored ONCE per run (not once per frame). The viewer shows
+    only the points up to the current frame, so you see the cloud build up as it plays."""
 
     def __init__(self) -> None:
         self._seen: dict[tuple[int, int], str] = {}
-        self.points: list[list] = []   # [x, y, label, step]
+        self.points: list[list] = []   # each item is [x, y, label, step]
 
     def add(self, x: float, y: float, label: str, step: int) -> None:
         key = (round(x / _CLOUD_MERGE_M), round(y / _CLOUD_MERGE_M))
@@ -73,11 +73,11 @@ class _Cloud:
 
 
 def _plausible_cone(x: float, y: float, known_cones, layout) -> bool:
-    """Same sanity check ConeMap.seed() applies before trusting a "cone" call
-    (see perception.py) -- close enough to a known cone, or not suspiciously
-    close to a wall. Reused here so the diagnostic cloud's color agrees with
-    what the pipeline actually believes at that point, instead of showing
-    classify_scan's raw (occasionally wrong) call uncorrected."""
+    """The same sanity check that ConeMap.seed() makes before it trusts a "cone" call
+    (see perception.py): the point is close enough to a known cone, or it is not suspiciously
+    close to a wall. It is reused here so that the colour in the diagnostic cloud agrees with
+    what the program really believes at that point. Otherwise the cloud would show the raw call
+    from classify_scan, which is sometimes wrong, with no correction."""
     if known_cones and any(math.hypot(kx - x, ky - y) < ConeMap._LOCKED_SNAP_M
                            for kx, ky in known_cones):
         return True
@@ -86,7 +86,7 @@ def _plausible_cone(x: float, y: float, known_cones, layout) -> bool:
 
 
 def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = False):
-    """-> (scene_dict, frames_list, outcome, cleared_bool)."""
+    """Returns (the scene as a dictionary, the list of frames, the outcome, the cloud points)."""
     env = AvoidEnv(sensor, pinned=pinned, course_mode=course, localize_on_reset=False)
     env.reset(seed=seed)
     w = env.world
@@ -106,7 +106,7 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
     for cn in w.layout.cones:
         cone_map.seed(cn.x, cn.y, cn.radius, known=True)
     cloud = _Cloud()
-    class_buf: list[tuple[float, float]] = []   # rolling raw-window for the diagnostic classifier
+    class_buf: list[tuple[float, float]] = []   # a rolling window of raw readings for the diagnostic classifier
 
     tracker = TrackingLocalizer(beam_half_deg=match_beam_half_deg(w.sen.kind),
                                 known_cones=known_cones)
@@ -121,10 +121,11 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
         px, py, pyaw = apply_T(x, y, yaw, T)
         cone_map.feed(b_deg, r_cm, px, py, pyaw)
 
-        # diagnostic classification cloud, TRUE world frame (viewer only).
-        # Buffer TRUE-world bearing (raw body bearing + true chassis yaw AT
-        # CAPTURE TIME), not raw body bearing -- same fix as perception.ConeMap.feed:
-        # a rotating chassis shears a raw-body-bearing window's shape test.
+        # The diagnostic cloud of wall and cone calls, in the TRUE room frame (for the viewer only).
+        # Store the direction in the TRUE room frame (the raw direction from the robot, plus the true
+        # heading AT THE MOMENT OF THE READING), not the raw direction from the robot. This is the same fix as in
+        # perception.ConeMap.feed. A turning robot would otherwise bend the shape test for a window of
+        # readings stored by raw direction.
         class_buf.append((math.degrees(w.yaw) + b_deg, r_cm))
         if len(class_buf) > 25:
             class_buf.pop(0)
@@ -136,13 +137,12 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
             wx = w.x + r_m * math.cos(w.yaw + a)
             wy = w.y + r_m * math.sin(w.yaw + a)
             if label == "cone" and not _plausible_cone(wx, wy, known_cones, w.layout):
-                # classify_scan's shape test occasionally reads a room corner's
-                # range discontinuity as convex (cone-shaped) -- ConeMap.seed()
-                # already refuses to trust these (see its wall-exclude/
-                # locked-snap checks), so the diagnostic cloud shouldn't show
-                # a confident wrong color for the same point either. Downgrade
-                # to "unknown" rather than claim "wall" -- we don't actually
-                # know that, just that "cone" here is implausible.
+                # Sometimes the shape test in classify_scan reads the sudden jump in distance at
+                # a corner of the room as a bulge (cone-shaped). ConeMap.seed() already refuses to
+                # trust these calls (see its checks on distance from the walls and on snapping to
+                # known cones), so the diagnostic cloud should not show a confident wrong colour
+                # for the same point either. We change it to "unknown" instead of calling it "wall".
+                # We do not actually know that it is a wall. We only know that "cone" is not believable here.
                 label = "unknown"
             if r_cm < BEAM_MAX_M * 100.0 - 0.5:
                 cloud.add(wx, wy, label, step)
@@ -161,8 +161,8 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
             "beam_valid": r_cm < BEAM_MAX_M * 100.0 - 0.5,
             "cmd_v": round(float(act[0]), 3), "cmd_w": round(float(act[1]), 3),
             "conf": round(float(tracker.conf), 3), "speed_cap": round(float(cap), 3),
-            # a snapshot each tick -- cheap (a couple dozen entries) and it's what
-            # lets the opacity ramp visibly build up during playback
+            # a snapshot on every step. It is cheap (a couple of dozen entries), and it is what
+            # lets the fade-in be seen building up during playback
             "cone_map": [[round(cx, 3), round(cy, 3), round(cr, 3), h, lk]
                         for cx, cy, cr, h, lk in cone_map.as_list_with_hits()],
             "hold": 0,

@@ -1,8 +1,8 @@
 #VRML_SIM R2023b utf8
-# LiDAR vs. ultrasonic -- fixed obstacle course, matches docs/procedure.md.
-# Open in Webots (File > Open World). The robot runs the controller
-# sim/controllers/avoider/avoider.py, which imports the REAL src/robot/avoidance.py.
-# Switch sensor with the robot's controllerArgs:  --sensor lidar   |   --sensor ultrasonic
+# LiDAR versus ultrasonic: a fixed obstacle course, as in docs/procedure.md. (This is an older course with three obstacles.)
+# Open it in Webots (File > Open World). The robot runs the controller
+# sim/controllers/avoider/avoider.py, which uses the REAL src/robot/avoidance.py.
+# Choose the sensor with the robot's controllerArgs:  --sensor lidar   or   --sensor ultrasonic
 
 WorldInfo {
   basicTimeStep 16
@@ -23,8 +23,8 @@ RectangleArena {
   wallHeight 0.12
 }
 
-# ---- the ONE fixed course (positions from the start line; +x ahead, +y left) ----
-# start line is at x = -0.9 ; obstacles quoted ahead of it.
+# ---- the ONE fixed course (positions are measured from the start line; +x is ahead, and +y is left) ----
+# The start line is at x = -0.9. The obstacles are placed ahead of it.
 DEF OBS_A Solid {
   translation -0.30 0 0.10
   children [ Shape { appearance PBRAppearance { baseColor 0.75 0.6 0.4 }
@@ -48,7 +48,7 @@ DEF OBS_C Solid {
   boundingObject Box { size 0.25 0.02 0.25 }
 }
 
-# ---- robot (see sim/lekiwi_bot.urdf for the authoritative dimensions) ----
+# ---- the robot (the sizes in sim/lekiwi_bot.urdf are the ones to trust) ----
 DEF LEKIWI Robot {
   translation -0.90 0 0.045
   children [
@@ -56,7 +56,7 @@ DEF LEKIWI Robot {
       appearance PBRAppearance { baseColor 0.2 0.22 0.25 }
       geometry Box { size 0.22 0.116 0.028 }
     }
-    # driven wheels
+    # the driven wheels
     HingeJoint {
       jointParameters HingeJointParameters { axis 0 1 0 anchor 0.06 0.075 0 }
       device [ RotationalMotor { name "left_motor" maxVelocity 30 } ]
@@ -82,7 +82,7 @@ DEF LEKIWI Robot {
         physics Physics { }
       }
     }
-    # passive rear wheels
+    # the rear wheels that are not driven
     HingeJoint {
       jointParameters HingeJointParameters { axis 0 1 0 anchor -0.06 0.075 0 }
       endPoint Solid { translation -0.06 0.075 0 rotation 1 0 0 1.5708
@@ -93,7 +93,7 @@ DEF LEKIWI Robot {
       endPoint Solid { translation -0.06 -0.075 0 rotation 1 0 0 1.5708
         children [ USE WHEEL ] contactMaterial "wheel" boundingObject USE WHEEL physics Physics { } }
     }
-    # 360 deg LiDAR -- scan plane 95 mm above the floor (0.05 above the body origin)
+    # The 360-degree LiDAR. Its scanning level is 95 mm above the floor (0.05 above the origin of the body)
     Lidar {
       translation 0.055 0 0.05
       name "lidar"
@@ -104,8 +104,8 @@ DEF LEKIWI Robot {
       maxRange 12
       noise 0.004
     }
-    # ultrasonic: HC-SR04 on a CONTINUOUSLY spinning rotor (arm radius 0.04 m).
-    # spin_motor runs in velocity mode; spin_pos reports the rotor angle.
+    # Ultrasonic: the HC-SR04 on a head that spins all the time (on an arm 0.04 m long).
+    # spin_motor is controlled by speed, and spin_pos reports the head's angle.
     HingeJoint {
       jointParameters HingeJointParameters { axis 0 0 1 anchor 0.055 0 0.05 }
       device [

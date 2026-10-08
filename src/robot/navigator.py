@@ -1,79 +1,79 @@
 """
-navigator.py  --  the ONE deterministic path-follower, shared sim-eval + robot.
+navigator.py  --  the ONE rule-based path follower. The simulation and the robot both use it.
 
-Plans A* over the room rectangle (a known, fixed constant, course.COURSE_LEN_X/
-COURSE_WID_Y) inflated by the LIVE cone detections perception.py has classified
-so far (not a privileged known cone-position map) + pure-pursuit steering.
-Cells the sensor hasn't swept yet are NOT assumed free -- the grid only marks a
-cell blocked around a cone actually reported this run, so the plan is only ever
-as good as what's been seen. The guarantee is exactly this: collision-free
-against the CURRENTLY classified obstacle set, replanned every
-control step as new cones are detected or the pose estimate moves, backed by a
-beam-reactive layer (below) that reacts to raw range regardless of
-classification -- the safety net for whatever perception missed (occlusion
-behind another cone, a dropped ambiguous cluster).
+It plans a path with the A* search method over the rectangle of the room. The room size is
+known and fixed (course.COURSE_LEN_X and COURSE_WID_Y). The planner treats an area around
+each cone as blocked. It uses the cones that perception.py has recognised so far during the
+run, not a secret list of where the cones really are. Then it steers along the path using
+"pure pursuit": it aims at a point a short way ahead on the path.
+Squares the sensor has not looked at yet are NOT assumed to be free. A square is only marked
+blocked around a cone that has really been reported during this run. So the plan is only as
+good as what has been seen. The promise is exactly this: the path avoids all the obstacles
+recognised right now. The path is re-planned on every control step, as new cones are found
+or the position estimate moves. A close-range safety layer (below) backs it up. That layer
+reacts to the raw distance readings whatever perception has recognised. It is the safety net
+for whatever perception missed, such as a cone hidden behind another cone, or an unclear
+group of readings that was dropped.
 
-Nothing here is privileged beyond the room rectangle + goal, which are fixed,
-measured, taped constants (course.py). `sim/rl/eval.py` and
-`src/robot/policy_runner.py` both call Navigator.action(x, y, yaw, cones, beam)
-with the SAME perception+localizer output, so the robot computes exactly what
-the simulator scores.
+Nothing here is secret apart from the rectangle of the room and the target. Those are fixed,
+measured and taped down (see course.py). `sim/rl/eval.py` and `src/robot/policy_runner.py`
+both call Navigator.action(x, y, yaw, cones, beam) with the SAME output from perception
+and position-finding. So the robot works out exactly what the simulation scores.
 
-Returns (v_norm, w_norm) in [-1, 1]^2.
+It returns (v_norm, w_norm), each between -1 and 1: the forward speed and the turn speed.
 """
 from __future__ import annotations
 
 import heapq
 import math
 
-try:                          # flat import (sim/rl/eval.py adds src/robot to sys.path)
+try:                          # a plain import (sim/rl/eval.py adds src/robot to its search path)
     import course
     import footprint
-except ImportError:            # package import (src.robot.policy_runner)
+except ImportError:            # an import as a package (src.robot.policy_runner)
     from . import course
     from . import footprint
 
 _CELL = 0.07
-# Widened from 0.045 (measured): a real collision landed with the chassis only
-# 12.5cm from a correctly-known, correctly-mapped cone's center -- inside the
-# 0.204m keep-out the old margin implied (cone_r + robot_half + 0.045). The
-# shortfall isn't a mapping error (that cone's tracked position matched truth
-# almost exactly); it's ordinary localization/pure-pursuit tracking error
-# eating into a margin that had no slack budgeted for it. More pad buys that
-# slack back; the tightest known cone pair (0.625m centre-to-centre) still
-# leaves a real, if narrow, corridor at this value.
-# Widened again (measured): a sonar run's TRUE position was already inside the
-# 0.10-margin keep-out a full 15 control steps before the eventual collision --
-# not a last-instant corner-cut, but ~10cm of accumulated localization drift
-# over a long (~52s) run that TrackingLocalizer's own confidence readout
-# (reported 1.00, i.e. "healthy") didn't flag in time. That's a real residual-
-# drift risk this classical pipeline can't fully rule out (the bounded local
-# scan-match trades a hard ceiling on error for never reaching the wrong
-# answer), so the map margin carries the burden of covering it.
-_MARGIN = 0.15           # extra clearance pad beyond the robot half-width + cone radius
+# This was widened from 0.045, based on a measurement. A real collision happened with the
+# robot only 12.5 cm from the centre of a cone that was known and mapped correctly. That is
+# inside the 0.204 m keep-out that the old margin implied (cone radius + half the robot's
+# width + 0.045). The shortfall was not a mapping mistake: that cone's tracked position
+# matched the truth almost exactly. It was the ordinary error in position-finding and in
+# following the path, which ate into a margin that had no spare room for it. A bigger pad
+# buys that room back. The closest pair of known cones (0.625 m from centre to centre) still
+# leaves a real, if narrow, gap at this value.
+# It was widened again, based on another measurement. In one ultrasonic run, the robot's TRUE
+# position was already inside the old 0.10 keep-out a full 15 control steps before the
+# collision. It was not a last-moment corner cut. It was about 10 cm of position drift that
+# built up over a long run (about 52 s). TrackingLocalizer's own confidence reading
+# (1.00, meaning "healthy") did not flag it in time. This is a real risk of leftover drift that
+# this rule-based method cannot fully rule out. (The small local search puts a firm limit on the
+# error, in return for never reaching a wrong answer.) So the margin around each cone has to
+# cover it.
+_MARGIN = 0.15           # extra gap added beyond the robot's half-width and the cone's radius
 _LOOKAHEAD = 0.30
 _V_CAP = 0.80
 _W_GAIN = 1.9
-_V_MAX = 0.30            # must match src/robot/policy_runner.V_MAX / world2d.V_MAX
-_SPEED_CAP_FLOOR = 0.85  # the localisation-health governor never slows below this fraction
+_V_MAX = 0.30            # this MUST match src/robot/policy_runner.V_MAX and world2d.V_MAX
+_SPEED_CAP_FLOOR = 0.85  # the speed limit that depends on position confidence never goes below this fraction
 
-# --- beam-reactive layer (drift-immune: reads the real beam, not the map) ----- #
+# --- close-range safety layer (drift cannot fool it: it reads the real beam, not the map) -- #
 _BEAM_MAX_M = 12.0
 _REACT_BINS = 36
 _REACT_AGE = 60
 _REACT_FWD_ARC = math.radians(30.0)
-# Widened from 0.26/0.13/0.30 (measured): a fixed-distance reactive threshold
-# implicitly assumes the beam re-confirms clearance often enough to react in
-# time. A wide, slow-sweeping sensor doesn't -- traced a real sonar collision
-# where true clearance decayed smoothly from 9cm to 0 over a full second
-# while the reactive layer never fired, because the bearing bin toward the
-# cone hadn't been freshly re-swept. More standoff distance buys back that
-# reaction-time gap for both sensors (lidar had margin to spare already).
+# These were widened from 0.26, 0.13 and 0.30, based on a measurement. A reaction distance
+# that never changes quietly assumes the beam re-checks the gap often enough to react in
+# time. A wide, slow-sweeping sensor does not. We traced a real ultrasonic collision where the
+# true gap shrank smoothly from 9 cm to 0 over a full second, and the safety layer never fired.
+# The reason was that the direction towards the cone had not been freshly swept. More stand-off
+# distance buys back that lost reaction time for both sensors. (The LiDAR already had room to spare.)
 _REACT_SLOW_D = 0.40
 _REACT_STOP_D = 0.20
 _REACT_SIDE_D = 0.42
 _REACT_STEER_K = 0.9
-_WALL_MARGIN = 0.11      # A* keeps the body this far off every perimeter wall
+_WALL_MARGIN = 0.11      # the planner keeps the robot this far away from every wall
 
 _XMAX, _YMAX = course.COURSE_LEN_X, course.COURSE_WID_Y
 _GX, _GY = course.GOAL_XY
@@ -86,9 +86,10 @@ def _wrap(a: float) -> float:
 
 
 class _Grid:
-    """Occupancy of the known room rectangle + a _WALL_MARGIN perimeter band,
-    inflated around whatever cones have been detected SO FAR this run. Built
-    fresh every replan -- cheap at this resolution (see Navigator.action)."""
+    """A grid of squares showing which parts of the room are blocked. It covers the known
+    rectangle of the room, a band of _WALL_MARGIN along the walls, and a grown-out area
+    around whatever cones have been detected SO FAR during this run. It is rebuilt for every
+    re-plan. That is cheap at this size (see Navigator.action)."""
     __slots__ = ("nx", "ny", "blocked")
 
     def __init__(self, cones, sensor: str) -> None:
@@ -96,11 +97,11 @@ class _Grid:
         self.ny = max(2, int(_YMAX / _CELL) + 1)
         self.blocked = bytearray(self.nx * self.ny)
         for cx, cy, cr in cones:
-            # the outline's full bounding radius about the turn centre, not a
-            # half-width: as the robot rotates, its farthest point (a deck corner,
-            # or the ultrasonic head's swept circle) sweeps that whole radius.
-            # Measured earlier: an axis-aligned half-width here let a real
-            # collision land 2.4 cm inside the intended keep-out.
+            # Use the outline's full radius around the turning centre, not half its width.
+            # As the robot turns, its farthest point (a corner of the deck, or the circle
+            # swept by the ultrasonic head) sweeps that whole radius. An earlier
+            # measurement showed that using half the width, lined up with the axes, let a real
+            # collision happen 2.4 cm inside the intended keep-out area.
             rad = cr + footprint.bounding_radius(sensor) + _MARGIN
             r2 = rad * rad
             i0 = max(0, int((cx - rad) / _CELL)); i1 = min(self.nx - 1, int((cx + rad) / _CELL))
@@ -111,9 +112,10 @@ class _Grid:
                     gy = (j + 0.5) * _CELL
                     if (gx - cx) ** 2 + (gy - cy) ** 2 <= r2:
                         self.blocked[j * self.nx + i] = 1
-        # N/S/W get the full margin (drift-into-wall = OOB there). The EAST wall
-        # gets only a body-half band: the goal sits 0.25 m off it, so a wide
-        # east band would wall the goal off and pull the carrot short.
+        # The north, south and west walls get the full margin (drifting into one of them
+        # counts as leaving the arena). The EAST wall gets only a band of half the
+        # robot's width. The target sits 0.25 m from that wall, so a wide band there would
+        # wall the target off and make the aim point fall short.
         wb = max(1, int(round(_WALL_MARGIN / _CELL)))
         eb = max(1, int(round((footprint.half_width(sensor) + 0.02) / _CELL)))
         for i in range(self.nx):
@@ -176,17 +178,16 @@ def _astar(g, s, t):
 
 
 class Navigator:
-    """One per run. new_episode() to reset; action(x, y, yaw, cones, beam)
-    -> (v_norm, w_norm). `cones`: list of (x, y, radius) in ROOM frame,
-    everything perception.py + the localizer's resolved pose have detected so
-    far this run (grows over time; never shrinks -- a cone once confidently
-    seen stays on the map).
+    """Make one per run. Call new_episode() to reset it. action(x, y, yaw, cones, beam)
+    returns (v_norm, w_norm). `cones` is a list of (x, y, radius) in the ROOM frame. It holds
+    everything that perception.py and the position-finding step have detected so far during
+    this run. The list only grows. A cone that has been seen with confidence stays on the map.
 
-    `want_relocalize` is kept as an always-False attribute (with a no-op
-    relocalize_done()) purely so existing callers don't need branching: a
-    mid-traverse global re-solve was measured NET-NEGATIVE (see the old
-    iteration history) -- drift is handled instead by the _WALL_MARGIN band + the
-    beam-reactive layer + the continuous TrackingLocalizer."""
+    `want_relocalize` is kept as an attribute that is always False, with an
+    empty relocalize_done(), only so that older code that uses it needs no changes. A
+    whole new position search part-way through a run was measured to make things WORSE
+    (see the old iteration history). Drift is handled instead by the _WALL_MARGIN band,
+    the close-range safety layer, and the continuous TrackingLocalizer."""
 
     def __init__(self, sensor: str):
         self._sensor = sensor
@@ -232,18 +233,18 @@ class Navigator:
         return best
 
     def action(self, x, y, yaw, cones=(), beam=None, speed_cap=1.0):
-        """speed_cap in [_SPEED_CAP_FLOOR, 1.0] -- see localize.speed_cap_from_conf.
-        `cones`: current room-frame (x, y, radius) detections (may be empty
-        early in a run -- the grid then has only the known room rectangle, and
-        the beam-reactive layer alone keeps the robot off anything unseen)."""
+        """`speed_cap` is between _SPEED_CAP_FLOOR and 1.0 (see localize.speed_cap_from_conf).
+        `cones` is the list of cones detected now, as (x, y, radius) in the room frame. It
+        may be empty early in a run. The grid then holds only the known room rectangle, and the
+        close-range safety layer alone keeps the robot away from anything it has not seen."""
         if beam is not None:
             self._feed_beam(beam[0], beam[1])
 
-        # rebuild the occupancy grid only when the detected-cone set actually
-        # changed (cheap invalidation check); replan A* from the CURRENT pose
-        # every single step regardless -- the grid is small (~87x52 cells) so
-        # a fresh plan every tick is trivial, and the point of "guaranteed" is
-        # planning against the freshest known obstacle set, not a cached one.
+        # Rebuild the grid of blocked squares only when the set of detected cones has really
+        # changed (a cheap check). Re-plan the path from the CURRENT position on every step
+        # regardless. The grid is small (about 87 x 52 squares), so a fresh plan every step
+        # costs almost nothing. The point of the promise is to plan against the newest set of
+        # obstacles, not an old saved one.
         key = tuple(sorted((round(cx, 2), round(cy, 2), round(cr, 2)) for cx, cy, cr in cones))
         if key != self._grid_key or self._grid is None:
             self._grid = _Grid(cones, self._sensor)
@@ -267,8 +268,9 @@ class Navigator:
             v *= max(0.12, dg / 0.55)
         v *= max(_SPEED_CAP_FLOOR, min(1.0, speed_cap))
 
-        # --- beam-reactive override (real geometry -> immune to pose drift AND
-        # to a missed/late classification) --- #
+        # --- the close-range safety layer overrides the plan. It uses the real beam
+        # geometry, so position drift cannot fool it, and neither can a cone that perception
+        # missed or recognised late. --- #
         d_ahead = self._arc_min(-_REACT_FWD_ARC, _REACT_FWD_ARC)
         if d_ahead < _REACT_SLOW_D:
             v *= max(0.0, (d_ahead - _REACT_STOP_D) / (_REACT_SLOW_D - _REACT_STOP_D))

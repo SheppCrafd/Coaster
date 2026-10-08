@@ -1,23 +1,20 @@
 """
-Procedural cone-avoidance course generator (plan.md Phase 4 + Phase 6).
+A generator that makes cone courses by computer.
 
-Pure numpy, no Isaac Sim / omni imports -- deliberately, so it can be unit-tested
-outside Isaac Sim (see isaac_lab/tests/test_course_generator.py, added 2026-08-10 --
-an earlier version of this docstring pointed here before that file actually existed,
-a real dangling reference caught during a bug scan) and so the same generator can be
-reused by both the Isaac Lab reset-event code (events.py) and any offline tooling
-(course previews, held-out eval seed export for Phase 8).
+It uses plain numpy only. It does not need any robot-simulation program. So it can be tested
+on its own, and the same generator can be used by the simulation and by any other tool (for
+example previews of courses, or lists of unseen course numbers for testing).
 
-"~1,000,000 procedurally generated environments" (plan.md) isn't 1M baked assets --
-it's this generator's seed space. A course is fully determined by an integer seed, so
-"generate environment #k" just means generate_course(seed=k, cfg). Everything about a
-course (open-area size, cone count/position/size/shape, goal location, robot spawn
-pose) is drawn once from that seed and never changes again -- matching plan.md's
-explicit "randomized once, at generation time" requirement, not real-time jitter.
+"About 1,000,000 generated courses" does not mean one million saved files. It is the range of
+course numbers ("seeds") this generator accepts. A course is fully decided by one whole number, so
+"make course number k" just means generate_course(seed=k, cfg). Everything about a course (the
+size of the open area, the number, position, size and shape of the cones, the position of the
+target, and the robot's start position) is drawn once from that number and never changes. It is
+decided once, when the course is made. It is not changed from moment to moment.
 
-Seed convention:
-  seeds [0, TRAIN_SEED_UPPER)              -> the generator's main pool (the hero course is seed 0)
-  seeds [TRAIN_SEED_UPPER, TOTAL_SEEDS)     -> held-out layouts for the --course heldout stress test
+How the numbers are used:
+  seeds [0, TRAIN_SEED_UPPER)              -> the main pool (the standard course is seed 0)
+  seeds [TRAIN_SEED_UPPER, TOTAL_SEEDS)     -> layouts held back for the --course heldout stress test
 """
 
 from __future__ import annotations
@@ -28,42 +25,42 @@ from dataclasses import dataclass, field
 import numpy as np
 
 TOTAL_SEEDS = 1_000_000
-TRAIN_SEED_UPPER = 900_000  # seeds >= this are the held-out stress-test layouts
+TRAIN_SEED_UPPER = 900_000  # course numbers at or above this are the held-back stress-test layouts
 
-MIN_OPEN_AREA_SQM = 9.2903  # 100 sq ft, per plan.md's explicit area guarantee
+MIN_OPEN_AREA_SQM = 9.2903  # 100 square feet: the smallest open area allowed
 
 CONE_SHAPES = ("cone", "pylon", "barrel")
-# One shared (radius_m, height_m) range applied to every generated cone regardless of
-# its cosmetic shape label -- shape is texture/label variety only now (see
-# _generate_candidate), not a separate size bracket per shape. Explicit user-specified
-# range: 0.25-2 ft tall (0.0762-0.6096m), 0.125-1 ft diameter i.e. 0.0625-0.5 ft radius
-# (0.01905-0.1524m). Wide on purpose -- from a small pylon-sized nub to a tall drum --
+# One shared range of (radius in m, height in m) applies to every generated cone, whatever its
+# shape label. The shape is now only a label for variety (see _generate_candidate), not a separate
+# size range for each shape. The range was set by the project owner: 0.25 to 2 ft tall (0.0762 to
+# 0.6096 m), and 0.125 to 1 ft across, which is 0.0625 to 0.5 ft in radius (0.01905 to 0.1524 m).
+# It is wide on purpose, from a small stub the size of a pylon up to a tall drum.
 CONE_SIZE_RANGE_M = {"radius": (0.01905, 0.1524), "height": (0.0762, 0.6096)}
 
 
 @dataclass
 class CourseGeneratorCfg:
-    """Tunable ranges. Defaults satisfy MIN_OPEN_AREA_SQM by construction."""
+    """The settings you can change. The default values always meet MIN_OPEN_AREA_SQM."""
 
     width_range_m: tuple[float, float] = (3.5, 6.0)
     length_range_m: tuple[float, float] = (3.5, 7.0)
     num_cones_range: tuple[int, int] = (6, 14)
 
-    # Cones are scattered independently at random across the whole open area (no fixed
-    # lane/slalom template) -- min_spacing_m is the only thing keeping them apart, a
-    # rejection-sampled minimum center-to-center distance so a fully random scatter
-    # can't drop two cones on top of each other. Kept modest relative to num_cones_range
-    # so a busy 14-cone draw in a small course still has room to place all of them.
+    # Cones are scattered at random, each on its own, across the whole open area (there is no
+    # fixed lane or slalom pattern). The only thing that keeps them apart is a minimum distance
+    # between cone centres (min_cone_spacing_m). A spot that is too close is rejected and tried
+    # again, so two cones can never land on top of each other. The distance is kept modest compared
+    # with num_cones_range, so that a busy draw of 14 cones in a small course still has room for all of them.
     cone_wall_margin_m: float = 0.3
     min_cone_spacing_m: float = 0.5
     max_placement_attempts_per_cone: int = 200
 
     goal_radius_m: float = 0.35
-    # Robot's own bounding-circle clearance radius. The base plate spans roughly
-    # +/-0.10m and the wheels sit at a 117.6mm closest-approach-to-center
-    # (isaac_sim/README_lekiwi_variants.md), so 0.16m covers the physical footprint;
-    # +0.04m safety margin below (robot_clearance_margin_m) accounts for approach
-    # trajectories, not just static overlap.
+    # The radius of a circle around the whole robot, used to keep a safe gap. The base plate
+    # reaches about +/-0.10 m, and the wheels sit 117.6 mm from the centre at the closest,
+    # so 0.16 m covers the robot's real outline. A safety margin of 0.04 m is added below
+    # (robot_clearance_margin_m). It allows for the robot's paths as it approaches, not just for
+    # overlap when it is standing still.
     robot_radius_m: float = 0.16
     robot_clearance_margin_m: float = 0.04
 
@@ -84,18 +81,18 @@ class ConeSpec:
 class CourseLayout:
     seed: int
     width_m: float
-    length_m: float  # +X is the nav direction: spawn near x=0, goal near x=length_m
+    length_m: float  # +X is the direction of travel: the start is near x=0, and the target is near x=length_m
     cones: list[ConeSpec] = field(default_factory=list)
     goal_x: float = 0.0
     goal_y: float = 0.0
     goal_radius_m: float = 0.35
     spawn_x: float = 0.0
     spawn_y: float = 0.0
-    spawn_heading_rad: float = 0.0  # yaw only -- robot spawns flat on the floor (Phase 3 rotation-axis fix)
+    spawn_heading_rad: float = 0.0  # the direction only. The robot always starts flat on the floor
 
     @property
     def bounds(self) -> tuple[float, float, float, float]:
-        """(xmin, xmax, ymin, ymax) where x is the nav/length axis, y is the lateral/width axis."""
+        """(xmin, xmax, ymin, ymax), where x runs along the length (the direction of travel) and y runs across the width."""
         return (0.0, self.length_m, 0.0, self.width_m)
 
     @property
@@ -104,17 +101,16 @@ class CourseLayout:
 
 
 class CourseGenerationError(RuntimeError):
-    """Raised when max_generation_attempts is exhausted without a valid layout."""
+    """Raised when max_generation_attempts runs out without finding a valid layout."""
 
 
 def generate_course(seed: int, cfg: CourseGeneratorCfg | None = None) -> CourseLayout:
-    # cfg defaults to None, not CourseGeneratorCfg() directly -- a mutable dataclass
-    # instance as a function default is evaluated ONCE at import time and shared
-    # across every call that doesn't pass cfg explicitly (found by static analysis,
-    # not by reading the code -- every real call site in this repo already passes
-    # cfg explicitly, so this was a latent footgun, not an active bug: nothing here
-    # ever mutates cfg in place, but a future change that did would silently corrupt
-    # state across unrelated calls). Constructing fresh per call is the standard fix.
+    # cfg defaults to None, not to CourseGeneratorCfg() directly. A default value that can be
+    # changed in place is made ONCE when the file is loaded, and then shared by every call that
+    # does not pass cfg. (A code checker found this; reading the code did not.) Every real call
+    # in this project already passes cfg, so this was a trap waiting to be sprung, not a bug.
+    # Nothing here changes cfg in place. But a later change that did would quietly spoil unrelated
+    # calls. The standard fix is to make a fresh one on each call.
     if cfg is None:
         cfg = CourseGeneratorCfg()
     rng = np.random.default_rng(seed)
@@ -131,34 +127,33 @@ def generate_course(seed: int, cfg: CourseGeneratorCfg | None = None) -> CourseL
 def _generate_candidate(seed: int, rng: np.random.Generator, cfg: CourseGeneratorCfg) -> CourseLayout:
     width = rng.uniform(*cfg.width_range_m)
     length = rng.uniform(*cfg.length_range_m)
-    # width_range/length_range are chosen so their minimum product already clears
-    # MIN_OPEN_AREA_SQM, but assert it rather than assume the cfg was edited correctly.
+    # The width and length ranges are chosen so that even their smallest product clears
+    # MIN_OPEN_AREA_SQM. We check it anyway, instead of trusting that the settings were edited correctly.
     assert width * length >= MIN_OPEN_AREA_SQM, (
         f"width_range_m/length_range_m can produce {width * length:.2f} sqm < "
         f"required {MIN_OPEN_AREA_SQM:.2f} sqm -- widen the ranges"
     )
 
     num_cones = int(rng.integers(cfg.num_cones_range[0], cfg.num_cones_range[1] + 1))
-    margin = 0.5  # keep the goal end clear of the last cone
+    margin = 0.5  # keep the target end clear of the last cone
 
-    # Goal/end-zone placement is the one thing that does NOT get randomized per course
-    # -- always the far end, centered laterally. Keeping it fixed regardless of how
-    # cones/spawn are re-rolled is a deliberate choice (matches the physical hero
-    # course: paint the end zone once, permanently, and only the cones/robot start move
-    # between runs).
+    # The target is the one thing that does NOT change from course to course. It is always at
+    # the far end, in the middle of the width. Keeping it fixed however the cones and the start
+    # are redrawn is a deliberate choice. It matches the physical standard course: you paint
+    # the target once, for good, and only the cones and the robot's start change between runs.
     goal_x = length - margin * 0.5
     goal_y = width / 2.0
 
-    # Cones scattered independently at random across the whole open area -- no fixed
-    # lane/slalom template. Each cone is rejection-sampled against every cone already
-    # placed in *this* candidate (min_cone_spacing_m apart, center to center) so a
-    # fully random scatter doesn't stack cones on each other; it is NOT checked against
-    # spawn/goal here (that's validate_layout's job, on the whole candidate, with
-    # generate_course() retrying on a fresh seed-derived candidate if it fails -- same
-    # retry loop as every other rejection in this generator, not a special case).
-    # If a cone can't find a free spot within max_placement_attempts_per_cone (a dense
-    # cone count in a small course), placement stops early with fewer cones rather than
-    # overlapping one -- validate_layout still runs on whatever was placed.
+    # The cones are scattered at random, each on its own, across the whole open area, with no
+    # fixed lane or slalom pattern. Each cone's spot is checked against every cone already placed
+    # in *this* attempt (at least min_cone_spacing_m apart, centre to centre), and a spot that is too
+    # close is rejected. So a fully random scatter cannot stack cones on top of each other. The
+    # spot is NOT checked here against the start or the target. That is validate_layout's job, done
+    # on the whole attempt. If it fails, generate_course() tries again with a new attempt made from
+    # the same course number. That is the same retry loop as for every other rejection in this
+    # generator, not a special case. If a cone cannot find a free spot within
+    # max_placement_attempts_per_cone (many cones in a small course), placing stops early with
+    # fewer cones, instead of overlapping one. validate_layout still runs on whatever was placed.
     cones: list[ConeSpec] = []
     for _ in range(num_cones):
         shape = CONE_SHAPES[rng.integers(0, len(CONE_SHAPES))]
@@ -171,22 +166,21 @@ def _generate_candidate(seed: int, rng: np.random.Generator, cfg: CourseGenerato
             if all(math.hypot(cx - o.x, cy - o.y) >= cfg.min_cone_spacing_m for o in cones):
                 cones.append(ConeSpec(x=cx, y=cy, radius=radius, height=height, shape=shape))
                 break
-        # else: couldn't fit this one, move on -- fewer cones than requested, not a stacked pair
+        # Otherwise the cone did not fit, so move on. That gives fewer cones than asked for, never two stacked together
 
-    # Spawn can be anywhere in the open area, not just a fixed near-wall point --
-    # matches plan.md's own original task spec ("robot starting (x, y) ... randomized
-    # once, at generation time"), which a fixed spawn formula didn't actually satisfy.
-    # Sampled uniformly across the full course footprint (validate_layout's spawn-vs-
-    # cone / spawn-vs-goal / reachability checks below reject anything that lands too
-    # close to an obstacle or cuts off the goal -- generate_course() just resamples a
-    # fresh candidate on rejection, same retry loop as everything else).
+    # The start can be anywhere in the open area, not just at one fixed spot near a wall. That
+    # matches the original task description (the robot's start (x, y) is decided once, when the course
+    # is made), which a fixed start formula did not really meet. The spot is drawn evenly across the
+    # whole course. The checks in validate_layout below (start against the cones, start against the
+    # target, and whether the target can be reached) reject anything that lands too close to an
+    # obstacle or cuts off the target. generate_course() just draws a new attempt when that
+    # happens, in the same retry loop as everything else.
     wall_margin = cfg.robot_radius_m + cfg.robot_clearance_margin_m
     spawn_x = float(rng.uniform(wall_margin, length - wall_margin))
     spawn_y = float(rng.uniform(wall_margin, width - wall_margin))
-    # Full-circle heading -- with spawn position no longer fixed near one wall facing
-    # the goal, there's no more "roughly toward the goal" default orientation to bias
-    # around. The robot sits flat at spawn either way; only Z/yaw varies (Phase 3's
-    # rotation-axis bugfix), never X/Y tilt.
+    # The direction can be anywhere in the full circle. The start is no longer fixed near one
+    # wall facing the target, so there is no "roughly towards the target" direction to centre on.
+    # The robot sits flat at the start either way. Only the direction it faces changes, never any tilt.
     spawn_heading = float(rng.uniform(-math.pi, math.pi))
 
     return CourseLayout(
@@ -204,7 +198,7 @@ def _generate_candidate(seed: int, rng: np.random.Generator, cfg: CourseGenerato
 
 
 def validate_layout(layout: CourseLayout, cfg: CourseGeneratorCfg) -> tuple[bool, str]:
-    """Phase 4's three explicit reset-safety checks. Returns (ok, reason_if_not)."""
+    """Three safety checks for the start of a run. Returns (ok, the reason if not)."""
     if layout.area_sqm < MIN_OPEN_AREA_SQM:
         return False, f"area {layout.area_sqm:.2f} sqm below {MIN_OPEN_AREA_SQM:.2f} sqm minimum"
 
@@ -227,28 +221,27 @@ def validate_layout(layout: CourseLayout, cfg: CourseGeneratorCfg) -> tuple[bool
 
 def _goal_reachable(layout: CourseLayout, cfg: CourseGeneratorCfg) -> bool:
     """
-    Grid flood-fill from spawn to goal, treating each cone (+ robot clearance) as a
-    blocked disc. Catches the case Phase 4 calls out explicitly: cone position
-    randomization can produce an arrangement that blocks the only path to the goal
-    even when the canonical (un-offset) arrangement was solvable.
+    Spreads out over a grid of squares from the start to the target ("flood fill"), treating
+    each cone (plus the robot's clearance) as a blocked disc. It catches one case in particular:
+    moving the cones around at random can block the only path to the target, even when the
+    standard, unmoved arrangement could be solved.
 
-    Grid axis convention matches ConeSpec/CourseLayout: index `u` runs along the
-    nav/length axis (cone.x, spawn_x, goal_x), index `v` along the lateral/width axis
-    (cone.y, spawn_y, goal_y). Keeping u/v and x/y strictly paired here matters --
-    an earlier version of this function built the grid with width/length swapped
-    relative to cone.x/cone.y, which silently checked reachability against the wrong
-    extents whenever width_m != length_m. Caught by testing against real generated
-    layouts, not by inspection.
+    The grid axes follow the same convention as ConeSpec and CourseLayout. Index `u` runs along
+    the length, the direction of travel (cone.x, spawn_x, goal_x). Index `v` runs across the width
+    (cone.y, spawn_y, goal_y). It matters to keep u and v strictly paired with x and y here. An
+    earlier version of this function built the grid with the width and length swapped relative to
+    cone.x and cone.y. It then quietly checked the path against the wrong sizes whenever the width
+    and length were different. It was caught by testing it on real generated layouts, not by reading the code.
     """
     res = cfg.reachability_grid_resolution_m
     clearance = cfg.robot_radius_m + cfg.robot_clearance_margin_m
 
-    nu = max(2, int(math.ceil(layout.length_m / res)))  # nav axis (x)
-    nv = max(2, int(math.ceil(layout.width_m / res)))  # lateral axis (y)
+    nu = max(2, int(math.ceil(layout.length_m / res)))  # along the length (x)
+    nv = max(2, int(math.ceil(layout.width_m / res)))  # across the width (y)
 
     us = (np.arange(nu) + 0.5) * (layout.length_m / nu)
     vs = (np.arange(nv) + 0.5) * (layout.width_m / nv)
-    gu, gv = np.meshgrid(us, vs, indexing="ij")  # gu ~ x (nav), gv ~ y (lateral)
+    gu, gv = np.meshgrid(us, vs, indexing="ij")  # gu is like x (along the length), gv is like y (across the width)
 
     blocked = np.zeros((nu, nv), dtype=bool)
     for cone in layout.cones:

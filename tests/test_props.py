@@ -1,5 +1,5 @@
-"""Properties of the code the simulator and the robot share, over generated inputs.
-Needs hypothesis (requirements-dev.txt); skipped without it. HYP_N sets examples per test."""
+"""Tests of rules that must always hold for the code the simulation and the robot share, tried on many made-up inputs.
+They need the hypothesis package (in requirements-dev.txt) and are skipped without it. HYP_N sets how many examples each test tries."""
 import math
 import os
 import unittest
@@ -8,7 +8,7 @@ import support  # noqa: F401  (import paths)
 
 try:
     from hypothesis import HealthCheck, given, settings, strategies as st
-except ImportError:                                  # plain `unittest` run without dev tools
+except ImportError:                                  # a plain `unittest` run, without the extra test tools
     raise unittest.SkipTest("hypothesis not installed (requirements-dev.txt)")
 
 import course            # noqa: E402
@@ -41,8 +41,8 @@ def test_wrap_range(a):
 @S
 @given(fin, fin, ang, fin, fin, ang)
 def test_carry_pose_composes(x, y, yaw, dx, dy, dyaw):
-    """carry_pose(p, d) must equal the room pose of odom point d in a frame anchored at p,
-    i.e. what apply_T gives with T = p."""
+    """carry_pose(p, d) must equal the position in the room of point d, measured in a frame that starts at p.
+    That is what apply_T gives with T = p."""
     a = localize.carry_pose((x, y, yaw), (dx, dy, dyaw))
     b = localize.apply_T(dx, dy, dyaw, (x, y, yaw))
     assert all(abs(u - v) < 1e-6 for u, v in zip(a[:2], b[:2]))
@@ -63,7 +63,7 @@ def test_world_extent_contains_outline(x, y, yaw, sen):
 @S
 @given(room_x, room_y, ang, sensor)
 def test_sim_and_robot_agree_on_bounds_and_goal(x, y, yaw, sen):
-    """World.out_of_bounds / in_goal (sim) vs course.out_of_bounds / in_goal (robot)."""
+    """The simulation's World.out_of_bounds and in_goal must agree with the robot's course.out_of_bounds and in_goal."""
     w = _world(sen)
     w.x, w.y, w.yaw = x, y, yaw
     assert w.out_of_bounds() == course.out_of_bounds(x, y, yaw, sen)

@@ -1,21 +1,23 @@
 """
-sensors.py  --  the ONLY thing that differs between the two experimental conditions.
+sensors.py  --  the ONLY thing that differs between the two test conditions.
 
-Both classes expose exactly the same method:
+Both sensor classes have exactly the same method:
 
     read() -> (front_cm, left_cm, right_cm)
 
-= the nearest obstacle straight ahead, to the left, to the right. That is the
-entire input to avoidance.decide(). No point cloud, no angle list.
+It gives the distance to the nearest thing straight ahead, to the left, and to the
+right. That is all the input avoidance.decide() gets. There is no list of points and no
+list of angles.
 
-  * LidarSensor      -- LDROBOT LD19 (lidar_ld19.py): one revolution -> 3 minima
-  * UltrasonicSensor -- HC-SR04 on an FS90R continuous servo; rotor angle from an
-                        AS5600 encoder (I2C); one revolution -> 3 minima
+  * LidarSensor      -- the LDROBOT LD19 (lidar_ld19.py): one turn gives 3 smallest distances
+  * UltrasonicSensor -- an HC-SR04 on an FS90R continuous-turn servo. An AS5600 angle
+                        sensor (on the I2C bus) reports the angle of the turning head.
+                        One turn gives 3 smallest distances.
 
-Bench test on the Pi:
+To test a sensor on the bench, run this on the Pi:
     python -m src.robot.sensors --selftest lidar
     python -m src.robot.sensors --selftest ultrasonic
-Calibrate the offsets / speed first:  python -m src.robot.calibrate
+Calibrate the offsets and the speed first:  python -m src.robot.calibrate
 """
 
 from __future__ import annotations
@@ -30,42 +32,43 @@ from .sensor_timing import (SONAR_MAX_DISTANCE_M, SONAR_PING_PERIOD_S, SONAR_NO_
                             SPEED_OF_SOUND_MPS)
 from .avoidance import FRONT_ARC, SIDE_MIN, SIDE_MAX
 
-# ---- pins / bus (BCM) --------------------------------------------------- #
-LIDAR_PORT = "/dev/serial0"  # LD19 wires direct to the Pi 4 GPIO UART (not the USB adapter)
+# ---- pins and bus (Pi GPIO numbers) ------------------------------------- #
+LIDAR_PORT = "/dev/serial0"  # the LD19 is wired straight to the Pi 4's serial pins (not through the USB adapter)
 TRIG_PIN = 23
 ECHO_PIN = 24
 CRSERVO_PIN = 25
 AS5600_ADDR = 0x36
 AS5600_I2C_BUS = 1
 
-# ---- calibrated constants (set by src/robot/calibrate.py) ------------- #
+# ---- values set by calibration (src/robot/calibrate.py) ---------------- #
 LIDAR_FORWARD_OFFSET_DEG = 0.0
 SONAR_FORWARD_OFFSET_DEG = 0.0
-SONAR_SPIN_VALUE = 0.35     # servo command; its sign makes the rotor turn counter-clockwise
-SONAR_SPIN_SIGN = +1        # AS5600 raw direction that reads counter-clockwise as positive
+SONAR_SPIN_VALUE = 0.35     # the servo setting. Its sign makes the head turn anticlockwise
+SONAR_SPIN_SIGN = +1        # which way the AS5600's raw count must be read so that anticlockwise is positive
 
-BIG_CM = 1200.0     # >= world2d.BEAM_MAX_M*100 -> maps to "no echo" (LD19 rated 12 m)
-STREAM_SWEEP_DPS = 450.0     # virtual single-beam sweep rate (deg/s); 9 deg/step at 50 Hz.
-                            # MUST match sim/rl/world2d.LIDAR_STREAM_SWEEP_DPS
+BIG_CM = 1200.0     # at least world2d.BEAM_MAX_M*100. It means "no echo" (the LD19 reaches 12 m)
+STREAM_SWEEP_DPS = 450.0     # the speed of the pretend single beam, in degrees per second. That is 9 degrees per step at 50 Hz.
+                            # It MUST match sim/rl/world2d.LIDAR_STREAM_SWEEP_DPS
 
-# ---- self-occlusion: a fixed body-frame arc where the sensor sees its own
-# structure (sonar: the AS5600 encoder gantry; lidar: the LD19 ribbon sector), not
-# the room -> report "no echo". RTSG: these MUST equal hardware/params.py
-# (SONAR_BLIND_*) and sim/domain_randomization.py's PINNED values -- the sim
-# (sim/rl/world2d.beam_reading) nulls the identical arc. hardware/verify_fit.py
-# asserts SONAR_BLIND_HALF_DEG == the CAD shadow and that this file and the
-# simulator use the same value.
+# ---- parts that block the view ------------------------------------------ #
+# Each sensor can see part of its own mount at one fixed angle, not the room. At that
+# angle it must report "no echo". The simulation has to be identical to the real robot,
+# so these numbers MUST equal hardware/params.py (SONAR_BLIND_*) and the fixed values in
+# sim/domain_randomization.py. The simulation (sim/rl/world2d.beam_reading) blanks out the
+# same angles. hardware/verify_fit.py checks that SONAR_BLIND_HALF_DEG equals the shadow in
+# the 3D design, and that this file and the simulation use the same value.
+# Ultrasonic: the AS5600 gantry blocks the view. LiDAR: the place where the LD19's ribbon cable leaves it.
 SONAR_BLIND_HALF_DEG = 2.92
-SONAR_BLIND_CENTER_DEG = 180.0      # dead astern, in the raw AS5600 (rotor-vs-base) frame
+SONAR_BLIND_CENTER_DEG = 180.0      # straight behind, in the raw AS5600 frame (the head relative to the base)
 LIDAR_BLIND_HALF_DEG = 0.0
 LIDAR_BLIND_CENTER_DEG = 180.0
 
 
 def sonar_bearing(raw_counts: int, sign: int = None, offset_deg: float = None) -> float:
-    """AS5600 raw count (0..4095) -> rotor bearing, degrees counter-clockwise from
-    dead ahead, in [-180, 180). `sign` makes counter-clockwise positive (set by
-    `calibrate sonar-dir`); `offset_deg` is sign * raw angle with the head dead ahead
-    (`calibrate sonar-offset`)."""
+    """Turns the AS5600's raw count (0 to 4095) into the direction of the head, in degrees
+    anticlockwise from straight ahead, between -180 and 180. `sign` makes anticlockwise
+    positive (set by `calibrate sonar-dir`). `offset_deg` is sign times the raw angle when
+    the head points straight ahead (set by `calibrate sonar-offset`)."""
     sign = SONAR_SPIN_SIGN if sign is None else sign
     offset_deg = SONAR_FORWARD_OFFSET_DEG if offset_deg is None else offset_deg
     a = sign * raw_counts * 360.0 / 4096.0 - offset_deg
@@ -84,20 +87,22 @@ class LidarSensor:
         self._vbear = 0.0
 
     def read(self) -> tuple[float, float, float]:
-        """Reflex baseline: one revolution -> (front, left, right) minima."""
+        """The simple reference program's reading: one full turn gives the smallest
+        distance in front, to the left, and to the right."""
         t0 = time.perf_counter()
         f, l, r, rpm = self._dev.read_sectors()
         self.last_scan_latency_ms = (time.perf_counter() - t0) * 1000.0
         return f, l, r
 
     def read_stream(self, dt: float = 0.02) -> tuple[float, float]:
-        """ONE (bearing_deg, range_cm) from a virtual single beam, for the 50 Hz controller."""
+        """ONE reading, as (direction in degrees, distance in cm), from a pretend single
+        beam. The 50-times-a-second controller uses this."""
         t0 = time.perf_counter()
         self._dev.poll(6.0)
         self._vbear = (self._vbear + STREAM_SWEEP_DPS * dt + 180.0) % 360.0 - 180.0
         self.last_scan_latency_ms = (time.perf_counter() - t0) * 1000.0
-        # self-occlusion: the LD19's own ribbon-exit sector -> no return (RTSG:
-        # sim/rl/world2d.beam_reading nulls the identical arc)
+        # The LD19 can see its own cable exit at one angle, so it gets no return there.
+        # The simulation (sim/rl/world2d.beam_reading) blanks out the same angles.
         if _in_blind_arc(self._vbear, LIDAR_BLIND_CENTER_DEG, LIDAR_BLIND_HALF_DEG):
             return self._vbear, BIG_CM
         r = self._dev.sample(self._vbear)
@@ -121,11 +126,11 @@ class UltrasonicSensor:
         self._rise = None
         self._fall = None
         self._echo_cb = self._pi.callback(ECHO_PIN, pigpio.EITHER_EDGE, self._on_echo_edge)
-        self._latest = (0.0, BIG_CM)          # (rotor bearing when pinged, range_cm)
+        self._latest = (0.0, BIG_CM)          # (the head's direction when pinged, the distance in cm)
         self._running = True
         self._servo.value = SONAR_SPIN_VALUE
         self.last_scan_latency_ms = 0.0
-        time.sleep(1.0)                       # spin-up
+        time.sleep(1.0)                       # wait for the head to reach full speed
         self._thread = threading.Thread(target=self._ping_loop, daemon=True)
         self._thread.start()
 
@@ -136,9 +141,11 @@ class UltrasonicSensor:
             self._fall = tick
 
     def _ping_loop(self) -> None:
-        """Every SONAR_PING_PERIOD_S (or when the last echo pulse ends): read the rotor angle, fire a 10 us
-        trigger, time the echo pulse with pigpio's microsecond edge ticks, and publish
-        (angle at the ping, range). sim/rl/world2d._ping_cycle models exactly this."""
+        """Repeats every SONAR_PING_PERIOD_S, or when the last echo signal ends. Each time
+        it reads the head's angle, sends a 10-microsecond trigger pulse, times the echo
+        signal using pigpio's microsecond timestamps, and stores the angle at the moment
+        of the ping together with the distance. sim/rl/world2d._ping_cycle models exactly
+        this."""
         while self._running:
             self._rise = self._fall = None
             angle = self.angle_deg()
@@ -181,13 +188,14 @@ class UltrasonicSensor:
         return f, l, r
 
     def read_stream(self, dt: float = 0.02) -> tuple[float, float]:
-        """The latest finished ping -> (rotor bearing when it was fired, range_cm), for the
-        50 Hz controller. Never blocks: the ping thread does the waiting."""
+        """Returns the newest finished ping as (the head's direction when it was sent, the
+        distance in cm), for the 50-times-a-second controller. It never waits: the ping
+        thread does the waiting."""
         t0 = time.perf_counter()
         a, d_cm = self._latest
         self.last_scan_latency_ms = (time.perf_counter() - t0) * 1000.0
-        # self-occlusion: the AS5600 encoder gantry -> no echo in a fixed rear arc
-        # (RTSG: sim/rl/world2d.beam_reading nulls the identical arc)
+        # The AS5600 gantry blocks the view at one fixed angle behind the robot, so there
+        # is no echo there. The simulation (sim/rl/world2d.beam_reading) blanks out the same angles.
         if _in_blind_arc(a, SONAR_BLIND_CENTER_DEG, SONAR_BLIND_HALF_DEG):
             return a, BIG_CM
         return a, d_cm
@@ -206,7 +214,8 @@ class UltrasonicSensor:
 # --------------------------------------------------------------------------- #
 @dataclass
 class FakeSensor:
-    """Offline stub -- a wall straight ahead, sides open."""
+    """A pretend sensor for testing without hardware. It sees a wall straight ahead and
+    open space to the sides."""
     wall_cm: float = 45.0
     last_scan_latency_ms: float = 0.0
     _b: float = 0.0

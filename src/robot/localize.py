@@ -1,32 +1,34 @@
 """
-localize.py  --  startup geometric self-localisation: Monte-Carlo scan match
-                  against the known room rectangle + the known 14-cone map.
+localize.py  --  works out where the robot is at the start, by trying many possible
+                  positions and keeping the one that best matches the known map.
 
-The robot is placed ANYWHERE in the walled rectangular arena, at any heading, with
-NO known start pose (odom seeded (0,0,0)). On power-on it holds still ~1.6 s while
-the sensor head sweeps on its own (LD19 ~450 dps / HC-SR04 turret ~1-1.6 rev/s).
-This module accumulates that sparse (bearing, range) stream and finds, by
-brute-force scan matching against the KNOWN room + 14-cone map, the rigid
-transform from the odom frame to the ROOM frame:
+The robot is put down ANYWHERE in the walled rectangular arena, facing any direction,
+and it is NOT told where it is (its own position counter starts at (0, 0, 0)). When it
+is switched on, it stands still for about 1.6 s while the sensor head sweeps by itself
+(the LD19 at about 450 degrees per second, or the HC-SR04 head at about 1 to 1.6 turns
+per second). This file collects those scattered (direction, distance) readings. Then it
+tries a very large number of possible positions against the KNOWN room and the KNOWN
+14-cone map ("scan matching"). The result is the shift and turn that carry the robot's own
+counting frame onto the ROOM frame:
 
     room_ray_angle_k = odom_beam_angle_k + dyaw
-    predicted_range_k(x, y, dyaw) = raycast (x, y, room_ray_angle_k) vs the map
-    (x*, y*, dyaw*) = argmax  sum_k  exp(-(predicted_k - measured_k)^2 / 2 sigma^2)
+    predicted_range_k(x, y, dyaw) = a ray cast from (x, y) in direction room_ray_angle_k, against the map
+    (x*, y*, dyaw*) = the choice that maximises the sum over k of exp(-(predicted_k - measured_k)^2 / 2 sigma^2)
 
-A wall-ONLY map is exactly symmetric under a 180 deg rotation about the room's
-centre, so no amount of driving-and-rescanning can ever break that tie (this
-was tried -- see docs/iteration-history.md's "disambiguating test-move"
-attempt, retired: proved algebraically and numerically that any hypothesis and
-its 180-flip predict IDENTICAL ranges under any self-consistent body-frame
-motion, because the ambiguity is a symmetry of the whole rectangle + own-frame
-motion group, not just the static scan). The 14 known cones are NOT placed
-symmetrically, so folding them into the SAME raycast map (closer of "hits a
-wall" / "hits a cone" per ray) breaks the tie directly, during the match
-itself -- no separate disambiguation step needed. Short (likely-cone) returns
-are weighted up in the match score: they carry the disambiguating information.
+A map of the WALLS ALONE looks exactly the same after a half-turn (180 degrees) about the
+room's centre. So no amount of driving and re-scanning can ever settle which end is which.
+We tried this. See "disambiguating test-move" in ITERATION_HISTORY.md; we dropped it. We
+proved by algebra and by numbers that any guess and its half-turn twin predict IDENTICAL
+distances under any consistent movement of the robot. The reason is that the tie comes from
+the symmetry of the whole rectangle together with the robot's own-frame movements, not just
+from the still scan. The 14 known cones are NOT laid out symmetrically. So we put them in the
+SAME ray-casting map (for each ray, take the closer of "hits a wall" and "hits a cone"), and
+that breaks the tie during the match itself. No separate step is needed. Short readings
+(likely cones) count for more in the match score, because they carry the information that
+settles the tie.
 
-Nothing here is a black box: it's one scan-match against constants that are
-measured, taped, and identical in sim and on the real robot (course.py).
+Nothing here is a black box. It is one scan match against numbers that were measured, taped
+down, and are identical in the simulation and on the real robot (see course.py).
 """
 
 from __future__ import annotations
@@ -36,46 +38,48 @@ from collections import deque
 
 import numpy as np
 
-try:                           # flat import (the simulator puts src/robot on sys.path)
+try:                           # a plain import (the simulation puts src/robot on its search path)
     from obs_spec import COURSE_LEN_X, COURSE_WID_Y, CONES_XY, BEAM_MAX_M
-except ImportError:             # package import on the robot (src.robot.policy_runner)
+except ImportError:             # an import as a package, on the robot (src.robot.policy_runner)
     from .obs_spec import COURSE_LEN_X, COURSE_WID_Y, CONES_XY, BEAM_MAX_M
 
-# --- acquisition profile (shared sim + robot) -------------------------------- #
-SPIN_SECONDS = 1.6          # robot STATIONARY; LD19 sweeps ~2 revs -> every ~7 deg
-# Startup is not trusted below this confidence: a wrong (usually 180-deg flipped)
-# startup pose reports ~0.0-0.05, a right one ~0.9+. Below it the robot stays still
-# and keeps adding sweeps to the same match, up to STARTUP_MAX_WINDOWS spins.
+# --- how the start-up scan is taken (shared by the simulation and the robot) -- #
+SPIN_SECONDS = 1.6          # the robot stands STILL; the LD19 makes about 2 turns, so readings come about every 7 degrees
+# The start position is not trusted below this confidence. A wrong one (usually flipped by
+# 180 degrees) scores about 0.0 to 0.05, and a right one about 0.9 or more. Below this
+# value the robot stays still and keeps adding sweeps to the same match, up to
+# STARTUP_MAX_WINDOWS spins.
 STARTUP_CONF_MIN = 0.5
 STARTUP_MAX_WINDOWS = 4
-# If extra sweeps from one heading still leave the match below STARTUP_CONF_MIN,
-# the robot turns in place by STARTUP_TURN_DEG (measured by the gyro), settles, and
-# scans again, so the sensor samples the room along a fresh set of bearings. The
-# placement rule keeps every obstacle outside the robot's in-place swept circle.
+# If extra sweeps from one direction still leave the match below STARTUP_CONF_MIN, the
+# robot turns on the spot by STARTUP_TURN_DEG (measured by the gyro), settles, and scans
+# again. That way the sensor sees the room along a fresh set of directions. The rule for
+# where the robot is put down keeps every obstacle outside the circle it sweeps when it
+# turns on the spot.
 STARTUP_MAX_TURNS = 2
 STARTUP_TURN_DEG = 70.0
-STARTUP_TURN_RATE = 1.2     # rad/s commanded during the turn
-STARTUP_TURN_MAX_S = 3.0    # give up turning after this long (stall guard)
-STARTUP_SETTLE_S = 0.4      # zero command after the turn, before the next scan
+STARTUP_TURN_RATE = 1.2     # the turn speed it is commanded to use, in radians per second
+STARTUP_TURN_MAX_S = 3.0    # give up turning after this long (in case the robot is stuck)
+STARTUP_SETTLE_S = 0.4      # stand still for this long after the turn, before the next scan
 
 # --- map ------------------------------------------------------------------- #
 _L, _W = COURSE_LEN_X, COURSE_WID_Y
-_CONES = np.array(CONES_XY, dtype=float)          # (14, 2) metres, room frame
+_CONES = np.array(CONES_XY, dtype=float)          # 14 rows of (x, y), in metres, in the room's frame
 _CX = _CONES[:, 0].copy()
 _CY = _CONES[:, 1].copy()
-_CONE_R = 0.0508          # frozen hero cone radius (course.CONE_RADIUS_M)
+_CONE_R = 0.0508          # the fixed cone radius for the standard course (course.CONE_RADIUS_M)
 
-# --- solver knobs -------------------------------------------------------- #
+# --- settings for the search --------------------------------------------- #
 _MIN_RETURNS = 14
-_SIGMA_M = 0.16            # scan-match residual scale (metres)
-_INLIER_M = 0.22           # |predicted - measured| under this = an inlier (confidence)
+_SIGMA_M = 0.16            # how much mismatch the scan match tolerates (metres)
+_INLIER_M = 0.22           # if |predicted - measured| is under this, the reading counts as agreeing (for the confidence)
 _COARSE_XY = 0.28
 _COARSE_DEG = 5.0
-_EDGE = 0.22               # keep hypotheses this far inside the walls
-_SHORT_M = 3.0             # a return under this range is treated as a cone/near feature ...
-_SHORT_W = 6.0             # ...and weighted up -- the disambiguating information
+_EDGE = 0.22               # only try positions at least this far inside the walls
+_SHORT_M = 3.0             # a reading closer than this is treated as a cone or other near feature ...
+_SHORT_W = 6.0             # ... and counts for more, because it settles which end is which
 
-# --- continuous tracker knobs (shared sim + robot; see TrackingLocalizer) ----- #
+# --- settings for the tracker that runs while driving (shared by the simulation and the robot; see TrackingLocalizer) -- #
 _TRACK_EVERY = 14
 _TRACK_WARMUP_STEPS = 80
 _TRACK_MAXLEN = 90
@@ -87,8 +91,8 @@ _TRACK_GAIN = 0.5
 _TRACK_CONF_FLOOR = 0.45
 _TRACK_CONF_EMA = 0.35
 
-# coarse (x, y, yaw) hypothesis grid -- built ONCE (pose-independent), reused
-# by every solve(). ~17 x 10 x 72 ~= 12k poses.
+# The coarse grid of (x, y, heading) guesses. It is built ONCE (it does not depend on the
+# robot's pose) and reused by every solve(). It holds about 17 x 10 x 72, or 12,000, guesses.
 _GX = np.arange(_EDGE, _L - _EDGE + 1e-6, _COARSE_XY)
 _GY = np.arange(_EDGE, _W - _EDGE + 1e-6, _COARSE_XY)
 _GD = np.arange(0.0, 2.0 * math.pi, math.radians(_COARSE_DEG))
@@ -100,20 +104,21 @@ def _wrap(a: float) -> float:
 
 
 class SpinLocalizer:
-    """feed() one raw sample per control step during the still acquisition;
-    solve() once at the end -> (x_m, y_m, yaw_rad, confidence) or None.
+    """Call feed() with one raw reading per control step while the robot stands still to
+    scan. Then call solve() once at the end. It returns (x in metres, y in metres, heading in
+    radians, confidence), or None.
 
-    `known_cones`: optional list of (x, y) room-frame cone centres to match
-    against, for callers running a course other than the fixed hero layout
-    (sim/rl/eval.py --course random/heldout); defaults to the hero map
-    (course.CONES_XY / obs_spec.CONES_XY -- what the real robot always uses).
-    `cone_radius`: matching radius for all of them (defaults to the hero
+    `known_cones` is an optional list of (x, y) cone centres, in the room's frame, to match
+    against. Use it when running a course other than the fixed standard layout
+    (sim/rl/eval.py --course random or heldout). By default it uses the standard map
+    (course.CONES_XY and obs_spec.CONES_XY, which the real robot always uses).
+    `cone_radius` is the radius to use for all of those cones (by default, the standard
     cone's measured radius)."""
 
     def __init__(self, beam_half_deg: float = 0.5, known_cones=None, cone_radius: float = None) -> None:
-        self._ang: list[float] = []          # odom-frame beam angle (rad)
-        self._rng: list[float] = []          # range (m)
-        self._ox: list[float] = []           # odom position at the sample (m)
+        self._ang: list[float] = []          # the beam direction in the robot's own counting frame (radians)
+        self._rng: list[float] = []          # the distance (metres)
+        self._ox: list[float] = []           # the robot's own-frame position at the reading (metres)
         self._oy: list[float] = []
         if known_cones is None:
             self._mcx, self._mcy = _CX, _CY
@@ -133,7 +138,7 @@ class SpinLocalizer:
     def feed(self, bearing_deg: float, range_cm: float,
              oyaw: float, ox: float = 0.0, oy: float = 0.0) -> None:
         if range_cm >= BEAM_MAX_M * 100.0 - 0.5:
-            return                                           # no echo
+            return                                           # no echo, so skip it
         self._ang.append(oyaw + math.radians(bearing_deg))
         self._rng.append(range_cm / 100.0)
         self._ox.append(ox)
@@ -145,10 +150,12 @@ class SpinLocalizer:
 
     # -------------------------------------------------------------------- #
     def _predict(self, X, Y, D, A, R, Rshort, OX=None, OY=None):
-        """Vectorised raycast against walls + the 14 known cones. X,Y,D: (P,)
-        pose hypotheses. A,R: (K,) measured odom beam angle + range. Rshort:
-        (K,) bool -> weight cones up (the disambiguating info). OX,OY: (K,)
-        odom position of each sample. -> score (P,), inlier_frac (P,)."""
+        """Casts rays against the walls and the 14 known cones, for all guesses at once. X, Y
+        and D are lists of P guessed positions and headings. A and R are lists of K measured beam
+        directions (in the robot's own frame) and distances. Rshort is a list of K true/false
+        values saying which readings to give extra weight (the cone-like ones, which settle the
+        tie). OX and OY are the robot's own-frame positions at each reading. It returns the
+        score of each guess (P values) and the share of agreeing readings for each guess (P values)."""
         f32 = np.float32
         INF = f32(1.0e9)
         base = (A[None, :].astype(f32) + D[:, None].astype(f32))
@@ -190,12 +197,13 @@ class SpinLocalizer:
 
     # -------------------------------------------------------------------- #
     def solve(self):
-        """-> (x_m, y_m, yaw_rad, confidence) or None.
+        """Returns (x in metres, y in metres, heading in radians, confidence), or None.
 
-        confidence folds in the inlier fraction AND the margin over the best
-        spatially-distinct rival pose (a near-tie = the known cone layout
-        didn't break the symmetry from this vantage -- report low rather than
-        hand the navigator a confident wrong seed)."""
+        The confidence combines two things: the share of readings that agree with the best
+        guess, and how far that guess beats the best rival guess that is somewhere else in the
+        room. A near tie means the cone layout did not settle which end is which from this
+        spot. In that case it reports a low confidence, instead of handing the navigator a
+        confident but wrong start position."""
         if self.n_returns < _MIN_RETURNS:
             return None
         A = np.asarray(self._ang, dtype=float)
@@ -230,7 +238,7 @@ class SpinLocalizer:
 
         best_inl = float(inl[i])
         conf = best_inl
-        conf *= min(1.0, max(0.0, (margin - 1.03) / 0.12))     # near-tie -> ~0
+        conf *= min(1.0, max(0.0, (margin - 1.03) / 0.12))     # a near tie gives a confidence of about 0
         if self.n_returns < 20:
             conf *= 0.7
         conf = float(max(0.0, min(1.0, conf)))
@@ -245,17 +253,19 @@ class SpinLocalizer:
 #  Continuous local pose tracker
 # ------------------------------------------------------------------------- #
 class TrackingLocalizer(SpinLocalizer):
-    """Continuous, BOUNDED scan-match pose tracker for the drive phase.
+    """Keeps checking the robot's position while it drives, with a search that is limited
+    to a small area.
 
-    The startup SpinLocalizer seeds odom to within ~0.08 m (hero p90); over the
-    ~18 s traverse the IMU/encoder dead-reckon then drifts ~0.3 m, which is
-    enough to walk the classical navigator into a wall or the wrong side of a
-    cone. A global re-solve mid-field is catastrophic (partial sweep ->
-    resolves the WRONG room end some of the time). This does the opposite: a
-    SMALL local refine (+-`_TRACK_SPAN_XY` m / +-`_TRACK_SPAN_DEG` deg) about
-    the CURRENT correction, every `_TRACK_EVERY` steps, over a rolling
-    ~SPIN_SECONDS beam window. The bounded box cannot reach the flipped room
-    end, so it can only ever *correct* drift, never invert the pose."""
+    The start-up SpinLocalizer puts the robot's own position counter to within about
+    0.08 m of the truth (for 9 starts in 10, on the standard course). Over the roughly 18 s
+    trip, the turn sensor and wheel sensors then drift by about 0.3 m. That is enough for
+    the classical navigator to steer into a wall, or to the wrong side of a cone. Starting
+    a whole new search in the middle of the room would be disastrous. With only part of a
+    sweep, it sometimes picks the WRONG end of the room. This class does the opposite. Every
+    `_TRACK_EVERY` steps it makes a SMALL search (+-`_TRACK_SPAN_XY` m and +-`_TRACK_SPAN_DEG`
+    degrees) around the CURRENT correction, using a rolling window of about SPIN_SECONDS of
+    readings. That small area cannot reach the flipped end of the room. So it can only
+    *correct* drift, and can never turn the position the wrong way round."""
 
     def __init__(self, beam_half_deg: float = 0.5, known_cones=None, cone_radius: float = None) -> None:
         super().__init__(beam_half_deg=beam_half_deg, known_cones=known_cones, cone_radius=cone_radius)
@@ -275,7 +285,7 @@ class TrackingLocalizer(SpinLocalizer):
         self._oy.append(oy)
 
     def refine(self, Tx: float, Ty: float, Td: float):
-        """Local scan-match about (Tx, Ty, Td). -> (Tx', Ty', Td', conf) or None."""
+        """A small scan match around (Tx, Ty, Td). Returns (Tx', Ty', Td', confidence), or None."""
         if len(self._rng) < _MIN_RETURNS:
             return None
         A = np.fromiter(self._ang, dtype=float)
@@ -302,8 +312,8 @@ class TrackingLocalizer(SpinLocalizer):
 
 
 def carry_pose(pose, d) -> tuple[float, float, float]:
-    """Move a room pose by an odometry displacement d=(dx, dy, dyaw) measured from
-    an odom frame that started at (0, 0, 0) at that pose."""
+    """Moves a pose in the room by a movement d = (dx, dy, dyaw) that was measured in the
+    robot's own counting frame. That frame started at (0, 0, 0) at that pose."""
     x, y, yaw = pose
     dx, dy, dyaw = d
     c, s = math.cos(yaw), math.sin(yaw)
@@ -311,26 +321,28 @@ def carry_pose(pose, d) -> tuple[float, float, float]:
 
 
 def apply_T(ox: float, oy: float, oyaw: float, T) -> tuple[float, float, float]:
-    """Map an odom pose through the correction transform T=(Tx,Ty,Td) -> room pose."""
+    """Turns a pose in the robot's own counting frame into a pose in the room, using the
+    correction T = (Tx, Ty, Td)."""
     Tx, Ty, Td = T
     c, s = math.cos(Td), math.sin(Td)
     return (Tx + ox * c - oy * s, Ty + ox * s + oy * c, _wrap(oyaw + Td))
 
 
 def speed_cap_from_conf(conf: float) -> float:
-    """Localisation health (0..1) -> a navigator speed cap in [0.85, 1.0].
-    Deliberately gentle: see navigator.Navigator.action docstring."""
+    """Turns how sure we are of the position (0 to 1) into a speed limit for the navigator,
+    between 0.85 and 1.0. It is deliberately gentle; see the description of
+    navigator.Navigator.action."""
     return 0.85 + 0.15 * max(0.0, min(1.0, (conf - 0.35) / 0.20))
 
 
 def track_step(tracker: "TrackingLocalizer", T, beam, odom, step: int,
                warmup_steps: int = _TRACK_WARMUP_STEPS, every: int = _TRACK_EVERY,
                gain: float = _TRACK_GAIN):
-    """Feed one beam sample; every `every` steps (after warmup) run a bounded
-    local refine and low-pass it into the correction transform. Returns the
-    new T. ONE implementation, imported verbatim by sim/rl/eval.py and
-    src/robot/policy_runner.py -> both run paths are byte-identical.
-    Real-to-sim gap ZERO."""
+    """Takes in one beam reading. Every `every` steps (after the warm-up), it runs a small
+    local search and blends the result gently into the correction T. It returns the new T.
+    There is ONE copy of this code, and sim/rl/eval.py and src/robot/policy_runner.py both
+    import it as it is. So the simulation and the robot run exactly the same steps.
+    The gap between the simulation and the real robot is ZERO."""
     b_deg, r_cm = beam
     ox, oy, oyaw = odom
     tracker.feed(b_deg, r_cm, oyaw, ox, oy)

@@ -1,32 +1,37 @@
 """
-sensor_timing.py  --  when each sensor's data actually arrives on the robot.
+sensor_timing.py  --  how often, and how late, each sensor's readings arrive.
 
-The robot and the simulator both import these numbers, so the simulated sensors
-deliver data at the same rate and with the same age as the real ones.
+The robot and the simulation both read these numbers. That way the simulated
+sensors deliver readings at the same speed, and with the same delay, as the real ones.
 
-HC-SR04 (sensors.UltrasonicSensor's own ping thread, edge times from pigpio):
-  every SONAR_PING_PERIOD_S (or when the previous echo pulse ends, if later) it reads
-  the rotor angle, fires a ping and waits for the
-  echo; the echo pulse lasts the sound's round trip, or about SONAR_NO_ECHO_PULSE_S
-  when nothing answers. The finished echo is stored with the angle read at the moment
-  of the ping, and the 50 Hz controller reads the latest (angle, range) pair, so a
-  range is always paired with the bearing it was actually measured on.
-  The period is shorter than gpiozero's 60 ms default: nothing past SONAR_MAX_DISTANCE_M
-  is wanted, so the previous echo has died out (23 ms at 4 m) before the next ping.
+Ultrasonic sensor (HC-SR04). The sensor class has its own thread that does this
+over and over:
+  1. Read the angle of the turning head.
+  2. Send out a ping, then wait for the echo.
+  The echo signal lasts as long as the sound takes to go out and come back. If
+  nothing answers, it lasts about SONAR_NO_ECHO_PULSE_S.
+  3. Store the finished reading together with the angle from step 1.
+The thread starts a new ping every SONAR_PING_PERIOD_S, or when the last echo signal
+ends, whichever is later. The robot's 50-times-a-second loop reads the newest pair of
+(angle, distance). So each distance always goes with the direction it was really
+measured in.
+The wait is shorter than the 60 ms that the gpiozero library uses. We ignore anything
+farther than SONAR_MAX_DISTANCE_M, so the old echo has faded (23 ms for 4 m) before
+the next ping goes out.
 
-LD19:
-  the head turns at LD19_SCAN_HZ, clockwise seen from above. Each return is stored
-  under its whole-degree robot-frame bearing and kept for up to LD19_MAX_AGE_S;
-  a reading takes the nearest stored return within +/-LD19_WINDOW_DEG.
+LiDAR (LD19). The head turns at LD19_SCAN_HZ, clockwise when seen from above. Each
+reading is filed under its whole-degree direction, in the robot's own frame, and kept
+for up to LD19_MAX_AGE_S. A request for a direction returns the nearest stored reading
+within +/-LD19_WINDOW_DEG of it.
 """
 
-SPEED_OF_SOUND_MPS = 343.26          # gpiozero DistanceSensor.speed_of_sound
+SPEED_OF_SOUND_MPS = 343.26          # the speed of sound that gpiozero's DistanceSensor uses
 
-SONAR_PING_PERIOD_S = 0.030          # minimum time from one ping to the next (a 4 m echo is back in 23 ms)
-SONAR_MAX_DISTANCE_M = 4.0           # sensors.UltrasonicSensor max_distance
-SONAR_NO_ECHO_PULSE_S = 0.038        # HC-SR04 echo pulse when no echo returns
-SONAR_TRIGGER_S = 0.0005             # trigger pulse + time for the echo line to rise
+SONAR_PING_PERIOD_S = 0.030          # shortest time from one ping to the next (a 4 m echo is back in 23 ms)
+SONAR_MAX_DISTANCE_M = 4.0           # the farthest distance the ultrasonic sensor class reports
+SONAR_NO_ECHO_PULSE_S = 0.038        # how long the HC-SR04's echo signal lasts when no echo returns
+SONAR_TRIGGER_S = 0.0005             # the trigger pulse, plus the time for the echo line to go high
 
-LD19_SCAN_HZ = 10.0                  # LD19 rotation rate (datasheet typical)
-LD19_MAX_AGE_S = 0.3                 # lidar_ld19.LD19.sample max_age_s
-LD19_WINDOW_DEG = 4                  # lidar_ld19.LD19.sample window
+LD19_SCAN_HZ = 10.0                  # turns per second of the LD19 (typical value in its datasheet)
+LD19_MAX_AGE_S = 0.3                 # the oldest reading lidar_ld19.LD19.sample will still return
+LD19_WINDOW_DEG = 4                  # how far either side of a direction lidar_ld19.LD19.sample looks

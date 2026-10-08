@@ -1,14 +1,15 @@
 #!/bin/bash
-# Install the robot software on the Pi: GitHub login, clone, virtual environment, imports.
-# The repository is private, so the clone needs `gh auth login` first.
-# Run on the Pi after setup.sh and a reboot; see docs/build-guide.md.
+# Installs the robot's program on the Pi: it logs in to GitHub, downloads the code, makes a private
+# Python workspace (a "virtual environment"), installs the packages, and checks that they load.
+# The code is in a private repository, so the download needs `gh auth login` first.
+# Run it on the Pi after setup.sh and the restart. pi/install.ps1 runs it for you; see docs/build-guide.md.
 set -euo pipefail
 
 REPO="SheppCrafd/lidar-vs-ultrasonic"
 DEST="$HOME/robot"
 
 if ! gh auth status >/dev/null 2>&1; then
-  # Prints a one-time code and a URL; open the URL in a browser on the laptop.
+  # This prints a short code and a web address. Open the address in a browser on your laptop and type in the code.
   gh auth login --hostname github.com --git-protocol https --web
 fi
 

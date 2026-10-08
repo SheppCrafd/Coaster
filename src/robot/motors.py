@@ -1,29 +1,30 @@
 """
-motors.py  --  drive helpers. Identical for both sensor conditions.
+motors.py  --  the functions that drive the wheels. The same for both sensors.
 
-Wiring (BCM), see docs/build-guide.md:
-    L298N ENA=GPIO12  IN1=GPIO5   IN2=GPIO6     -> left  motor pair (OUT1/OUT2)
-    L298N ENB=GPIO18  IN3=GPIO13  IN4=GPIO19    -> right motor pair (OUT3/OUT4)
+Wiring (using the Pi's GPIO numbers; see docs/build-guide.md):
+    L298N ENA=GPIO12  IN1=GPIO5   IN2=GPIO6     -> the left motor (OUT1/OUT2)
+    L298N ENB=GPIO18  IN3=GPIO13  IN4=GPIO19    -> the right motor (OUT3/OUT4)
 
-Calibrate DRIVE_SPEED + the trims with  python -m src.robot.calibrate  so the
-robot covers 1.00 m in ~4.0 s (0.25 m/s) in a straight line, then FREEZE them.
+Set DRIVE_SPEED and the two trims by running  python -m src.robot.calibrate  so that
+the robot covers 1.00 m in about 4.0 s (0.25 m/s) in a straight line. Then do not
+change them again.
 """
 
 from __future__ import annotations
 
 import time
 
-LEFT = (5, 6, 12)     # (IN1 forward, IN2 backward, ENA pwm)
-RIGHT = (13, 19, 18)   # (IN3 forward, IN4 backward, ENB pwm)
+LEFT = (5, 6, 12)     # (IN1 forward, IN2 backward, ENA speed pin)
+RIGHT = (13, 19, 18)   # (IN3 forward, IN4 backward, ENB speed pin)
 
-DRIVE_SPEED = 0.55    # PWM duty 0..1  -- SET BY CALIBRATION, then frozen
-LEFT_TRIM = 1.00     # multiply left speed  (drop below 1.0 if it veers right)
-RIGHT_TRIM = 1.00    # multiply right speed (drop below 1.0 if it veers left)
+DRIVE_SPEED = 0.55    # motor power from 0 to 1. Calibration sets it; then it stays fixed
+LEFT_TRIM = 1.00     # multiplies the left speed (go below 1.0 if the robot pulls to the right)
+RIGHT_TRIM = 1.00    # multiplies the right speed (go below 1.0 if the robot pulls to the left)
 PIVOT_SPEED = 0.60
-PIVOT_MS = 350        # one avoidance turn increment -- frozen after pilot
+PIVOT_MS = 350        # the length of one turn step, in milliseconds. It stays fixed after the pilot runs
 
-V_REF = 0.25          # m/s the robot actually goes at DRIVE_SPEED (from calibrate.py)
-WHEEL_BASE = 0.15     # m, left<->right wheel centres  (MEASURE)
+V_REF = 0.25          # metres per second that the robot really travels at DRIVE_SPEED (from calibrate.py)
+WHEEL_BASE = 0.15     # metres between the centres of the two wheels (MEASURE this)
 
 
 class Drive:
@@ -39,11 +40,12 @@ class Drive:
         rs = max(0.0, min(1.0, speed * RIGHT_TRIM))
         if self.simulate:
             print(f"  forward L={ls:.2f} R={rs:.2f}"); return
-        self._robot.value = (ls, rs)          # (left, right) in [-1, 1]
+        self._robot.value = (ls, rs)          # (left, right), each from -1 to 1
 
     def velocity(self, v_mps: float, w_radps: float) -> None:
-        """Smooth continuous drive (used by the 50 Hz controller).
-        Differential mix, normalised so V_REF m/s -> full duty."""
+        """Smooth driving, used by the 50-times-a-second controller. It mixes the
+        forward speed and the turning speed into a left and a right wheel setting. A
+        speed of V_REF metres per second means full power."""
         vn = v_mps / V_REF
         wn = w_radps * (WHEEL_BASE / 2.0) / V_REF
         l = max(-1.0, min(1.0, (vn - wn) * LEFT_TRIM))
@@ -61,7 +63,7 @@ class Drive:
     def _turn(self, direction: int, ms: int) -> None:
         if self.simulate:
             print(f"  pivot {'right' if direction > 0 else 'left'} {ms} ms"); return
-        # spin in place: one side forward, the other back
+        # Turn on the spot: one side goes forward and the other goes backward.
         self._robot.value = (PIVOT_SPEED, -PIVOT_SPEED) if direction > 0 \
             else (-PIVOT_SPEED, PIVOT_SPEED)
         time.sleep(ms / 1000.0)

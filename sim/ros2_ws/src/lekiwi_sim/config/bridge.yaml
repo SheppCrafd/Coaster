@@ -1,5 +1,5 @@
-# ros_gz_bridge config -- passed as  parameter_bridge --ros-args -p config_file:=<this>
-# Gazebo Harmonic (gz.msgs.*) <-> ROS 2
+# The settings for ros_gz_bridge. Pass this file as  parameter_bridge --ros-args -p config_file:=<this file>
+# It joins Gazebo Harmonic (gz.msgs.*) topics to ROS 2 topics, in both directions.
 
 - ros_topic_name: "/scan"
   gz_topic_name: "/scan"

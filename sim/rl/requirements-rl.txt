@@ -1,4 +1,4 @@
-# Install on the laptop (inside the venv):
+# Install these on the laptop, inside the Python workspace (the venv):
 #   pip install -r sim/rl/requirements-rl.txt
-numpy>=1.24          # world2d.py physics + localize.py / perception.py
-gymnasium>=0.29       # env.py's gym-API physics harness (obs/reward are unused leftovers)
+numpy>=1.24          # used by the physics in world2d.py, and by localize.py and perception.py
+gymnasium>=0.29       # used by env.py as the standard frame around the physics (its input values and rewards are unused leftovers)

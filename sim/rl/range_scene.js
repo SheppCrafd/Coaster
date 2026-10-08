@@ -1,6 +1,6 @@
-/* range_scene.js -- the ONE scope renderer for the classical-pipeline trace player
- * (view_web.py -> viewer_template.html). Pure: everything it draws comes from
- * its arguments.
+/* range_scene.js -- the ONE program that draws the screen for the replay of the robot program's runs
+ * (view_web.py makes viewer_template.html, which uses this). It depends on nothing else:
+ * everything it draws comes from what it is given.
  *
  *   sc  (per-episode scene)  : { bounds:[x0,x1,y0,y1], walls:{xmin,xmax,ymin,ymax|null},
  *                                goal:[x,y,r], cones:[[x,y,r]...],
@@ -25,7 +25,7 @@
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
   }
 
-  // dpr-aware canvas fit; only reallocates the backing store on a real size change
+  // Fits the canvas to the screen's pixel density. It only reallocates memory when the size really changes.
   function fit(cv, ctx) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const r = cv.getBoundingClientRect();
@@ -36,8 +36,8 @@
     return [r.width, r.height];
   }
 
-  // the taped rectangle grown by each side's wall setback, so the walls (and the
-  // beam hits that land on them) are on screen
+  // The taped rectangle, grown out by each side's wall setback, so that the walls (and
+  // the beam hits that land on them) show on the screen.
   function viewBounds(sc) {
     const b = sc.bounds, w = sc.walls || {};
     const g = k => (w[k] == null ? 0 : w[k]);
@@ -52,9 +52,9 @@
   }
 
   const GOAL = "#46d17f", CONE = "#ff5470", WALL = "#6fa8c9", GHOST = "rgba(143,163,173,";
-  // confidence-ramp opacity: 90% transparent at first hit, easing up to opaque --
-  // fast early gain (a couple of re-detections already looks "real"), diminishing
-  // after, matching a phosphor scope's own persistence-brightening curve.
+  // How solid a cone looks as confidence grows: 90% see-through at the first detection, and easing up to
+  // solid. It gains quickly at first (a couple of repeat detections already look "real"), then more slowly.
+  // This matches how the glow of an old phosphor oscilloscope screen brightens.
   const HITS_TO_FULL = 5;
   function confAlpha(hits) {
     const t = Math.max(0, Math.min(1, (hits || 1) / HITS_TO_FULL));
@@ -69,13 +69,13 @@
     const [x0, x1, y0, y1] = sc.bounds;
     const wl = sc.walls || {};
     const vb = viewBounds(sc);
-    // a real hit can't be past a wall; anything further out is odom sprawl -> don't draw
+    // A real hit cannot be beyond a wall. Anything further out is drift in the robot's own position counting, so do not draw it.
     const M = 0.15;
     const near = (px, py) => px > vb[0] - M && px < vb[1] + M && py > vb[2] - M && py < vb[3] + M;
     const reach = Math.min((sc.max_range_m || sc.beam_max_m || 12), 6);
     const half = (sc.dr && sc.dr.beam_half_deg > 1) ? sc.dr.beam_half_deg * Math.PI / 180 : 0;
 
-    // ---- graticule over the taped rectangle ----
+    // ---- the grid lines over the taped rectangle ----
     ctx.strokeStyle = "rgba(120,150,170,.10)"; ctx.lineWidth = 1;
     for (let gx = Math.ceil(x0 * 2) / 2; gx <= x1 + 1e-6; gx += 0.5) {
       ctx.beginPath(); ctx.moveTo(tx.X(gx), tx.Y(y0)); ctx.lineTo(tx.X(gx), tx.Y(y1)); ctx.stroke();
@@ -83,7 +83,7 @@
     for (let gy = Math.ceil(y0 * 2) / 2; gy <= y1 + 1e-6; gy += 0.5) {
       ctx.beginPath(); ctx.moveTo(tx.X(x0), tx.Y(gy)); ctx.lineTo(tx.X(x1), tx.Y(gy)); ctx.stroke();
     }
-    // taped boundary (thin) + physical walls (bright); a null side is an opening
+    // the taped edge (thin) and the real walls (bright); a side with no value is an opening
     ctx.strokeStyle = "rgba(150,175,195,.16)"; ctx.lineWidth = 1;
     ctx.strokeRect(tx.X(x0), tx.Y(y1), (x1 - x0) * tx.s, (y1 - y0) * tx.s);
     ctx.strokeStyle = "rgba(150,185,205,.40)"; ctx.lineWidth = mini ? 1 : 2;
@@ -95,7 +95,7 @@
     if (wl.ymax != null) { ctx.beginPath(); ctx.moveTo(WX0, WY1); ctx.lineTo(WX1, WY1); ctx.stroke(); }
     ctx.lineWidth = 1;
 
-    // ---- goal disc ----
+    // ---- the target circle ----
     const [gx, gy, gr] = sc.goal, held = fr && fr.hold > 0;
     ctx.beginPath(); ctx.arc(tx.X(gx), tx.Y(gy), gr * tx.s, 0, 7);
     ctx.fillStyle = held ? "rgba(70,209,127,.18)" : "rgba(70,209,127,.06)"; ctx.fill();
@@ -111,17 +111,15 @@
       ctx.textAlign = "center"; ctx.fillText("GOAL", cx, cy - gr * tx.s - 9); ctx.textAlign = "left";
     }
 
-    // ---- cone map: what perception.ConeMap currently believes, each cone's
-    //      opacity ramping with its own hit count (90% transparent -> opaque) --
-    //      this is the "confidence builds with re-detection" view, distinct from
-    //      the ground-truth sc.cones below ----
+    // ---- The cone map: what perception.ConeMap believes now. Each cone fades in as its own number of
+    //      detections grows (from 90% see-through to solid). This is the view of "confidence builds with
+    //      repeated detection", and it is separate from the true cones in sc.cones below ----
     const RR = 0.16;
     for (const c of (fr && fr.cone_map) || []) {
       const [ccx, ccy, ccr, hits, locked] = c;
-      // a locked cone came from the known course map -- it's ground truth
-      // from frame 0, nothing left to "build confidence" in, so it renders
-      // solid. Only a genuine live candidate (never confirmed against the
-      // known map) shows the ramp-from-faint confidence build.
+      // A locked cone came from the known course map. It is true from the very first frame, with no confidence
+      // left to build, so it is drawn solid. Only a genuine live candidate (never confirmed against the known map)
+      // shows the fade-in from faint.
       const a = locked ? 1.0 : confAlpha(hits);
       ctx.beginPath(); ctx.arc(tx.X(ccx), tx.Y(ccy), (ccr + RR) * tx.s, 0, 7);
       ctx.strokeStyle = hexA(CONE, a * 0.25); ctx.lineWidth = 1; ctx.stroke();
@@ -133,8 +131,8 @@
         ctx.fillText(String(hits), tx.X(ccx) + 6, tx.Y(ccy) - 6);
       }
     }
-    // ground truth (the known/hero map) as a faint reference ring only, so the
-    // ConeMap's live belief above is the thing your eye tracks
+    // The true cones (the known standard map) as a faint reference ring only, so that
+    // what the ConeMap believes now (above) is what your eye follows
     if (!mini) {
       for (const [ccx, ccy, ccr] of sc.cones) {
         ctx.beginPath(); ctx.arc(tx.X(ccx), tx.Y(ccy), Math.max(2, ccr * tx.s), 0, 7);
@@ -142,7 +140,7 @@
       }
     }
 
-    // ---- motion trail ----
+    // ---- the trail the robot leaves ----
     const trail = opts.trail || [];
     if (trail.length > 1) {
       ctx.lineJoin = "round";
@@ -155,11 +153,10 @@
       }
     }
 
-    // ---- the episode obstacle map (TRUE world frame): every point the beam has
-    //      measured this run, colored by what perception.classify_scan called it
-    //      at the time -- wall (steel-blue) vs cone (red) vs unknown (dim, the
-    //      classifier declined to call it either way). Settled contacts -- kept
-    //      quiet so the live sweep, not the map, is the thing your eye tracks. ----
+    // ---- The map of obstacles for this run (in the TRUE room frame): every point the beam has measured during the run,
+    //      coloured by what perception.classify_scan called it at the time. Wall is steel blue, cone is red, and unclear
+    //      is dim (the classifier would not call it either way). These are settled contacts, kept quiet so that the live
+    //      sweep, not the map, is what your eye follows. ----
     if (opts.cloud) {
       const rad = mini ? 1 : 1.9;
       for (const [px, py, label] of opts.cloud) {
@@ -171,8 +168,8 @@
       }
     }
 
-    // ---- persistence sweep: bright leading beam + fast-fading tail, each ray from
-    //      its OWN recorded scan origin so a moved robot doesn't smear it ----
+    // ---- The sweep that lingers: a bright leading beam with a quickly fading tail. Each ray starts from its OWN
+    //      recorded scan start point, so a robot that has moved does not smear it ----
     const beams = opts.beams || [];
     const SHOW = Math.min(beams.length, mini ? 4 : 7);
     for (let i = 0; i < SHOW; i++) {
@@ -181,7 +178,7 @@
       const age = SHOW < 2 ? 1 : i / (SHOW - 1);
       const rr = v ? Math.min(rng, reach) : 0.45;
       const al = last ? 0.95 : (reduce ? 0.04 : 0.03 + 0.13 * Math.pow(age, 3));
-      // sonar: show the cone width as two faint edge rays, not a filled slice
+      // ultrasonic: show the width of the cone as two faint edge rays, not a filled slice
       if (half && last && v && !mini) {
         ctx.strokeStyle = hexA(acc, 0.10); ctx.lineWidth = 1;
         for (const e of [-half, half]) {
@@ -206,15 +203,15 @@
       }
     }
 
-    // ---- sensor reach ring (capped so a 12 m LiDAR doesn't fill the void) ----
+    // ---- a ring for how far the sensor reaches (capped, so that a 12 m LiDAR does not fill the whole screen) ----
     const so = (fr && fr.scan) || (fr ? [fr.x, fr.y] : [0, 0]);
     ctx.strokeStyle = hexA(acc, 0.08); ctx.setLineDash([2, 6]);
     ctx.beginPath(); ctx.arc(tx.X(so[0]), tx.Y(so[1]), reach * tx.s, 0, 7); ctx.stroke(); ctx.setLineDash([]);
 
     const hl = (sc.robot_half_l || 0.10) * tx.s, hw = (sc.robot_half_w || 0.118) * tx.s;
 
-    // ---- localization ghost: where the pipeline BELIEVES it is (px,py,pyaw --
-    //      the resolved/drift-corrected estimate) vs the true pose ----
+    // ---- the "ghost": where the robot program BELIEVES it is (px, py, pyaw, which is the position it found, with drift corrected)
+    //      next to its true position ----
     if (fr && fr.px != null && Math.hypot(fr.x - fr.px, fr.y - fr.py) > 0.04) {
       const RX = tx.X(fr.x), RY = tx.Y(fr.y), OX = tx.X(fr.px), OY = tx.Y(fr.py);
       ctx.strokeStyle = GHOST + ".3)"; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
@@ -226,7 +223,7 @@
       ctx.closePath(); ctx.fillStyle = GHOST + ".28)"; ctx.fill(); ctx.restore();
     }
 
-    // ---- robot: true pose, oriented chassis rectangle ----
+    // ---- the robot: its true position, as the rectangle of its body turned to face the right way ----
     if (fr) {
       ctx.save(); ctx.translate(tx.X(fr.x), tx.Y(fr.y)); ctx.rotate(-fr.yaw);
       ctx.fillStyle = "#0b0f16"; ctx.fillRect(-hl, -hw, 2 * hl, 2 * hw);

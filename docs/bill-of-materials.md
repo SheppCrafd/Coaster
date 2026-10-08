@@ -1,30 +1,25 @@
-# Bill of materials
+# The parts list (bill of materials)
 
-**Budget: $300.00 delivered**, covering the robot, both sensors, power, every
-consumable, and the arena walls, including shipping and sales tax. Not included,
-because they are assumed to be on hand: a laptop, a 3D printer and filament, the
-tools listed under "Already owned", and a paper roll for the walls.
+**The budget is $300.00 delivered.** That covers the robot, both sensors, the power, every small item you use up, and
+the arena walls, including shipping and sales tax. It does not cover things we assume you already have: a laptop, a 3D printer
+and filament, the tools listed under "Already owned", and a roll of paper for the walls.
 
-Every link, price, and stock status below was checked on 2026-09-30, and each
-part was checked against what the code and CAD assume (`hardware/params.py`,
-`src/robot/`, `sim/`). Shipping for the non-Amazon vendors is a quote from each
-vendor's cart. Prices and stock change: re-check each link at checkout, and if a
-first choice is unavailable, use the next option listed for it (every option
-meets the same requirements).
+Every link, price and stock level below was checked on 2026-09-30. Each part was also checked against what the code and the 3D
+design assume (`hardware/params.py`, `src/robot/`, `sim/`). The shipping prices for the shops other than Amazon are quotes from each
+shop's cart. Prices and stock change, so check each link again when you buy. If your first choice is not available, use the next option
+listed for it. Every option meets the same requirements.
 
-**Total for the order below: $297.05, $2.95 under the cap.**
+**The total for the order below is $297.05, which is $2.95 under the limit.**
 
 ---
 
 ## The order
 
-Three orders. The LiDAR comes from Amazon for fast delivery. Super glue and
-electrical tape (rows 20 and 21 in the options list) are assumed to be on hand,
-so they are not ordered.
+There are three orders. The LiDAR comes from Amazon, for fast delivery. Super glue and electrical tape (rows 20 and 21 in the list of
+options) are assumed to be on hand, so they are not ordered.
 
-**Delivered total: $297.05 — $2.95 under the $300 cap.** Tax is estimated at
-8 %; above ~9 % this goes over. If it would, swap in the cheapest backup on
-any line before checking out.
+**The delivered total is $297.05, which is $2.95 under the $300 limit.** Tax is estimated at 8 %. Above about 9 % the total goes over the limit.
+If it would, swap in the cheapest backup on any line before you check out.
 
 ### Order 1 — Amazon (one cart, free shipping) · $232.08 incl. ~8 % tax
 
@@ -57,7 +52,7 @@ any line before checking out.
 |--:|---|---|--:|---|--:|
 | 2 | Raspberry Pi 4 Model B, 1 GB | [PiShop](https://www.pishop.us/product/raspberry-pi-4-model-b-1gb/) | $35.00 | IN STOCK | $11.51 USPS Priority |
 
-Backups: Pi 4 1 GB [CanaKit](https://www.canakit.com/raspberry-pi-4.html) $38.15 · Pi 3 B+ [PiShop](https://www.pishop.us/product/raspberry-pi-3-model-b-plus/) $40.00 · Pi 3 B+ [SparkFun](https://www.sparkfun.com/catalogsearch/result/?q=raspberry+pi+3+b%2B) $43.50 · Pi 4 2 GB [PiShop](https://www.pishop.us/product/raspberry-pi-4-model-b-2gb/) $55.00. All share the footprint in `params.py`; every backup costs more, so a swap here pushes the total over the cap.
+Backup choices: Pi 4 1 GB [CanaKit](https://www.canakit.com/raspberry-pi-4.html) $38.15 · Pi 3 B+ [PiShop](https://www.pishop.us/product/raspberry-pi-3-model-b-plus/) $40.00 · Pi 3 B+ [SparkFun](https://www.sparkfun.com/catalogsearch/result/?q=raspberry+pi+3+b%2B) $43.50 · Pi 4 2 GB [PiShop](https://www.pishop.us/product/raspberry-pi-4-model-b-2gb/) $55.00. All of them share the footprint in `params.py`. Every backup costs more, so swapping here pushes the total over the limit.
 
 ### Order 3 — IMR Batteries · $15.66
 
@@ -65,8 +60,8 @@ Backups: Pi 4 1 GB [CanaKit](https://www.canakit.com/raspberry-pi-4.html) $38.15
 |--:|---|---|--:|---|--:|
 | 19 | 2 × LG MJ1 3500 mAh, **protected button-top** | [IMR](https://imrbatteries.com/products/lg-mj1-18650-3500mah-10a-battery-protected-button-top) | 2 × $3.99 (sale) | Available | $7.04 UPS Ground Saver |
 
-Backups: [XTAR 2600 mAh](https://imrbatteries.com/products/xtar-18650-2600mah-5a-battery-protected-button-top) $7.99 · [EVE 35V PRO](https://imrbatteries.com/products/eve-18650-3500mah-protected-button-top) $9.99 · [Samsung 35E](https://imrbatteries.com/products/samsung-35e-18650-3500mah-8a-battery-protected-button-top) $11.99 · [Panasonic NCR18650B](https://imrbatteries.com/products/panasonic-ncr18650b-3350mah-4-87a-battery-protected-button-top) $11.99.
-**If the MJ1 sale has ended, the order goes over the cap** — XTAR cells add $8.64 → $305.69.
+Backup choices: [XTAR 2600 mAh](https://imrbatteries.com/products/xtar-18650-2600mah-5a-battery-protected-button-top) $7.99 · [EVE 35V PRO](https://imrbatteries.com/products/eve-18650-3500mah-protected-button-top) $9.99 · [Samsung 35E](https://imrbatteries.com/products/samsung-35e-18650-3500mah-8a-battery-protected-button-top) $11.99 · [Panasonic NCR18650B](https://imrbatteries.com/products/panasonic-ncr18650b-3350mah-4-87a-battery-protected-button-top) $11.99.
+**If the MJ1 sale has ended, the order goes over the limit.** The XTAR cells add $8.64, which makes the total $305.69.
 
 ### Total
 
@@ -78,83 +73,71 @@ Backups: [XTAR 2600 mAh](https://imrbatteries.com/products/xtar-18650-2600mah-5a
 | Arena walls (owned paper + 4 printed brackets) | $0.00 |
 | **Total** | **$297.05** |
 
-Not bought (already owned): super glue, electrical tape, and everything under
+Not bought (assumed to be owned already): super glue, electrical tape, and everything under
 "Already owned" below.
 
 ---
 
-## Design decisions
+## Why these parts were chosen
 
-- **Raspberry Pi 4 (1 GB), not a Pi Zero 2 W.** The Zero 2 W was out of stock at
-  every reseller checked. The Pi 4 uses the same UART (`/dev/serial0`) and pin
-  numbering, so the robot code is unchanged, and it runs the 50 Hz loop with
-  ample margin. A Pi 3 B+ has the same footprint and is the backup.
-- **TT motors with Hall quadrature encoders.** `odometry.py` needs two-channel
-  (A/B) encoders to measure speed and direction. Most 2WD kits include only
-  single-channel optical slot discs, so the kit's own motors go unused.
-- **1:48 gearing, not 1:90.** 1:90 encoder motors turn at about 113 rpm unloaded;
-  through the L298N's ~2 V drop they cannot reach the 0.30 m/s top speed the
-  controller commands.
-- **LD19 only.** Its successors (STL-19P, D500) are close but not identical to
-  the LD19 the driver and simulator model.
-- **Protected, name-brand 18650 cells from a battery specialist.** Unbranded
-  cells carry a counterfeit risk (`docs/procedure.md#safety`).
-- **Screws, not standoffs.** The deck prints its own bosses for the Pi.
-- **Female-ended jumpers.** The Pi's header and the sensors' headers are both
-  male.
+- **A Raspberry Pi 4 (1 GB), not a Pi Zero 2 W.** The Zero 2 W was out of stock at every shop checked. The Pi 4 uses the same serial port
+  (`/dev/serial0`) and the same pin numbers, so the robot's code does not change, and it runs the 50-steps-a-second loop with plenty to spare.
+  A Pi 3 B+ has the same footprint and is the backup.
+- **TT motors with Hall-effect wheel sensors that have two signals.** `odometry.py` needs two-signal (A and B) wheel sensors to measure speed
+  and direction. Most two-wheel kits come with only single-signal slotted discs, so the kit's own motors are not used.
+- **A 1:48 gearbox, not 1:90.** The 1:90 motors with wheel sensors turn at about 113 rpm with no load. After the roughly 2 V lost in the L298N,
+  they cannot reach the 0.30 m/s top speed the program asks for.
+- **The LD19 only.** Its newer relatives (the STL-19P and the D500) are close to it but not identical to the LD19 that the driver and the simulation
+  model.
+- **Protected, name-brand 18650 cells from a battery specialist.** Cells with no brand name may be fakes (see `docs/procedure.md#safety`).
+- **Screws, not standoffs.** The deck prints its own posts for the Pi.
+- **Jumper wires with female ends.** The Pi's header and the sensors' headers both have male pins.
 
-## Alternative: LiDAR direct from the manufacturer
+## Another choice: buy the LiDAR direct from the maker
 
-Buying the LD19 kit from youyeetoo's own store ($43.99 plus $14.50 shipping)
-instead of Amazon lowers the total by about $13 but ships from China in one to
-three weeks. With that change and super glue and electrical tape bought rather
-than owned, the total is $292.04.
+Buying the LD19 kit from youyeetoo's own shop ($43.99 plus $14.50 shipping) instead of from Amazon lowers the total by about $13. But it ships from China
+and takes one to three weeks. With that change, and with super glue and electrical tape bought instead of assumed owned, the total is $292.04.
 
 ---
 
-## Options for each part
+## The options for each part
 
-Every option exists at the link, was in stock on 2026-09-30 at the price shown,
-and meets the requirement stated for its part. **Bold** marks the first choice.
+Every option is at the link given, was in stock on 2026-09-30 at the price shown, and meets the requirement stated for its part. **Bold** marks the first choice.
 
-**1. LiDAR — must be LD19 / D300** (LD19 packet protocol at 230400 baud,
-`src/robot/lidar_ld19.py`; 38.59 mm body, 3× M2.5 ears, `params.py`)
+**1. LiDAR: it must be an LD19 or D300** (it uses the LD19 data format at 230400 baud, read by
+`src/robot/lidar_ld19.py`; a body 38.59 mm across and 3 mounting ears for M2.5 screws, as in `params.py`)
 1. youyeetoo direct, FHL-LD19 Kit — $43.99 + $14.50 shipping (one to three weeks)
 2. **Amazon WayPonDEV FHL-LD19 [B0B1V8D36H](https://www.amazon.com/dp/B0B1V8D36H) — $69.99**
 3. Amazon youyeetoo FHL-LD19 [B0B1QCV4XR](https://www.amazon.com/dp/B0B1QCV4XR) — $71.90
 4. Amazon youyeetoo FHL-LD19 [B0H8YKPWLQ](https://www.amazon.com/dp/B0H8YKPWLQ) — $71.90
 5. Amazon Hiwonder LD19 "D500" dev kit [B0BMXFCDRZ](https://www.amazon.com/dp/B0BMXFCDRZ) — $109.99
 
-**2. Raspberry Pi** — all five share the 85 × 56 mm board / 58 × 49 mm M2.5 holes now in `params.py`
+**2. Raspberry Pi:** all five share the 85 × 56 mm board size and the 58 × 49 mm pattern of M2.5 holes now in `params.py`
 1. **Pi 4 1 GB — [PiShop](https://www.pishop.us/product/raspberry-pi-4-model-b-1gb/) $35.00**
 2. Pi 4 1 GB — [CanaKit](https://www.canakit.com/raspberry-pi-4.html) $38.15
 3. Pi 3 B+ — [PiShop](https://www.pishop.us/product/raspberry-pi-3-model-b-plus/) $40.00
 4. Pi 3 B+ — [SparkFun](https://www.sparkfun.com/catalogsearch/result/?q=raspberry+pi+3+b%2B) $43.50
 5. Pi 4 2 GB — [PiShop](https://www.pishop.us/product/raspberry-pi-4-model-b-2gb/) $55.00
 
-**3. microSD** (Pi OS Lite + CSV logs fit in 16 GB)
+**3. microSD card** (the Pi's operating system and the CSV logs fit in 16 GB)
 1. **Patriot LX 16 GB [B08KSTKGVX](https://www.amazon.com/dp/B08KSTKGVX) — $10.49**
 2. Patriot LX 32 GB [B08KSSXKYR](https://www.amazon.com/dp/B08KSSXKYR) — $12.29
 3. 16 GB A1, 2-pack [B0CYT2DVSQ](https://www.amazon.com/dp/B0CYT2DVSQ) — $16.99
 4. Micro Center 32 GB A1 [B07YLYX4NL](https://www.amazon.com/dp/B07YLYX4NL) — $17.99
 5. SanDisk Ultra 32 GB A1 [B08GY9NYRM](https://www.amazon.com/dp/B08GY9NYRM) — $25.21
 
-**4. 2WD chassis kit** (2 rear wheels ~65 mm + front caster; all dimensions are
-`(MEASURE)` in `params.py`, so any of these works — measure yours before
-printing). The first three state the caster in the listing; 4–5 are standard
-kits whose listings don't mention it, so check the photos.
+**4. A two-wheel chassis kit** (2 rear wheels of about 65 mm and a front caster. All the sizes are
+`(MEASURE)` in `params.py`, so any of these works: measure yours before you print). The first three say in their listings that they have a caster. Options 4 and 5 are standard kits whose listings do not mention it, so check the photos.
 1. **Emo [B01LXY7CM3](https://www.amazon.com/dp/B01LXY7CM3) — $13.99**
 2. [B08RMTJ8RP](https://www.amazon.com/dp/B08RMTJ8RP) — $10.99 (11 left)
 3. [B0GT4B62PZ](https://www.amazon.com/dp/B0GT4B62PZ) — $16.99 (2 left)
 4. [B0HGKWKHRD](https://www.amazon.com/dp/B0HGKWKHRD) — $16.99 (caster not stated)
 5. [B0H2941XDK](https://www.amazon.com/dp/B0H2941XDK) — $19.99, pre-assembled (caster not stated)
 
-The kit's own TT motors and optical discs go unused — the encoder motors below
-replace them.
+The kit's own TT motors and slotted discs are not used. The motors with wheel sensors below replace them.
 
-**5. TT motors with Hall AB encoders** (1:48 or 1:42 — must reach 0.30 m/s;
-encoder supply must accept 3.3 V)
-1. **1:48 plastic shaft, 2-pack [B0H7BZVMQ9](https://www.amazon.com/dp/B0H7BZVMQ9) — $18.99** (standard TT shaft, fits the kit's wheels)
+**5. TT motors with Hall-effect wheel sensors that give an A and a B signal** (1:48 or 1:42; they must reach 0.30 m/s, and the sensor's supply must accept 3.3 V)
+1. **1:48 plastic shaft, 2-pack [B0H7BZVMQ9](https://www.amazon.com/dp/B0H7BZVMQ9) — $18.99** (a standard TT shaft, which fits the kit's wheels)
 2. SazkJere 1:48 metal shaft, 2-pack [B0GYDM1RKC](https://www.amazon.com/dp/B0GYDM1RKC) — $19.99
 3. 1:48 plastic shaft, 4-pack [B0H7BZ81HH](https://www.amazon.com/dp/B0H7BZ81HH) — $36.99
 4. SazkJere 1:48 metal shaft, 4-pack [B0GYD7X9BT](https://www.amazon.com/dp/B0GYD7X9BT) — $36.99
@@ -174,49 +157,49 @@ encoder supply must accept 3.3 V)
 4. 4-pack [B0H17HCV49](https://www.amazon.com/dp/B0H17HCV49) — $9.99
 5. HiLetgo 4-pack [B07BK1QL5T](https://www.amazon.com/dp/B07BK1QL5T) — $11.49
 
-**8. HC-SR04 (the 5 V part — the ECHO divider assumes it)**
+**8. HC-SR04 (the 5 V part; the resistor pair on the ECHO wire assumes it)**
 1. **2-pack [B0B1MJJLJP](https://www.amazon.com/dp/B0B1MJJLJP) — $5.99**
 2. Smraza 2-pack [B0G2SLY8KK](https://www.amazon.com/dp/B0G2SLY8KK) — $5.99
 3. ELEGOO 5-pack [B01COSN7O6](https://www.amazon.com/dp/B01COSN7O6) — $8.99
 4. 5-pack [B09PG4HTT1](https://www.amazon.com/dp/B09PG4HTT1) — $9.99
 5. 5-pack + brackets [B0D6WBK52V](https://www.amazon.com/dp/B0D6WBK52V) — $9.99
 
-**9. FS90R continuous servo** (SG90 footprint, `CRSERVO_*` in `params.py`)
+**9. FS90R continuous-turn servo** (it has the same footprint as an SG90; see `CRSERVO_*` in `params.py`)
 1. **single [B0BZH7JK4N](https://www.amazon.com/dp/B0BZH7JK4N) — $8.99**
 2. 2-pack [B092VN3MTX](https://www.amazon.com/dp/B092VN3MTX) — $13.98
 3. 4-pack [B09K74X3MZ](https://www.amazon.com/dp/B09K74X3MZ) — $20.98
 4. 4-pack [B0CWLJS6VG](https://www.amazon.com/dp/B0CWLJS6VG) — $20.98
 5. 5-pack [B097SZQ4CH](https://www.amazon.com/dp/B097SZQ4CH) — $22.39
 
-**10. AS5600 — magnet must be included**
+**10. AS5600: the magnet must be included**
 1. **HiLetgo 2-pack [B09KGWC1PT](https://www.amazon.com/dp/B09KGWC1PT) — $7.99**
 2. 2-pack [B09X1KQ51J](https://www.amazon.com/dp/B09X1KQ51J) — $7.99
 3. 4-pack [B0GXK359VJ](https://www.amazon.com/dp/B0GXK359VJ) — $9.49
 4. 5-pack [B0H1MHFMZP](https://www.amazon.com/dp/B0H1MHFMZP) — $12.99
 5. Teyleten 5-pack [B0FQNXHPCF](https://www.amazon.com/dp/B0FQNXHPCF) — $12.99
 
-**11. Slip ring, 12.5 mm, 6-wire** (rated 300 rpm; the turret spins ~75 rpm)
+**11. Slip ring, 12.5 mm, 6 wires** (rated for 300 rpm; the head turns at about 75 rpm)
 1. **[B07KNTXYHP](https://www.amazon.com/dp/B07KNTXYHP) — $5.00**
 2. [B0D9L8DL1L](https://www.amazon.com/dp/B0D9L8DL1L) — $9.99
 3. [B07H2SRMXP](https://www.amazon.com/dp/B07H2SRMXP) — $9.99
 4. DAOKI [B091GGLMH5](https://www.amazon.com/dp/B091GGLMH5) — $9.99
 5. [B0HB1352DC](https://www.amazon.com/dp/B0HB1352DC) — $19.98
 
-**12. Power bank** (Pi 4 wants 5 V / 3 A on USB-C)
+**12. Power bank** (the Pi 4 needs 5 V and 3 A on its USB-C socket)
 1. **10 000 mAh, 5 V / 3 A USB-C PD, cable included [B0FVXM2W9P](https://www.amazon.com/dp/B0FVXM2W9P) — $9.99**
 2. VEGER 10 000 mAh 22.5 W, built-in cables [B0FCM85RXN](https://www.amazon.com/dp/B0FCM85RXN) — $20.39
 3. SIXTHGU 5000 mAh 15 W USB-C, 2-pack [B0FJG8YKQH](https://www.amazon.com/dp/B0FJG8YKQH) — $25.64
 4. SIXTHGU S03 5000 mAh 5 V / 3 A, 2-pack [B0FJ5LFDJR](https://www.amazon.com/dp/B0FJ5LFDJR) — $32.99
 5. INIU 10 000 mAh 45 W, built-in USB-C [B0F5BN891F](https://www.amazon.com/dp/B0F5BN891F) — $33.97
 
-**13. 2 × 18650 holder, series 7.4 V** (`BATT_*` in `params.py`)
+**13. Holder for 2 × 18650 cells, in a row, 7.4 V** (see `BATT_*` in `params.py`)
 1. **2-slot, leads + switch [B0F3NV69L1](https://www.amazon.com/dp/B0F3NV69L1) — $5.99** (6 left)
 2. 2-slot with switch, 2 pcs [B07Z7ZKVCZ](https://www.amazon.com/dp/B07Z7ZKVCZ) — $5.99
 3. 2-slot series, DC jack + switch [B0GY4D6FDQ](https://www.amazon.com/dp/B0GY4D6FDQ) — $7.99
 4. DAIERTEK set (1–4 slot) [B0BG3YLCFD](https://www.amazon.com/dp/B0BG3YLCFD) — $9.99
 5. ELCOKIT 2 × 18650 chassis-mount, 2 pcs [B0H1H4KRCV](https://www.amazon.com/dp/B0H1H4KRCV) — $12.99
 
-Protected button-top cells run ~69–70 mm long; if a holder is tight, stretch its spring contacts slightly.
+Protected button-top cells are about 69 to 70 mm long. If a holder is tight, stretch its spring contacts a little.
 
 **14. 18650 charger**
 1. **XTAR MC1 Plus [B00WJGR1XM](https://www.amazon.com/dp/B00WJGR1XM) — $9.99**
@@ -225,21 +208,21 @@ Protected button-top cells run ~69–70 mm long; if a holder is tight, stretch i
 4. VCYWE 2-slot [B0B1F79KX5](https://www.amazon.com/dp/B0B1F79KX5) — $15.99
 5. Tenergy TN270 2-bay [B004R69HO8](https://www.amazon.com/dp/B004R69HO8) — $18.99
 
-**15. Breadboard + resistor kit** (1 kΩ + 2 kΩ for the ECHO divider — confirmed in each listing)
+**15. Breadboard and resistor kit** (the 1 kΩ and 2 kΩ resistors for the pair on the ECHO wire; each listing was checked)
 1. **REXQualis [B078XV3RK2](https://www.amazon.com/dp/B078XV3RK2) — $9.98**
 2. ELEGOO Fun Kit [B01ERP6WL4](https://www.amazon.com/dp/B01ERP6WL4) — $9.99
 3. REXQualis Fun Kit [B073ZC68QG](https://www.amazon.com/dp/B073ZC68QG) — $14.23
 4. BOJACK 37-value [B099MQV8ZW](https://www.amazon.com/dp/B099MQV8ZW) — $15.99
 5. ELEGOO Upgraded Fun Kit [B09YRJQRFF](https://www.amazon.com/dp/B09YRJQRFF) — $15.99
 
-**16. Dupont jumpers (need F-F and M-F)**
+**16. Jumper wires ("Dupont" wires; you need female-to-female and male-to-female)**
 1. **ELEGOO 120 pcs M-F / F-F / M-M [B01EV70C78](https://www.amazon.com/dp/B01EV70C78) — $6.98**
 2. 120 pcs M-M / M-F / F-F [B0BRTJXND9](https://www.amazon.com/dp/B0BRTJXND9) — $5.97
 3. 120 pcs assorted [B07GD1XFWV](https://www.amazon.com/dp/B07GD1XFWV) — $6.98
 4. 120 pcs 20 cm [B07GD1TFBR](https://www.amazon.com/dp/B07GD1TFBR) — $7.98
 5. 40 pcs M-F 20 cm [B0BRTHR2RL](https://www.amazon.com/dp/B0BRTHR2RL) — $3.99 (M-F only — pair with option 2 for F-F)
 
-**17. Screws + nuts, M2 / M2.5 / M3** (M2: AS5600 · M2.5: Pi, IMU, LD19 · M3: L298N, dovetail, encoder post, IMU bracket, deck)
+**17. Screws + nuts, M2 / M2.5 / M3** (M2 is for the AS5600 · M2.5 is for the Pi, the turn sensor and the LD19 · M3 is for the L298N, the sliding joint, the angle-sensor post, the turn-sensor bracket and the deck)
 1. **900 pcs M2 / M2.5 / M3 [B0FF4T2HMJ](https://www.amazon.com/dp/B0FF4T2HMJ) — $8.19**
 2. mxuteuk 888 pcs M2–M4 [B0G8F366MV](https://www.amazon.com/dp/B0G8F366MV) — $8.99
 3. 692 pcs M2–M4 [B0GHQGQKG4](https://www.amazon.com/dp/B0GHQGQKG4) — $8.99
@@ -253,7 +236,7 @@ Protected button-top cells run ~69–70 mm long; if a holder is tight, stretch i
 4. Tantti 1000 pcs [B0C2KGK2HR](https://www.amazon.com/dp/B0C2KGK2HR) — $6.99
 5. 800 pcs colored [B0H7BCM2H1](https://www.amazon.com/dp/B0H7BCM2H1) — $13.99
 
-**20. Super glue (CA gel)**
+**20. Super glue (the gel kind)**
 1. **Scotch gel 2-pack [B0013FSLKC](https://www.amazon.com/dp/B0013FSLKC) — $3.87**
 2. Loctite Ultra Gel Control [B00ELV2D0Y](https://www.amazon.com/dp/B00ELV2D0Y) — $4.49
 3. 12 × 3 g gel [B0F6XZFXDB](https://www.amazon.com/dp/B0F6XZFXDB) — $5.38
@@ -267,7 +250,7 @@ Protected button-top cells run ~69–70 mm long; if a holder is tight, stretch i
 4. Duck Professional [B002VKT22O](https://www.amazon.com/dp/B002VKT22O) — $8.22
 5. 3-roll colored [B0BRHVQCLK](https://www.amazon.com/dp/B0BRHVQCLK) — $9.99
 
-**19. 18650 cells, protected button-top, reputable vendor** (buy 2)
+**19. 18650 cells, protected button-top, from a reputable seller** (buy 2)
 1. **LG MJ1 3500 mAh — [IMR](https://imrbatteries.com/products/lg-mj1-18650-3500mah-10a-battery-protected-button-top) $3.99 each (sale)**
 2. XTAR 2600 mAh — [IMR](https://imrbatteries.com/products/xtar-18650-2600mah-5a-battery-protected-button-top) $7.99
 3. EVE 35V PRO 3500 mAh — [IMR](https://imrbatteries.com/products/eve-18650-3500mah-protected-button-top) $9.99
@@ -278,80 +261,58 @@ Protected button-top cells run ~69–70 mm long; if a holder is tight, stretch i
 
 ## Wiring notes
 
-- **Encoder supply is 3V3, not 5 V.** The Hall encoders accept 3.3–5 V; at 5 V
-  their A/B outputs would drive 5 V into the Pi's 3.3 V GPIO. Power them from
-  the Pi's 3V3 rail (`BUILD.md` §3.1).
-- **Encoder motors carry their own motor leads.** The PH2.0 6-pin tail is
-  M+, M−, VCC, GND, A, B: M± go to the L298N `OUT` terminals; A/B to
-  GPIO16/20 (left) and GPIO21/26 (right). The printed `ENC_COUNTS_PER_WHEEL_REV`
-  (1440) is `(MEASURE + FREEZE)` — these are 3-line encoders on a 1:48
-  gearbox, so run the calibration and freeze the real number.
-- **Pi 4 power** is USB-C: power bank USB-C port → Pi 4 USB-C. The Pi still
-  never takes power from the L298N's 5 V regulator.
-- **Soldering is required** (iron assumed owned): the GY-521 and AS5600 ship
-  with loose headers, the HC-SR04's four wires join the slip-ring leads, and
-  the LD19 kit cable and the encoder motors' PH2.0 tails (20 cm; the far-end
-  connector isn't stated in the listing) may need cutting over to Dupont
-  jumpers from row 16.
-- **Deck to chassis** is M3 through the deck's obround slots (row 17);
-  `hardware/README.md` also mentions VHB tape, which is optional and not bought.
-  Option 4 in row 6 comes pre-soldered if you'd rather skip one joint set.
+- **Power the wheel sensors from 3V3, not 5 V.** The Hall-effect wheel sensors accept 3.3 to 5 V. At 5 V, their A and B signals would put 5 V onto the Pi's
+  pins, which only take 3.3 V. Power them from the Pi's 3V3 pin (`BUILD.md` §3.1).
+- **The motors with wheel sensors come with their own motor leads.** The 6-pin tail (a PH2.0 plug) carries M+, M−, VCC, GND, A and B. M+ and M− go to the
+  L298N `OUT` terminals. A and B go to GPIO16 and 20 (left) and GPIO21 and 26 (right). The value of `ENC_COUNTS_PER_WHEEL_REV` in the code (1440) is
+  `(MEASURE, then keep fixed)`: these are three-wire sensors on a 1:48 gearbox, so run the calibration and keep the real number.
+- **The Pi 4 is powered through its USB-C socket**, from the power bank. The Pi never takes power from the L298N's 5 V output.
+- **You need to solder** (we assume you own a soldering iron). The GY-521 and AS5600 come with loose pin headers. The HC-SR04's four wires join the slip
+  ring's leads. The LD19's cable and the motors' 20 cm PH2.0 tails (the listing does not say what plug is on the far end) may need to be cut and joined to jumper
+  wires from row 16.
+- **The deck is fixed to the chassis** with M3 screws through the deck's slots (row 17). `hardware/README.md` also mentions VHB tape (a strong double-sided tape),
+  which is optional and not bought. Option 4 in row 6 comes with its pins already soldered, if you would rather skip one set of joints.
 
 ## Notes for the printed parts
 
-The printed parts (`hardware/cad/sensorbot.scad`) are drawn around the parts on
-this list: the Pi 4's 85 x 56 mm board on its 58 x 49 mm M2.5 holes, the LD19's
-three M2.5 holes, the FS90R's flange, the slip ring's 24 mm flange, the GY-521
-(flat on the deck under the Pi), the L298N, the power bank and the 18650 holder.
-Dimensions the listings don't pin down are marked MEASURE in the CAD; measure them
-on the real parts before the final print (`BUILD.md` section 3.4). The LiDAR module
-is lighter than the ultrasonic one, so its ballast box takes M3 nuts (about 30 g)
-to match the two builds within 10 g.
+The printed parts (`hardware/cad/sensorbot.scad`) are designed around the parts on this list: the Pi 4's 85 x 56 mm board with its 58 x 49 mm pattern of M2.5 holes, the LD19's three M2.5 holes, the FS90R's flange,
+the slip ring's 24 mm flange, the GY-521 (flat on the deck under the Pi), the L298N, the power bank and the 18650 holder. Sizes that the listings do not fix are marked MEASURE in the design file. Measure them on the real parts
+before the final print (`BUILD.md` section 3.4). The LiDAR module is lighter than the ultrasonic one, so its weight box takes M3 nuts (about 30 g) to bring the two builds within 10 g of each other.
 
-## 3D-printed parts (filament already owned)
+## The 3D-printed parts (we assume you already have filament)
 
-Chassis: `deck`, `turret_shim`, `turret_rail`, `belly_frame`, `battery_tray`,
-`bank_cradle`, `harness_plug`. Ultrasonic module: `us_base`, `us_rotor`,
-`us_head_carrier`, `us_counterweight`, `us_pinion`, `us_gantry`. LiDAR module:
-`lidar_base`, `lidar_ballast_lid`. Printer check: `tol_coupon` × 2. Course:
-`cone` × 14, `wall_corner` × 4. All rendered from `hardware/cad/sensorbot.scad`
-by `python hardware/build_stl.py`; fit-checked by `python hardware/verify_fit.py`
-(`hardware/README.md`).
+The chassis: `deck`, `turret_shim`, `turret_rail`, `belly_frame`, `battery_tray`,
+`bank_cradle`, `harness_plug`. The ultrasonic module: `us_base`, `us_rotor`,
+`us_head_carrier`, `us_counterweight`, `us_pinion`, `us_gantry`. The LiDAR module:
+`lidar_base`, `lidar_ballast_lid`. A check of your printer: `tol_coupon` × 2. The course:
+`cone` × 14, `wall_corner` × 4. All of them are made from `hardware/cad/sensorbot.scad` by `python hardware/build_stl.py`, and checked for fit by `python hardware/verify_fit.py` (see `hardware/README.md`).
 
-## Arena — walls ($0)
+## The arena walls ($0)
 
-A paper roll you already own, run around the 64 ft perimeter of the 20 × 12 ft
-course and held at each corner by a printed `wall_corner`. **Test one
-paper panel against the HC-SR04 before committing the whole arena** — if the
-echo is weak or inconsistent, the walls would bias the comparison. The coroplast
-fallback (Home Depot, $10.78 per 24 × 36 in sheet, approx. $93–128 for the arena) does
-**not** fit under the cap.
+A roll of paper that you already own, run round the 64 ft edge of the 20 × 12 ft course and held at each corner by a printed `wall_corner`. **Test one sheet of paper against the HC-SR04 before you commit to the whole arena.** If the echo is weak or uneven, the walls would
+bias the comparison. The fallback, coroplast (from Home Depot, $10.78 for a 24 × 36 in sheet, about $93 to $128 for the whole arena) does **not** fit under the limit.
 
-The floor is assumed owned (hard, flat, ~240 sq ft clear).
+We assume you already have a floor (hard and flat, with about 240 sq ft clear).
 
-## Already owned (not in the total)
+## Things we assume you already own (not in the total)
 
-Laptop · 3D printer + filament · **soldering iron + solder** ·
-**small Phillips + hex drivers, wire strippers, side cutters** · painter's
-tape + permanent marker · ruler / tape measure · phone + tripod · multimeter
-(or the battery readout) · kitchen scale · phone lux-meter app · microSD
-reader (or the laptop's slot) · spare nuts from the screw kit for the LiDAR module's ballast box ·
-a paper roll for the arena walls · super glue · electrical tape. None of these
-is in the total.
+A laptop · a 3D printer and filament · **a soldering iron and solder** · **small Phillips (cross-head) and hex (Allen) screwdrivers, wire strippers, side cutters** · painter's tape and a permanent marker · a ruler and a tape measure · a phone and a tripod · a multimeter
+(or the battery readout) · a kitchen scale · a lux-meter app for your phone · a microSD card reader (or a card slot on your laptop) · spare nuts from the screw kit for the weight box in the LiDAR module ·
+a roll of paper for the arena walls · super glue · electrical tape. None of these is in the total.
 
 ## Buying order
 
 Place all three orders the same day:
-1. **Amazon** — LiDAR, microSD and everything else in one cart. Also get a microSD card reader if your laptop has no slot.
-2. **PiShop** — Pi 4, so the OS can be set up as soon as it lands.
-3. **IMR** — the cells (ground shipping only, Li-ion). Check the MJ1 sale price first.
+1. **Amazon:** the LiDAR, the microSD card and everything else, in one cart. (If your laptop has no card slot, you also need a microSD card reader. We assume you own one, so it is not in the total.)
+2. **PiShop:** the Pi 4, so you can set up its operating system as soon as it arrives.
+3. **IMR:** the battery cells (they can only go by ground shipping, because they are lithium-ion). Check the MJ1 sale price first.
 
-## Running spend log
+## A log of what you really spend
 
-Fill in with **actual** charges as orders arrive. Keep receipts in `docs/receipts/`.
+Fill this in with the **real** charges as each order arrives. Keep the receipts in `docs/receipts/`.
 
 | Date | Vendor | Items | Actual $ (incl. tax/ship) | Running total |
 |---|---|---|--:|--:|
 | | | | | |
 
-Hard cap: **$300.00**
+The limit: **$300.00**

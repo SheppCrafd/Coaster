@@ -1,19 +1,20 @@
 """
-Render the robot's wiring as a wire-by-wire PNG: one numbered wire per row,
-from the pin it leaves to the pin it lands on, drawn in the colour of the wire
-itself. Rows are laid out on a grid, so nothing can overlap.
+Draws the robot's wiring as a picture (a PNG), wire by wire. Each numbered wire gets one row
+that shows the pin it leaves, the pin it lands on, and the wire in its real colour. The rows sit on
+a grid, so nothing can overlap.
 
-Pins mirror src/robot/motors.py, sensors.py, odometry.py and docs/build-guide.md
-sections 2-6. Pi pins are given by header position and by BCM (GPIO) number.
+The pins match src/robot/motors.py, sensors.py, odometry.py and sections 2 to 6 of
+docs/build-guide.md. The Pi's pins are given by their position on the 40-pin header and by their
+GPIO number.
 
-Wire colours:
-  * "own lead"  -- the colour the part ships with (FS90R servo, 18650 holder).
-  * everything else is a Dupont jumper from the ELEGOO set in the bill of
-    materials (black, brown, red, orange, yellow, green, blue, purple, grey,
-    white). Parts whose own cables vary by listing (encoder motors, slip ring,
-    LD19) are matched by the pin name printed on the part, never by colour.
+The wire colours:
+  * "own lead"  -- the colour the part comes with (the FS90R servo and the 18650 holder).
+  * Every other wire is a jumper wire (a "Dupont" wire) from the ELEGOO set in the parts list
+    (black, brown, red, orange, yellow, green, blue, purple, grey, white). Some parts come with
+    cables whose colours differ between sellers (the motors with wheel sensors, the slip ring and
+    the LD19). Match those by the pin name printed on the part, never by colour.
 
-Usage:
+How to use it:
     python hardware/wiring_diagram.py --out docs/wiring_diagram.png
 """
 
@@ -39,7 +40,7 @@ COLOURS = {
     "white": "#ffffff", "brown": "#7b4a2b", "usb": "#151515", "as supplied": "#b8b8b8",
 }
 
-# --- layout (data units: x spans 0-100 across 13 in, y is 0.5 in per unit) ---
+# --- the layout (in drawing units: x runs from 0 to 100 across 13 in, and each y unit is 0.5 in) ---
 FIG_W = 13.0
 UNIT_IN = 0.5
 X_ID, X_SRC, W_SRC = 0.6, 6.0, 25.0
@@ -54,8 +55,8 @@ def pin(n, gpio=None):
     return f"header pin {n}" + (f"  (GPIO {gpio})" if gpio is not None else "")
 
 
-# (section title, note, [rows]); a row is (id, src, mid, dst, colour, own_lead)
-# src / mid / dst are (part, pin) pairs, mid is None for a direct wire.
+# Each section is (title, note, [rows]). A row is (id, from, middle, to, colour, own_lead).
+# "from", "middle" and "to" are (part, pin) pairs. The middle is None for a wire that goes straight through.
 SECTIONS = [
     ("1  POWER  --  two supplies, one shared ground",
      "The Pi runs from its own power bank. Never feed it from the L298N's +5V terminal: motor current "
@@ -159,7 +160,7 @@ SECTIONS = [
 
 
 def renumber(sections):
-    """Give every wire a sequential W number (the table above uses placeholders)."""
+    """Gives every wire a number in order, W1, W2 and so on. (The table above uses placeholder numbers.)"""
     n = 0
     out = []
     for title, note, rows in sections:
@@ -191,7 +192,7 @@ def _wire(ax, x0, x1, y, colour_name):
 def render(out_path: str) -> None:
     sections, total_wires = renumber(SECTIONS)
 
-    # ---- first pass: total height ------------------------------------
+    # ---- first pass: work out the total height ------------------------------------
     legend_h = 6.2
     height = 4.4 + legend_h
     wrapped = []
@@ -222,7 +223,7 @@ def render(out_path: str) -> None:
         y -= 0.9
     y -= 0.6
 
-    # ---- colour key ---------------------------------------------------
+    # ---- the colour key ---------------------------------------------------
     ax.text(0.8, y, "COLOUR KEY", fontsize=8.6, fontweight="bold", ha="left", va="center",
             color=INK, **MONO)
     key = [("red", "+5 V / battery +"), ("black", "ground"), ("orange", "+3.3 V"),

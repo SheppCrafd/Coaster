@@ -1,12 +1,13 @@
 """
-run_trial.py  --  run ONE trial and append ONE row to data/runs.csv (on the Pi).
+run_trial.py  --  do ONE run and add ONE row to data/runs.csv (run this on the Pi).
 
     python -m src.robot.run_trial --sensor lidar --session 3 --run 07 --lighting-lux 410
 
-outcome / collision / min_clearance_cm / reaction_dist_cm are left BLANK here on
-purpose -- they are scored later from the overhead video, blind to the sensor label
-(docs/procedure.md). This script only records what the robot and operator can
-measure at run time, including what the robot itself reported (robot_outcome).
+The columns outcome, collision, min_clearance_cm and reaction_dist_cm are left EMPTY
+here on purpose. You fill them in later from the overhead video, without knowing which
+sensor was used (see docs/procedure.md). This script records only what the robot and the
+operator can measure during the run, including what the robot itself reported
+(robot_outcome).
 """
 
 from __future__ import annotations
@@ -25,8 +26,9 @@ FIELDS = ["run_id", "date", "session", "sensor", "controller", "lighting_lux",
 
 
 def header_problem(path: Path) -> str | None:
-    """None if `path` is missing, empty, or has exactly FIELDS as its header; else why not.
-    Appending under a different header would shift every value into the wrong column."""
+    """Returns None if the file is missing, empty, or starts with exactly the column names
+    in FIELDS. Otherwise it returns the reason. Adding rows under a different header would
+    put every value in the wrong column."""
     if not path.exists() or path.stat().st_size == 0:
         return None
     with path.open(newline="", encoding="utf-8-sig") as f:
@@ -68,7 +70,7 @@ def main() -> None:
 
     from src.robot.sensors import make_sensor, BIG_CM
 
-    # pre-check: one read to catch a dead LiDAR / stuck rotor
+    # Before the run, take one reading. This catches a dead LiDAR or a stuck turning head.
     _s = make_sensor(args.sensor)
     live = 0
     try:
@@ -85,8 +87,8 @@ def main() -> None:
     input(f"run {args.run}: press ENTER to start (say the run id out loud for the video)")
     if args.controller == "policy":
         from src.robot.policy_runner import run_policy
-        # No known start pose, ever -- SpinLocalizer resolves it from the known
-        # room + cone map (see docs/how-it-works.md). Nothing to pass in.
+        # The robot never has a known start position. SpinLocalizer works it out from the
+        # stored map of the room and the cones (see docs/how-it-works.md). Nothing to pass in.
         tele = run_policy(args.sensor, timeout_s=args.timeout)
         print(f"  controller ran at {tele.get('hz', '?')} Hz  ->  {tele.get('outcome', '?')}  "
               f"(odometry pose {tele.get('pose_est')}, goal dist {tele.get('goal_dist_m')} m)")

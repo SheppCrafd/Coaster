@@ -1,24 +1,30 @@
 """
-analyze.py -- LiDAR vs. Ultrasonic obstacle-avoidance results.
+analyze.py -- turns the run results into a report: LiDAR versus ultrasonic obstacle avoidance.
 
-One independent variable (sensor type), two groups of ~30 runs on one fixed
-course. Simple two-group tests, all pre-registered in docs/experiment-design.md 8.
+There is one thing that changes (the sensor type), and two groups of about 30 runs each on one
+fixed course. It uses simple tests that compare two groups, all written down in advance in
+docs/experiment-design.md, section 8.
 
-Run on the laptop (no GPU):
+Run it on the laptop (it does not need a graphics card). The easiest way is from the top folder,
+with the Python workspace switched on (see BUILD.md, step 0.2):
+
+    python analysis/analyze.py data/runs.csv
+
+You can also run it from inside the analysis folder, with a separate workspace of its own:
 
     cd analysis
-    python -m venv .venv && .venv\\Scripts\\activate        # Windows
+    python -m venv .venv ; .venv\\Scripts\\Activate.ps1        # Windows PowerShell
     pip install -r requirements.txt
     python analyze.py ../data/runs.csv
 
-    # smoke-test the whole pipeline before real data exists (uses the EXAMPLE
-    # rows; every output is stamped SYNTHETIC PREVIEW):
+    # Try out the whole process before any real data exists. This uses the EXAMPLE rows,
+    # and stamps every output SYNTHETIC PREVIEW:
     python analyze.py --demo ../data/runs.csv
 
-    # add a sim-vs-real panel from a simulator eval CSV:
+    # Add a panel that compares the simulation with the real runs, from a simulation results file:
     python analyze.py --sim-baseline ../sim/results/rl_eval.csv ../data/runs.csv
 
-Outputs: printed report, analysis/summary.md, analysis/figures/*.png
+What comes out: a report on the screen, the file analysis/summary.md, and charts in analysis/figures/
 """
 
 from __future__ import annotations
@@ -41,10 +47,10 @@ DEMO_BANNER = (
     "> exercise the pipeline. Delete this file once real runs are scored.\n"
 )
 
-# Simulator result, from docs/simulation.md ("Results").
-# Deterministic controller, full domain randomisation. Used for the
-# sim-vs-real panel when no --sim-baseline CSV is given. `sim/results/` is
-# gitignored, so refresh these by regenerating the eval CSV and reading it back.
+# The simulation results, from docs/simulation.md ("Results"). They come from the rule-based
+# controller with all the random variations switched on. They are used for the panel that compares
+# the simulation with the real runs, when no --sim-baseline file is given. The folder `sim/results/` is
+# not saved in git, so to update these numbers, make the results file again and read the new numbers from it.
 SIM_BASELINE = {
     "note": "stored simulator results, not a fresh run: deterministic controller, full domain randomisation (docs/simulation.md)",
     "clear_pct": {
@@ -55,7 +61,7 @@ SIM_BASELINE = {
 
 
 def md_table(df: pd.DataFrame, index: bool = True) -> str:
-    """Minimal Markdown table -- avoids the optional `tabulate` dependency."""
+    """Makes a simple Markdown table, so that the optional `tabulate` package is not needed."""
     d = df.reset_index() if index else df.copy()
     cols = [str(c) for c in d.columns]
     rows = [" | ".join(cols), " | ".join("---" for _ in cols)]
@@ -74,12 +80,12 @@ REQUIRED = ["run_id", "session", "sensor", "outcome", "collision", "min_clearanc
 
 
 def _normalise_sensor(col: pd.Series) -> pd.Series:
-    """Lower-case, trimmed; the simulator's 'sonar' is the ultrasonic condition."""
+    """Makes the sensor names lower case and trims them. The simulation's name 'sonar' means the ultrasonic condition."""
     return col.astype(str).str.strip().str.lower().replace({"sonar": "ultrasonic"})
 
 
 def _with_outcome(df: pd.DataFrame) -> pd.DataFrame:
-    """Older simulator CSVs have no outcome column; their notes read 'rl <outcome>'."""
+    """Older simulation results files have no outcome column. Their notes read 'rl <outcome>'."""
     if "outcome" not in df.columns and "notes" in df.columns:
         notes = df["notes"].fillna("").astype(str).str.strip()
         if len(notes) and notes.str.startswith("rl ").all():
@@ -111,7 +117,7 @@ def load(path: str, demo: bool = False) -> pd.DataFrame:
     bad = set(df["sensor"].unique()) - {"lidar", "ultrasonic"}
     if bad:
         sys.exit(f"Unexpected sensor labels: {bad}")
-    # unscored rows would silently drop out of every test -- refuse instead
+    # Rows that have not been scored would quietly drop out of every test, so stop with a message instead
     unscored = df[df["collision"].isna() | (df["outcome"] == "")]
     if len(unscored):
         sys.exit("These runs are not scored yet (blank outcome or collision): "
@@ -140,7 +146,7 @@ def cohen_d(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def rate_diff_ci(k1, n1, k2, n2, conf=0.95):
-    """95% CI for p1 - p2 (Newcombe hybrid-score, simple normal approx here)."""
+    """A 95% confidence interval (the range the true value probably lies in) for the difference p1 - p2. It uses a simple normal approximation, not Newcombe's more careful method."""
     p1, p2 = k1 / n1, k2 / n2
     se = np.sqrt(p1 * (1 - p1) / n1 + p2 * (1 - p2) / n2)
     z = stats.norm.ppf(1 - (1 - conf) / 2)
@@ -186,12 +192,13 @@ def continuous_test(df, col, lines, label):
 
 
 def _sim_clear_from_csv(path: Path) -> dict:
-    """Clear-% per (course, sensor) from a simulator eval CSV.
+    """Works out the percentage of runs that succeeded, for each course and sensor, from a simulation results file.
 
-    `cleared` is taken from the `notes` column (`rl cleared` / `rl collision` /
-    `rl timeout` / `rl out_of_bounds`); `session` maps `rl_hero`->hero etc. Only
-    hero/random are deploy conditions. If the CSV mixes eval configs the numbers
-    will not match the published frozen result -- regenerate a clean eval first.
+    A run counts as `cleared` according to the `notes` column (`rl cleared`, `rl collision`,
+    `rl timeout` or `rl out_of_bounds`). The `session` column maps `rl_hero` to the standard course,
+    and so on. Only the standard and random courses match the real conditions. If the file mixes runs
+    made with different settings, the numbers will not match the published, fixed result. In that
+    case, make a clean results file first.
     """
     d = _with_outcome(pd.read_csv(path))
     d["course"] = d["session"].astype(str).str.replace("rl_", "", regex=False)
@@ -210,7 +217,7 @@ def _sim_clear_from_csv(path: Path) -> dict:
 
 
 def sim_baseline_block(df: pd.DataFrame, sim_path: str | None, lines: list) -> None:
-    """Append a sim-vs-real panel: simulated clear-% next to the real clear-%."""
+    """Adds a panel that compares the simulation with the real runs: the simulated success percentage next to the real one."""
     if sim_path:
         p = Path(sim_path)
         if not p.exists():
@@ -262,7 +269,7 @@ def main() -> None:
         lines.append(DEMO_BANNER)
     lines.append(f"_n = {len(df)} runs - {n}_\n")
 
-    # ---- H1: collisions --------------------------------------------------- #
+    # ---- H1: collisions (does the sensor change how often the robot hits something?) --------------------------------------------------- #
     lines.append("## H1 - does sensor type change whether the robot hits something?\n")
     tbl = pd.crosstab(df["sensor"], df["collision"]).reindex(
         index=["lidar", "ultrasonic"], columns=[0, 1], fill_value=0)
@@ -271,8 +278,8 @@ def main() -> None:
     n1 = int(tbl.loc["lidar"].sum()); k1 = int(tbl.loc["lidar", "collision(1)"])
     n2 = int(tbl.loc["ultrasonic"].sum()); k2 = int(tbl.loc["ultrasonic", "collision(1)"])
     if min(n1, n2) > 0 and (tbl.values.sum(axis=0) == 0).any():
-        # every run in both groups ended the same way (typically: no collisions at all);
-        # the rates are identical and there is nothing for a test of independence to test
+        # Every run in both groups ended the same way (usually with no collisions at all).
+        # The rates are identical, so there is nothing for a test of independence to test
         lines.append(
             f"\nLiDAR collision rate {k1}/{n1} = {k1/n1:.0%}  ·  "
             f"Ultrasonic {k2}/{n2} = {k2/n2:.0%}\n\n"
@@ -294,18 +301,18 @@ def main() -> None:
     else:
         lines.append("_Need runs for both sensors._\n")
 
-    # ---- H2: clearance & reaction distance ------------------------------- #
+    # ---- H2: clearance and reaction distance ------------------------------- #
     lines.append("\n## H2 - clearance and reaction distance\n")
     continuous_test(df, "min_clearance_cm", lines, "Minimum clearance")
     continuous_test(df, "reaction_dist_cm", lines, "Reaction distance to the first cone")
 
-    # ---- sim vs. real -------------------------------------------------- #
+    # ---- the simulation compared with the real runs -------------------------------------------------- #
     try:
         sim_baseline_block(df, args.sim_baseline, lines)
     except Exception as e:  # noqa: BLE001
         print(f"sim-vs-real panel skipped: {e}")
 
-    # ---- diagnostics --------------------------------------------------- #
+    # ---- extra figures that help diagnose problems --------------------------------------------------- #
     lines.append("\n## Diagnostics\n")
     diag = df.groupby("sensor")[["scan_latency_ms", "time_s", "battery_v_start",
                                  "robot_mass_g"]].agg(["mean", "std"]).round(2)
@@ -315,7 +322,7 @@ def main() -> None:
     report = "\n".join(lines)
     try:
         print(report)
-    except UnicodeEncodeError:  # narrow console codepage (e.g. Windows cp1252)
+    except UnicodeEncodeError:  # a console that cannot show every character (for example Windows cp1252)
         print(report.encode("ascii", "replace").decode("ascii"))
     SUMMARY_MD.write_text(report, encoding="utf-8")
     print(f"\nwrote {SUMMARY_MD}")
@@ -337,7 +344,7 @@ def make_figures(df: pd.DataFrame, demo: bool = False) -> None:
     order = ["lidar", "ultrasonic"]
     colors = ["#2b6cb0", "#dd6b20"]
 
-    # collision rate
+    # the collision rate
     rates = [df[df.sensor == s]["collision"].mean() for s in order]
     fig, ax = plt.subplots(figsize=(4.5, 4))
     ax.bar(order, rates, color=colors)
@@ -347,7 +354,7 @@ def make_figures(df: pd.DataFrame, demo: bool = False) -> None:
         ax.text(i, r + 0.02, f"{r:.0%}", ha="center")
     fig.tight_layout(); fig.savefig(FIG_DIR / "collision_rate.png", dpi=150); plt.close(fig)
 
-    # clearance box + strip
+    # the clearance: a box plot, with each run shown as a dot
     fig, ax = plt.subplots(figsize=(5, 4))
     data = [df[df.sensor == s]["min_clearance_cm"].dropna() for s in order]
     ax.boxplot(data, tick_labels=order, showmeans=True)

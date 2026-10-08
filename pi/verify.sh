@@ -1,6 +1,6 @@
 #!/bin/bash
-# Read-only check of the Pi against the setup in docs/build-guide.md section 1.
-# Changes nothing. Run on the Pi.
+# Checks the Pi against the setup in docs/build-guide.md, section 1.
+# It only looks; it changes nothing. Run it on the Pi.
 set -u
 
 section() { printf '\n=== %s ===\n' "$1"; }

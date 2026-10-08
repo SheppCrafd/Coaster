@@ -1,5 +1,5 @@
-"""The simulator and the robot must agree on time: when the episode clock starts, when
-the gyro bias is measured, and when each sensor's data arrives."""
+"""The simulation and the robot must agree about time: when the clock for a run starts, when the gyro's constant
+offset is measured, and when each sensor's data arrives."""
 import math
 import time
 import unittest
@@ -11,15 +11,15 @@ from support import make_world, quiet, silence_sensor_noise
 
 class EpisodeClock(unittest.TestCase):
     def test_sim_timeout_counts_from_start_clock(self):
-        """Startup time spent before start_clock() must not shorten the 80 s of driving."""
+        """Time spent on the start-up, before start_clock() is called, must not shorten the 80 s of driving."""
         from world2d import EP_LEN_S
         env, w = make_world("lidar")
-        for _ in range(500):                      # 10 s of startup sweeps / turns
+        for _ in range(500):                      # 10 s of start-up sweeps and turns
             w.step(0.0, 0.0)
         env.start_clock()
         steps, info = 0, {}
         while True:
-            _o, _r, term, trunc, info = env.step([-1.0, 0.0])   # parked: v = 0
+            _o, _r, term, trunc, info = env.step([-1.0, 0.0])   # parked: the speed is 0
             steps += 1
             if term or trunc:
                 break
@@ -28,7 +28,7 @@ class EpisodeClock(unittest.TestCase):
         self.assertLess(info["t_s"], EP_LEN_S + 0.2)
 
     def test_robot_timeout_counts_from_driving(self):
-        """policy_runner's clock starts after startup, however long startup took."""
+        """policy_runner's clock starts after the start-up, however long the start-up took."""
         from src.robot import policy_runner as pr
 
         def slow_startup(*_a, **_k):
@@ -38,7 +38,7 @@ class EpisodeClock(unittest.TestCase):
         with mock.patch.object(pr, "_resolve_startup_pose", slow_startup), quiet():
             tele = pr.run_policy("fake", timeout_s=0.5)
         self.assertEqual(tele["outcome"], "timeout")
-        self.assertGreater(tele["hz"], 0.0)                 # the control loop actually ran
+        self.assertGreater(tele["hz"], 0.0)                 # the control loop really ran
         self.assertGreaterEqual(tele["elapsed_s"], 0.45)
         self.assertLess(tele["elapsed_s"], 0.9)
 
@@ -49,7 +49,7 @@ class GyroCalibration(unittest.TestCase):
         calls = []
         odo = mock.Mock()
         odo.calibrate.side_effect = lambda *a, **k: calls.append("calibrate")
-        low = (1.0, 1.0, 0.0, 0.0)                          # never confident -> every turn runs
+        low = (1.0, 1.0, 0.0, 0.0)                          # never confident, so every turn runs
 
         def scan(*_a, **_k):
             calls.append("scan")
@@ -82,21 +82,21 @@ class SonarPingTiming(unittest.TestCase):
         silence_sensor_noise(w)
         w.sen.blind_half_deg = 0.0
         seq = iter(range(50, 10_000, 7))
-        w._echo_m = lambda *a, **k: next(seq) / 100.0       # every ping returns a new range
+        w._echo_m = lambda *a, **k: next(seq) / 100.0       # every ping returns a new distance
         done_times, seen = [], set()
         for _ in range(400):
             w.step(0.0, 0.0)
             b, r = w.beam_reading()
             if w._ping_cm is not None:
-                self.assertEqual(b, w._ping_bearing)         # bearing = rotor angle when pinged
+                self.assertEqual(b, w._ping_bearing)         # the direction is the head's angle when the ping was sent
             if w._ping_pending is not None and w._ping_pending[3] not in seen:
                 seen.add(w._ping_pending[3])
-                done_times.append(w._ping_pending[3])        # when each ping was fired
+                done_times.append(w._ping_pending[3])        # when each ping was sent
             if w._ping_cm is not None and r < 1199.0:
-                self.assertEqual(r, w._ping_cm)              # the latest FINISHED ping, held
+                self.assertEqual(r, w._ping_cm)              # the newest FINISHED ping, held until the next one
         gaps = [b - a for a, b in zip(done_times, done_times[1:])]
         self.assertGreater(len(gaps), 20)
-        # consecutive pings are fired at least one ping period apart
+        # consecutive pings are sent at least one ping period apart
         self.assertGreaterEqual(min(gaps), SONAR_PING_PERIOD_S - 1e-9)
 
     def test_no_reading_before_the_first_ping_finishes(self):
@@ -127,14 +127,14 @@ class LidarSampleAge(unittest.TestCase):
                 now = min(now, 100.0 * w._echo_m(float(k), 0.0, w.x, w.y, w.yaw))
             self.assertAlmostEqual(r, expect, places=6)
             differs += abs(now - expect) > 1.0
-        self.assertGreater(differs, 0)                     # the age is visible while turning
+        self.assertGreater(differs, 0)                     # the age of the readings shows while turning
 
     def test_rotor_speed_drawn_for_the_episode_sets_the_age(self):
-        """The randomised LD19 rotor speed must reach the age model."""
+        """The randomly varied LD19 head speed must reach the model of how old a reading is."""
         rates = set()
         for seed in range(10003, 10013):
             env, w = make_world("lidar", seed=seed)
-            self.assertTrue(7.0 <= w.sen.scan_hz <= 12.0)       # domain_randomization range
+            self.assertTrue(7.0 <= w.sen.scan_hz <= 12.0)       # the range in domain_randomization.py
             rates.add(round(w.sen.scan_hz, 3))
         self.assertGreater(len(rates), 1)
 
@@ -142,7 +142,7 @@ class LidarSampleAge(unittest.TestCase):
         from sensor_timing import LD19_MAX_AGE_S
         _env, w = make_world("lidar")
         silence_sensor_noise(w)
-        w._echo_m = lambda *a, **k: 1200.0                 # never a valid return
+        w._echo_m = lambda *a, **k: 1200.0                 # never a good return
         seen = []
         w._pose_at = lambda t: (seen.append(w.t - t), (w.x, w.y, w.yaw))[1]
         w.step(0.0, 0.0)

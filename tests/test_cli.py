@@ -1,4 +1,4 @@
-"""Command-line entry points reject bad numbers with a message, not a traceback."""
+"""The programs you run from the command line must answer a bad number with a short message, not a long error listing."""
 import subprocess
 import sys
 import unittest
@@ -14,7 +14,7 @@ def run(*args):
 class BadArguments(unittest.TestCase):
     def check(self, args, message):
         r = run(*args)
-        self.assertEqual(r.returncode, 2, r.stderr)          # argparse usage error
+        self.assertEqual(r.returncode, 2, r.stderr)          # a mistake in how the command was typed
         self.assertIn(message, r.stderr)
         self.assertNotIn("Traceback", r.stderr)
 

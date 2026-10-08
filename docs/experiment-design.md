@@ -1,310 +1,252 @@
-# Experiment design
+# The design of the experiment
 
-The controller is classical and deterministic, identical for both sensors, and
-frozen for all 60 runs ([`how-it-works.md`](how-it-works.md)).
+The robot's program follows fixed rules, is the same for both sensors, and is frozen for all 60 runs
+(see [`how-it-works.md`](how-it-works.md)).
 
-## 1. Question
+## 1. The question
 
-How does **sensor type** (360° time-of-flight LiDAR vs. a 360° spinning ultrasonic
-sonar) affect an autonomous ground robot's **obstacle-avoidance
-performance**?
+How does the **type of sensor** (a 360° laser distance sensor, "LiDAR", or a 360° spinning ultrasonic sound sensor, "sonar")
+change how well a self-driving ground robot **avoids obstacles**?
 
 ## 2. Background (why this is worth testing)
 
-Self-driving cars and robot vacuums must detect obstacles and steer around them.
-Two common sensing approaches:
+Self-driving cars and robot vacuum cleaners must notice obstacles and steer round them. There are two common ways to sense them:
 
-- **LiDAR** fires a narrow infrared laser pulse and times the reflection
-  (time-of-flight). The LD19 module spins this beam in a full circle ~10 times per
-  second with about **0.8° angular resolution** and ±45 mm accuracy from 0.02–12 m.
-  Light reflects off almost any solid surface regardless of angle, and it is rated
-  to work in up to 30,000 lux (bright indoor / shade).
-- **Ultrasonic sonar** (HC-SR04) emits a ~40 kHz sound pulse and times the echo.
-  The beam is wide — roughly a **30° cone** (about ±15°) — and sound reflects *specularly*:
-  a surface tilted more than ~15° from perpendicular bounces the echo away from
-  the receiver, and soft/porous materials (foam, fabric) absorb the pulse.
-  Published tests show measurement success on soft targets drops below 50% beyond
-  ~1 m.
+- **LiDAR** fires a narrow pulse of infrared laser light and times how long the reflection takes to come back ("time of flight").
+  The LD19 module spins this beam in a full circle about 10 times a second. It has about **0.8° between readings**, and it is
+  accurate to ±45 mm from 0.02 to 12 m. Light bounces off almost any solid surface whatever the angle, and the sensor is rated to
+  work in up to 30,000 lux (bright indoor light, or shade).
+- **Ultrasonic sonar** (the HC-SR04) sends out a pulse of sound at about 40 kHz and times the echo. The beam is wide, roughly a
+  **30° cone** (about ±15°). Sound reflects like light off a mirror: a surface tilted more than about 15° from square-on bounces
+  the echo away from the receiver. Soft or porous materials (foam, fabric) soak up the pulse. Published tests show that measuring
+  soft targets succeeds less than half the time beyond about 1 m.
 
-These physical differences predict *where* each sensor should fail. This
-experiment measures whether those predicted failures actually change how well a
-robot avoids things.
+These physical differences predict *where* each sensor should fail. This experiment measures whether those predicted failures
+really change how well a robot avoids things.
 
-## 3. Hypotheses
+## 3. The hypotheses
 
-**One independent variable only: sensor type.** Everything else is held constant
-(§4), including a single fixed obstacle course that never changes between runs.
+(A hypothesis is a prediction that the experiment can prove wrong.)
 
-- **H1 (directional, primary).** With the identical robot, controller, speed, and
-  course, the **LiDAR** configuration will complete significantly more runs
-  without contact (lower collision rate) than the **ultrasonic** configuration.
-- **H2 (directional, secondary).** The LiDAR configuration will pass obstacles
-  with a larger **minimum clearance** and begin avoiding at a greater
-  **reaction distance**.
-- **H0 (null).** Sensor type has no effect:
-  collision rate(LiDAR) = collision rate(ultrasonic) and
-  mean clearance(LiDAR) = mean clearance(ultrasonic).
+**Only one thing changes: the type of sensor.** Everything else is kept the same (section 4), including a single fixed obstacle
+course that never changes between runs.
 
-Significance level **α = 0.05**, fixed before any data is collected.
+- **H1 (the main prediction).** With the same robot, program, speed and course, the **LiDAR** version will finish significantly more
+  runs without touching anything (a lower collision rate) than the **ultrasonic** version.
+- **H2 (a second prediction).** The LiDAR version will pass obstacles with a bigger **smallest gap**, and will start to avoid them
+  from a greater **reaction distance**.
+- **H0 (the "nothing is different" prediction).** The type of sensor makes no difference: the collision rate of the LiDAR equals
+  the collision rate of the ultrasonic version, and the average gap of the LiDAR equals the average gap of the ultrasonic version.
 
-## 4. Variables
+The test uses a significance level of **α = 0.05**, fixed before any data is collected. (That means a result counts as significant
+if there is less than a 5% chance of seeing it when nothing is really different.)
 
-| Role | Variable | Levels / unit | How set or measured |
+## 4. The variables
+
+| Role | Variable | Values or unit | How it is set or measured |
 |---|---|---|---|
-| **Independent (the only one)** | Sensor type | Categorical: `LiDAR`, `Ultrasonic` | Physically swap the sensor module on the shared mount; set `--sensor` flag |
-| **Dependent (primary)** | Collision | 0 / 1 per run | Scored from overhead video, blind to sensor label |
-| Dependent (secondary) | Success rate | % of runs that held the goal disc for 10 s | The `outcome` column (`cleared`), scored from video |
-| Dependent (secondary) | Minimum clearance | cm | Overhead video + reference ruler in frame |
-| Dependent (secondary) | Reaction distance | cm | Distance to the first obstacle at the frame the robot starts turning |
-| Dependent (secondary) | Course completion time | s | Video timestamps |
-| Dependent (diagnostic) | Scan latency | ms per scan | Logged by the robot |
+| **What we change (the only one)** | Type of sensor | Two choices: `LiDAR`, `Ultrasonic` | Swap the sensor module on the shared mount, and set the `--sensor` flag |
+| **What we measure (main)** | Collision | 0 or 1 for each run | Scored from the overhead video, without knowing which sensor was used |
+| What we measure (second) | Success rate | % of runs that stayed in the target circle for 10 s | The `outcome` column (`cleared`), scored from the video |
+| What we measure (second) | Smallest gap | cm | Overhead video, with a ruler in the picture for scale |
+| What we measure (second) | Reaction distance | cm | The distance to the first obstacle at the frame where the robot starts to turn |
+| What we measure (second) | Time to finish the course | s | Time stamps in the video |
+| What we measure (to diagnose problems) | Scan delay | ms for each scan | Logged by the robot |
 
-### Controlled variables (held constant — everything that is not the sensor)
+### What we keep the same (everything that is not the sensor)
 
-| Controlled | Value / method |
+| What is kept the same | The value, or how |
 |---|---|
-| Robot chassis, wheels, motors | One robot (2WD + front caster). The sensor module swaps on a shared dovetail mount (slide on until the latch clicks, plug in the harness; no tools); nothing else is touched |
-| Robot mass | Weighed after each swap; nuts in the LiDAR module's ballast box make the two builds' mass equal within ±10 g |
-| Drive speed | Fixed PWM duty → target **0.25 m/s**; re-verified over a 1 m taped run at the start of every session |
-| Controller | One **fully classical** controller (perception + localizer + navigator, §7, `docs/how-it-works.md` — no neural network), consuming the identical 2-number `(bearing, range)` stream at 50 Hz and emitting `(v, ω)` at 50 Hz. Identical code for both sensors, frozen at the pilot tag. Only the sensor driver in `sensors.py` differs between conditions. A frozen hand-coded reflex (`avoidance.py`, STOP = 30 cm) is retained as an optional reference, scored separately |
-| Sensor height & aim | LiDAR scan plane **and** HC-SR04 acoustic axis both at **95 mm** above the floor (set by the printed mounts — see `hardware/`), on the robot centreline, facing straight ahead at rest |
-| **Obstacle course** | **ONE fixed layout** — the "hero" cone course: 20 × 12 ft footprint, **14 identical traffic cones** at generated positions, a fixed 3 ft goal disc at the far end. Built once, taped down, never moved. Full spec `docs/procedure.md#the-course`, machine copy `src/robot/course.py` |
-| Arena | 20 × 12 ft (6.10 × 3.66 m), matte hard floor, **walled solid on all four sides** at the tape line, same room, same tape marks — paper + printed corner brackets ($0, primary plan) or coroplast (tested fallback), see `docs/bill-of-materials.md` |
-| Lighting | 300–500 lux, measured every session; runs paused if outside the band |
-| Battery voltage | Motor pack **7.2–8.0 V**; measured before every run; recharge/swap when low |
-| Start pose | **Blind and varied**: placed anywhere with the rear axle at least 20 cm from every cone, wall, and the goal disc, at any heading (`docs/procedure.md#the-course`). The simulator samples starts by the same rule. Not a confound: the sensor alternates every run, so neither gets systematically easier starts |
-| Operator | Same person releases the robot and starts recording every run |
-| Trials | 30 per sensor = **60 runs** (see §5) |
+| The chassis, wheels and motors | One robot (two driven wheels and a front caster). The sensor module swaps on a shared sliding mount (slide it on until the latch clicks, and plug in the wiring; no tools). Nothing else is touched. |
+| The robot's weight | Weighed after each swap. Nuts in the LiDAR module's weight box make the two builds weigh the same within ±10 g. |
+| The driving speed | A fixed motor power gives a target of **0.25 m/s**. It is checked again over a 1 m taped line at the start of every session. |
+| The program | One **fully rule-based** program (seeing, finding the position, and navigating; section 7, and `docs/how-it-works.md`; no neural network). It receives the same stream of 2 numbers (direction, distance) at 50 per second, and sends out the speed and the turn rate 50 times a second. The code is identical for both sensors and is frozen at the trial tag. Only the sensor driver in `sensors.py` differs between the two conditions. A frozen, hand-written simple program (`avoidance.py`, which stops at 30 cm) is kept as an optional reference, scored separately. |
+| The sensor height and aim | The LiDAR's scanning level **and** the HC-SR04's sound axis are both **95 mm** above the floor (set by the printed mounts; see `hardware/`), on the robot's centre line, facing straight ahead when at rest. |
+| **The obstacle course** | **ONE fixed layout**, the standard cone course: a 20 × 12 ft area, **14 identical traffic cones** at generated positions, and a fixed 3 ft target circle at the far end. It is built once, taped down, and never moved. The full description is in `docs/procedure.md#the-course`, and the copy the computer reads is `src/robot/course.py`. |
+| The arena | 20 × 12 ft (6.10 × 3.66 m), a smooth hard matte floor, with a **solid wall on all four sides** along the tape line, in the same room with the same tape marks. The walls are paper held by printed corner brackets ($0, the main plan) or coroplast (the tested fallback); see `docs/bill-of-materials.md`. |
+| The lighting | 300 to 500 lux, measured every session. Runs are paused if it goes outside that range. |
+| The battery voltage | The motor pack at **7.2 to 8.0 V**, measured before every run. Recharge or swap it when low. |
+| Where the robot starts | **Not told, and varied**: put down anywhere with the rear axle at least 20 cm from every cone, wall, and the edge of the target, facing any direction (`docs/procedure.md#the-course`). The simulation chooses starts by the same rule. This does not bias the result, because the sensor alternates on every run, so neither sensor gets systematically easier starts. |
+| The operator | The same person puts the robot down and starts the recording on every run. |
+| The number of trials | 30 for each sensor, so **60 runs** in all (see section 5). |
 
-## 5. The fixed course & run count
+## 5. The fixed course, and how many runs
 
-One cone course, built once and taped down, is used for **every** run. Full spec
-and diagram: `docs/procedure.md#the-course`.
+One cone course, built once and taped down, is used for **every** run. The full description and a drawing are in
+`docs/procedure.md#the-course`.
 
-- **Footprint** 20 ft × 12 ft (6.096 × 3.6576 m). Origin at the spawn-end corner,
-  +X down the length toward the goal.
-- **14 identical printed cones** (4 in across at the base, 9 in tall, tapering to
-  30 mm at the top) at fixed positions; each base is drawn around on the tape so it
-  returns exactly.
-- **Goal disc** — fixed, far end, centred: X = 5.84 m, Y = 1.83 m, 3 ft diameter.
-  Never moves.
-- **Success** = the whole robot outline inside the goal disc, **held 10 s**.
-  **Fail** = touching any cone or wall. **Timeout** at 80 s of driving: a nominal
-  30 s traverse plus the 10 s hold plus margin for the cautious approaches the
-  reactive safety layer produces.
+- **The outline** is 20 ft × 12 ft (6.096 × 3.6576 m). The origin is at the start-end corner, and +X runs along the length towards the target.
+- **14 identical printed cones** (4 in across at the base, 9 in tall, narrowing to 30 mm across at the top) at fixed positions. You draw round
+  each base on the tape, so it goes back exactly.
+- **The target circle** is fixed at the far end, in the middle: X = 5.84 m, Y = 1.83 m, 3 ft across. It never moves.
+- **Success** means the whole outline of the robot is inside the target circle, **held for 10 s**. **Failure** means touching any cone or wall.
+  There is a **time out** at 80 s of driving: a normal trip of 30 s, plus the 10 s hold, plus extra room for the careful approaches that the
+  close-range safety layer causes.
 
-Every cone is the same object, so **cone type is not a variable** — it is a fixed
-property of the one course. The mechanism under test is beam **geometry**: the
-LD19's ~0.8° pencil resolves the gaps between cones and updates ~10×/s; the
-HC-SR04's ~30° cone reports only the nearest thing in a wide wedge and the
-turret sweeps far slower, so the same gap is much harder to see and commit to.
-The only thing that changes between runs is which sensor is fitted. Start poses
-vary by the placement rule above, and alternating the sensor every run keeps
-either one from getting systematically easier starts.
+Every cone is the same object, so **the type of cone is not a variable**. It is a fixed property of the one course. The mechanism being tested
+is the **shape of the beam**. The LD19's thin pencil of light (about 0.8°) can see the gaps between cones and updates about 10 times a second. The
+HC-SR04's cone of about 30° reports only the nearest thing anywhere in a wide wedge, and its head sweeps round far more slowly. So the same gap is
+much harder for it to see and to commit to. The only thing that changes between runs is which sensor is fitted. The start positions vary by the rule
+above, and alternating the sensor on every run stops either one from getting systematically easier starts.
 
-**Run count:** 30 runs per sensor, alternating sensor every run (§6) = **60 runs**.
-30 per group gives usable power for the large collision-rate difference H1
-predicts (e.g. detecting a shift from ~15% to ~55% at power ≈ 0.8).
+**How many runs:** 30 runs for each sensor, alternating the sensor on every run (section 6), so **60 runs**. Thirty in each group gives a usable chance
+of detecting the big difference in collision rate that H1 predicts (for example, a change from about 15% to about 55% with a power of about 0.8; "power"
+is the chance of detecting a difference that is really there).
 
-### Simulation companion
+### The simulation as a companion
 
-Before any real runs, the simulator ([`simulation.md`](simulation.md)) runs the
-same controller code hundreds of times per sensor under the real placement rule,
-with every physical factor that varies between builds and runs randomised. Its
-predicted clear rate, collision rate, and clearances are recorded in the lab
-notebook as the pre-registered prediction. After the real runs, the comparison
-shows how far reality lands from the simulated distribution and which modelled
-factor explains the difference. Faults that mean the robot is broken rather than
-imperfect (brown-outs, bad grounds, a dead sensor) are deliberately not modelled.
+Before any real runs, the simulation ([`simulation.md`](simulation.md)) runs the same program hundreds of times for each sensor, using the real rule for
+where the robot starts, with every physical factor that varies from build to build and run to run drawn at random. Its predicted success rate,
+collision rate and gaps are written in the lab notebook as the prediction made in advance. After the real runs, the comparison shows how far reality
+lands from the simulated results, and which modelled factor explains the difference. Faults that mean the robot is broken rather than imperfect (the Pi
+restarting, bad grounds, a dead sensor) are deliberately not modelled.
 
 ## 6. Reducing bias
 
-- **Run order.** Do not run all LiDAR trials then all ultrasonic trials (battery
-  age, floor dust, and time of day would confound the sensor). **Alternate the
-  sensor every run** (L, U, L, U, …), flipping which sensor starts each session.
-- **Blind scoring.** Save each run's video as `run_<id>.mp4` with the sensor
-  *not* in the filename. A helper (or a lookup table you don't look at until
-  scoring is done) holds the sensor↔id mapping. Score every video for
-  collision / clearance / reaction distance, *then* join the sensor labels.
-- **Frozen code.** After the pilot (Phase 5), tag the repo
-  (`git tag pilot-frozen`) and do not touch `avoidance.py`, `perception.py`,
-  `localize.py`, or `navigator.py` again. Any edit = restart data collection.
-- **Pre-registered analysis.** The statistics in §8 are decided now, before data
-  exists, so results can't be reverse-engineered into significance.
+- **The order of the runs.** Do not run all the LiDAR trials and then all the ultrasonic trials. (Battery age, floor dust and the time of day would
+  then be mixed up with the sensor.) **Switch sensor on every run** (L, U, L, U, ...), and change which sensor starts each session.
+- **Scoring without knowing the sensor.** Save each run's video as `run_<id>.mp4`, with the sensor *not* in the file name. A helper (or a lookup table
+  that you do not look at until scoring is finished) holds the list of which sensor went with which run number. Score every video for collision,
+  gap and reaction distance, *then* join the sensor labels.
+- **Frozen code.** After the trial runs (Phase 5), tag the project (`git tag pilot-frozen`) and do not touch `avoidance.py`, `perception.py`, `localize.py`
+  or `navigator.py` again. Any change means starting the data collection again.
+- **Analysis decided in advance.** The statistics in section 8 are decided now, before any data exists, so the results cannot be bent afterwards to look
+  significant.
 
-## 7. The single controller (identical for both sensors)
+## 7. The single program (identical for both sensors)
 
-Both sensors expose the **same 2-number stream** at 50 Hz — nothing else reaches
-the controller:
+Both sensors give the program the **same stream of 2 numbers**, 50 times a second. Nothing else reaches it:
 
 ```
-read_stream(dt) -> (bearing_deg, range_cm)      one beam sample per 1/50 s
+read_stream(dt) -> (direction in degrees, distance in cm)      one beam reading every 1/50 s
 ```
 
-Both sensors are **360° spinning scanners**, so both produce this stream the same
-way:
+Both sensors are **360° spinning scanners**, so both produce this stream in the same way:
 
-- **LiDAR** advances a *virtual* sweep bearing ~9°/step and returns the nearest
-  point near that bearing from its rolling cloud (0° = straight ahead).
-- **Ultrasonic** returns the real **AS5600** encoder angle of the rotor plus one
-  HC-SR04 ping — the encoder gives the bearing the way the LD19 reports its own.
+- The **LiDAR** moves a *pretend* sweep direction on by about 9° each step. It returns the nearest point near that direction from its rolling store of
+  readings (0° is straight ahead).
+- The **ultrasonic** sensor returns the real angle of the turning head, from the **AS5600** angle sensor, plus one HC-SR04 ping. The angle sensor gives the
+  direction the same way the LD19 reports its own.
 
-### 7.1 The controller (scored, and frozen for all 60 runs)
+### 7.1 The main program (scored, and frozen for all 60 runs)
 
-The controller is **fully classical — no neural network, no per-sensor
-training**. Every control tick (~50 Hz): a geometric classifier (`classify_scan`
-— cluster nearby returns, fit a line vs. a circle) separates wall hits from
-cone-shaped hits; a persistent cone map, seeded from the known 14-cone layout
-and extended with anything newly detected, feeds an A* path plan (replanned
-every tick) + pure-pursuit steering. Pose comes from a startup Monte-Carlo
-scan-match against the known room rectangle **and** the known 14-cone map —
-the cone layout's asymmetry resolves the room's 180° front/back ambiguity
-directly, in the same pass, with no separate learned disambiguator — followed
-by a continuous bounded scan-match that removes onboard-odometry drift for the
-rest of the run. Learned approaches were tried and abandoned
-([`iteration-history.md`](iteration-history.md)).
+The program is **fully rule-based: no neural network, and no training for each sensor**. On every control step (about 50 a second):
 
-**Deployment is blind**: the robot is placed anywhere, at any rotation, with no
-known start pose. Its odometry starts from a fixed power-on reference
-`(0,0,0)`, and it recovers its true pose by matching its scan against the
-known room and cone map (`docs/how-it-works.md`). **The code is identical for both
-sensors**; only the sensor driver in `sensors.py` differs. This is the core of the
-controlled-variables argument: same controller, different sensor.
+1. A shape-based sorter (`classify_scan`, which groups nearby readings and fits a line and a circle) separates wall readings from cone-shaped readings.
+2. A lasting map of cones, which starts from the known 14-cone layout and is extended with anything newly found, feeds a path plan (A*, planned again on every step)
+   and steering that aims at a point just ahead on the path (pure pursuit).
+3. The robot's position comes from a search at the start. It tries many possible positions against the known room rectangle **and** the known 14-cone map. The lopsided
+   cone layout settles which end of the room is which (the 180° front-or-back question) directly, in the same pass, with no separate learned part. After that, a
+   continuous search over a small area removes the drift in the robot's own position counting for the rest of the run.
 
-### 7.2 The reflex (optional reference only)
+Approaches that learned were tried and dropped ([`ITERATION_HISTORY.md`](../ITERATION_HISTORY.md)).
 
-`src/robot/avoidance.py` — three comparisons on the same stream, reduced to
-front/left/right minima:
+**The robot is never told where it starts.** It is put down anywhere, facing any direction. Its own position counting starts from a fixed reference of `(0, 0, 0)` at
+power-on, and it finds its true position by matching its scan against the known room and cone map (`docs/how-it-works.md`). **The code is identical for both
+sensors**; only the sensor driver in `sensors.py` differs. This is the heart of the argument that everything else is kept the same: same program, different sensor.
+
+### 7.2 The simple reference program (optional, for reference only)
+
+`src/robot/avoidance.py` makes three comparisons on the same stream, after reducing it to the smallest distances in front, to the left, and to the right:
 
 ```
-front, left, right = sectors(stream)        # front arc ±20°, sides 30–90°
+front, left, right = sectors(stream)        # the front zone is ±20°, the sides are 30 to 90°
 if front > 30 cm:  go forward
-else:              pivot toward the side with more room
+else:              turn towards the side with more room
 ```
 
-Frozen at the pilot like everything else. Used only for a handful of reference
-runs (how much does the full controller add over three comparisons?), logged
-separately from the 60 scored runs.
+It is frozen at the trial tag like everything else. It is used for only a handful of reference runs (to see how much the full program adds over three
+comparisons), logged separately from the 60 scored runs.
 
-### 7a. Same architecture, NOT the same field of view
+### 7a. The same design, but NOT the same field of view
 
-Both sensors spin a full 360° and both report their own angle (LD19 in its
-packet stream, the turret from the AS5600). What is **not** matched is the beam
-physics — and that is deliberate: the beam geometry **is the mechanism the
-independent variable acts through**, so equalising it would delete the experiment.
+Both sensors spin a full 360°, and both report their own angle (the LD19 in its data packets, the head from the AS5600). What is **not** matched is the physics
+of the beam. That is deliberate. The shape of the beam **is the mechanism through which the changed variable acts**, so making it equal would remove the experiment.
 
-| Property | LD19 LiDAR | HC-SR04 spinning turret | Matched? |
+| Property | LD19 LiDAR | HC-SR04 spinning head | Matched? |
 |---|---|---|---|
-| Mount height | 95 mm | 95 mm | **yes (controlled)** |
-| Coverage | 360° | 360° | **yes (both spin)** |
-| Data handed to the controller | one `(bearing, range)` sample per 1/50 s | one `(bearing, range)` sample per 1/50 s | **yes (controlled)** |
-| Controller | frozen classical pipeline: perception + localizer + navigator, byte-identical code, no per-sensor weights | frozen classical pipeline: perception + localizer + navigator, byte-identical code, no per-sensor weights | **yes — identical code** |
-| Per-reading beam | ~0.1–0.5° pencil | ~±15° cone | no — this *is* the variable |
-| Angular resolution | ~1° (~450 pts/rev) | ~18–36° (~16 pts/rev: 20 Hz ping ÷ 1.25 rev/s) | no — this *is* the variable |
-| Full-scan time | ~0.1 s (10 Hz) | ~0.8 s (1.25 rev/s) | no — inherent to the sensor |
-| Vertical FOV | ~0° (one plane) | ~±15° cone | no — inherent to the sensor |
+| Mounting height | 95 mm | 95 mm | **Yes (kept the same)** |
+| Coverage | 360° | 360° | **Yes (both spin)** |
+| The data given to the program | one `(direction, distance)` reading every 1/50 s | one `(direction, distance)` reading every 1/50 s | **Yes (kept the same)** |
+| The program | the frozen rule-based program: seeing, position finding, navigating; identical code; nothing trained for each sensor | the frozen rule-based program: seeing, position finding, navigating; identical code; nothing trained for each sensor | **Yes: identical code** |
+| The beam for each reading | a thin pencil of about 0.1 to 0.5° | a cone of about ±15° | No: this *is* the variable |
+| Angle between readings | about 1° (about 450 points a turn) | about 18 to 36° (about 16 points a turn: 20 pings a second divided by 1.25 turns a second) | No: this *is* the variable |
+| Time for one full scan | about 0.1 s (10 Hz) | about 0.8 s (1.25 turns a second) | No: part of the sensor |
+| Up-and-down view | about 0° (one level) | a cone of about ±15° | No: part of the sensor |
 
-The spinning turret makes the two sensors architecturally identical: the same
-spinning-scanner robot with a laser or an ultrasonic transducer. Beam width,
-resolution, point density, and scan period are reported as measured sensor
-properties (§8, §9). In cost terms, it is a ~$28 spinning ultrasonic turret
-against a ~$70 LiDAR.
+The spinning head makes the two sensors the same in design: the same spinning-scanner robot, with a laser or an ultrasonic transducer. The beam width,
+resolution, number of points and scan time are reported as measured properties of the sensors (sections 8 and 9). In cost, it is a spinning ultrasonic head at
+about $28 against a LiDAR at about $70.
 
-## 8. Data analysis (decided in advance)
+## 8. Analysing the data (decided in advance)
 
-All analysis is on the laptop with `analysis/analyze.py` (pandas + scipy +
-matplotlib). One independent variable, two groups of 30 → simple two-group tests.
+All the analysis is done on the laptop with `analysis/analyze.py` (using pandas, scipy and matplotlib). There is one thing that changes and two groups of 30, so the
+tests are simple ones that compare two groups.
 
-| Question (hypothesis) | Data | Test | Reported |
+| Question (hypothesis) | Data | Test | What is reported |
 |---|---|---|---|
-| Does sensor type affect whether the robot hits something? (H1) | `collision` 0/1, 30 vs 30 | 2×2 χ² test of independence (Yates); Fisher's exact as a check | χ², *p*, Cramér's V / odds ratio, 95% CI on the rate difference |
-| Does LiDAR pass with more room? (H2) | `min_clearance_cm` | Welch two-sample *t*-test; Mann–Whitney U if Shapiro–Wilk rejects normality | mean diff, 95% CI, Cohen's *d* |
-| Does LiDAR react sooner? (H2) | `reaction_dist_cm` | Welch *t* / Mann–Whitney | mean diff, 95% CI, Cohen's *d* |
-| Diagnostic | `scan_latency_ms`, `time_s`, achieved control Hz | descriptive mean ± SD per sensor | table |
-| Real-to-sim | real `collision` / `min_clearance_cm` vs. `rl_eval.csv` randomised + `--pinned` | overlay + mean-difference CI | how many σ the real result sits from the randomised-sim mean, per sensor |
+| Does the type of sensor change whether the robot hits something? (H1) | `collision`, 0 or 1, 30 against 30 | A 2×2 χ² (chi-squared) test of independence (with Yates's correction), and Fisher's exact test as a check | χ², *p*, Cramér's V and the odds ratio, and a 95% confidence interval (the range the true value probably lies in) for the difference in rates |
+| Does the LiDAR pass with more room? (H2) | `min_clearance_cm` | A Welch two-sample *t*-test, or the Mann–Whitney U test if the Shapiro–Wilk test shows the data are not normally spread | the difference in the means, its 95% confidence interval, and Cohen's *d* (the size of the difference) |
+| Does the LiDAR react sooner? (H2) | `reaction_dist_cm` | Welch *t*-test or Mann–Whitney | the difference in the means, its 95% confidence interval, and Cohen's *d* |
+| To diagnose problems | `scan_latency_ms`, `time_s`, the achieved steps per second | the average ± the spread for each sensor | a table |
+| Real compared with simulation | the real `collision` and `min_clearance_cm` against `rl_eval.csv` (random, and `--pinned`) | an overlay, and a confidence interval for the difference in the means | how many standard deviations the real result lies from the average of the randomly varied simulation, for each sensor |
 
-**Power / limitations to state in the write-up.** 30 per group detects a large
-collision-rate gap (≈15% → ≈55% at power 0.8) but not a small one — a
-non-significant result means "no large effect found," not "no difference." Name
-every uncontrolled factor: wheel slip, floor-dust build-up, battery sag inside the
-7.2–8.0 V band, and the spinning turret making the ultrasonic scan slower (~0.8 s/rev vs ~0.1 s) (a real
-property of the sensor as used — report the measured latency, don't hide it). The
-result is specific to **this one course**; a different obstacle mix could shift it.
+**The strength of the test, and its limits, to state in the write-up.** Thirty in each group can detect a large gap in collision rate (about 15% against about 55% at a
+power of 0.8), but not a small one. A result that is not significant means "no large effect was found", not "no difference". Name every factor that was not controlled: wheel
+slip, a build-up of floor dust, battery sag inside the 7.2 to 8.0 V band, and the spinning head making the ultrasonic scan slower (about 0.8 s a turn against about 0.1 s). That
+last one is a real property of the sensor as it is used, so report the measured delay and do not hide it. The result applies to **this one course**. A different mix of obstacles
+could change it.
 
-## 9. Threats to validity & how they're handled
+## 9. Threats to a fair result, and how each is handled
 
-| Threat | Handling |
+| Threat | How it is handled |
 |---|---|
-| Ultrasonic turret spins slower (~1.25 rev/s) than the LiDAR (10 Hz) | Measure and report scan latency for both; discuss as an inherent trade-off |
-| LiDAR blind zone (~2 cm) vs. HC-SR04 min range (~2 cm) | STOP threshold (30 cm) is far above both |
-| Battery voltage drives motor speed | Voltage checked every run; narrow band; speed re-verified each session |
-| Experimenter unconsciously "helps" the better sensor | Fixed release jig, same operator, blind video scoring, alternating sensor order |
-| Result is tied to one specific course | Stated as a scope limit — the real experiment is deliberately one fixed course, and the classical pipeline is deliberately given the known room + cone map for that course (it's testing sensing/avoidance, not mapping). A `--course random`/`--course heldout` eval against *unseen* generated layouts (no privileged map) is a separate generalisation probe, not a deploy condition — see `docs/how-it-works.md` |
-| Odometry drift (gyro and wheel-encoder dead reckoning) | Modelled in the simulator from the same sensors' resolution and error; the continuous `TrackingLocalizer` scan match bounds it against the known map. A gross drift shows up on video as the robot missing the goal disc |
-| Blind start pose could favour a sensor | Start pose is not chosen per run — the robot is placed anywhere, any rotation, for both conditions; the sensor is alternated every run, so no systematic pose advantage can accrue to either. The approximate start pose is noted from the overhead video as a covariate |
-| One robot, one unit of each sensor | Acknowledged; a stronger study repeats with several units |
-| Simulator does not match the robot | The simulator imports the robot's own `perception.py`, `localize.py`, `navigator.py`, and `footprint.py`; `hardware/verify_fit.py` asserts its geometry equals the CAD; the remaining unmeasured factors are listed in `BUILD.md` §3.4 and measured on the built robot. The residual gap is measured by comparing the real results with the prediction |
-| A better result for one sensor could come from an implementation quirk, not the sensor itself | Both sensors run the *identical* controller code, differing only in `sensors.py`'s read function — no per-sensor tuning, no separate code paths to introduce an asymmetric bug |
+| The ultrasonic head turns more slowly (about 1.25 turns a second) than the LiDAR (10 Hz) | Measure and report the scan delay for both, and discuss it as a trade-off that comes with the sensor |
+| The LiDAR's blind zone (about 2 cm) against the HC-SR04's shortest range (about 2 cm) | The stopping distance (30 cm) is far above both |
+| Battery voltage changes the motor speed | The voltage is checked on every run, the allowed band is narrow, and the speed is checked again every session |
+| The experimenter unconsciously "helps" the better sensor | A fixed way of putting the robot down, the same operator, scoring the videos without knowing the sensor, and alternating the sensor order |
+| The result is tied to one particular course | This is stated as a limit on what the project covers. The real experiment is deliberately one fixed course, and the rule-based program is deliberately given the known room and cone map for that course (it tests sensing and avoiding, not mapping). An evaluation with `--course random` or `--course heldout` on *unseen* generated layouts (with no map handed over) is a separate test of how well it generalises, not a condition of the real experiment. See `docs/how-it-works.md`. |
+| Drift in the robot's own position counting (from the gyro and the wheel sensors) | It is modelled in the simulation using the same sensors' resolution and error. The continuous `TrackingLocalizer` scan match keeps it in check against the known map. A large drift would show on the video as the robot missing the target circle. |
+| The start position, which the robot is not told, could favour one sensor | The start position is not chosen separately for each run: the robot is put down anywhere, in any direction, for both conditions, and the sensor alternates on every run. So neither sensor can gain a systematic advantage from the start position. The approximate start position is noted from the overhead video as an extra thing to check. |
+| One robot, and one unit of each sensor | This is acknowledged. A stronger study would repeat the work with several units. |
+| The simulation does not match the robot | The simulation imports the robot's own `perception.py`, `localize.py`, `navigator.py` and `footprint.py`. `hardware/verify_fit.py` checks that its sizes equal the 3D design. The remaining factors that have not been measured are listed in `BUILD.md`, section 3.4, and are measured on the built robot. The gap that remains is measured by comparing the real results with the prediction. |
+| A better result for one sensor could come from a quirk in how it is implemented, not from the sensor itself | Both sensors run the *identical* program code, and differ only in the read function in `sensors.py`. There is no tuning for each sensor and no separate code path where a lopsided bug could creep in. |
 
-## 10. Expected outcome
+## 10. The expected outcome
 
-If the hypotheses hold: the LiDAR configuration threads the 14 cones with few or
-no contacts and reaches the goal disc most runs; the ultrasonic configuration
-loses echoes off the slanted cone faces (specular reflection) and off the wide
-beam catching two cones at once, so it clips cones more often and reaches the
-goal less reliably — a significantly higher collision rate and smaller mean
-clearance. A balanced conclusion also credits the ultrasonic sensor: the spinning
-turret costs well under half as much as the LiDAR (~$28 against ~$70, and the bare
-HC-SR04 is about $3), it draws less power, and lighting does not affect it. The `--pinned` sim is expected
-to over-predict the LiDAR's advantage (a clean sim has no smudged window, no
-wheel slip, no odometry drift) — quantifying that gap against the randomised sim
-and the real runs is part of the result.
+If the hypotheses hold: the LiDAR version threads through the 14 cones with few or no touches and reaches the target circle on most runs. The ultrasonic version loses
+echoes off the slanted faces of the cones (the mirror-like reflection) and off the wide beam catching two cones at once. So it clips cones more often and reaches the target less
+reliably. That would show up as a significantly higher collision rate and a smaller average gap. A balanced conclusion also gives the ultrasonic sensor credit. The spinning head
+costs well under half as much as the LiDAR (about $28 against about $70, and the bare HC-SR04 is about $3), it uses less power, and the lighting does not affect it. The `--pinned`
+simulation (with no random variation) is expected to over-predict the LiDAR's advantage, because a clean simulation has no smudged window, no wheel slip and no drift in the position
+counting. Measuring that gap against the randomly varied simulation and against the real runs is part of the result.
 
-## 11. Phase 2 — real-world robustness stress test
+## 11. Phase 2: a stress test of robustness in the real world
 
-If both sensors clear nearly every run on the known course, the headline
-comparison will show little difference, and a follow-on question becomes more
-informative: **how much does each sensor's success rate degrade under conditions
-its wall/cone classifier was not built to expect?** This is where the sensor-physics
-difference (§7a) should actually show up, rather than in a comparison where
-both already do well.
+If both sensors clear nearly every run on the known course, the main comparison will show little difference. A follow-up question then becomes more useful: **how much does each sensor's
+success rate fall under conditions that its wall-or-cone sorter was not built to expect?** This is where the difference in the sensors' physics (section 7a) should really show, rather than in a
+comparison where both already do well.
 
-**Independent variable:** which of the conditions below is present (in
-addition to sensor type). **Dependent variables:** same as §4 (collision rate,
-clearance, completion time), measured per condition per sensor.
+**What we change:** which of the conditions below is present (as well as the type of sensor). **What we measure:** the same as in section 4 (collision rate, gap, time to finish), measured for
+each condition and each sensor.
 
-Proposed conditions to test, chosen to separately probe sensor physics and the
-classifier's shape assumptions:
+The proposed conditions to test were chosen to probe the physics of the sensors and the shape assumptions of the sorter separately:
 
-1. **Fog / mist / dust in the air** — scatters and attenuates the lidar beam;
-   sound is essentially unaffected. Expected to hurt lidar specifically.
-2. **Thin strings or wires dangling at scan height** — sub-beam-width; the
-   lidar's narrow pencil beam may graze inconsistently (miss on some sweeps),
-   the sonar's wide cone picks it up more reliably (or clips it more often).
-3. **Mirror, glossy, or glass surfaces** — specular dropout for lidar (the
-   beam bounces away, no return), multipath/phantom-long returns for sonar.
-4. **Soft, sound-absorptive fabric (felt, foam board)** — dark-surface
-   dropout for lidar, a weak/absent echo for sonar.
-5. **Fine mesh or chain-link screen** — the lidar's narrow beam can pass
-   through gaps (partial transparency); the sonar's wide beam tends to read
-   it as a solid wall.
-6. **A transient dynamic obstacle** (a foot, a pet) crossing the course —
-   matches neither the wall nor the cone shape model; tests whether it's
-   correctly left unclassified and caught by the beam-reactive layer instead
-   of the planner.
-7. **Ambient ultrasonic-band noise** (a fan, a speaker) — jams the sonar's
-   return specifically; lidar is unaffected.
-8. **Direct sunlight or a strong IR source** — can saturate the lidar
-   receiver; not a sonar problem.
-9. **A non-cone-shaped obstacle** (a box corner, a chair leg) — tests whether
-   the classifier correctly falls back to "wall/unknown" instead of
-   misclassifying it as a cone with a wrong radius.
-10. **A local floor slope or ramp** — violates the flat-2D-plane assumption
-    both sensors' geometry depends on; can make the beam miss a chassis-height
-    obstacle or return a false-close floor hit.
+1. **Fog, mist or dust in the air.** It scatters and weakens the laser beam, and sound is hardly affected. Expected to hurt the LiDAR in particular.
+2. **Thin strings or wires hanging at the scanning height.** They are thinner than the beam. The LiDAR's narrow pencil may graze them unevenly (missing on some sweeps). The sonar's wide cone picks them
+   up more reliably (or clips them more often).
+3. **Mirrors, shiny surfaces or glass.** The LiDAR loses the return (the beam bounces away). The sonar gets ghost echoes that read too long.
+4. **Soft fabric that soaks up sound (felt, foam board).** The LiDAR loses the return from a dark surface, and the sonar gets a weak echo or none.
+5. **A fine mesh or chain-link screen.** The LiDAR's narrow beam can pass through the gaps (it partly sees through). The sonar's wide beam tends to read it as a solid wall.
+6. **A moving obstacle** (a foot, a pet) that crosses the course. It matches neither the wall shape nor the cone shape. This tests whether it is correctly left unsorted and caught by the
+   close-range safety layer instead of by the planner.
+7. **Background noise in the ultrasonic range** (a fan, a speaker). It jams the sonar's return in particular. The LiDAR is not affected.
+8. **Direct sunlight or a strong infrared source.** It can overload the LiDAR's receiver. It is not a problem for the sonar.
+9. **An obstacle that is not cone-shaped** (the corner of a box, a chair leg). This tests whether the sorter correctly falls back to "wall or unknown", instead of calling it a cone with a wrong
+   radius.
+10. **A local slope or ramp in the floor.** It breaks the assumption of a flat 2-D plane that both sensors' geometry depends on. It can make the beam miss an obstacle at the height of the chassis, or
+    return a false close reading off the floor.
 
-Each condition gets its own small run count (not the full 30/sensor — this is
-a diagnostic phase, not the headline comparison) with the SAME frozen
-controller and course, one condition changed at a time. Report per-condition,
-per-sensor success rate and collision rate; the interesting number is the
-**degradation relative to the clean-course baseline**, not the absolute rate.
+Each condition gets its own small number of runs (not the full 30 for each sensor, because this is a diagnostic phase and not the main comparison). It uses the SAME frozen program and course, and
+changes one condition at a time. Report the success rate and the collision rate for each condition and each sensor. The interesting number is the **fall compared with the clean-course baseline**,
+not the absolute rate.

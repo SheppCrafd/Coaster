@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Range · classical pipeline rollout</title>
+<title>Range · replay of simulated runs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-  /* ---------- Range · dark phosphor-scope instrument. ---------- */
+  /* ---------- The "Range" viewer: a dark screen that looks like an old phosphor oscilloscope. ---------- */
   :root{
     --ground:#070b10; --panel:#0d141c; --panel-2:#132029;
     --grid:#1c2b33; --hair:#1c2b33;
     --ink:#8fa3ad; --ink-dim:#4a5c65; --ink-faint:#33424b;
     --lidar:#38f0cc; --sonar:#ffb648;
-    --accent:var(--lidar);            /* overridden per-trace */
+    --accent:var(--lidar);            /* replaced for each recording */
     --cleared:#46d17f; --collision:#ff5470; --oob:#ffb648; --timeout:#4a5c65;
     --wall:#6fa8c9; --cone:#ff5470;
     --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
@@ -39,7 +39,7 @@
   }
   .app > *{background:var(--ground)}
 
-  /* ---- header -------------------------------------------------- */
+  /* ---- the heading -------------------------------------------------- */
   .head{
     grid-column:1 / -1;
     display:flex; align-items:baseline; gap:18px;
@@ -60,7 +60,7 @@
   }
   .head-meta b{ color:var(--accent); font-weight:500 }
 
-  /* ---- scope ------------------------------------------------- */
+  /* ---- the main screen ------------------------------------------------- */
   .scope{ position:relative; overflow:hidden; min-height:0 }
   #scope{ display:block; width:100%; height:100%; }
   .vignette{
@@ -99,7 +99,7 @@
   .legend span{ display:inline-flex; align-items:center; gap:5px }
   .legend i{ width:7px; height:7px; border-radius:50%; display:inline-block }
 
-  /* ---- telemetry panel -------------------------------------- */
+  /* ---- the panel of readings -------------------------------------- */
   .panel{ padding:18px 20px; overflow-y:auto; font-family:var(--mono) }
   .grp{ margin-bottom:20px }
   .grp-h{
@@ -128,7 +128,7 @@
   }
   .tag.on{ color:var(--accent) }
 
-  /* ---- transport ------------------------------------------ */
+  /* ---- the playback controls ------------------------------------------ */
   .transport{
     grid-column:1 / -1;
     display:flex; align-items:center; gap:18px; min-width:0;
@@ -214,7 +214,7 @@
 
   <header class="head">
     <span class="brand">Range</span>
-    <span class="subtitle">classical pipeline rollout</span>
+    <span class="subtitle">a replay of the robot program's simulated runs</span>
     <span class="head-meta" id="headMeta"></span>
   </header>
 
@@ -226,54 +226,54 @@
     <div class="legend">
       <span><i style="background:var(--wall)"></i>wall</span>
       <span><i style="background:var(--cone)"></i>cone</span>
-      <span><i style="background:var(--accent)"></i>unknown</span>
+      <span><i style="background:var(--accent)"></i>unclear</span>
     </div>
   </section>
 
   <aside class="panel">
     <div class="grp">
       <div class="grp-h">Sensor · <span id="sensorName">lidar</span></div>
-      <div class="row"><span class="k">bearing</span><span class="val" id="tBearing">–</span></div>
-      <div class="row"><span class="k">range</span><span class="val" id="tRange">–</span></div>
-      <div class="row"><span class="k">echo</span><span class="val"><span class="tag" id="tValid">no</span></span></div>
+      <div class="row"><span class="k">direction</span><span class="val" id="tBearing">–</span></div>
+      <div class="row"><span class="k">distance</span><span class="val" id="tRange">–</span></div>
+      <div class="row"><span class="k">echo found</span><span class="val"><span class="tag" id="tValid">no</span></span></div>
     </div>
     <div class="grp">
-      <div class="grp-h">Command</div>
-      <div class="row"><span class="k">v</span><span class="val" id="tV">–</span></div>
+      <div class="grp-h">What the robot is told to do</div>
+      <div class="row"><span class="k">forward speed</span><span class="val" id="tV">–</span></div>
       <div class="bar" id="barV"><i></i></div>
-      <div class="row" style="margin-top:8px"><span class="k">ω</span><span class="val" id="tW">–</span></div>
+      <div class="row" style="margin-top:8px"><span class="k">turn speed</span><span class="val" id="tW">–</span></div>
       <div class="bar bipolar" id="barW"><i></i></div>
     </div>
     <div class="grp">
-      <div class="grp-h">Localization</div>
-      <div class="row"><span class="k">confidence</span><span class="val" id="tConf">–</span></div>
+      <div class="grp-h">Finding its position</div>
+      <div class="row"><span class="k">how sure it is</span><span class="val" id="tConf">–</span></div>
       <div class="bar conf" id="barConf"><i></i></div>
-      <div class="row" style="margin-top:8px"><span class="k">speed cap</span><span class="val" id="tCap">–</span></div>
-      <div class="row"><span class="k">heading error</span><span class="val" id="tHeadErr">–</span></div>
+      <div class="row" style="margin-top:8px"><span class="k">speed limit</span><span class="val" id="tCap">–</span></div>
+      <div class="row"><span class="k">direction error</span><span class="val" id="tHeadErr">–</span></div>
     </div>
     <div class="grp">
-      <div class="grp-h">Range state</div>
-      <div class="row"><span class="k">goal dist</span><span class="val" id="tGoal">–</span></div>
-      <div class="row"><span class="k">min clearance</span><span class="val" id="tClear">–</span></div>
-      <div class="row"><span class="k">goal hold</span><span class="val" id="tHold">–</span></div>
+      <div class="grp-h">Progress</div>
+      <div class="row"><span class="k">distance to the target</span><span class="val" id="tGoal">–</span></div>
+      <div class="row"><span class="k">closest gap to a cone</span><span class="val" id="tClear">–</span></div>
+      <div class="row"><span class="k">time held in the target</span><span class="val" id="tHold">–</span></div>
     </div>
     <div class="grp">
-      <div class="grp-h">Classification, this run</div>
-      <div class="row"><span class="k">wall points</span><span class="val" id="tWallN">–</span></div>
-      <div class="row"><span class="k">cone points</span><span class="val" id="tConeN">–</span></div>
-      <div class="row"><span class="k">unknown points</span><span class="val" id="tUnkN">–</span></div>
-      <div class="row"><span class="k">cones on map</span><span class="val" id="tConeMapN">–</span></div>
+      <div class="grp-h">What it has decided so far this run</div>
+      <div class="row"><span class="k">wall readings</span><span class="val" id="tWallN">–</span></div>
+      <div class="row"><span class="k">cone readings</span><span class="val" id="tConeN">–</span></div>
+      <div class="row"><span class="k">unclear readings</span><span class="val" id="tUnkN">–</span></div>
+      <div class="row"><span class="k">cones on its map</span><span class="val" id="tConeMapN">–</span></div>
     </div>
     <div class="grp" id="drGrp">
-      <div class="grp-h">This run’s draw</div>
+      <div class="grp-h">This run's random settings</div>
       <div id="drRows"></div>
     </div>
   </aside>
 
   <footer class="transport">
     <div class="eps" id="eps"></div>
-    <button class="tbtn" id="prev" title="Previous frame (←)">◀◀</button>
-    <button class="tbtn play" id="play" title="Play / pause (space)">▶</button>
+    <button class="tbtn" id="prev" title="Back one step (left arrow)">◀◀</button>
+    <button class="tbtn play" id="play" title="Play or pause (space bar)">▶</button>
     <div class="scrub">
       <input type="range" id="seek" min="0" max="100" value="0" step="1" aria-label="Timeline">
       <span class="tc"><b id="tcNow">0:00.0</b> / <span id="tcEnd">0:00.0</span></span>
@@ -293,11 +293,11 @@
   const reduce = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
   const OUTCOME = {
-    cleared:{c:"#46d17f",label:"cleared"},
-    collision:{c:"#ff5470",label:"collision"},
-    out_of_bounds:{c:"#ffb648",label:"out of bounds"},
-    timeout:{c:"#4a5c65",label:"timeout"},
-    localization_failed:{c:"#ff5470",label:"localization failed"},
+    cleared:{c:"#46d17f",label:"succeeded"},
+    collision:{c:"#ff5470",label:"hit a cone"},
+    out_of_bounds:{c:"#ffb648",label:"hit a wall"},
+    timeout:{c:"#4a5c65",label:"timed out"},
+    localization_failed:{c:"#ff5470",label:"could not find its position"},
   };
   const oc = k => OUTCOME[k] || {c:"#4a5c65",label:k};
 
@@ -305,22 +305,22 @@
   document.documentElement.style.setProperty("--accent", ACCENT);
   document.getElementById("sensorName").textContent = M.sensor;
   document.getElementById("headMeta").innerHTML =
-    `no neural network · seed ${M.seed} · <b>${M.sensor}</b><br>${M.generated}`;
+    `rule-based program (no neural network) · run number ${M.seed} · <b>${M.sensor}</b><br>${M.generated}`;
 
-  // ---- state ----
+  // ---- what the page remembers ----
   let ei = 0, fi = 0, playing = false, speed = 2, last = 0, acc = 0;
 
   const cv = document.getElementById("scope");
   const ctx = cv.getContext("2d");
-  let VW = 0, VH = 0, tx = null;   // view transform
+  let VW = 0, VH = 0, tx = null;   // how the course is scaled to fit the screen
 
   function fitTransform(sc){
     [VW, VH] = RangeScene.fit(cv, ctx);
     tx = RangeScene.transform(RangeScene.viewBounds(sc), VW, VH, 34);
   }
 
-  // ---- drawing: one shared renderer (range_scene.js), fed this episode's scene +
-  //      the current frame, plus trail/sweep/cloud windows built from the frame array ----
+  // ---- drawing: one shared drawing program (range_scene.js). It is given this run's scene and the
+  //      current frame, plus the trail, the sweep and the cloud of points, built from the list of frames ----
   function draw(){
     const ep = EPS[ei], sc = ep.scene, fr = ep.frames[fi];
     if (!tx) fitTransform(sc);
@@ -336,7 +336,7 @@
     RangeScene.draw(ctx, tx, sc, fr, { accent: ACCENT, reduce, trail, beams, cloud });
   }
 
-  // ---- telemetry ----
+  // ---- the readings ----
   const $ = id => document.getElementById(id);
   const fmt = (v,d=2) => (v>=0?" ":"") + v.toFixed(d);
   const time = s => { const m=Math.floor(s/60); return `${m}:${(s-m*60).toFixed(1).padStart(4,"0")}`; };
@@ -380,7 +380,7 @@
 
     $("seek").value = fi;
     $("tcNow").textContent = time(fr.t);
-    $("stamp").innerHTML = `episode ${ei+1} · frame ${fi}/${ep.frames.length-1} · `
+    $("stamp").innerHTML = `run ${ei+1} · step ${fi}/${ep.frames.length-1} · `
       + `<span class="oc" style="color:${oc(ep.outcome).c}">${oc(ep.outcome).label}</span>`;
   }
 
@@ -392,7 +392,7 @@
     $("tcEnd").textContent = EPS[ei].frames.length ? time(EPS[ei].frames[end].t) : "0:00.0";
     const dr = EPS[ei].scene.dr || {};
     $("drRows").innerHTML = Object.entries(dr).map(([k,v])=>
-      `<div class="row"><span class="k">${k.replace(/_/g," ")}</span><span class="val">${v}</span></div>`
+      `<div class="row"><span class="k">${({beam_half_deg:"beam half-width (degrees)",ctrl_hz:"steps per second"})[k] || k.replace(/_/g," ")}</span><span class="val">${v}</span></div>`
     ).join("");
     document.querySelectorAll(".ep").forEach((b,k)=> b.setAttribute("aria-pressed", k===i));
     if (EPS[ei].frames.length) { draw(); sync(); }
@@ -405,7 +405,7 @@
     f.classList.remove("fire"); void f.offsetWidth; f.classList.add("fire");
   }
 
-  // ---- playback loop ----
+  // ---- the playback loop ----
   function tick(ts){
     requestAnimationFrame(tick);
     if (!playing){ last = ts; return; }
@@ -423,7 +423,7 @@
   }
   requestAnimationFrame(tick);
 
-  // ---- controls ----
+  // ---- the controls ----
   $("play").addEventListener("click", ()=>{
     const end = EPS[ei].frames.length-1;
     if (fi >= end) fi = 0;
@@ -441,17 +441,17 @@
     else if (e.key >= "1" && e.key <= "9" && +e.key <= EPS.length){ loadEpisode(+e.key-1); }
   });
 
-  // episode tabs
+  // the tabs for each run
   $("eps").innerHTML = EPS.map((ep,k)=>
     `<button class="ep" data-k="${k}" aria-pressed="${k===0}">
        <span class="dot" style="background:${oc(ep.outcome).c}"></span>
-       <span class="n">ep ${k+1}</span>
+       <span class="n">run ${k+1}</span>
      </button>`).join("");
   $("eps").addEventListener("click", e=>{
     const b = e.target.closest(".ep"); if (b) loadEpisode(+b.dataset.k);
   });
 
-  // speeds
+  // the playback speeds
   const SPEEDS = [1,2,4,8];
   $("speeds").innerHTML = SPEEDS.map(s=>
     `<button class="sp" data-s="${s}" aria-pressed="${s===speed}">${s}×</button>`).join("");

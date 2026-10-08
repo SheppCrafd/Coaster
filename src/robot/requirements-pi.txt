@@ -1,8 +1,8 @@
-# Install on the Raspberry Pi (inside the venv):
+# Install these on the Raspberry Pi, inside its Python workspace (the venv):
 #   pip install -r src/robot/requirements-pi.txt
-pyserial>=3.5        # LD19 UART
-gpiozero>=2.0        # motors, HC-SR04, FS90R servo
-lgpio>=0.2           # gpiozero pin backend on Pi OS Bookworm
-smbus2>=0.4          # AS5600 turret encoder + MPU-6050 IMU over I2C
-pigpio>=1.78         # wheel-encoder quadrature edge callbacks (needs `pigpiod` running)
-numpy>=1.24          # localize.py scan-match + perception.py classifier
+pyserial>=3.5        # reads the LD19 over the serial port
+gpiozero>=2.0        # controls the motors, the HC-SR04 and the FS90R servo
+lgpio>=0.2           # lets gpiozero control the pins on Raspberry Pi OS Bookworm and Trixie
+smbus2>=0.4          # talks to the AS5600 and the MPU-6050 over the I2C connection
+pigpio>=1.78         # counts the wheel sensors' signals (needs the `pigpiod` program to be running)
+numpy>=1.24          # used by localize.py (finding the position) and perception.py (sorting walls from cones)

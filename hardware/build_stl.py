@@ -1,20 +1,20 @@
 """
-build_stl.py -- render every printed part from hardware/cad/sensorbot.scad.
+build_stl.py -- makes every printed part from the design file hardware/cad/sensorbot.scad.
 
-    python hardware/build_stl.py                 # plate top at 45.0 mm (the default)
+    python hardware/build_stl.py                 # with the plate top at 45.0 mm (the usual value)
     python hardware/build_stl.py --plate-top 47.5
 
-Writes:
-  hardware/stl/<part>.stl            each printed part in print orientation (bed face at z = 0)
-  hardware/build/assembled/<part>.stl  each part in its assembled position, robot frame
-  hardware/build/cad_values.json       the CAD's datums and measured kit dimensions
+It writes:
+  hardware/stl/<part>.stl              each printed part, turned the way it prints (its bottom face at z = 0)
+  hardware/build/assembled/<part>.stl  each part in its assembled position, in the robot's frame
+  hardware/build/cad_values.json       the reference points and kit sizes from the 3D design
 
-hardware/verify_fit.py checks the last two; run this first. The plate height
-(--plate-top, floor to the top of the kit's acrylic plate, 40-52 mm) changes only
-the turret shim and the parts stacked on the deck, so measure it before printing.
+hardware/verify_fit.py checks the last two, so run this one first. The plate height
+(--plate-top is the height from the floor to the top of the kit's clear plate, from 40 to 52 mm)
+changes only the turret shim and the parts stacked on the deck. So measure it before you print.
 
-Needs OpenSCAD 2025 or later (manifold backend): on PATH, or set OPENSCAD to the
-executable.
+It needs OpenSCAD 2025 or later (the "manifold" engine). Put it on the PATH, or set OPENSCAD to
+its full path.
 """
 
 from __future__ import annotations
@@ -35,22 +35,22 @@ STL = HW / "stl"
 BUILD = HW / "build"
 
 PRINT_PARTS = [
-    # chassis, common to both sensor modules
+    # the chassis, shared by both sensor modules
     "deck", "turret_shim", "turret_rail", "harness_plug", "belly_frame", "battery_tray",
     "bank_cradle",
     # ultrasonic module
     "us_base", "us_gantry", "us_rotor", "us_head_carrier", "us_counterweight", "us_pinion",
     # LiDAR module
     "lidar_base", "lidar_ballast_lid",
-    # print first: a fit test of the dovetail, nut pocket, pilot holes and press fit
+    # print this first: a fit test for the sliding joint, the nut pocket, the small screw holes and the press fit
     "tol_coupon",
-    # course props
+    # props for the course
     "cone", "wall_corner",
 ]
 COMMON = ["deck", "belly_frame", "battery_tray", "bank_cradle", "harness_plug",
           "turret_shim", "turret_rail"]
 US_STATIC = ["us_base", "us_gantry"]
-US_ROTOR = ["us_rotor", "us_head_carrier", "us_counterweight"]   # about the spin axis, rot_a = 0
+US_ROTOR = ["us_rotor", "us_head_carrier", "us_counterweight"]   # the turning parts, around the spin axis, with rot_a = 0
 LIDAR = ["lidar_base", "lidar_ballast_lid"]
 ASSEMBLED = COMMON + US_STATIC + US_ROTOR + ["us_pinion"] + LIDAR
 
@@ -74,8 +74,8 @@ def openscad() -> str:
 
 
 def wrapper() -> Path:
-    """A .scad that includes the source and adds one target per assembled part, plus a
-    target that echoes the values verify_fit reads."""
+    """Makes a small .scad file that includes the design file and adds one target for each assembled
+    part. It also adds a target that prints the values that verify_fit reads."""
     lines = [f'include <{SCAD.as_posix()}>']
     for p in COMMON + US_STATIC + LIDAR:
         lines.append(f'if (part=="A_{p}") {p}();')
@@ -91,7 +91,7 @@ def wrapper() -> Path:
 
 
 def render(exe: str, src: Path, part: str, out: Path, plate_top: float) -> tuple[str, bool, str]:
-    """-> (part, ok, OpenSCAD's log or the lines explaining the failure)."""
+    """Returns (the part, whether it worked, and OpenSCAD's log or the lines that explain the failure)."""
     r = subprocess.run([exe, "--backend=manifold", "-D", f'part="{part}"',
                         "-D", f"plate_top={plate_top}", "-o", str(out), str(src)],
                        capture_output=True, text=True)
@@ -106,7 +106,7 @@ def render(exe: str, src: Path, part: str, out: Path, plate_top: float) -> tuple
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--plate-top", type=float, default=45.0,
-                    help="floor to the top of the acrylic plate, mm (40-52; default 45.0)")
+                    help="the height from the floor to the top of the clear plate, in mm (40 to 52; the usual value is 45.0)")
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     args = ap.parse_args()
 
@@ -147,9 +147,9 @@ _COLOURS = {"chassis": (205, 205, 200, 255), "ultrasonic": (232, 140, 40, 255),
 
 
 def write_glb() -> None:
-    """Every printed part in its assembled position, exactly as OpenSCAD rendered it
-    (no simplification), in one GLB: node names are the part names, grouped into
-    chassis / ultrasonic / lidar. Robot frame, metres, +Z up."""
+    """Puts every printed part in its assembled position, exactly as OpenSCAD made it (with no
+    simplifying), in one GLB file. The names inside it are the part names, grouped as chassis,
+    ultrasonic and lidar. It uses the robot's frame, in metres, with +Z pointing up."""
     import trimesh
     scene = trimesh.Scene()
     groups = [("chassis", COMMON), ("ultrasonic", US_STATIC + US_ROTOR + ["us_pinion"]),

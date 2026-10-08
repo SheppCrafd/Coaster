@@ -1,49 +1,46 @@
 """
-policy_runner.py  --  run the classical perception -> localize -> plan pipeline
-on the real robot at a 50 Hz TARGET rate.
+policy_runner.py  --  runs the whole robot program on the real robot, aiming for 50 updates a second.
+The steps are: see (perception), find its position (localize), and plan and steer (navigator).
 
-No neural network, no ONNX. The planner starts from the known hero cone map
-(course.CONES_XY) seeded into perception.ConeMap at t=0 -- collision-free
-against the full known course from step one -- and keeps accepting NEW
-detections during the run (perception.classify_scan on a rolling window), so
-anything not on the known map (a real-world stress-test object, a build-
-tolerance-shifted cone) still gets picked up and avoided. Every control step:
-  1. read ONE (bearing, range) sample from the sensor stream
-  2. dead-reckon pose (byte-identical recurrence to sim/rl/world2d.World.step:
-     integrate the MEASURED gyro yaw rate + encoder speed using the REAL
-     elapsed dt, not an assumed fixed one -- a slipped tick still integrates
-     correctly, it just contributes a slightly different dt)
-  3. feed the sample to perception.ConeMap (rolling-window cone detection,
-     merged into a persistent room-frame cone list) and to the continuous
-     TrackingLocalizer (wall-only scan-match drift correction)
-  4. Navigator.action(pose, cones, beam) -> (v, w) -- A* on the room rectangle
-     inflated by the live cone list, replanned every step, backed by the
-     beam-reactive layer for anything not yet classified
-  5. (v, w) -> motors
+It uses no neural network. The planner starts with the known cone map of the standard course
+(course.CONES_XY), put into perception.ConeMap at time 0. So it avoids every cone of the known
+course from the very first step. It also keeps accepting NEW detections during the run
+(perception.classify_scan on a rolling window). That way anything that is not on the known map
+still gets noticed and avoided, such as an extra object put there as a test, or a cone that
+sits a little off because of build tolerances. On every control step it does this:
+  1. Read ONE (direction, distance) reading from the sensor.
+  2. Update the position estimate by dead reckoning. This uses exactly the same steps as
+     sim/rl/world2d.World.step. It adds up the MEASURED turn rate (gyro) and wheel speed
+     (wheel sensors), using the REAL time since the last step, not an assumed fixed time.
+     A late step still adds up correctly. It just uses a slightly different time.
+  3. Give the reading to perception.ConeMap (which finds cones in a rolling window and
+     merges them into one lasting list in the room's frame), and to the continuous
+     TrackingLocalizer (which matches the walls to correct drift).
+  4. Navigator.action(pose, cones, beam) returns (v, w). It plans a path on the room
+     rectangle with the cones grown out, re-plans every step, and is backed by the
+     close-range safety layer for anything not yet recognised.
+  5. Send (v, w) to the motors.
 
-Startup (once per run): the robot holds still ~SPIN_SECONDS while the sensor
-head sweeps; localize.SpinLocalizer scan-matches that sweep against the known
-room rectangle + the known 14-cone map. A wall-only match is exactly symmetric
-under a 180deg rotation and CANNOT be broken by any self-generated motion
-(proved, not just measured -- see localize.py's module docstring); the known
-cone layout is not symmetric, so folding it into the same match resolves
-orientation directly. This is the classical replacement for the old NN
-sign-classifier head; see docs/how-it-works.md.
+At the start (once per run), the robot stands still for about SPIN_SECONDS while the sensor head
+sweeps. localize.SpinLocalizer compares that sweep with the known room rectangle and the known
+14-cone map. Matching against the walls alone gives the same answer after a half-turn (180
+degrees), and NO movement the robot makes by itself can settle which is which. We proved that,
+not just measured it (see the description at the top of localize.py). The known cone layout is not
+symmetric, so putting it into the same match settles the direction straight away. This
+rule-based method replaces the older neural-network classifier. See docs/how-it-works.md.
 
-50 Hz is a TARGET, not a hard guarantee -- a stock Linux kernel on the Pi is
-not a real-time OS. Two things keep a missed tick from silently corrupting the run:
-  * every step uses the REAL measured dt for the odometry integral (see
-    point 2 above), so an occasional slipped tick does not desync the pose
-    estimate from wall-clock reality.
-  * on start, best-effort request a real-time (SCHED_FIFO) scheduling
-    priority to cut down scheduling jitter -- silently a no-op if not
-    permitted (needs root, or a `chrt`-capable setup); this REDUCES jitter,
-    it does not eliminate it.
+50 per second is a TARGET, not a guarantee. A standard Linux system on the Pi is not
+a "real-time" system. Two things stop a late step from quietly spoiling the run:
+  * Every step uses the REAL measured time for the position sum (see step 2 above). So an
+    occasional late step does not put the position estimate out of step with the real clock.
+  * At the start, the program asks for a real-time (SCHED_FIFO) scheduling priority, as a best
+    effort, to cut down delays. It silently does nothing if that is not allowed (it
+    needs root, or a setup that supports `chrt`). This REDUCES delays; it does not remove them.
 
     from src.robot.policy_runner import run_policy
-    run_policy("lidar")   # place it anywhere, at any rotation
+    run_policy("lidar")   # put the robot down anywhere, facing any direction
 
-Needs numpy only (no onnxruntime any more; see requirements-pi.txt).
+This needs only numpy (onnxruntime is no longer needed; see requirements-pi.txt).
 """
 from __future__ import annotations
 
@@ -60,18 +57,18 @@ from .localize import (SpinLocalizer, SPIN_SECONDS, STARTUP_CONF_MIN, STARTUP_MA
                        STARTUP_SETTLE_S, carry_pose,
                        TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
 
-HZ = 50.0                  # loop-rate TARGET (pacing only -- see module docstring)
+HZ = 50.0                  # the TARGET number of steps per second (it only sets the pace; see the description at the top)
 DT_NOM = 1.0 / HZ
-DT_MIN, DT_MAX = 1.0e-3, 0.10   # clamp on the measured per-step dt -- SAME as sim/rl/world2d
+DT_MIN, DT_MAX = 1.0e-3, 0.10   # the lowest and highest time per step we accept. This is the SAME as sim/rl/world2d
 V_MAX = 0.30
 W_MAX = 2.2
-MOTOR_TAU = 0.12           # must match world2d.Dynamics.motor_tau nominal / MOTOR_TAU_ODO
+MOTOR_TAU = 0.12           # this MUST match world2d.Dynamics.motor_tau (the usual value) and MOTOR_TAU_ODO
 
 
 def _boost_priority() -> None:
-    """Best-effort real-time scheduling to cut scheduling jitter on the loop
-    below. Silently does nothing if unsupported/unprivileged -- this REDUCES
-    jitter, it is not a hard 50 Hz guarantee (see module docstring)."""
+    """Asks for real-time scheduling, as a best effort, to cut delays in the loop
+    below. It silently does nothing if that is not supported or not allowed. This REDUCES
+    delays; it is not a promise of 50 steps a second (see the description at the top)."""
     try:
         import os
         os.sched_setscheduler(0, os.SCHED_FIFO, os.sched_param(10))
@@ -80,9 +77,9 @@ def _boost_priority() -> None:
 
 
 def _spin_acquire(sensor, drive, odo, sensor_name, spin_seconds=SPIN_SECONDS, loc=None):
-    """Hold still, sweep, accumulate raw samples against the known hero map
-    (the real robot only ever runs the hero course -- SpinLocalizer's default
-    `known_cones=None` already matches it). -> SpinLocalizer."""
+    """Stand still, sweep, and collect raw readings to match against the known standard
+    map. (The real robot only ever runs the standard course, which is what SpinLocalizer's
+    default `known_cones=None` already matches.) Returns the SpinLocalizer."""
     if loc is None:
         loc = SpinLocalizer(beam_half_deg=course.match_beam_half_deg(sensor_name))
     drive.velocity(0.0, 0.0)
@@ -93,7 +90,7 @@ def _spin_acquire(sensor, drive, odo, sensor_name, spin_seconds=SPIN_SECONDS, lo
         dt = min(max(n0 - pt, DT_MIN), DT_MAX)
         pt = n0
         b, r = sensor.read_stream(dt)
-        loc.feed(b, r, 0.0, 0.0, 0.0)              # blind: odom held at (0,0,0) through the spin
+        loc.feed(b, r, 0.0, 0.0, 0.0)              # we do not know where we are: the position counter stays at (0, 0, 0) during the sweep
         slack = DT_NOM - (time.perf_counter() - n0)
         if slack > 0:
             time.sleep(slack)
@@ -101,13 +98,14 @@ def _spin_acquire(sensor, drive, odo, sensor_name, spin_seconds=SPIN_SECONDS, lo
 
 
 def _scan_from_here(sensor, drive, odo, sensor_name):
-    """Up to STARTUP_MAX_WINDOWS stationary sweeps from one heading -> best solve."""
+    """Takes up to STARTUP_MAX_WINDOWS sweeps while standing still, all facing one direction,
+    and returns the best result."""
     loc = _spin_acquire(sensor, drive, odo, sensor_name)
     best = loc.solve()
     for _ in range(STARTUP_MAX_WINDOWS - 1):
         if best is not None and best[3] >= STARTUP_CONF_MIN:
             break
-        loc = _spin_acquire(sensor, drive, odo, sensor_name, loc=loc)   # stay still, add another sweep
+        loc = _spin_acquire(sensor, drive, odo, sensor_name, loc=loc)   # stay still and add another sweep
         s = loc.solve()
         if s is not None and (best is None or s[3] > best[3]):
             best = s
@@ -115,15 +113,16 @@ def _scan_from_here(sensor, drive, odo, sensor_name):
 
 
 def _turn_in_place(sensor, drive, odo):
-    """Turn left by STARTUP_TURN_DEG on the gyro, then settle. -> odom displacement.
-    Same command sequence and odometry integration as sim/rl/eval._turn_in_place."""
+    """Turns left by STARTUP_TURN_DEG, measured by the gyro, then stands still for a moment.
+    Returns how far the robot's own position counter moved. It uses the same commands and the
+    same position sums as sim/rl/eval._turn_in_place."""
     x = y = yaw = 0.0
     target = math.radians(STARTUP_TURN_DEG)
 
     def tick(w_cmd, pt):
         n0 = time.perf_counter()
         dt = min(max(n0 - pt, DT_MIN), DT_MAX)
-        sensor.read_stream(dt)                        # the stream keeps flowing, unused
+        sensor.read_stream(dt)                        # keep the readings flowing, but do not use them
         drive.velocity(0.0, w_cmd)
         gyro_w, enc_v, _ = odo.update(dt, 0.0, w_cmd)
         nonlocal x, y, yaw
@@ -147,10 +146,10 @@ def _turn_in_place(sensor, drive, odo):
 
 
 def _resolve_startup_pose(sensor, drive, odo, sensor_name):
-    """-> (x, y, yaw, conf) or None (localization failed)."""
-    # Null the gyro bias ONCE, while the robot is still dead still from being placed.
-    # Re-measuring it after a startup turn would bake the motors' coast-down into the
-    # bias for the whole run (the sim's gyro bias is likewise fixed for the episode).
+    """Returns (x, y, yaw, confidence), or None if the robot could not find where it is."""
+    # Measure the gyro's constant offset ONCE, while the robot is perfectly still from being
+    # put down. Measuring it again after a start-up turn would build the motors' coasting to a
+    # stop into the offset for the whole run. (The simulation's gyro offset is also fixed for the whole run.)
     drive.velocity(0.0, 0.0)
     odo.calibrate()
     best = _scan_from_here(sensor, drive, odo, sensor_name)
@@ -185,15 +184,15 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
     nav = Navigator(sensor_name)
     nav.new_episode()
     cone_map = ConeMap(bounds=(0.0, course.COURSE_LEN_X, 0.0, course.COURSE_WID_Y))
-    for cx, cy in course.CONES_XY:          # known hero map -- exact, room frame already
+    for cx, cy in course.CONES_XY:          # the known standard map: exact, and already in the room's frame
         cone_map.seed(cx, cy, course.CONE_RADIUS_M, known=True)
 
     tracker = TrackingLocalizer(beam_half_deg=course.match_beam_half_deg(sensor_name))
-    _T = (0.0, 0.0, 0.0)                               # odom->room correction transform
+    _T = (0.0, 0.0, 0.0)                               # the correction that turns the robot's own counting frame into the room frame
 
     v_est = w_est = 0.0
-    # The timeout counts from when the robot starts driving, after startup
-    # (docs/procedure.md#the-course, "Timeout"); the sim's AvoidEnv.start_clock() does the same.
+    # The time limit counts from when the robot starts driving, after the start-up
+    # (see docs/procedure.md#the-course, "How a run ends"). The simulation's AvoidEnv.start_clock() does the same.
     t0 = time.perf_counter()
     nxt = t0 + DT_NOM
     prev_t = t0 - DT_NOM
@@ -212,9 +211,9 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
             lat.append(sensor.last_scan_latency_ms)
 
             _T = track_step(tracker, _T, (b_deg, r_cm), (x, y, yaw), steps)
-            px, py, pyaw = apply_T(x, y, yaw, _T)          # drift-corrected room pose
+            px, py, pyaw = apply_T(x, y, yaw, _T)          # the position in the room, with drift corrected
             cone_map.feed(b_deg, r_cm, px, py, pyaw)
-            _cap = speed_cap_from_conf(tracker.conf)       # localisation-health governor
+            _cap = speed_cap_from_conf(tracker.conf)       # a speed limit that depends on how sure we are of the position
 
             a = nav.action(px, py, pyaw, cones=cone_map.as_list(),
                           beam=(b_deg, r_cm), speed_cap=_cap)
@@ -223,15 +222,15 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
             w_cmd = a[1] * W_MAX
             drive.velocity(float(v_cmd), float(w_cmd))
 
-            # integrate the MEASURED gyro yaw rate + encoder speed -- byte-identical
-            # to sim/rl/world2d.World.step: yaw first, then x,y with the updated yaw.
+            # Add up the MEASURED turn rate (gyro) and wheel speed. These are exactly the same
+            # steps as sim/rl/world2d.World.step: the heading first, then x and y with the new heading.
             gyro_w, enc_v, w_est = odo.update(dt, v_cmd, w_cmd)
             v_est = enc_v
             yaw = (yaw + gyro_w * dt + math.pi) % (2 * math.pi) - math.pi
             x += enc_v * math.cos(yaw) * dt
             y += enc_v * math.sin(yaw) * dt
 
-            cx, cy, cyaw = apply_T(x, y, yaw, _T)          # corrected
+            cx, cy, cyaw = apply_T(x, y, yaw, _T)          # the corrected position
             hold = hold + 1 if course.in_goal(cx, cy, cyaw, sensor_name) else max(0, hold - 1)
             if on_step:
                 on_step((b_deg, r_cm), (v_cmd, w_cmd), (x, y, yaw))
@@ -244,9 +243,9 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
 
             nxt += DT_NOM
             now = time.perf_counter()
-            # a scheduler hiccup can leave nxt far in the past; catching that backlog
-            # up would fire a burst of near-zero-dt commands at the motors. Cap the
-            # slip at a few periods and resync instead.
+            # A delay in the system can leave `nxt` far in the past. Catching up on all of it
+            # would send a burst of commands, with almost no time between them, to the motors.
+            # Instead, limit the lag to a few steps and restart the timing from now.
             if nxt < now - 5 * DT_NOM:
                 nxt = now
             slack = nxt - now
@@ -272,8 +271,8 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
 
 
 if __name__ == "__main__":
-    # pipeline smoke test on the Pi -- confirms the loop holds ~50 Hz with no
-    # net to load. Use --sensor fake first (no hardware).
+    # A quick test of the whole pipeline on the Pi. It confirms that the loop holds about 50
+    # steps a second. Use the fake sensor first (it needs no hardware).
     #   python -m src.robot.policy_runner fake
     import sys
     name = sys.argv[1] if len(sys.argv) > 1 else "fake"

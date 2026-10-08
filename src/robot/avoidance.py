@@ -1,38 +1,39 @@
 """
-avoidance.py  --  THE ONE ALGORITHM.  As small as it can be.
+avoidance.py  --  the simple reference program: as small as it can be.
 
-Both sensors hand it three numbers -- the nearest obstacle straight ahead, to
-the left, and to the right, in cm -- and it returns one of "forward" / "left" /
-"right". Three comparisons. No arrays, no floats beyond the compare, runs on an
-ATtiny.
+Both sensors give it three numbers, in cm: the nearest thing straight ahead, to the
+left, and to the right. It answers with one of "forward", "left" or "right". It does
+three comparisons, uses no lists, and could run on a tiny chip.
 
->>> FREEZE THIS FILE after the Week-4 pilot (git tag pilot-frozen). <<<
-Any change here invalidates every run collected before it.
+>>> FREEZE THIS FILE after the pilot runs (tag it with: git tag pilot-frozen). <<<
+Any change here makes every run collected before it unusable.
 
-The three sectors (used by sensors.py and sectors() below):
-    FRONT : |angle| <= 20 deg
-    LEFT  :  30 <= angle <= 90 deg
-    RIGHT : -90 <= angle <= -30 deg
+The three zones (used by sensors.py and by sectors() below):
+    FRONT : |angle| <= 20 degrees
+    LEFT  :  30 <= angle <= 90 degrees
+    RIGHT : -90 <= angle <= -30 degrees
 """
 
 from __future__ import annotations
 
 STOP_CM = 30.0     # turn if the nearest thing ahead is closer than this
-FRONT_ARC = 20     # deg
-SIDE_MIN, SIDE_MAX = 30, 90   # deg
+FRONT_ARC = 20     # degrees
+SIDE_MIN, SIDE_MAX = 30, 90   # degrees
 
 
 def decide(front_cm: float, left_cm: float, right_cm: float) -> str:
-    """front/left/right = nearest obstacle in that sector, cm. Bigger = more open."""
+    """front, left and right are the distances (cm) to the nearest thing in each zone.
+    A bigger number means more open space."""
     if front_cm > STOP_CM:
         return "forward"
     return "left" if left_cm >= right_cm else "right"
 
 
 def sectors(pairs) -> tuple[float, float, float]:
-    """Reduce a list of (angle_deg, distance_cm) to (front, left, right) minima.
-    Used by the simulation, which works with angle/distance pairs; the real
-    robot's sensors.read() computes these three directly, no list."""
+    """Turn a list of (angle_deg, distance_cm) pairs into the nearest distance in each
+    zone: (front, left, right). The simulation uses this because it works with angle and
+    distance pairs. The real robot's sensors.read() works out the three numbers directly,
+    with no list."""
     BIG = 400.0
     f = l = r = BIG
     for a, d in pairs:
@@ -46,8 +47,8 @@ def sectors(pairs) -> tuple[float, float, float]:
 
 
 def run(sensor, drive, *, timeout_s: float = 30.0, on_step=None) -> dict:
-    """Loop: read three clearances -> decide -> act. Until timeout or Ctrl-C.
-    Collisions/clearance are scored from video, not here."""
+    """Repeat until the time runs out or you press Ctrl-C: read the three distances,
+    decide, then act. Collisions and clearances are scored from the video, not here."""
     import time
     t0 = time.perf_counter()
     latencies = []

@@ -1,20 +1,22 @@
 """
-env.py  --  builds a randomised simulated world for each episode.
+env.py  --  builds a randomly varied simulated world for each run (an "episode").
 
-`AvoidEnv` wraps sim/rl/world2d.World in a Gymnasium-style interface. On reset()
-it samples a domain-randomisation config (sim/domain_randomization.py) onto the
-robot dynamics and sensor model and builds the course: the hero layout, started
-by the placement rule in docs/procedure.md for --course random, from one fixed
-pose for --course hero, or from unseen generated layouts for --course heldout.
-sim/rl/eval.py and sim/rl/view_web.py drive it one control step (~50 Hz) at a
-time; the per-step dt is the real elapsed time, jittered per the randomisation,
-and odometry integrates that same dt, as policy_runner does on the robot.
+`AvoidEnv` wraps sim/rl/world2d.World in the standard Gymnasium interface. On reset() it
+draws a set of random variations (from sim/domain_randomization.py) and applies them to
+the robot's movement and the sensor model. Then it builds the course. The course always
+uses the standard layout, and the start position depends on --course:
+  * random:  the start follows the rule in docs/procedure.md;
+  * hero:    one fixed start position;
+  * heldout: layouts the robot has not seen, made by the generator.
+sim/rl/eval.py and sim/rl/view_web.py run it one control step at a time (about 50 steps a
+second). The time per step is the real elapsed time, varied a little at random, and the
+robot's own position tracking adds up that same time, as policy_runner does on the robot.
 
-Retained from a retired learned controller (docs/iteration-history.md) and not
-used by the current pipeline: the observation vector step() returns
-(src/robot/obs_spec.build_obs), the reward terms (the W_* and K_* constants
-below), the training curriculum (set_curriculum), and the extra ground-truth
-entries in `info`. eval.py reads none of them.
+Some parts were kept from an older controller that learned by trial and error (see
+ITERATION_HISTORY.md), and the current program does not use them: the input values that
+step() returns (src/robot/obs_spec.build_obs), the reward terms (the W_* and K_* numbers
+below), the training schedule (set_curriculum), and the extra true values in `info`. eval.py
+reads none of them.
 """
 
 from __future__ import annotations
@@ -39,12 +41,12 @@ from world2d import (World, Dynamics, SensorModel, hero_layout,   # noqa: E402
                      V_MAX, W_MAX, BEAM_MAX_M, EP_LEN_S, HOLD_S, DT_NOM,
                      LIDAR_BEAM_HALFWIDTH_DEG, WHEEL_BASE_M,
                      LIDAR_STREAM_SWEEP_DPS)
-# the observation vector is defined ONCE, in the on-robot code, and imported here
-# so sim and hardware build it with literally the same function.
+# The input values are defined ONCE, in the robot's own code, and imported here. So the
+# simulation and the robot build them with literally the same function.
 import obs_spec                                                # noqa: E402
 from obs_spec import build_obs, new_map, new_scan, OBS_DIM     # noqa: E402
-from localize import SpinLocalizer, SPIN_SECONDS               # noqa: E402  (shared sim+robot)
-import odometry                                                # noqa: E402  (encoder + gyro constants)
+from localize import SpinLocalizer, SPIN_SECONDS               # noqa: E402  (shared by the simulation and the robot)
+import odometry                                                # noqa: E402  (the wheel sensor and gyro numbers)
 
 assert obs_spec.BEAM_MAX_M == BEAM_MAX_M, "obs_spec vs world2d BEAM_MAX_M mismatch"
 import course as _course                                       # noqa: E402
@@ -60,117 +62,113 @@ assert len(obs_spec.CONES_XY) == len(_hl.cones) and all(
     and abs(obs_spec.CONES_XY[i][1] - _hl.cones[i].y) < 2e-3
     for i in range(len(_hl.cones))), "obs_spec.CONES_XY vs hero_layout cones mismatch"
 
-ACT_DIM = 2                       # [v in 0..1 after remap, omega in -1..1]
-HARD_STEP_CAP = int(EP_LEN_S * 50 * 1.5)   # safety only; real end is world.t >= EP_LEN_S
+ACT_DIM = 2                       # [forward speed from 0 to 1 after remapping, turn speed from -1 to 1]
+HARD_STEP_CAP = int(EP_LEN_S * 50 * 1.5)   # a safety limit only; the real end is when world.t reaches EP_LEN_S
 
-# Reward -- retained from the retired training setup; nothing in the current
-# pipeline reads it.
-#   1. approach shaping, potential-based (gamma=1 form):
-#        W_APPROACH * (prev_gd - gd)      -- +ve toward the goal
-#      ALWAYS kept. Over an episode it telescopes EXACTLY to W_APPROACH*(gd0-gd_T)
-#      = net progress toward the goal: bounded by W_APPROACH*gd0, a closed loop
-#      nets 0 (can't be farmed by circling), and it's dominated by an actual
-#      success by ~W_SUCCESS. NO refund on any ending -- an earlier refund-on-
-#      collision made GAE propagate the terminal -shape_sum spike back onto the
-#      approach steps, teaching the policy that approaching the goal is a trap;
-#      it collapsed to stalling. Don't reintroduce it.
-#   2. W_SUCCESS: one-shot, the step the whole footprint has been held in the
-#      goal disc -> SUCCESS, episode restarts.
-#   3. W_COLLIDE: one-shot -10 the step the chassis rectangle touches anything
-#      solid -- a cone or a perimeter wall -> FAILURE, episode restarts.
-#   4. W_TIME: a small per-step cost so a full 30 s timeout (~ -30 with W_TIME
-#      below) is WORSE than a clean crash -- otherwise, once the task is hard, the
-#      policy learns to just stall for 30 s. With it, going for the goal is the
-#      only positive-return strategy.
-#   5. W_INGOAL: a RATCHET bonus toward the hold requirement -- W_INGOAL for every
-#      step the consecutive-in-goal count (world.hold_steps) reaches a NEW episode
-#      max. The policies were learning near-perfect obstacle avoidance but then
-#      refusing to COMMIT to entering + holding the goal (90%+ timeout); this gives
-#      dense signal along the "rack up hold_steps" axis to the sparse +W_SUCCESS.
-#      Because only new-max steps pay, it caps at hold_req*W_INGOAL per episode
-#      (<< W_SUCCESS) and oscillating in/out of the disc can't farm it.
-#   6. W_ENTER: one-shot bonus the first step the footprint is inside the goal
-#      disc this episode. As the spawn band widens the policy kept LOSING the
-#      "go to the goal" behaviour (peak SR ~13% early -> ~0 / 95%+ timeout by the
-#      time spawns spread). This is a bounded breadcrumb -- "touching the goal is
-#      worth something even if you don't hold it" -- one-shot, so it can't be
-#      farmed and is still dwarfed by W_SUCCESS.
-#   7. W_SMOOTH: tiny action-delta regulariser (never positive); skipped on
-#      step 1 (no previous command to be smooth against).
-W_APPROACH = 6.0      # Ch14: going toward the goal must outweigh non-committal wandering (still telescopes -> non-farmable)
-                       # (R18e note: tried doubling to 12.0 -- FAILS the crash-at-goal / timeout non-farmability
-                       # checks (the (since removed) reward checks, since removed); the safe ceiling given W_COLLIDE=10, W_SUCCESS=100 is only
-                       # ~6.4, i.e. already maxed out at 6.0. Reverted -- see R18e for the actual lever tried.
+# The reward. It was kept from the retired training setup, and nothing in the current
+# program reads it. The terms were:
+#   1. Approach shaping. W_APPROACH * (previous distance to the target - distance now), positive
+#      when moving towards the target. It is ALWAYS kept. Over a whole run the terms cancel out
+#      exactly, leaving W_APPROACH * (starting distance - final distance), which is the net
+#      progress towards the target. That is limited by W_APPROACH * the starting distance. A
+#      closed loop adds up to 0, so circling cannot earn points. And a real success is worth far
+#      more (W_SUCCESS). It is NEVER refunded on any ending. An earlier version gave a refund
+#      after a collision. That made the learning method spread the big refund back onto the
+#      approach steps, and it taught the controller that approaching the target is a trap.
+#      The controller collapsed to standing still. Do not bring that back.
+#   2. W_SUCCESS: paid once, on the step when the whole outline has been held inside the target
+#      circle long enough. This is a SUCCESS, and the run restarts.
+#   3. W_COLLIDE: a one-time cost on the step when the robot's rectangle touches anything solid
+#      (a cone or an outer wall). This is a FAILURE, and the run restarts.
+#   4. W_TIME: a small cost on every step. It makes a full time-out worse than a clean crash.
+#      Otherwise, once the task gets hard, the controller learns to just stand still for the whole
+#      time. With this cost, heading for the target is the only way to score well.
+#   5. W_INGOAL: a ratchet bonus towards the hold requirement. It pays W_INGOAL on every step where
+#      the count of steps in a row inside the target (world.hold_steps) reaches a NEW highest
+#      value for the run. The controllers were learning near-perfect obstacle avoidance, but then
+#      refused to commit to entering the target and staying (over 90% time-outs). This gives a
+#      steady signal along the "build up hold_steps" direction, between the rare W_SUCCESS payments.
+#      Only new highs pay, so it is capped at hold_req * W_INGOAL per run (far less than W_SUCCESS),
+#      and wobbling in and out of the circle cannot earn extra.
+#   6. W_ENTER: paid once, on the first step when the outline is inside the target circle during
+#      this run. As the start area got wider, the controller kept LOSING the "go to the target"
+#      behaviour (its best success rate was about 13% early on, then about 0 with over 95% time-outs
+#      once starts were spread out). This is a small bounded reward that says "touching the target
+#      is worth something even if you do not hold it". It is paid once, so it cannot be farmed, and
+#      W_SUCCESS still dwarfs it.
+#   7. W_SMOOTH: a tiny penalty for changing the command (never positive). It is skipped on step 1,
+#      which has no earlier command to compare with.
+W_APPROACH = 6.0      # Going towards the target must outweigh wandering around. It still cancels out, so it cannot be farmed.
+                       # We tried doubling it to 12.0. That FAILED the checks that stop a crash at the target, or a time-out, from paying.
+                       # (Those reward checks have since been removed.) With W_COLLIDE = 10 and W_SUCCESS = 100, the safe maximum is only
+                       # about 6.4, so 6.0 is already at the limit. We put it back.
 W_SUCCESS = 100.0
-W_COLLIDE = 14.0       # one-shot cone/wall contact cost.
-                       #   25 (R28) over-suppressed: col 24% but the policy BALKED -- to 55%+,
-                       #   success declining. 14 = a crash hurts but isn't terrifying; paired
-                       #   with Ch32's freed final approach + closing pull. Still < W_SUCCESS.
-                       #   
-W_TIME = 0.002         # tiny per-step time cost (discourage aimless donuts)
-W_FAR = 0.03           # DENSE, NON-TELESCOPING distance-to-goal bleed: r -= W_FAR*min(1, gd/FAR_D0)
-                       #   every step the footprint is NOT in the goal disc, regardless of motion. The
-                       #   approach shaping above is potential-based -- it telescopes to 0 on a freeze -- so
-                       #   standing still cost only W_TIME+W_IDLE (~-87/episode), which R21-R24 all learned
-                       #   to accept (R24 ep_ret ~-87, 100% timeout, 0% collision -- a total freeze). This
-                       #   term makes freezing across the room strictly dominated by ANY progress toward the
-                       #   goal. Non-farmable: circling at constant distance still bleeds; rush-to-collide
-                       #   (~ +shaping -W_COLLIDE) still nets far below rush-to-goal (~ +shaping +W_SUCCESS).
-                       #   Episode-max bleed = W_FAR * HARD_STEP_CAP (~-67), same order as W_IDLE, well below
-                       #   W_SUCCESS. 
-FAR_D0 = 6.0           # metres; gd normaliser (~room diagonal). gd/FAR_D0 clamps to 1.0.
-W_IDLE = 0.10          # per-step penalty while NEARLY STOPPED and not in the goal disc. Every
-                       #   prior run collapsed into a "freeze for 30 s" basin: timeout at ~-15
-                       #   beat moving-and-maybe-crashing, and once frozen the beam sweep stops
-                       #   giving the motion parallax the localisation needs -> loc regresses ->
-                       #   never recovers. This makes freezing the WORST outcome (~-45 for a full
-                       #   timeout), forcing the motion that both exploration and localisation need.
-W_INGOAL = 0.40        # ratchet bonus per new-max consecutive-hold step (caps at hold_req*this)
-W_ENTER = 12.0         # one-shot the first step the footprint is in the goal disc this episode
-W_HOLD = 0.15          # per-step while the WHOLE footprint is in the goal disc: W_HOLD*(1 - d_centre/goal_r).
-                       #   Dense "centre up and stay" signal; caps at hold_req*W_HOLD (~3.75) << W_SUCCESS,
-                       #   needs the true footprint in -> non-farmable. Makes "placed in the goal -> park"
-                       #   net-positive from step 1.
-W_SMOOTH = 0.01        # tiny action-delta regulariser -- keeps the real motors from thrashing
+W_COLLIDE = 14.0       # the one-time cost of touching a cone or a wall.
+                       #   A cost of 25 was too much. Collisions fell to 24%, but the controller BALKED:
+                       #   time-outs rose to over 55% and successes kept falling. 14 means a crash hurts but
+                       #   is not terrifying. It is paired with a freer final approach and a pull towards the
+                       #   target. It is still below W_SUCCESS.
+W_TIME = 0.002         # a tiny cost on every step (it discourages driving in aimless circles)
+W_FAR = 0.03           # A STEADY cost for distance to the target that does NOT cancel out: reward -= W_FAR*min(1, gd/FAR_D0)
+                       #   on every step when the outline is NOT in the target circle, whatever the robot does. The approach shaping
+                       #   above cancels out to 0 if the robot freezes. So standing still cost only W_TIME + W_IDLE (about -87 per
+                       #   run), and several training runs learned to accept that. One ended with a reward of about -87, 100%
+                       #   time-outs, 0% collisions: a total freeze. This term makes freezing far from the target always worse than
+                       #   ANY progress towards it. It cannot be farmed: circling at a constant distance still costs, and rushing to
+                       #   a collision (shaping minus W_COLLIDE) still scores far below rushing to the target (shaping plus W_SUCCESS).
+                       #   The most it can cost in one run is W_FAR * HARD_STEP_CAP (about -67), about the same as W_IDLE and well
+                       #   below W_SUCCESS.
+FAR_D0 = 6.0           # metres. It scales the distance to the target (about the room's diagonal). gd/FAR_D0 is capped at 1.0.
+W_IDLE = 0.10          # a cost on every step while NEARLY STOPPED and not in the target circle. Every earlier training run
+                       #   fell into a "freeze for 30 s" trap: a time-out at about -15 beat moving and maybe crashing. And once
+                       #   frozen, the beam sweep stops giving the change in viewpoint that the position finding needs, so
+                       #   position finding got worse and never recovered. This makes freezing the WORST outcome (about -45
+                       #   for a full time-out). That forces the movement that both exploring and position finding need.
+W_INGOAL = 0.40        # the ratchet bonus for each new highest hold step (capped at hold_req times this)
+W_ENTER = 12.0         # paid once, on the first step when the outline is in the target circle during this run
+W_HOLD = 0.15          # a bonus on every step while the WHOLE outline is in the target circle: W_HOLD*(1 - d_centre/goal_r).
+                       #   A steady "move to the middle and stay" signal. It is capped at hold_req*W_HOLD (about 3.75), far
+                       #   below W_SUCCESS, and it needs the true outline to be inside, so it cannot be farmed. It makes
+                       #   "put in the target, then park" a net gain from the very first step.
+W_SMOOTH = 0.01        # a tiny penalty for changing commands. It stops the real motors from jerking back and forth.
 
-# reference-nav dense terms (reiniscimurs velodyne_env, IPAPRec). The
-# reward only ever PENALISED; nothing paid the policy to make DECISIVE progress
-# toward the goal or to EASE OFF a cone before hitting it. R26 (localiser + W_FAR)
-# showed the policy now knows the goal direction and beelines straight through the
-# cone field -> col ~55% and climbing. These add the two missing gradients.
-_REF_TERMS = True   # master switch for the 3 dense terms below. the (since removed) reward checks
-                    #   sets this False so its exact-value assertions stay clean; a dedicated
-                    #   test_ref_terms covers the terms themselves.
-K_FWD  = 0.05   # + per step: K_FWD * (v/V_MAX, clamped >=0) * max(0, cos(bearing-to-goal - yaw)).
-                #   Rewards driving TOWARD the goal (gate kills orbiting/backing away -> non-farmable).
-                #   Full traverse ~+8; K_FWD*HARD_STEP_CAP ~ +75 < W_SUCCESS=100.
-K_SPIN = 0.02   # - per step: K_SPIN * |w|/W_MAX -- discourage pirouetting in place.
-K_PROX = 0.09   # (Ch31: .05->.18, Ch32: .18->.09) - per step while 0 < nearest-cone clearance
-PROX_D = 0.55   # (Ch31: .45->.75, Ch32: .75->.55) < PROX_D AND gd > NEAR_D: K_PROX*(1-clr/PROX_D).
-                #   Ch32 GATES it off in the final approach (gd <= NEAR_D) -- the goal disc is
-                #   ringed by 5 cones (x 4.55-5.33; goal x 5.84), and a prox penalty there made
-                #   R28 BALK. The policy MUST be free to thread the goal ring. Non-farmable
-                #   (true footprint, bounded/step); a normal mid-course traverse still pays it.
-K_NEAR = 0.06   # (Ch32) + per step while not-in-goal and gd < NEAR_D: K_NEAR*(NEAR_D-gd)/NEAR_D.
-NEAR_D = 1.5    #   W_FAR's mirror image -- a NON-telescoping pull through the final stretch, to
-                #   beat the goal-ring balk. Bounded K_NEAR/step; needs true gd; a closed loop in
-                #   the near zone still eats W_TIME and forgoes W_SUCCESS -> not a farm. A real
-                #   approach collects it for ~15-40 steps (~ +0.5..+1.5) then W_SUCCESS.
+# More steady navigation terms (from the reference code reiniscimurs velodyne_env and IPAPRec). The reward
+# only ever PENALISED things. Nothing paid the controller to make STEADY progress
+# towards the target, or to EASE OFF a cone before hitting it. One training run (with position finding and
+# W_FAR) showed that the controller now knew the direction of the target, and went in a straight line
+# through the cones, with collisions at about 55% and rising. These add the two missing pulls.
+_REF_TERMS = True   # a master switch for the 3 steady terms below. The (since removed) reward checks
+                    #   set this to False to keep their exact-value tests clean. A separate test,
+                    #   test_ref_terms, covers the terms themselves.
+K_FWD  = 0.05   # A reward on every step: K_FWD * (v/V_MAX, at least 0) * max(0, cos(direction to the target - heading)).
+                #   It pays for driving TOWARDS the target. (The cos term stops it paying for orbiting or backing away, so it cannot be farmed.)
+                #   A full trip earns about +8. K_FWD*HARD_STEP_CAP is about +75, below W_SUCCESS = 100.
+K_SPIN = 0.02   # A cost on every step: K_SPIN * |w|/W_MAX. It discourages spinning on the spot.
+K_PROX = 0.09   # A cost on every step while 0 < the gap to the nearest cone < PROX_D, and gd > NEAR_D: K_PROX*(1-gap/PROX_D).
+PROX_D = 0.55   # It is switched off in the final approach (gd <= NEAR_D). The target circle is ringed by 5 cones
+                #   (x from 4.55 to 5.33; the target is at x 5.84), and a penalty for being close to cones there made one training
+                #   run BALK. The controller must be free to thread through the ring. It cannot be farmed (it uses the true
+                #   outline, and it is capped on each step), and an ordinary trip across the middle of the course still pays it.
+K_NEAR = 0.06   # A reward on every step while not in the target and gd < NEAR_D: K_NEAR*(NEAR_D-gd)/NEAR_D.
+NEAR_D = 1.5    #   This is the mirror image of W_FAR. It is a pull that does not cancel out, through the final stretch, to beat
+                #   the balk at the ring of cones. It is capped at K_NEAR per step, and it needs the true distance. Circling in the
+                #   near zone still costs W_TIME and gives up W_SUCCESS, so it cannot be farmed. A real approach collects it for
+                #   about 15 to 40 steps (about +0.5 to +1.5) and then gets W_SUCCESS.
 
-# spawn-position curriculum: a goal-centred band that widens LINEARLY with
-# progress p to the full footprint at p=1 (p>=1 reproduces the old fully-random
-# spawn exactly). Spawn HEADING stays fully random at every p.
-BAND0_X = 1.0             # p=0: spawn-X lower edge starts this far (m) short of goal_x
-BAND0_Y = 0.9             # p=0: spawn-Y half-band (m) either side of the goal centre-line
-BAND_RETRY_SHRINK = 0.9   # after a few failed validate_layout tries, ease the band toward full
+# The training schedule for the start position. A band around the target, which widens in a
+# straight line as progress p goes from 0 to 1, until it covers the whole area at p = 1. (At p >= 1 it
+# is exactly the old fully random start.) The start DIRECTION is fully random at every p.
+BAND0_X = 1.0             # at p = 0, the band's lower x edge starts this far (m) short of goal_x
+BAND0_Y = 0.9             # at p = 0, the band reaches this far (m) either side of the target's centre line
+BAND_RETRY_SHRINK = 0.9   # after a few failed validate_layout tries, ease the band towards the full area
 
 
 def _spawn_band(p, wm, L, Wd, gx, gy):
-    """(x_lo, x_hi, y_lo, y_hi) spawn bounds for curriculum progress p in [0,1].
-    p >= 1 -> the full footprint [wm, L-wm] x [wm, Wd-wm], EXACTLY (that is the
-    eval / deploy sampler, byte for byte). Below 1: a goal-centred band that grows
-    linearly -- x from [gx-BAND0_X, L-wm] out to [wm, L-wm]; y from +-BAND0_Y
-    about gy out to the full width."""
+    """Returns the start-area limits (x_lo, x_hi, y_lo, y_hi) for training progress p between 0 and 1.
+    At p >= 1 it is exactly the full area [wm, L-wm] x [wm, Wd-wm] (the same sampler as for
+    evaluation and for the real robot, step for step). Below 1 it is a band around the
+    target that grows in a straight line: x grows from [gx-BAND0_X, L-wm] out to [wm, L-wm], and y
+    grows from +-BAND0_Y around gy out to the full width."""
     if p >= 1.0:
         return wm, L - wm, wm, Wd - wm
     x_lo = wm + (gx - BAND0_X - wm) * (1.0 - p)
@@ -190,13 +188,13 @@ class AvoidEnv(gym.Env):
         self.sensor = sensor
         self.pinned = pinned
         self.course_mode = course_mode
-        # Default False: sim/rl/eval.py does its own startup localisation +
-        # disambiguating test-move externally (localize.SpinLocalizer.solve()
-        # now always returns TWO rival wall-only hypotheses -- resolving which
-        # one is true needs an actual test move the env can't perform inside
-        # reset()). `_startup_localize` below is kept only as a coarse,
-        # ambiguity-UNRESOLVED convenience for callers that just want odom
-        # seeded near the right spot (e.g. quick manual smoke tests).
+        # False by default. sim/rl/eval.py does its own start-up position finding, outside this
+        # class, together with a test movement to settle which of two rival guesses is right.
+        # (localize.SpinLocalizer.solve() used to always return TWO rival guesses from the walls
+        # alone. Settling which one was true needed a real test movement, which this class cannot do
+        # inside reset().) `_startup_localize` below is kept only as a rough shortcut that leaves the
+        # ambiguity UNSETTLED, for code that just wants the position counter set near the right spot
+        # (for example quick manual smoke tests).
         self.localize_on_reset = bool(localize_on_reset)
         self._loc_conf = 0.0
         self.rng = random.Random(seed)
@@ -204,51 +202,51 @@ class AvoidEnv(gym.Env):
         self.action_space = spaces.Box(-1.0, 1.0, (ACT_DIM,), np.float32)
         self.world: World | None = None
         self._n = 0
-        self._t_drive0 = 0.0            # world.t when the robot started driving (start_clock)
+        self._t_drive0 = 0.0            # the value of world.t when the robot started driving (see start_clock)
         self._act_buf: deque = deque()
-        self._scan = new_scan()         # rolling range scan (odom-world frame) -> obs
-        self._omap_true = new_map()     # measured points, true world frame (viewers only)
-        # PRIVILEGED, TRAINING-ONLY per-bin ground truth: was the most
-        # recent hit in this bin a cone (1.0) or not (0.0, default -- wall/clutter/
-        # no-hit). Never in the obs -- only a loss target for net.py's wall/cone
-        # classifier, which itself only ever reads the scan (RTSG stays zero; see
-        # docs/iteration-history.md).
+        self._scan = new_scan()         # the rolling picture of distances (in the robot's counting frame), used for the input values
+        self._omap_true = new_map()     # the measured points in the true room frame (for the viewers only)
+        # TRUE VALUES FOR TRAINING ONLY. For each direction bin: was the most recent hit in
+        # this bin a cone (1.0), or not (0.0, the default: a wall, clutter, or no hit)? These are never
+        # in the input values. They were only a target for training net.py's wall-or-cone
+        # classifier, which itself only ever reads the scan. So the gap between the simulation and the
+        # robot stays zero (see ITERATION_HISTORY.md).
         self._cone_gt = [0.0] * obs_spec.N_BINS
         self._prev = np.zeros(ACT_DIM, np.float32)
         self._prev_gd = 0.0
-        self._shape_sum = 0.0          # approach shaping banked this episode (unused since tweak #5)
-        self._hold_max = 0            # highest world.hold_steps seen this episode (W_INGOAL ratchet)
-        self._entered = False        # has the footprint been in the goal disc yet this episode (W_ENTER)
-        self.gamma = float(gamma)      # trainer discount, passed through; reserved (shaping is gamma=1)
+        self._shape_sum = 0.0          # the approach shaping collected during this run (not used since tweak #5)
+        self._hold_max = 0            # the highest world.hold_steps seen during this run (for the W_INGOAL ratchet)
+        self._entered = False        # whether the outline has been in the target circle yet during this run (for W_ENTER)
+        self.gamma = float(gamma)      # the trainer's discount, passed through and not used (the shaping uses exactly 1)
         self._hold_req = 25
-        self._cur_progress = 1.0        # 1.0 == full course; train.py lowers it early (curriculum)
+        self._cur_progress = 1.0        # 1.0 means the full course; train.py lowers it early on (the training schedule)
 
-    # -- training-only difficulty ramp (retired; eval never calls it) ---- #
+    # -- the training difficulty ramp (retired; evaluation never calls it) ---- #
     def set_curriculum(self, progress: float) -> None:
-        """progress in [0,1], global training progress. Drives TWO ramps together:
-        (1) cone size -- near-nub early, widening to straddle the real 1.0x build by
-        1.0; (2) spawn position -- a goal-centred band that grows linearly to the
-        whole footprint by 1.0 (see _spawn_band). Spawn HEADING is fully random at
-        every progress. At progress 1.0 the spawn band IS the full footprint, i.e.
-        identical to the historical fully-random spawn -- eval / deploy never call
-        this, so they always get that. The goal is never in the obs."""
+        """`progress` is the overall training progress, between 0 and 1. It drives TWO ramps together:
+        (1) cone size, which starts as a tiny stub and widens until it straddles the real 1.0x build
+        at 1.0; and (2) the start position, a band around the target that grows in a straight line
+        until it covers the whole area at 1.0 (see _spawn_band). The start DIRECTION is fully random
+        at every progress. At progress 1.0 the start band IS the whole area, which is identical to the
+        old fully random start. Evaluation and the real robot never call this, so they always get that.
+        The target position is never part of the input values."""
         self._cur_progress = float(np.clip(progress, 0.0, 1.0))
 
     def _hero_sized_layout(self, r: random.Random) -> CourseLayout:
-        """The course is ALWAYS the hero layout -- same 14 cone positions, same
-        footprint, same goal. Per-episode variation: one cone SIZE (uniform across
-        all 14) and the spawn pose. The curriculum widens the cone-size range AND
-        the spawn band (goal-centred -> whole footprint by progress 1.0; heading
-        always fully random). At progress 1.0 the spawn draw is byte-identical to
-        the old fully-random one. Re-validated for reachability; on repeated
-        rejection the spawn band widens toward full, then the canonical hero."""
+        """The course is ALWAYS the standard layout: the same 14 cone positions, the same
+        outline, the same target. What varies per run is one cone SIZE (the same for all 14) and
+        the start position. The training schedule widens the cone-size range AND the start band
+        (from around the target to the whole area at progress 1.0; the direction is always fully
+        random). At progress 1.0 the start draw is identical to the old fully random one. The layout is
+        checked again to make sure the target can be reached. If it keeps being rejected, the start band
+        widens towards the full area, and finally it falls back to the standard layout."""
         base = hero_layout()
         base_r = base.cones[0].radius
         base_h = base.cones[0].height
         cfg = CourseGeneratorCfg()
         wm = cfg.robot_radius_m + cfg.robot_clearance_margin_m
         p = self._cur_progress
-        # every printed cone is the same size, so the cones are never scaled
+        # Every printed cone is the same size, so the cones are never scaled
         lo = hi = 1.0
         if not self.pinned:
             x_lo, x_hi, y_lo, y_hi = _spawn_band(
@@ -260,12 +258,13 @@ class AvoidEnv(gym.Env):
             if self.pinned:
                 sx, sy, sh = base.spawn_x, base.spawn_y, base.spawn_heading_rad
             else:
-                # spawn: curriculum band for POSITION only; heading is FULLY RANDOM
-                # at every p. A heading curriculum (heading ~ goal_bearing early) was
-                # tried and REVERTED -- it made true heading correlate with position,
-                # so the net learned to predict heading from the weak position signal
-                # instead of from geometry, a cheat that collapsed at cur 1.0. Blind
-                # heading recovery has to be trained from step 0 with no such shortcut.
+                # Start: the training band sets the POSITION only. The direction is FULLY RANDOM at
+                # every p. We tried a direction schedule (direction close to the bearing of the
+                # target early on) and UNDID it. It made the true direction line up with the
+                # position, so the network learned to predict the direction from the weak position
+                # signal instead of from the shapes it saw. That was a cheat, and it collapsed at
+                # progress 1.0. Finding the direction without being told has to be trained from the very
+                # start, with no such shortcut.
                 sx = r.uniform(x_lo, x_hi)
                 sy = r.uniform(y_lo, y_hi)
                 sh = r.uniform(-math.pi, math.pi)
@@ -275,29 +274,29 @@ class AvoidEnv(gym.Env):
                 goal_x=base.goal_x, goal_y=base.goal_y, goal_radius_m=base.goal_radius_m,
                 spawn_x=sx, spawn_y=sy, spawn_heading_rad=sh)
             ok, why = validate_layout(cand, cfg)
-            if ok:                                        # the procedure's placement rule (docs/procedure.md):
-                return cand                               #   axle >= 0.20 m from every cone edge, wall, and the
-                                                          #   goal circle; any heading
-            hi = max(lo, hi * 0.9)                    # cones too fat to leave a path -> shrink, retry
-            if not self.pinned and i >= 3:            # tight band gets the first 4 tries; then ease toward
-                x_lo = wm + (x_lo - wm) * BAND_RETRY_SHRINK   #   full so a hard seed still places (no-op once full)
+            if ok:                                        # the placement rule from docs/procedure.md:
+                return cand                               #   the axle at least 0.20 m from every cone edge, wall and the
+                                                          #   edge of the target circle; any direction
+            hi = max(lo, hi * 0.9)                    # the cones are too fat to leave a path, so shrink them and try again
+            if not self.pinned and i >= 3:            # the tight band gets the first 4 tries; after that, ease towards
+                x_lo = wm + (x_lo - wm) * BAND_RETRY_SHRINK   #   the full area, so a hard course still gets a start spot (no change once full)
                 y_lo = wm + (y_lo - wm) * BAND_RETRY_SHRINK
                 y_hi = (base.width_m - wm) - ((base.width_m - wm) - y_hi) * BAND_RETRY_SHRINK
-        return base                                  # give up: canonical hero
+        return base                                  # give up and use the standard layout
 
-    # -- DR config -> robot ------------------------------------------ #
+    # -- the random variation (DR) is applied to the robot ------------------------------------------ #
     def _configure(self) -> None:
         ep = self.rng.randrange(1 << 30)
         r = self.rng
         cfg = dr.PINNED if self.pinned else dr.sample(seed=ep, run_idx=ep % 10,
                                                       n_runs=10, build_seed=ep // 10)
         son = self.sensor == "sonar"
-        z = self.pinned                              # pinned -> no fuzz
+        z = self.pinned                              # pinned means no random variation
 
         dyn = Dynamics(
             wheel_base=WHEEL_BASE_M * (1.0 if z else r.uniform(0.94, 1.06)),
             motor_gain=cfg.motor_gain,
-            motor_tau=0.12 if z else 0.10 + 0.05 * r.random(),   # [0.10,0.15]; odometry assumes 0.12
+            motor_tau=0.12 if z else 0.10 + 0.05 * r.random(),   # from 0.10 to 0.15; the robot's position tracking assumes 0.12
             heading_bias=np.deg2rad(cfg.heading_bias_deg_per_s),
             friction_slip=0.0 if z else max(0.0, (1.0 - cfg.floor_friction) * 0.35),
             ctrl_hz=50.0 if z else (r.uniform(40.0, 50.0) if son else r.uniform(47.0, 50.0)),
@@ -306,42 +305,44 @@ class AvoidEnv(gym.Env):
             latency_spike_prob=0.0 if z else cfg.latency_tail_prob,
             gain_sag=0.0 if z else cfg.drift_battery,
             motor_deadband=0.0 if z else cfg.motor_deadband,
-            # IMU gyro error -- MPU-6050 class after a power-on bias
-            # cal: ~1% scale, ~0.02 rad/s residual bias, ~0.01 rad/s white noise.
-            # MPU-6050 after a 1 s power-on still-calibration (odometry.calibrate):
-            # CONSERVATIVE -- ~0.4% scale, ~0.1 deg/s residual+thermal bias (~2 deg
-            # of heading over an 18 s run), ~0.3 deg/s per-sample noise (integrates
-            # down). Measure yours with tools/imu_bias_check and tighten if better.
-            # BOM-part values, datasheet + still-cal -- NOT yet measured on
-            # real hardware (parts not in hand). MPU-6050 after odometry.calibrate()'s
-            # 1 s still bias-null: in-run bias stability ~0.001 rad/s (~3.4 deg/min),
-            # rate-noise ~0.0035 rad/s (integrates down). BUILD.md: run tools/imu_bias_check
-            # + a wheel-radius calibration once parts arrive and set these to the measured
-            # numbers. SAME for both sensors (odom is sensor-agnostic).
+            # Errors of the turn sensor (gyro). The numbers below are for a part of the MPU-6050 class after
+            # its constant offset is measured at power-on. A conservative guess: about 0.4% scale error,
+            # about 0.1 degrees per second of leftover offset (from the offset and from temperature), which is
+            # about 2 degrees of heading over an 18 s run, and about 0.3 degrees per second of noise on each
+            # reading, which averages out over time. Measure yours with tools/imu_bias_check and tighten
+            # these numbers if the results are better.
+            # These values come from the datasheet and the offset measurement of the parts on the parts
+            # list. They have NOT yet been measured on real hardware (the parts are not in hand).
+            # After odometry.calibrate() measures the offset during its 1 s still period, the offset stays
+            # steady to about 0.001 rad/s (about 3.4 degrees a minute), and the noise on the turn rate is
+            # about 0.0035 rad/s (which averages out). BUILD.md says: once the parts arrive, run
+            # tools/imu_bias_check and a wheel-radius calibration, and put the measured numbers here. The
+            # SAME values are used for both sensors (the robot's position tracking does not depend on the sensor).
             gyro_scale=1.0 if z else r.uniform(0.996, 1.004),
             gyro_bias=0.0 if z else r.gauss(0.0, 0.0010),
             gyro_noise=0.0 if z else 0.0035,
-            # Hall quadrature encoders: scale error is wheel-radius tolerance
-            # (~+-0.8% caliper-set) -> ~0.04 m along-track over a 5 m traverse; edge jitter.
+            # Wheel sensors (Hall-effect, two channels): the scale error comes from the wheel-radius
+            # tolerance (about +-0.8% when set with calipers). That is about 0.04 m along the path over a 5 m
+            # trip. The noise comes from jitter at the signal edges.
             enc_scale=1.0 if z else r.uniform(0.992, 1.008),
             enc_noise=0.0 if z else 0.003,
-            # the sensors' own resolution -- structural, so on in pinned mode too:
-            # whole encoder counts at the robot's calibrated counts-per-rev, and the
-            # gyro's 16-bit output behind its 44 Hz on-chip filter (odometry.py config)
+            # The sensors' own resolution. It is part of how they work, so it stays on in pinned mode too:
+            # whole wheel counts at the robot's calibrated counts per wheel turn, and the gyro's 16-bit
+            # output behind its 44 Hz on-chip filter (the settings in odometry.py)
             enc_m_per_count=2.0 * math.pi * odometry.WHEEL_RADIUS_M / odometry.ENC_CPR,
             gyro_lsb_dps=odometry._GYRO_LSB_250DPS,
             gyro_dlpf_hz=44.0,
         )
         common = dict(
-            beam_z_m=cfg.sensor_mount_height_m,                     # print + assembly height tolerance
-            bearing_bias_deg=0.0 if z else r.gauss(0, 1.2),          # mount tolerance
+            beam_z_m=cfg.sensor_mount_height_m,                     # the height varies a little with printing and assembly
+            bearing_bias_deg=0.0 if z else r.gauss(0, 1.2),          # mounting tolerance
             range_bias_m=0.0 if z else r.gauss(0, 0.008),
             jitter_still_deg=0.1 if z else r.uniform(0.1, 0.5),
         )
         if son:
             sen = SensorModel(kind="sonar",
                               sweep_dps=cfg.sonar_spin_hz * 360.0,
-                              max_range_m=4.0,               # HC-SR04 reliable ceiling (== sensors.py 395 cm reject)
+                              max_range_m=4.0,               # the HC-SR04's reliable limit (the same as the 395 cm cut-off in sensors.py)
                               fwd_offset_m=0.088 if z else cfg.sonar_fwd_offset_m,
                               arm_m=0.040 if z else cfg.sonar_arm_m,
                               sweep_wobble=0.0 if z else cfg.sonar_spin_wobble,
@@ -354,45 +355,45 @@ class AvoidEnv(gym.Env):
                               jitter_moving_deg=0.1 if z else r.uniform(0.8, 2.5),
                               ring_min_cm=0.0 if z else cfg.sonar_ring_min_cm,
                               phantom_prob=0.0 if z else cfg.sonar_multipath_prob,
-                              # self-occlusion: the AS5600 encoder gantry -- STRUCTURAL,
-                              # stays on in pinned mode. RTSG: src/robot/sensors.py
-                              # nulls the identical arc; hardware/verify_fit.py asserts
-                              # the half-angle == the CAD shadow.
+                              # The blind slice: the AS5600 gantry blocks the view. This is part of how it works,
+                              # so it stays on in pinned mode. The simulation must match the robot exactly:
+                              # src/robot/sensors.py blanks out the identical angles, and hardware/verify_fit.py
+                              # checks that the half-angle equals the shadow in the 3D design.
                               blind_half_deg=cfg.sonar_blind_half_deg,
                               blind_center_deg=dr.SONAR_BLIND_CENTER_DEG,
                               jitter_v_ref=0.2, **common)
         else:
             sen = SensorModel(kind="lidar",
-                              scan_hz=cfg.lidar_scan_hz,     # LD19 rotor speed: sets sample age
+                              scan_hz=cfg.lidar_scan_hz,     # the LD19 head's turn speed, which sets how old a reading is
                               sweep_dps=LIDAR_STREAM_SWEEP_DPS,
-                              pitch_deg=cfg.lidar_pitch_err_deg,       # mast not perfectly level
-                              max_range_m=12.0,              # LD19 rated range
+                              pitch_deg=cfg.lidar_pitch_err_deg,       # the pedestal is not perfectly level
+                              max_range_m=12.0,              # the LD19's rated range
                               fwd_offset_m=0.088 if z else cfg.lidar_fwd_offset_m,
                               beam_half_deg=LIDAR_BEAM_HALFWIDTH_DEG,
                               range_noise_m=cfg.lidar_range_noise_m,
-                              range_quant_m=0.0 if z else 0.015,      # LD19 ~15 mm resolution
-                              dropout=cfg.lidar_dropout_frac,          # LD19 baseline no-return rate (~2%)
-                              # matte plastic cones aren't glossy -> multipath-short is rare
+                              range_quant_m=0.0 if z else 0.015,      # the LD19's resolution is about 15 mm
+                              dropout=cfg.lidar_dropout_frac,          # the LD19's normal rate of no-return readings (about 2%)
+                              # Matte plastic cones are not shiny, so readings that are too short because of
+                              # a bounce are rare
                               misread_prob=0.0 if z else r.uniform(0.0, 0.012),
-                              # ...and they aren't a *dark* target: only a little grazing loss off
-                              # the curved face. cfg.lidar_dark_dropout (0.10-0.55) is for real
-                              # low-reflectivity obstacles -- the 14-cone course has none.
+                              # ... and they are not a *dark* target either: only a little is lost at a grazing
+                              # angle off the curved face. cfg.lidar_dark_dropout (0.10 to 0.55) is for real
+                              # obstacles that reflect little light. The 14-cone course has none.
                               dark_dropout=0.0 if z else r.uniform(0.0, 0.06),
                               jitter_moving_deg=0.1 if z else r.uniform(0.3, 1.3),
-                              blind_half_deg=cfg.lidar_blind_half_deg,   # LD19 ribbon-exit sector (small)
+                              blind_half_deg=cfg.lidar_blind_half_deg,   # the small slice where the LD19's cable leaves it
                               blind_center_deg=dr.LIDAR_BLIND_CENTER_DEG,
                               jitter_v_ref=0.2, **common)
 
-        # The arena is a sealed 12x20 ft box built from coroplast: a wall on all
-        # FOUR sides, right at the taped boundary (a few mm of build slop, no gap,
-        # never an opening). The beam terminates at the wall the policy localises
-        # against.
+        # The arena is a closed 12 by 20 ft box made of coroplast, with a wall on all FOUR sides
+        # right at the taped edge (a few millimetres of slack from building it, no gap, never an
+        # opening). The beam ends at the wall, and the controller finds its position against it.
         sb = getattr(cfg, "venue_wall_setback_m", 0.03)
         wall_setback = {k: (0.0 if z else r.uniform(0.0, sb))
                         for k in ("xmin", "xmax", "ymin", "ymax")}
 
-        # training ("random" mode) -> ALWAYS the hero layout, only per-episode cone
-        # size varies. "hero"/"heldout" eval modes keep their own course source.
+        # Training ("random" mode) ALWAYS uses the standard layout; only the cone size changes from
+        # run to run. The "hero" and "heldout" evaluation modes keep their own source of courses.
         fixed_layout = self._hero_sized_layout(r) if self.course_mode == "random" else None
 
         self.world = World(
@@ -402,41 +403,41 @@ class AvoidEnv(gym.Env):
             spawn_pos_jitter_m=0.0 if z else 0.03,
             spawn_yaw_jitter_deg=0.0 if z else 3.0,
             cone_pos_jitter_m=0.0 if z else cfg.obstacle_pos_noise_m,
-            n_clutter=0,                                  # sealed coroplast arena: only cones inside
+            n_clutter=0,                                  # a closed coroplast arena, with only the cones inside
             wall_setback=wall_setback,
             ep_len_s=EP_LEN_S,
         )
-        # hold counter is in loop iterations; both sim and policy_runner tick their
-        # loop at the SAME nominal rate, so this is a fixed count, not ctrl_hz-scaled
+        # The hold counter counts loop steps. The simulation and policy_runner both run their loops
+        # at the SAME usual rate, so this is a fixed count, not one scaled by ctrl_hz
         self._hold_req = max(1, round(HOLD_S / DT_NOM))
         self._act_buf = deque([np.zeros(ACT_DIM, np.float32)] * dyn.act_delay_steps,
                               maxlen=max(1, dyn.act_delay_steps))
 
-    # -- observation ---------------------------------------------- #
+    # -- the input values ---------------------------------------------- #
     def _obs(self) -> np.ndarray:
         w = self.world
-        b_deg, r_cm = w.beam_reading()          # one live sweep sample (has RNG side effects)
-        self._last_beam = (b_deg, r_cm)         # the SAME sample build_obs consumes --
-                                                #   handed to the shared navigator's beam-reactive
-                                                #   layer; no extra beam_reading() call, no RNG hit.
-        # SAME builder the robot runs -- src/robot/obs_spec.build_obs. Pose/vel are
-        # the ONBOARD dead-reckoned estimate (w.ox/oy/oyaw), never the true pose;
-        # odom is seeded (0,0,0) at power-on. build_obs bins this step's sample into
-        # self._scan by its odom-world bearing (identical code on the robot).
+        b_deg, r_cm = w.beam_reading()          # one live sweep reading (it uses the random generator, so it has side effects)
+        self._last_beam = (b_deg, r_cm)         # the SAME reading that build_obs uses. It is handed to the shared
+                                                #   navigator's close-range safety layer, with no extra
+                                                #   beam_reading() call and no extra use of the random generator.
+        # The SAME builder the robot runs: src/robot/obs_spec.build_obs. The position and speed are
+        # the robot's own ESTIMATE (w.ox, w.oy, w.oyaw), never the true position. The estimate
+        # starts at (0, 0, 0) at power-on. build_obs puts this step's reading into
+        # self._scan by its direction in the robot's counting frame (identical code on the robot).
         obs = build_obs(b_deg, r_cm, w.ox, w.oy, w.oyaw, w.ov, w.ow, self._prev,
                         self._scan)
-        # parallel TRUE-world-frame map, for the viewers only (never in the obs):
-        # the hit re-derived from the true scan origin + true heading, recorded on
-        # exactly the condition build_obs uses so the two maps stay in step.
+        # A parallel map in the TRUE room frame, for the viewers only (never in the input values).
+        # The hit is worked out again from the true start of the scan and the true heading, and it
+        # is recorded under exactly the same condition that build_obs uses, so the two maps stay in step.
         r_cm_c = min(r_cm, BEAM_MAX_M * 100.0)
         if r_cm_c < BEAM_MAX_M * 100.0 - 0.1:
             r_m = r_cm_c / 100.0
             wa = w.yaw + math.radians(b_deg)
             sox, soy = w._scan_origin(b_deg)
             self._omap_true.add(sox + r_m * math.cos(wa), soy + r_m * math.sin(wa))
-            # privileged ground truth for THIS bin -- same odom-world
-            # binning obs_spec.build_obs just used (odom yaw, not true yaw, so the
-            # index lines up with the bin build_obs actually wrote into).
+            # The TRUE value for this bin. It uses the same sorting by direction in the robot's counting
+            # frame as obs_spec.build_obs just used (the counted heading, not the true heading, so the index
+            # lines up with the bin that build_obs actually wrote into).
             wb = obs_spec._wrap(w.oyaw + math.radians(b_deg))
             idx = int((wb + math.pi) / obs_spec._BIN_W)
             if idx >= obs_spec.N_BINS:
@@ -447,47 +448,48 @@ class AvoidEnv(gym.Env):
     _N_SPIN = None
 
     def _startup_localize(self) -> None:
-        """The robot holds STILL ~SPIN_SECONDS while the sensor sweeps; the SAME
-        shared SpinLocalizer (src/robot/localize.py) policy_runner runs at
-        power-on Monte-Carlo scan-matches the sparse (bearing,range) stream
-        against the known room + 14-cone map and seeds odom with the resolved
-        room pose. RTSG zero. Runs AFTER world.reset() drew the spawn and consumes
-        no spawn RNG -> regcap byte-identical."""
+        """The robot stands STILL for about SPIN_SECONDS while the sensor sweeps. The SAME
+        shared SpinLocalizer (src/robot/localize.py) that policy_runner runs at power-on tries
+        many positions against the scattered (direction, distance) readings and the known room and
+        14-cone map. It then sets the robot's position counter to the position it finds in the room.
+        The gap between the simulation and the robot is zero. This runs AFTER world.reset() has drawn the
+        start position, and it uses none of the random numbers for the start, so the results
+        stay byte-for-byte the same as before."""
         w = self.world
         if AvoidEnv._N_SPIN is None:
             AvoidEnv._N_SPIN = int(round(SPIN_SECONDS / DT_NOM))
         bh = w.sen.beam_half_deg if self.sensor == "sonar" else 0.5
         loc = SpinLocalizer(beam_half_deg=bh)
-        # the robot NULLS the gyro bias during this dead-still phase
-        # (odometry.Odometry.calibrate) and the encoders read ~0, so its odom pose
-        # does not move while it sweeps. Mirror that: hold odom fixed across the
-        # spin (w.step still advances the true pose / sensor sweep / RNG).
+        # During this perfectly still period, the robot MEASURES the gyro's constant offset
+        # (odometry.Odometry.calibrate) and the wheel sensors read about 0, so its position counter
+        # does not move while it sweeps. Copy that: hold the counter fixed during the
+        # spin. (w.step still moves the true position, the sensor sweep and the random numbers on.)
         _o0 = (w.ox, w.oy, w.oyaw)
         for _ in range(AvoidEnv._N_SPIN):
-            w.step(0.0, 0.0)                          # stationary sweep
+            w.step(0.0, 0.0)                          # sweeping while standing still
             b_deg, r_cm = w.beam_reading()
             loc.feed(b_deg, r_cm, _o0[2], _o0[0], _o0[1])
         w.ox, w.oy, w.oyaw = _o0
-        est = loc.solve()          # -> (hypA, hypB, conf) or None -- see class docstring
+        est = loc.solve()          # returns (guess A, guess B, confidence), or None. See the description of the class
         if est is not None:
             hyp_a, _hyp_b, conf = est
-            w.ox, w.oy, w.oyaw, _inl = hyp_a   # UNRESOLVED pick -- see __init__ note
+            w.ox, w.oy, w.oyaw, _inl = hyp_a   # an UNSETTLED pick; see the note in __init__
             self._loc_conf = conf
         else:
             self._loc_conf = 0.0
-        # restore an episode-fresh transient start (true pose untouched -- v=0 the
-        # whole spin; bearing_deg keeps its swept value, a real sensor doesn't
-        # rewind its sweep between the spin and step 1).
+        # Put the run back to a fresh start. The true position is untouched (the speed was 0 for
+        # the whole spin). bearing_deg keeps its swept value, because a real sensor does not
+        # wind back its sweep between the spin and step 1.
         w.t = 0.0
         w.v = w.w = w.ov = w.ow = 0.0
         w.hold_steps = 0
 
-    # -- gym API ------------------------------------------------ #
+    # -- the Gymnasium interface ------------------------------------------------ #
     def start_clock(self) -> None:
-        """Start the episode timeout now. The timeout counts from when the robot starts
-        driving, after its startup self-location (docs/procedure.md#the-course, "Timeout"), exactly as
-        policy_runner starts its clock; callers that run their own startup (eval.py,
-        view_web.py) call this once the pose is resolved."""
+        """Starts the time limit for the run now. The time limit counts from when the robot starts
+        driving, after it has found its position at the start (see docs/procedure.md#the-course, "How
+        a run ends"). This is exactly when policy_runner starts its clock. Code that runs its own
+        start-up (eval.py, view_web.py) calls this once the position is found."""
         self._t_drive0 = self.world.t
 
     def reset(self, *, seed=None, options=None):
@@ -496,12 +498,12 @@ class AvoidEnv(gym.Env):
         self._configure()
         self.world.reset()
         if self.localize_on_reset:
-            self._startup_localize()                  # spin + scan-match -> seeds w.ox/oy/oyaw
-        # privileged, training-only: did the startup localiser resolve
-        # the ~180 sign, or is this a flipped seed? Flipped-seed episodes have a
-        # contradictory obs vs any expert / goal-directed target, so ppo.py masks
-        # them from the POLICY loss (value + aux still learn from them). ~15% of
-        # random placements. eval / deploy never read this.
+            self._startup_localize()                  # spin and compare the scan, then set w.ox, w.oy, w.oyaw
+        # For training only (true values): did the start-up position finder settle which end is which
+        # (the 180-degree flip), or is this a flipped start? A flipped run has input values that contradict
+        # any expert or goal-directed target, so ppo.py hides these runs from the controller's loss
+        # (the value and helper learning still use them). This is about 15% of random starts.
+        # Evaluation and the real robot never read this.
         self.start_clock()
         w = self.world
         _herr = abs(math.atan2(math.sin(w.oyaw - w.yaw), math.cos(w.oyaw - w.yaw)))
@@ -512,83 +514,81 @@ class AvoidEnv(gym.Env):
         self._shape_sum = 0.0
         self._hold_max = 0
         self._entered = False
-        self._scan = new_scan()         # fresh rolling range scan (odom-world frame -> obs)
-        self._omap_true = new_map()     # fresh episode map (true frame -> viewers)
-        self._cone_gt = [0.0] * obs_spec.N_BINS   # fresh privileged wall/cone ground truth
+        self._scan = new_scan()         # a fresh rolling picture of distances (in the robot's counting frame), used for the input values
+        self._omap_true = new_map()     # a fresh map for this run (in the true frame, for the viewers)
+        self._cone_gt = [0.0] * obs_spec.N_BINS   # fresh true wall-or-cone values
         _ret = self._obs()
-        # policy_runner's `scan` is EMPTY until its first control-loop step -- the
-        # startup spin never calls build_obs. self._obs() above stamped one sample
-        # for the returned reset obs; clear it so step 0 stamps into a fresh scan,
-        # exactly as on the robot.
+        # policy_runner's `scan` is EMPTY until its first control step. The start-up spin never
+        # calls build_obs. The self._obs() call above put one reading in for the input values it
+        # returns from reset. Clear it, so step 0 writes into a fresh scan, exactly as on the robot.
         self._scan = new_scan()
         return _ret, {}
 
     def step(self, action):
         a = np.clip(np.asarray(action, np.float32), -1.0, 1.0)
         self._act_buf.append(a.copy())
-        da = self._act_buf[0]                              # delayed command actually applied
+        da = self._act_buf[0]                              # the delayed command that is really applied
         v_cmd = (da[0] * 0.5 + 0.5) * V_MAX
         w_cmd = da[1] * W_MAX
         self.world.step(v_cmd, w_cmd)
         self._n += 1
 
-        # ---- reward: discounted approach shaping (refunded on any non-success end),
-        #      +W_SUCCESS on a held goal, -W_COLLIDE on a cone/wall contact ----
+        # ---- The reward: approach shaping (kept after any ending that is not a success), plus
+        #      +W_SUCCESS for holding the target, and -W_COLLIDE for touching a cone or a wall ----
         gd = self.world.goal_dist()
-        # potential-based, gamma=1 form: telescopes EXACTLY to W_APPROACH*(gd0 - gd_T)
-        # over an episode, so a kept-on-timeout total is pure net progress toward the
-        # goal (no episode-length drift) and a closed loop nets exactly 0.
-        shape = W_APPROACH * (self._prev_gd - gd)                   # + toward the goal
+        # In this form (exactly 1 for the discount), the terms cancel out to exactly W_APPROACH*(gd0 - gd_T)
+        # over a run. So the total kept after a time-out is pure net progress towards the
+        # target (it does not depend on how long the run was), and a closed loop adds up to exactly 0.
+        shape = W_APPROACH * (self._prev_gd - gd)                   # positive when moving towards the target
         r = shape
         self._shape_sum += shape
         self._prev_gd = gd
-        hs = self.world.hold_steps                                 # consecutive steps footprint in goal disc
-        if hs > self._hold_max:                                    # ratchet: pay only for NEW hold progress
-            r += W_INGOAL * (hs - self._hold_max)                  #   (caps at hold_req*W_INGOAL; no in/out farm)
+        hs = self.world.hold_steps                                 # the number of steps in a row with the outline in the target circle
+        if hs > self._hold_max:                                    # the ratchet: pay only for NEW hold progress
+            r += W_INGOAL * (hs - self._hold_max)                  #   (capped at hold_req*W_INGOAL; going in and out cannot earn extra)
             self._hold_max = hs
-        if hs > 0 and not self._entered:                           # one-shot breadcrumb: first time in the disc
+        if hs > 0 and not self._entered:                           # paid once: the first time inside the circle
             r += W_ENTER
             self._entered = True
-        if self.world.in_goal():                                   # whole footprint in the disc -> centre up + STAY
-            r += W_HOLD * (1.0 - min(1.0, gd / self.world.goal_r)) #   dense, capped hold_req*W_HOLD << W_SUCCESS,
-                                                                  #   needs the TRUE footprint in -> non-farmable.
-                                                                  #   "placed in the goal" is net-positive from step 1.
-        r -= W_TIME                                                # tiny time cost
-        if not self.world.in_goal():                              # (Ch29) DENSE far-from-goal bleed: does NOT
-            r -= W_FAR * min(1.0, gd / FAR_D0)                     #   telescope, so a freeze far from the goal is
-                                                                  #   no longer "safe" -- strictly dominated by progress
-        if hs == 0 and abs(self.world.v) < 0.35 * V_MAX:           # slow/stopped, not in the goal ->
-            r -= W_IDLE                                            #   decisive motion (scan parallax needs it)
-        # dense nav shaping terms -- privileged (policy never sees
-        # this, it only steers training, like every W_*). Reward DECISIVE motion
-        # toward the goal, a NON-telescoping closing pull through the final
-        # stretch, no pirouetting, ease off cones EXCEPT in the final approach.
-        # _REF_TERMS is the master switch (the reward checks turned it off for their
-        # exact-value asserts; test_ref_terms covers these terms directly).
+        if self.world.in_goal():                                   # the whole outline is in the circle, so go to the middle and STAY
+            r += W_HOLD * (1.0 - min(1.0, gd / self.world.goal_r)) #   a steady bonus, capped at hold_req*W_HOLD, far below W_SUCCESS.
+                                                                  #   It needs the TRUE outline inside, so it cannot be farmed.
+                                                                  #   "Put in the target" is a net gain from step 1.
+        r -= W_TIME                                                # a tiny cost for time
+        if not self.world.in_goal():                              # a STEADY cost for being far from the target. It does NOT
+            r -= W_FAR * min(1.0, gd / FAR_D0)                     #   cancel out, so freezing far from the target
+                                                                  #   is no longer "safe": any progress beats it
+        if hs == 0 and abs(self.world.v) < 0.35 * V_MAX:           # slow or stopped, and not in the target, so
+            r -= W_IDLE                                            #   it must move (the scan needs movement to change viewpoint)
+        # Steady navigation terms. The controller never sees these; they only
+        # steer training, like every W_ value. They reward STEADY movement towards the target, a pull
+        # that does not cancel out through the final stretch, no spinning on the spot, and easing off near
+        # cones EXCEPT in the final approach. _REF_TERMS is the master switch (the reward checks turned it
+        # off for their exact-value tests; test_ref_terms covers these terms directly).
         if _REF_TERMS:
-            if not self.world.in_goal() and gd < NEAR_D:           # (Ch32) NON-telescoping closing
-                r += K_NEAR * (NEAR_D - gd) / NEAR_D               #   pull -- beats the goal-ring balk
+            if not self.world.in_goal() and gd < NEAR_D:           # a closing pull that does not cancel out,
+                r += K_NEAR * (NEAR_D - gd) / NEAR_D               #   which beats the balk at the ring of cones
             _gb = math.atan2(self.world.goal_y - self.world.y,
-                             self.world.goal_x - self.world.x)      # TRUE bearing to goal
+                             self.world.goal_x - self.world.x)      # the TRUE direction to the target
             _toward = math.cos(obs_spec._wrap(_gb - self.world.yaw))
             if _toward > 0.0 and self.world.v > 0.0:
                 r += K_FWD * (self.world.v / V_MAX) * _toward
             r -= K_SPIN * abs(self.world.w) / W_MAX
             _clr = self.world.min_clearance_m()
-            if 0.0 < _clr < PROX_D and gd > NEAR_D:                # (Ch32) NO prox penalty in the
-                r -= K_PROX * (1.0 - _clr / PROX_D)                #   final approach -- thread the ring
-        if self._n > 1:                                            # step 1 has no prior command
-            r -= W_SMOOTH * float(np.sum((a - self._prev) ** 2))   # anti-thrash regulariser (<= 0)
+            if 0.0 < _clr < PROX_D and gd > NEAR_D:                # NO penalty for being close to cones in the
+                r -= K_PROX * (1.0 - _clr / PROX_D)                #   final approach, so it can thread through the ring
+        if self._n > 1:                                            # step 1 has no earlier command
+            r -= W_SMOOTH * float(np.sum((a - self._prev) ** 2))   # a penalty against jerking (zero or less)
         self._prev[:] = a
 
-        # ---- outcomes: hit anything = FAILURE, held goal = SUCCESS, 30 s = timeout;
-        #      all of them restart the episode ----
+        # ---- The outcomes. Hitting anything is a FAILURE, holding the target is a SUCCESS, and
+        #      reaching the time limit is a time-out. All of them restart the run. ----
         terminated = truncated = False
         info = {}
-        if self.world.collided():                                  # cone or clutter contact
+        if self.world.collided():                                  # a cone or a piece of clutter was touched
             terminated = True
             info["outcome"] = "collision"
-        elif self.world.out_of_bounds():                           # chassis rect touched a perimeter wall
+        elif self.world.out_of_bounds():                           # the robot's rectangle touched an outer wall
             terminated = True
             info["outcome"] = "out_of_bounds"
         elif self.world.succeeded(self._hold_req):
@@ -598,42 +598,41 @@ class AvoidEnv(gym.Env):
             truncated = True
             info["outcome"] = "timeout"
 
-        # The approach shaping is ALWAYS kept (no refund on any ending). It
-        # telescopes to net progress toward the goal; a closed loop nets ~0, so it
-        # can't be farmed by circling. "Dive at the goal then crash" nets
-        # ~net_progress - W_COLLIDE - time, still far below a real success (+~116)
-        # and below just timing out there, so there's no incentive to crash. An
-        # earlier refund-on-collision version taught the policy that APPROACHING is
-        # a trap (GAE propagated the -shape_sum spike back onto the approach) and
-        # it collapsed to stalling -- do not reintroduce it.
+        # The approach shaping is ALWAYS kept (it is never refunded on any ending). It cancels out
+        # to net progress towards the target, and a closed loop adds up to about 0, so circling cannot
+        # earn points. "Dive at the target, then crash" scores about
+        # net progress minus W_COLLIDE minus time, which is still far below a real success (about +116)
+        # and below just timing out there. So there is no reason to crash. An
+        # earlier version that refunded the shaping after a collision taught the controller that
+        # APPROACHING is a trap (the learning method spread the big negative spike back onto the
+        # approach steps), and it collapsed to standing still. Do not bring that back.
         oc = info.get("outcome")
         if oc in ("collision", "out_of_bounds"):
-            r -= W_COLLIDE                  # one-shot contact cost (shaping kept)
+            r -= W_COLLIDE                  # the one-time cost of touching something (the shaping is kept)
         elif oc == "cleared":
-            r += W_SUCCESS                  # shaping kept + the big bonus
+            r += W_SUCCESS                  # the shaping is kept, plus the big bonus
 
         info["min_clearance_cm"] = self.world.min_clearance_m() * 100.0
         info["goal_dist_m"] = gd
-        info["t_s"] = self.world.t - self._t_drive0     # driving time, as the robot reports it
-        info["seed_ok"] = self._seed_ok          # 1 = localiser sign OK, 0 = flipped
-        # PRIVILEGED, TRAINING-ONLY: the ROOM<->ODOM transform the policy must
-        # recover -- translation + heading mod-PI + a SIGN bit
-        # (which of the 2 mod-PI axis-ends is actually
-        # forward -- fwd = cos(dyaw) >= 0). Fed to a small aux head (net.py /
-        # ppo.py) that bootstraps the GRU's localisation. Never in the obs,
-        # never in ActorOnnx / export -> real-to-sim gap = ZERO.
+        info["t_s"] = self.world.t - self._t_drive0     # the driving time, as the robot reports it
+        info["seed_ok"] = self._seed_ok          # 1 means the position finder got the direction right, 0 means it is flipped
+        # TRUE VALUES FOR TRAINING ONLY: the shift and turn between the ROOM frame and the robot's
+        # counting frame, which the controller had to learn to work out: the shift, the heading modulo a
+        # half-turn, and a SIGN bit (which of the 2 ends of the line is actually forward:
+        # forward is cos(dyaw) >= 0). These feed a small helper part (net.py and ppo.py) that gives the
+        # learning network's memory a start on finding its position. They are never in the input values
+        # and never in the exported network, so the gap between the simulation and the robot is ZERO.
         w = self.world
         dyaw = w.yaw - w.oyaw
-        dyaw2 = 2.0 * dyaw                       # cos/sin are periodic -- no wrap needed before doubling
+        dyaw2 = 2.0 * dyaw                       # cos and sin repeat every full turn, so no wrapping is needed before doubling
         fwd = 1.0 if math.cos(dyaw) >= 0.0 else 0.0
         info["true_pose"] = ((w.x - w.ox) / obs_spec.COURSE_LEN_X,
                              (w.y - w.oy) / obs_spec.COURSE_WID_Y,
                              math.cos(dyaw2), math.sin(dyaw2), fwd)
-        # PRIVILEGED, TRAINING-ONLY: per-TOKEN (N_BINS//4) wall/cone
-        # ground truth, downsampled to match net.py ScanEncoder's token
-        # granularity -- the loss target for the learned wall/cone classifier
-        # that net.py runs on every real (non-privileged) forward pass. Never in
-        # the obs; the classifier itself only ever reads the scan.
+        # TRUE VALUES FOR TRAINING ONLY: wall-or-cone for each TOKEN (N_BINS//4),
+        # reduced to match the token size of net.py's ScanEncoder. It is the target for training the
+        # learned wall-or-cone classifier that net.py runs on every real (non-secret) pass.
+        # It is never in the input values; the classifier itself only ever reads the scan.
         n_tok = obs_spec.N_BINS // 4
         info["cone_gt"] = tuple(
             sum(self._cone_gt[i * 4:i * 4 + 4]) / 4.0 for i in range(n_tok)

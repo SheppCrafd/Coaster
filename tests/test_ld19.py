@@ -1,4 +1,4 @@
-"""src/robot/lidar_ld19.py against a fake serial port carrying synthetic, CRC-valid packets."""
+"""Tests src/robot/lidar_ld19.py against a fake serial port. The port carries made-up data packets that pass the damage check (CRC)."""
 import random
 import struct
 import sys
@@ -10,7 +10,7 @@ import support  # noqa: F401  (import paths)
 
 
 class FakeSerial:
-    """pyserial-like port: everything written to `data` is already waiting."""
+    """A fake port that works like pyserial's: everything put in `data` is already waiting to be read."""
 
     def __init__(self, *a, **k):
         self.data = bytearray()
@@ -29,8 +29,8 @@ class FakeSerial:
 
 
 class TimedSerial(FakeSerial):
-    """Releases bytes at the LD19's line rate (230400 8N1 = 23040 B/s). read(n) blocks
-    until n bytes have arrived or `timeout` passes, as pyserial does."""
+    """A fake port that releases bytes at the LD19's real speed (230400 baud, 8N1, which is 23040 bytes a
+    second). read(n) waits until n bytes have arrived or `timeout` passes, as pyserial does."""
     RATE = 23040.0
 
     def __init__(self, stream, timeout=0.1):
@@ -67,7 +67,7 @@ def packet(start_deg, end_deg, dists_mm, inten=200, speed=3600):
 
 
 def rev(dist=1000, first=0.0):
-    """One revolution: 30 packets of 12 points, 12 deg each, starting at `first`."""
+    """One full turn: 30 packets of 12 points each, covering 12 degrees per packet, starting at `first`."""
     return b"".join(packet((first + 12 * k) % 360, (first + 12 * k + 11) % 360, [dist] * 12)
                     for k in range(30))
 
@@ -134,16 +134,16 @@ class Cloud(unittest.TestCase):
 
 
 class Handedness(unittest.TestCase):
-    """The LD19 measures clockwise; the robot frame is counter-clockwise (+90 = left)."""
+    """The LD19 counts angles clockwise, but the robot counts them anticlockwise (+90 is left)."""
 
     def test_clockwise_angle_becomes_counter_clockwise_bearing(self):
-        self.assertAlmostEqual(L.robot_bearing(90.0), -90.0)      # LD19 90 deg cw = robot's right
-        self.assertAlmostEqual(L.robot_bearing(270.0), 90.0)      # 270 cw = left
+        self.assertAlmostEqual(L.robot_bearing(90.0), -90.0)      # 90 degrees clockwise on the LD19 is the robot's right
+        self.assertAlmostEqual(L.robot_bearing(270.0), 90.0)      # 270 clockwise is the robot's left
         self.assertAlmostEqual(L.robot_bearing(0.0), 0.0)
 
     def test_a_return_on_the_right_lands_in_the_right_sector(self):
         d = device()
-        # 12 returns from raw 80..91 deg clockwise: the robot's right-hand side
+        # 12 readings from raw angles 80 to 91 degrees clockwise: the robot's right-hand side
         d._ser.data += packet(80.0, 91.0, [600] * 12) + packet(0.0, 11.0, [0] * 12) * 30
         front, left, right, _rpm = d.read_sectors(timeout_s=0.2)
         self.assertEqual(right, 60.0)
@@ -162,7 +162,7 @@ class Handedness(unittest.TestCase):
 
     def test_forward_offset_round_trip(self):
         d = device()
-        d._ser.data += packet(10.0, 10.0, [450] * 12)           # dowel dead ahead, mount turned 10 deg
+        d._ser.data += packet(10.0, 10.0, [450] * 12)           # a dowel straight ahead, with the mount turned 10 degrees
         offset, _ = d.nearest_bearing(timeout_s=0.05)
         d2 = device()
         d2._off = offset
@@ -182,8 +182,8 @@ class Budget(unittest.TestCase):
             took.append((time.perf_counter() - t) * 1000.0)
             time.sleep(0.008)
         took.sort()
-        # median, so one scheduler hiccup on a busy machine can't fail it; the old
-        # driver's median was ~14 ms
+        # the median is used, so that one short delay on a busy computer cannot fail the test. The old
+        # driver's median was about 14 ms
         self.assertLess(took[len(took) // 2], 8.0)
         self.assertGreater(len(d._cloud), 100)
 
