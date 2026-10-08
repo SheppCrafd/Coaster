@@ -37,8 +37,8 @@ builds and in the simulator.
    short-range reactive layer slows or stops the robot if the beam shows
    something close.
 
-Plain-language walkthrough: [`docs/how-it-works.md`](docs/how-it-works.md).
-Technical detail: [`docs/how-it-works.md`](docs/how-it-works.md). Every approach tried
+Plain-language walkthrough and technical detail: [`docs/how-it-works.md`](docs/how-it-works.md).
+Every approach tried
 along the way, with results: [`docs/iteration-history.md`](docs/iteration-history.md).
 
 ## Simulation

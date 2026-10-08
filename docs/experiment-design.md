@@ -20,7 +20,7 @@ Two common sensing approaches:
   Light reflects off almost any solid surface regardless of angle, and it is rated
   to work in up to 30,000 lux (bright indoor / shade).
 - **Ultrasonic sonar** (HC-SR04) emits a ~40 kHz sound pulse and times the echo.
-  The beam is wide — roughly a **20–30° cone** — and sound reflects *specularly*:
+  The beam is wide — roughly a **30° cone** (about ±15°) — and sound reflects *specularly*:
   a surface tilted more than ~15° from perpendicular bounces the echo away from
   the receiver, and soft/porous materials (foam, fabric) absorb the pulse.
   Published tests show measurement success on soft targets drops below 50% beyond
@@ -96,7 +96,7 @@ and diagram: `docs/procedure.md#the-course`.
 Every cone is the same object, so **cone type is not a variable** — it is a fixed
 property of the one course. The mechanism under test is beam **geometry**: the
 LD19's ~0.8° pencil resolves the gaps between cones and updates ~10×/s; the
-HC-SR04's ~20–30° cone reports only the nearest thing in a wide wedge and the
+HC-SR04's ~30° cone reports only the nearest thing in a wide wedge and the
 turret sweeps far slower, so the same gap is much harder to see and commit to.
 The only thing that changes between runs is which sensor is fitted. Start poses
 vary by the placement rule above, and alternating the sensor every run keeps

@@ -46,7 +46,7 @@ DEMO_BANNER = (
 # sim-vs-real panel when no --sim-baseline CSV is given. `sim/results/` is
 # gitignored, so refresh these by regenerating the eval CSV and reading it back.
 SIM_BASELINE = {
-    "note": "simulator, deterministic controller, full domain randomisation (docs/simulation.md)",
+    "note": "stored simulator results, not a fresh run: deterministic controller, full domain randomisation (docs/simulation.md)",
     "clear_pct": {
         "hero":   {"lidar": 100.0, "ultrasonic": 100.0},  # 60 runs each, 2026-10-04
         "random": {"lidar": 98.5,  "ultrasonic": 99.5},   # 200 runs each, 2026-10-04

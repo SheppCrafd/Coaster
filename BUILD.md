@@ -22,8 +22,11 @@ Three machines are involved:
 
 ### 0.2 Software (laptop)
 - [ ] Python 3 and Git (`python --version`, `git --version`)
-- [ ] `pip install trimesh manifold3d numpy-stl usd-core`
-- [ ] Simulator environment: `python -m venv .venv-rl`, activate it, then `pip install -r sim/rl/requirements-rl.txt`
+- [ ] Clone the repository and work from its top folder: `git clone https://github.com/SheppCrafd/lidar-vs-ultrasonic`, then `cd lidar-vs-ultrasonic`
+- [ ] Create and activate the Python environment (PowerShell): `python -m venv .venv-rl`, then `.venv-rl\Scripts\Activate.ps1`. Activate it again in every new terminal window, and run every `pip install` below inside it.
+- [ ] `pip install -r sim/rl/requirements-rl.txt -r analysis/requirements.txt -r requirements-dev.txt` (the simulator, the analysis, and the full test suite; without the last two, some tests skip)
+- [ ] `pip install trimesh manifold3d shapely numpy-stl usd-core` (the CAD checks)
+- [ ] OpenSCAD **2025 or later**, for `build_stl.py`. The release on winget and on the main download page is 2021 and too old. Take a Development Snapshot from <https://openscad.org/downloads.html#snapshots>, unzip it, and point the script at it: `$env:OPENSCAD = "C:\path\to\openscad.exe"`
 - [ ] A slicer for the 3D printer
 - [ ] Raspberry Pi Imager
 - [ ] A phone light-meter app (record which one in the lab notebook)
@@ -42,7 +45,7 @@ total) and note the lower statistical power; (3) run 15 per sensor, the minimum
 for a credible result. **Never cut:** the single fixed course, the pilot gate,
 blind scoring, the battery and mass controls, or the code freeze.
 
-**Done when:** `python -c "import trimesh"` runs without error.
+**Done when:** `python -c "import trimesh"` runs without error (with the environment active) and `python hardware/build_stl.py --plate-top 45.0` renders the parts.
 
 ---
 

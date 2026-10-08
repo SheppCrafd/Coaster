@@ -60,7 +60,7 @@ def build_hero_course(seed: int = 0) -> tuple[CourseLayout, CourseGeneratorCfg]:
     A fixed, real-world-buildable course: 12ft x 20ft (3.6576m x 6.096m, well above the
     100 sqft / 9.29 sqm minimum), 8 cones, all identical -- real 18in traffic cones
     with a ~10in-diameter base (a common, purchasable size), one shape/size keeps the
-    shopping list simple for a physical build. Generously-sized 3ft-diameter end zone
+    the build simple. Generously-sized 3ft-diameter end zone
     (bigger than the sim default 0.7m/27in -- easier to mark and see when you're the
     one walking the course). Spawn is not fixed to one point -- see spawn handling
     below and print_build_spec()'s note about it.
@@ -159,7 +159,7 @@ def print_build_spec(layout: CourseLayout) -> None:
     cone_dia_in = layout.cones[0].radius * 2 * M_TO_IN if layout.cones else 0.0
     cone_h_in = layout.cones[0].height * M_TO_IN if layout.cones else 0.0
     print(
-        f"Cones (shopping list: {len(layout.cones)}x standard traffic cone, "
+        f"Cones ({len(layout.cones)}x standard traffic cone, "
         f"{cone_dia_in:.0f}in base dia x {cone_h_in:.0f}in tall, all identical):"
     )
     for i, c in enumerate(layout.cones, start=1):

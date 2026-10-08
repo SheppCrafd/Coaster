@@ -57,7 +57,7 @@ any line before checking out.
 |--:|---|---|--:|---|--:|
 | 2 | Raspberry Pi 4 Model B, 1 GB | [PiShop](https://www.pishop.us/product/raspberry-pi-4-model-b-1gb/) | $35.00 | IN STOCK | $11.51 USPS Priority |
 
-Backups: Pi 4 1 GB [CanaKit](https://www.canakit.com/raspberry-pi-4.html) $38.15 · Pi 3 B+ [PiShop](https://www.pishop.us/product/raspberry-pi-3-model-b-plus/) $40.00 · Pi 3 B+ [SparkFun](https://www.sparkfun.com/catalogsearch/result/?q=raspberry+pi+3+b%2B) $43.50 · Pi 4 2 GB [PiShop](https://www.pishop.us/product/raspberry-pi-4-model-b-2gb/) $55.00. All share the footprint in `params.py`; every backup costs more, so a swap here pushes Cart B over.
+Backups: Pi 4 1 GB [CanaKit](https://www.canakit.com/raspberry-pi-4.html) $38.15 · Pi 3 B+ [PiShop](https://www.pishop.us/product/raspberry-pi-3-model-b-plus/) $40.00 · Pi 3 B+ [SparkFun](https://www.sparkfun.com/catalogsearch/result/?q=raspberry+pi+3+b%2B) $43.50 · Pi 4 2 GB [PiShop](https://www.pishop.us/product/raspberry-pi-4-model-b-2gb/) $55.00. All share the footprint in `params.py`; every backup costs more, so a swap here pushes the total over the cap.
 
 ### Order 3 — IMR Batteries · $15.66
 
@@ -342,7 +342,7 @@ is in the total.
 ## Buying order
 
 Place all three orders the same day:
-1. **Amazon** — LiDAR, microSD and everything else in one cart.
+1. **Amazon** — LiDAR, microSD and everything else in one cart. Also get a microSD card reader if your laptop has no slot.
 2. **PiShop** — Pi 4, so the OS can be set up as soon as it lands.
 3. **IMR** — the cells (ground shipping only, Li-ion). Check the MJ1 sale price first.
 

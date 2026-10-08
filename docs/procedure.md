@@ -18,7 +18,7 @@ and never moved.
   in the arena.
   - Planned material: a paper roll held at each corner by a printed
     `wall_corner`. **Before building the full perimeter, test one paper
-    panel with the HC-SR04** (`BUILD.md` §1.7b). If the echo is weak or erratic,
+    panel with the HC-SR04** (`BUILD.md` step 1.7b). If the echo is weak or erratic,
     use coroplast instead (`docs/bill-of-materials.md`, "Arena").
 - **Goal disc:** 3 ft in diameter, centred at X = 5.84 m (19′2″),
   Y = 1.83 m (6′0″). Tape or paint it once.
@@ -82,7 +82,7 @@ so a displaced cone goes back exactly.
 | # | X | Y | | # | X | Y |
 |--:|--:|--:|---|--:|--:|--:|
 | 1 | 15′6″ (4.72) | 10′0″ (3.05) | | 8 | 3′7″ (1.09) | 8′2″ (2.49) |
-| 2 | 10′9″ (3.28) | 10′2″ (3.10) | | 9 | 17′8″ (5.39) | 4′7″ (1.40) |
+| 2 | 10′9″ (3.28) | 10′2″ (3.10) | | 9 | 17′8″ (5.38) | 4′7″ (1.40) |
 | 3 | 16′4″ (4.98) | 1′6″ (0.46) | | 10 | 8′1″ (2.46) | 9′9″ (2.97) |
 | 4 | 16′5″ (5.00) | 6′5″ (1.96) | | 11 | 15′1″ (4.60) | 3′6″ (1.07) |
 | 5 | 1′8″ (0.51) | 2′4″ (0.71) | | 12 | 7′1″ (2.16) | 2′7″ (0.79) |

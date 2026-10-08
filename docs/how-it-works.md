@@ -2,7 +2,7 @@
 
 This document explains the project in layers. Each layer adds detail to the one
 before it; stop at whichever depth you need. It uses plain language throughout.
-The technical reference is [`how-it-works.md`](how-it-works.md).
+The technical reference is Layer 5, at the end.
 
 ---
 
@@ -129,8 +129,8 @@ direction they currently face.
   than the sensor itself.
 
 Each sensor also has a small blind slice pointing straight back at its own
-mount: about 7.5° for the ultrasonic (the post that holds its angle encoder) and
-a degree or two for the laser (where its cable exits). The simulator blanks the
+mount: about 6° wide for the ultrasonic (the post that holds its angle encoder) and
+a few degrees at most for the laser (where its cable exits). The simulator blanks the
 same slices.
 
 ### Where am I, part one: the startup sweep
