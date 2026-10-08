@@ -78,11 +78,11 @@ Parts and what they do: `hardware/README.md`. PLA, 0.2 mm layers, at least 3 wal
 ### 1.5 Raspberry Pi first boot (while parts ship)
 Detail: `docs/build-guide.md` §1.
 - [ ] Imager: Raspberry Pi OS Lite (64-bit), hostname `robot`, SSH on, Wi-Fi and locale set
-- [ ] `ssh pi@robot.local`, then `sudo apt update && sudo apt full-upgrade -y && sudo apt install -y python3-pip python3-venv git pigpio`
-- [ ] Enable the UART for the LiDAR: `sudo raspi-config nointeractive do_serial_hw 0 && sudo raspi-config nointeractive do_serial_cons 1`, add `dtoverlay=disable-bt` to `/boot/firmware/config.txt`, reboot. Without the overlay, `/dev/serial0` on a Pi 4 is the mini UART, whose baud rate follows the CPU clock and corrupts the LD19's 230400-baud stream.
-- [ ] Enable I²C: `sudo raspi-config nointeractive do_i2c 0`; add the user to the serial group: `sudo usermod -aG dialout $USER`
+- [ ] `ssh <your user>@robot.local`, then `sudo apt update && sudo apt full-upgrade -y && sudo apt install -y python3-pip python3-venv git swig liblgpio-dev i2c-tools build-essential`
+- [ ] Enable the UART for the LiDAR: `sudo raspi-config nonint do_serial_hw 0 && sudo raspi-config nonint do_serial_cons 1`, add `dtoverlay=disable-bt` to `/boot/firmware/config.txt`, reboot. Without the overlay, `/dev/serial0` on a Pi 4 is the mini UART, whose baud rate follows the CPU clock and corrupts the LD19's 230400-baud stream.
+- [ ] Enable I²C: `sudo raspi-config nonint do_i2c 0`; add the user to the hardware groups: `sudo usermod -aG dialout,gpio,i2c,spi $USER`
 - [ ] Copy the repo to the Pi, create a virtual environment, `pip install -r src/robot/requirements-pi.txt`
-- [ ] `sudo systemctl enable --now pigpiod` (the wheel encoders use it)
+- [ ] build pigpio v79 from source and enable its service (`docs/build-guide.md` §1; Trixie has no package): `sudo systemctl enable --now pigpiod`. The wheel encoders and the HC-SR04 use it
 
 ### 1.6 Arena supplies
 Spec: `docs/course.md`.
