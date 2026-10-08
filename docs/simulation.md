@@ -101,9 +101,9 @@ Record them in the lab notebook as the prediction before any real runs.
 
 ### Setup
 
-```bash
+```powershell
 python -m venv .venv-rl
-.venv-rl\Scripts\activate            # Windows; `source .venv-rl/bin/activate` elsewhere
+.venv-rl\Scripts\Activate.ps1        # Linux/macOS: source .venv-rl/bin/activate
 pip install -r sim/rl/requirements-rl.txt
 ```
 
@@ -151,12 +151,12 @@ session. Before use it needs to call the current perception, localisation, and
 navigation modules the way `sim/rl/eval.py` does. Version-sensitive spots are
 marked `# VERIFY ON UBUNTU` in the node.
 
-Supported platform: Ubuntu 24.04 with ROS 2 Jazzy (`ros-jazzy-ros-gz`), or
+This cross-check is optional and Linux-only; everything above runs on Windows. Supported platform: Ubuntu 24.04 with ROS 2 Jazzy (`ros-jazzy-ros-gz`), or
 Ubuntu 22.04 with ROS 2 Humble (`ros-humble-ros-gzharmonic`), with Gazebo
 Harmonic.
 
 ```bash
-python3 sim/gen_urdf.py
+python sim/gen_urdf.py
 source /opt/ros/$ROS_DISTRO/setup.bash
 cd sim/ros2_ws && colcon build --packages-select lekiwi_sim && source install/setup.bash
 ros2 launch lekiwi_sim arena.launch.py sensor:=lidar episodes:=200 gz_extra:='-s --headless-rendering '

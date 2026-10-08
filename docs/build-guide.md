@@ -18,38 +18,16 @@ connection tables.
 2. Flash **Raspberry Pi OS Lite (64-bit)** to the microSD card. In Imager's
    settings, set the hostname to `robot`, enable SSH, and set Wi-Fi and locale.
 3. Boot the Pi and connect from the laptop: `ssh <your user>@robot.local`.
-4. Update, install packages, and enable the interfaces the robot uses:
-   ```bash
-   sudo apt update && sudo apt full-upgrade -y
-   sudo apt install -y python3-pip python3-venv git swig liblgpio-dev i2c-tools build-essential
-   sudo raspi-config nonint do_serial_hw 0     # enable the UART
-   sudo raspi-config nonint do_serial_cons 1   # no login console on it
-   sudo raspi-config nonint do_i2c 0           # enable I2C
-   echo "dtoverlay=disable-bt" | sudo tee -a /boot/firmware/config.txt
-   sudo usermod -aG dialout,gpio,i2c,spi $USER
+4. Run the setup script. It updates the Pi, installs the packages, enables the UART and
+   I2C, and builds pigpio v79 from source as a service (Raspberry Pi OS Trixie has no
+   `pigpio` package; the wheel encoders and the HC-SR04 both use it). On the laptop, in
+   PowerShell, from the repository root:
+   ```powershell
+   scp pi/setup.sh <your user>@robot.local:setup.sh
+   ssh -t <your user>@robot.local "bash setup.sh && sudo reboot"
    ```
-   Raspberry Pi OS Trixie has no `pigpio` package, so build pigpio v79 from source and
-   run it as a service (the wheel encoders and the HC-SR04 both use it):
-   ```bash
-   curl -fL https://github.com/joan2937/pigpio/archive/refs/tags/V79.tar.gz -o pigpio.tar.gz
-   tar -xzf pigpio.tar.gz && cd pigpio-79 && make && sudo make install && cd ..
-   sudo tee /etc/systemd/system/pigpiod.service >/dev/null <<'EOF2'
-   [Unit]
-   Description=pigpio daemon
-   After=network.target
-
-   [Service]
-   Type=forking
-   ExecStart=/usr/local/bin/pigpiod
-   ExecStop=/bin/kill -TERM $MAINPID
-   Restart=on-failure
-
-   [Install]
-   WantedBy=multi-user.target
-   EOF2
-   sudo systemctl daemon-reload && sudo systemctl enable --now pigpiod
-   sudo reboot
-   ```
+   The script is plain bash because it runs on the Pi. `ssh` and `scp` ship with Windows 10
+   and 11.
    `dtoverlay=disable-bt` moves Bluetooth off the main UART. Without it,
    `/dev/serial0` on a Pi 4 is the mini UART, whose baud rate follows the CPU
    clock and corrupts the LiDAR's 230400-baud stream.

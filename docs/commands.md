@@ -5,9 +5,9 @@ them. Background: [`simulation.md`](simulation.md), [`procedure.md`](procedure.m
 
 ## Laptop setup (once)
 
-```bash
+```powershell
 python -m venv .venv-rl
-.venv-rl\Scripts\activate            # Windows; `source .venv-rl/bin/activate` elsewhere
+.venv-rl\Scripts\Activate.ps1        # Linux/macOS: source .venv-rl/bin/activate
 pip install -r sim/rl/requirements-rl.txt
 ```
 
@@ -29,6 +29,14 @@ python analysis/analyze.py sim/results/rl_eval.csv
 
 `eval.py` uses one CPU core. To use several, run copies with non-overlapping
 seeds and separate output files, then combine them:
+
+```powershell
+0..4 | ForEach-Object {
+  Start-Process python -NoNewWindow -ArgumentList "sim/rl/eval.py --sensor lidar --course random --episodes 40 --seed0 $(10000 + $_*40) --out shard_$_.csv"
+}
+```
+
+On Linux or macOS:
 
 ```bash
 for i in 0 1 2 3 4; do
@@ -125,5 +133,5 @@ needs updating before use ([`simulation.md`](simulation.md#gazebo-cross-check-no
 ```bash
 python sim/gen_arena_sdf.py
 ros2 launch lekiwi_sim arena.launch.py sensor:=lidar episodes:=200 gz_extra:='-s --headless-rendering '
-python3 analysis/analyze.py sim/results/sim_runs.csv
+python analysis/analyze.py sim/results/sim_runs.csv
 ```

@@ -19,7 +19,8 @@ FIT_REPORT.md        the latest verification result
 ## Workflow
 
 ```bash
-# OpenSCAD 2025 or later on the PATH, or OPENSCAD=/path/to/openscad
+# OpenSCAD 2025 or later on the PATH, or set OPENSCAD to its full path
+# (PowerShell: $env:OPENSCAD = "C:\Program Files\OpenSCAD\openscad.exe")
 pip install trimesh manifold3d shapely
 python hardware/build_stl.py --plate-top 45.0
 python hardware/verify_fit.py        # every check must pass
