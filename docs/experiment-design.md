@@ -66,20 +66,20 @@ Significance level **α = 0.05**, fixed before any data is collected.
 | Robot chassis, wheels, motors | One robot (2WD + front caster). The sensor module swaps on a shared dovetail mount (slide on until the latch clicks, plug in the harness; no tools); nothing else is touched |
 | Robot mass | Weighed after each swap; nuts in the LiDAR module's ballast box make the two builds' mass equal within ±10 g |
 | Drive speed | Fixed PWM duty → target **0.25 m/s**; re-verified over a 1 m taped run at the start of every session |
-| Controller | One **fully classical** controller (perception + localizer + navigator, §7, `docs/algorithm.md` — no neural network), consuming the identical 2-number `(bearing, range)` stream at 50 Hz and emitting `(v, ω)` at 50 Hz. Identical code for both sensors, frozen at the pilot tag. Only the sensor driver in `sensors.py` differs between conditions. A frozen hand-coded reflex (`avoidance.py`, STOP = 30 cm) is retained as an optional reference, scored separately |
+| Controller | One **fully classical** controller (perception + localizer + navigator, §7, `docs/how-it-works.md` — no neural network), consuming the identical 2-number `(bearing, range)` stream at 50 Hz and emitting `(v, ω)` at 50 Hz. Identical code for both sensors, frozen at the pilot tag. Only the sensor driver in `sensors.py` differs between conditions. A frozen hand-coded reflex (`avoidance.py`, STOP = 30 cm) is retained as an optional reference, scored separately |
 | Sensor height & aim | LiDAR scan plane **and** HC-SR04 acoustic axis both at **95 mm** above the floor (set by the printed mounts — see `hardware/`), on the robot centreline, facing straight ahead at rest |
-| **Obstacle course** | **ONE fixed layout** — the "hero" cone course: 20 × 12 ft footprint, **14 identical traffic cones** at generated positions, a fixed 3 ft goal disc at the far end. Built once, taped down, never moved. Full spec `docs/course.md`, machine copy `src/robot/course.py` |
+| **Obstacle course** | **ONE fixed layout** — the "hero" cone course: 20 × 12 ft footprint, **14 identical traffic cones** at generated positions, a fixed 3 ft goal disc at the far end. Built once, taped down, never moved. Full spec `docs/procedure.md#the-course`, machine copy `src/robot/course.py` |
 | Arena | 20 × 12 ft (6.10 × 3.66 m), matte hard floor, **walled solid on all four sides** at the tape line, same room, same tape marks — paper + printed corner brackets ($0, primary plan) or coroplast (tested fallback), see `docs/bill-of-materials.md` |
 | Lighting | 300–500 lux, measured every session; runs paused if outside the band |
 | Battery voltage | Motor pack **7.2–8.0 V**; measured before every run; recharge/swap when low |
-| Start pose | **Blind and varied**: placed anywhere with the rear axle at least 20 cm from every cone, wall, and the goal disc, at any heading (`docs/course.md`). The simulator samples starts by the same rule. Not a confound: the sensor alternates every run, so neither gets systematically easier starts |
+| Start pose | **Blind and varied**: placed anywhere with the rear axle at least 20 cm from every cone, wall, and the goal disc, at any heading (`docs/procedure.md#the-course`). The simulator samples starts by the same rule. Not a confound: the sensor alternates every run, so neither gets systematically easier starts |
 | Operator | Same person releases the robot and starts recording every run |
 | Trials | 30 per sensor = **60 runs** (see §5) |
 
 ## 5. The fixed course & run count
 
 One cone course, built once and taped down, is used for **every** run. Full spec
-and diagram: `docs/course.md`.
+and diagram: `docs/procedure.md#the-course`.
 
 - **Footprint** 20 ft × 12 ft (6.096 × 3.6576 m). Origin at the spawn-end corner,
   +X down the length toward the goal.
@@ -167,7 +167,7 @@ rest of the run. Learned approaches were tried and abandoned
 **Deployment is blind**: the robot is placed anywhere, at any rotation, with no
 known start pose. Its odometry starts from a fixed power-on reference
 `(0,0,0)`, and it recovers its true pose by matching its scan against the
-known room and cone map (`docs/algorithm.md`). **The code is identical for both
+known room and cone map (`docs/how-it-works.md`). **The code is identical for both
 sensors**; only the sensor driver in `sensors.py` differs. This is the core of the
 controlled-variables argument: same controller, different sensor.
 
@@ -239,7 +239,7 @@ result is specific to **this one course**; a different obstacle mix could shift 
 | LiDAR blind zone (~2 cm) vs. HC-SR04 min range (~2 cm) | STOP threshold (30 cm) is far above both |
 | Battery voltage drives motor speed | Voltage checked every run; narrow band; speed re-verified each session |
 | Experimenter unconsciously "helps" the better sensor | Fixed release jig, same operator, blind video scoring, alternating sensor order |
-| Result is tied to one specific course | Stated as a scope limit — the real experiment is deliberately one fixed course, and the classical pipeline is deliberately given the known room + cone map for that course (it's testing sensing/avoidance, not mapping). A `--course random`/`--course heldout` eval against *unseen* generated layouts (no privileged map) is a separate generalisation probe, not a deploy condition — see `docs/algorithm.md` |
+| Result is tied to one specific course | Stated as a scope limit — the real experiment is deliberately one fixed course, and the classical pipeline is deliberately given the known room + cone map for that course (it's testing sensing/avoidance, not mapping). A `--course random`/`--course heldout` eval against *unseen* generated layouts (no privileged map) is a separate generalisation probe, not a deploy condition — see `docs/how-it-works.md` |
 | Odometry drift (gyro and wheel-encoder dead reckoning) | Modelled in the simulator from the same sensors' resolution and error; the continuous `TrackingLocalizer` scan match bounds it against the known map. A gross drift shows up on video as the robot missing the goal disc |
 | Blind start pose could favour a sensor | Start pose is not chosen per run — the robot is placed anywhere, any rotation, for both conditions; the sensor is alternated every run, so no systematic pose advantage can accrue to either. The approximate start pose is noted from the overhead video as a covariate |
 | One robot, one unit of each sensor | Acknowledged; a stronger study repeats with several units |

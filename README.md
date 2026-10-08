@@ -12,7 +12,7 @@ transducer.
   are identical for every run. The sensor module slides onto a shared front
   mount held by one screw.
 - **One fixed course.** A 20 × 12 ft walled arena with 14 identical printed
-  cones and a goal disc at the far end ([`docs/course.md`](docs/course.md)).
+  cones and a goal disc at the far end ([`docs/procedure.md`](docs/procedure.md#the-course)).
 - **60 scored runs:** 30 per sensor, alternating sensor every run, scored blind
   from overhead video ([`docs/procedure.md`](docs/procedure.md)).
 - **Blind start.** The robot is placed anywhere in the arena at any heading and
@@ -38,7 +38,7 @@ builds and in the simulator.
    something close.
 
 Plain-language walkthrough: [`docs/how-it-works.md`](docs/how-it-works.md).
-Technical detail: [`docs/algorithm.md`](docs/algorithm.md). Every approach tried
+Technical detail: [`docs/how-it-works.md`](docs/how-it-works.md). Every approach tried
 along the way, with results: [`docs/iteration-history.md`](docs/iteration-history.md).
 
 ## Simulation
@@ -54,7 +54,7 @@ are randomised across datasheet or estimated ranges, to be narrowed once the
 parts are measured.
 `hardware/verify_fit.py` checks that the simulator's geometry matches the CAD.
 Current results and how to reproduce them: [`docs/simulation.md`](docs/simulation.md)
-and [`docs/commands.md`](docs/commands.md).
+and [`docs/build-guide.md`](docs/build-guide.md).
 
 ## Budget
 
@@ -69,16 +69,12 @@ BUILD.md                  step-by-step checklist from parts order to finished ex
 docs/
   experiment-design.md    question, variables, controls, statistics plan
   bill-of-materials.md    parts, prices, verified links
-  build-guide.md          wiring, Raspberry Pi setup, subsystem tests
+  build-guide.md          wiring, Pi setup, subsystem tests, simulator and test commands
   wiring.html             wiring diagram and per-subsystem connection tables
-  procedure.md            arena setup, per-run protocol, scoring
-  course.md               the cone course: footprint, cone positions, goal, rules
-  how-it-works.md         plain-language explanation of the whole system
-  algorithm.md            perception, localisation, and planning in detail
+  procedure.md            arena and course, per-run protocol, scoring, safety
+  how-it-works.md         plain-language explanation, then the algorithm in detail
   simulation.md           the simulator, what it models, and its results
-  commands.md             commands to evaluate, view, and reproduce results
   iteration-history.md    approaches tried, with results
-  safety.md               laser class, battery handling, moving-robot safety
 hardware/
   cad/sensorbot.scad      OpenSCAD source of every printed part
   build_stl.py            renders the parts into hardware/stl/ (needs OpenSCAD)

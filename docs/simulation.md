@@ -99,47 +99,10 @@ Record them in the lab notebook as the prediction before any real runs.
 
 ## Running it
 
-### Setup
-
-```powershell
-python -m venv .venv-rl
-.venv-rl\Scripts\Activate.ps1        # Linux/macOS: source .venv-rl/bin/activate
-pip install -r sim/rl/requirements-rl.txt
-```
-
-### Evaluate
-
-```bash
-# the real protocol: placed anywhere, any heading
-python sim/rl/eval.py --sensor lidar      --course random --episodes 200
-python sim/rl/eval.py --sensor ultrasonic --course random --episodes 200
-
-# the fixed standard start, as a reference
-python sim/rl/eval.py --sensor lidar      --course hero --episodes 60
-python sim/rl/eval.py --sensor ultrasonic --course hero --episodes 60
-
-python analysis/analyze.py sim/results/rl_eval.csv
-```
-
-`eval.py` runs on one core. To use more, run several copies with different
-`--seed0` values and separate `--out` files (see [`commands.md`](commands.md)).
-Each run prints the share of episodes that cleared, collided, left the arena,
-timed out, or failed to localise. Record these in the lab notebook before any
-real runs; that is the pre-registration.
-
-`--course heldout` uses a different cone layout. It is a stress test, not a
-deploy condition: the robot is given the hero course's map, so it is expected to
-fail there.
-
-### Watch episodes
-
-```bash
-python sim/rl/view_web.py --sensor lidar --episodes 20
-```
-
-This writes `sim/rl/viewer.html`, a self-contained playback page showing the
-sensor sweep, the wall/cone classification, the cone map, and localisation
-confidence.
+The setup, evaluation, playback and test commands are in
+[`build-guide.md`](build-guide.md#9-laptop-commands-simulator-cad-checks-tests).
+Record the evaluation numbers in the lab notebook before any real runs; that is
+the pre-registration.
 
 ## Gazebo cross-check (not yet current)
 

@@ -485,7 +485,7 @@ class AvoidEnv(gym.Env):
     # -- gym API ------------------------------------------------ #
     def start_clock(self) -> None:
         """Start the episode timeout now. The timeout counts from when the robot starts
-        driving, after its startup self-location (docs/course.md, "Timeout"), exactly as
+        driving, after its startup self-location (docs/procedure.md#the-course, "Timeout"), exactly as
         policy_runner starts its clock; callers that run their own startup (eval.py,
         view_web.py) call this once the pose is resolved."""
         self._t_drive0 = self.world.t

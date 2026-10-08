@@ -98,7 +98,7 @@ Not bought (already owned): super glue, electrical tape, and everything under
 - **LD19 only.** Its successors (STL-19P, D500) are close but not identical to
   the LD19 the driver and simulator model.
 - **Protected, name-brand 18650 cells from a battery specialist.** Unbranded
-  cells carry a counterfeit risk (`docs/safety.md`).
+  cells carry a counterfeit risk (`docs/procedure.md#safety`).
 - **Screws, not standoffs.** The deck prints its own bosses for the Pi.
 - **Female-ended jumpers.** The Pi's header and the sensors' headers are both
   male.

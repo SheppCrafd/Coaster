@@ -18,7 +18,7 @@ Three machines are involved:
 - [ ] `README.md`
 - [ ] `docs/experiment-design.md`: what is being tested and why one variable is enough
 - [ ] `docs/bill-of-materials.md`: what to buy
-- [ ] `docs/safety.md`: laser class, lithium-ion cells, moving robot
+- [ ] `docs/procedure.md#safety`: laser class, lithium-ion cells, moving robot
 
 ### 0.2 Software (laptop)
 - [ ] Python 3 and Git (`python --version`, `git --version`)
@@ -85,7 +85,7 @@ Detail: `docs/build-guide.md` §1.
 - [ ] build pigpio v79 from source and enable its service (`docs/build-guide.md` §1; Trixie has no package): `sudo systemctl enable --now pigpiod`. The wheel encoders and the HC-SR04 use it
 
 ### 1.6 Arena supplies
-Spec: `docs/course.md`.
+Spec: `docs/procedure.md#the-course`.
 - [ ] A flat, matte, hard floor with 20 × 12 ft clear (not carpet)
 - [ ] A paper roll for the walls (the plan in `docs/bill-of-materials.md`, "Arena")
 
@@ -109,7 +109,7 @@ Follow the assembly order in `hardware/README.md`; it lists every screw by size.
 - [ ] Slide the battery tray into the belly frame with the 18650 holder in it, and clip the holder's inline switch into the clip on the deck's rear-left corner.
 - [ ] Slide the power bank into the cradle.
 - [ ] Build the arena: tape the outline, stand the walls on the tape, tape a ruler flat in one corner.
-- [ ] Place the 14 cones from `docs/course.md`, draw around each base, and tape the goal disc.
+- [ ] Place the 14 cones from `docs/procedure.md#the-course`, draw around each base, and tape the goal disc.
 - [ ] Set up the camera with the whole course in frame; mark the tripod feet.
 
 **Done when:** the robot rolls freely when pushed, nothing is loose, and the arena is taped and photographed (`docs/photos/`).

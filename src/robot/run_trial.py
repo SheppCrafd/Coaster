@@ -86,7 +86,7 @@ def main() -> None:
     if args.controller == "policy":
         from src.robot.policy_runner import run_policy
         # No known start pose, ever -- SpinLocalizer resolves it from the known
-        # room + cone map (see docs/algorithm.md). Nothing to pass in.
+        # room + cone map (see docs/how-it-works.md). Nothing to pass in.
         tele = run_policy(args.sensor, timeout_s=args.timeout)
         print(f"  controller ran at {tele.get('hz', '?')} Hz  ->  {tele.get('outcome', '?')}  "
               f"(odometry pose {tele.get('pose_est')}, goal dist {tele.get('goal_dist_m')} m)")

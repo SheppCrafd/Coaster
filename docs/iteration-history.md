@@ -128,7 +128,7 @@ happen.
 | Strip the network entirely | Deleted `sim/rl/{net,ppo,train,train_view,bc_pretrain,rollout,expert,reactive_expert,export_onnx,trainctl,check_obs_parity,check_reward,dbg_localize,view2d}.py`, all checkpoints, all training logs/results. `view_web.py` was kept and rewritten (below) — it's a generic trace-player, not training-specific | `sim/rl/eval.py` and `src/robot/policy_runner.py` rewritten to call perception → localize → navigator directly, no ONNX session anywhere | **Done.** `src/robot/avoidance.py` (the frozen 3-sector reflex reference controller) untouched — it never used the map or the network. |
 
 **Result, 60-episode eval, hero course, both sensors:** see
-[`algorithm.md`](algorithm.md#results) / `how-it-works.md` for the current
+[`simulation.md`](simulation.md#results) / `how-it-works.md` for the current
 numbers.
 
 ---

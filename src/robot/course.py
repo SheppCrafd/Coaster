@@ -38,7 +38,7 @@ HOLD_S = 10.0                # whole chassis inside the goal disc, held this lon
 # 14 identical printed cones -- 4 in (0.1016 m) across at the base, 9 in (0.2286 m)
 # tall, tapering to 30 mm at the top (hardware/params.py CONE_*). Sized to print in
 # one piece on a 250 mm bed.
-# (x, y) centres, metres. Diagram + feet-inches spec: docs/course_map.png / docs/course.md
+# (x, y) centres, metres. Diagram + feet-inches spec: docs/course_map.png / docs/procedure.md#the-course
 CONES_XY = [
     (4.724, 3.048), (3.277, 3.099), (4.978, 0.457), (5.004, 1.956),
     (0.508, 0.711), (3.658, 1.499), (4.039, 2.261), (1.092, 2.489),

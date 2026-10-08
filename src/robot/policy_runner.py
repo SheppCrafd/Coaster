@@ -193,7 +193,7 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
 
     v_est = w_est = 0.0
     # The timeout counts from when the robot starts driving, after startup
-    # (docs/course.md, "Timeout"); the sim's AvoidEnv.start_clock() does the same.
+    # (docs/procedure.md#the-course, "Timeout"); the sim's AvoidEnv.start_clock() does the same.
     t0 = time.perf_counter()
     nxt = t0 + DT_NOM
     prev_t = t0 - DT_NOM
