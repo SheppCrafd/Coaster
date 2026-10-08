@@ -1,15 +1,17 @@
 """
-Render the robot's wiring to a labelled PNG -- same house style as
-isaac_lab/scripts/render_course_map.py in the LeKiwi repo (matplotlib only, no
-Isaac / hardware deps, checked in and regenerable).
+Render the robot's wiring as a wire-by-wire PNG: one numbered wire per row,
+from the pin it leaves to the pin it lands on, drawn in the colour of the wire
+itself. Rows are laid out on a grid, so nothing can overlap.
 
-Two stacked panels:
-  A  Power architecture  -- the two isolated supplies + the common ground bus
-  B  Signal wiring       -- the Pi as hub, every peripheral, BCM pins on each
-                            wire bundle, the slip-ring boundary, the ECHO divider
+Pins mirror src/robot/motors.py, sensors.py, odometry.py and docs/build-guide.md
+sections 2-6. Pi pins are given by header position and by BCM (GPIO) number.
 
-Pins mirror src/robot/motors.py + sensors.py and docs/build-guide.md sec.2-6.
-Nothing is built yet -- this is the reference to wire against.
+Wire colours:
+  * "own lead"  -- the colour the part ships with (FS90R servo, 18650 holder).
+  * everything else is a Dupont jumper from the ELEGOO set in the bill of
+    materials (black, brown, red, orange, yellow, green, blue, purple, grey,
+    white). Parts whose own cables vary by listing (encoder motors, slip ring,
+    LD19) are matched by the pin name printed on the part, never by colour.
 
 Usage:
     python hardware/wiring_diagram.py --out docs/wiring_diagram.png
@@ -18,203 +20,263 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import textwrap
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
 
-# --- palette (LeKiwi render_course_map.py) ----------------------------------
-C_VPLUS = "#c9455b"   # V+ / motor-pack power
-C_GND   = "#2b2b2b"   # ground
-C_I2C   = "#2f6f9f"   # I2C bus
-C_SHIFT = "#e2622a"   # level-shifted signal (the ECHO divider path)
-C_CTRL  = "#7a7a7a"   # plain 3.3 V GPIO control / PWM
-C_USB   = "#3fa34d"   # USB / UART
-C_FC    = "#f4f2ec"
-C_EC    = "#2b2b2b"
 MONO = {"family": "monospace"}
-_WBBOX = dict(boxstyle="round,pad=0.18", fc="white", ec="none", alpha=0.92)
+INK = "#222222"
+MUTED = "#666666"
+BOX_FC = "#f4f2ec"
+EDGE = "#555555"
+
+COLOURS = {
+    "red": "#d62839", "black": "#151515", "orange": "#f28c28", "yellow": "#f2d024",
+    "green": "#2f9e44", "blue": "#2a6fdb", "purple": "#8e44ad", "grey": "#9a9a9a",
+    "white": "#ffffff", "brown": "#7b4a2b", "usb": "#151515", "as supplied": "#b8b8b8",
+}
+
+# --- layout (data units: x spans 0-100 across 13 in, y is 0.5 in per unit) ---
+FIG_W = 13.0
+UNIT_IN = 0.5
+X_ID, X_SRC, W_SRC = 0.6, 6.0, 25.0
+X_MID, W_MID = 42.0, 17.0
+X_DST, W_DST = 69.0, 29.0
+ROW_H, BOX_H = 1.55, 1.05
+
+Pi = "Raspberry Pi 4"
 
 
-def block(ax, x, y, w, h, title, sub="", *, ec=C_EC):
+def pin(n, gpio=None):
+    return f"header pin {n}" + (f"  (GPIO {gpio})" if gpio is not None else "")
+
+
+# (section title, note, [rows]); a row is (id, src, mid, dst, colour, own_lead)
+# src / mid / dst are (part, pin) pairs, mid is None for a direct wire.
+SECTIONS = [
+    ("1  POWER  --  two supplies, one shared ground",
+     "The Pi runs from its own power bank. Never feed it from the L298N's +5V terminal: motor current "
+     "makes that rail sag and resets the Pi. Leave the L298N 5V-EN jumper on, and the +5V terminal empty.",
+     [
+         ("W1", ("2 x 18650 holder (7.4 V)", "red lead  (+)"), ("Kill switch", "in the + lead"),
+          ("L298N", "+12V (VMS) screw terminal"), "red", True),
+         ("W2", ("2 x 18650 holder", "black lead  (-)"), None,
+          ("L298N", "GND screw terminal"), "black", True),
+         ("W3", ("L298N", "GND screw terminal"), None,
+          ("Breadboard", "GND rail"), "black", False),
+         ("W4", ("USB power bank", "USB-C port"), None,
+          (Pi, "USB-C power in"), "usb", True),
+     ]),
+    ("2  RAILS  --  three breadboard rails, each fed by one Pi pin",
+     "Every 3.3 V, 5 V and ground connection below lands on a rail. The Pi's header has only two 3V3 pins, "
+     "so the rails are what let six devices share them.",
+     [
+         ("W5", (Pi, pin(1) + "  3V3"), None, ("Breadboard", "+3V3 rail"), "orange", False),
+         ("W6", (Pi, pin(2) + "  5V"), None, ("Breadboard", "+5V rail"), "red", False),
+         ("W7", (Pi, pin(6) + "  GND"), None, ("Breadboard", "GND rail"), "black", False),
+     ]),
+    ("3  L298N MOTOR DRIVER  --  control wires from the Pi",
+     "Pull the ENA and ENB jumper caps off the L298N so the Pi's PWM controls speed. Ground is W3.",
+     [
+         ("W8", (Pi, pin(32, 12)), None, ("L298N", "ENA   left speed (PWM)"), "grey", False),
+         ("W9", (Pi, pin(29, 5)), None, ("L298N", "IN1   left direction"), "purple", False),
+         ("W10", (Pi, pin(31, 6)), None, ("L298N", "IN2   left direction"), "blue", False),
+         ("W11", (Pi, pin(33, 13)), None, ("L298N", "IN3   right direction"), "green", False),
+         ("W12", (Pi, pin(35, 19)), None, ("L298N", "IN4   right direction"), "yellow", False),
+         ("W13", (Pi, pin(12, 18)), None, ("L298N", "ENB   right speed (PWM)"), "white", False),
+     ]),
+    ("4  DRIVE MOTORS  --  L298N outputs to the two motors",
+     "Use the two thick motor leads of each 6-pin cable (M+ and M-). Their colours vary by listing, so go by "
+     "the labels on the motor. If a wheel turns backward, swap that motor's two leads.",
+     [
+         ("W14", ("L298N", "OUT1"), None, ("Left motor", "M+"), "as supplied", True),
+         ("W15", ("L298N", "OUT2"), None, ("Left motor", "M-"), "as supplied", True),
+         ("W16", ("L298N", "OUT3"), None, ("Right motor", "M+"), "as supplied", True),
+         ("W17", ("L298N", "OUT4"), None, ("Right motor", "M-"), "as supplied", True),
+     ]),
+    ("5  WHEEL ENCODERS  --  the other four pins of each motor's 6-pin cable",
+     "Power the encoders from 3.3 V, never 5 V: their outputs swing to their supply voltage and the Pi's "
+     "pins tolerate only 3.3 V.",
+     [
+         ("W18", ("Left encoder", "A"), None, (Pi, pin(36, 16)), "green", False),
+         ("W19", ("Left encoder", "B"), None, (Pi, pin(38, 20)), "white", False),
+         ("W20", ("Right encoder", "A"), None, (Pi, pin(40, 21)), "purple", False),
+         ("W21", ("Right encoder", "B"), None, (Pi, pin(37, 26)), "grey", False),
+         ("W22", ("Breadboard", "+3V3 rail"), None, ("Left encoder", "VCC"), "orange", False),
+         ("W23", ("Breadboard", "GND rail"), None, ("Left encoder", "GND"), "black", False),
+         ("W24", ("Breadboard", "+3V3 rail"), None, ("Right encoder", "VCC"), "orange", False),
+         ("W25", ("Breadboard", "GND rail"), None, ("Right encoder", "GND"), "black", False),
+     ]),
+    ("6  I2C BUS  --  MPU-6050 (address 0x68) and AS5600 (0x36) share one pair of wires",
+     "Both boards hang off the same two Pi pins through a breadboard row each. "
+     "i2cdetect -y 1 should list 0x36 and 0x68.",
+     [
+         ("W26", (Pi, pin(3, 2) + "  SDA"), None, ("Breadboard", "SDA row"), "blue", False),
+         ("W27", (Pi, pin(5, 3) + "  SCL"), None, ("Breadboard", "SCL row"), "yellow", False),
+         ("W28", ("Breadboard", "SDA row"), None, ("MPU-6050 (GY-521)", "SDA"), "blue", False),
+         ("W29", ("Breadboard", "SCL row"), None, ("MPU-6050 (GY-521)", "SCL"), "yellow", False),
+         ("W30", ("Breadboard", "+3V3 rail"), None, ("MPU-6050 (GY-521)", "VCC"), "orange", False),
+         ("W31", ("Breadboard", "GND rail"), None, ("MPU-6050 (GY-521)", "GND"), "black", False),
+         ("W32", ("Breadboard", "SDA row"), None, ("AS5600 board", "SDA"), "blue", False),
+         ("W33", ("Breadboard", "SCL row"), None, ("AS5600 board", "SCL"), "yellow", False),
+         ("W34", ("Breadboard", "+3V3 rail"), None, ("AS5600 board", "VCC"), "orange", False),
+         ("W35", ("Breadboard", "GND rail"), None, ("AS5600 board", "GND"), "black", False),
+     ]),
+    ("7  FS90R TURRET SERVO  --  fixed side, no slip ring",
+     "The servo's own lead is brown (-), red (+), orange (signal). Push a female Dupont onto each pin of "
+     "its 3-pin plug.",
+     [
+         ("W36", ("FS90R servo", "orange lead  (signal)"), None, (Pi, pin(22, 25)), "orange", True),
+         ("W37", ("FS90R servo", "red lead  (+)"), None, ("Breadboard", "+5V rail"), "red", True),
+         ("W38", ("FS90R servo", "brown lead  (-)"), None, ("Breadboard", "GND rail"), "brown", True),
+     ]),
+    ("8  HC-SR04  --  four wires through the slip ring, ECHO divider on the fixed side",
+     "ECHO is a 5 V signal: it never goes straight to the Pi. 1 kOhm from ECHO to GPIO 24, and 2 kOhm from "
+     "GPIO 24 to ground (W43, W44). Slip-ring lead colours vary by listing: tag each rotor and stator "
+     "pair, and check continuity with a meter before connecting. Two of the six ways stay spare.",
+     [
+         ("W36a", ("HC-SR04", "VCC"), ("Slip ring", "way 1"), ("Breadboard", "+5V rail"), "red", False),
+         ("W37a", ("HC-SR04", "TRIG"), ("Slip ring", "way 2"), (Pi, pin(16, 23)), "green", False),
+         ("W38a", ("HC-SR04", "ECHO  (5 V level)"), ("Slip ring", "way 3"),
+          ("Divider", "1 kOhm resistor, input end"), "white", False),
+         ("W39a", ("HC-SR04", "GND"), ("Slip ring", "way 4"), ("Breadboard", "GND rail"), "black", False),
+         ("W40a", ("Divider", "1 kOhm output + 2 kOhm top"), None, (Pi, pin(18, 24)), "purple", False),
+         ("W41a", ("Divider", "2 kOhm bottom"), None, ("Breadboard", "GND rail"), "black", False),
+     ]),
+    ("9  LD19 LIDAR  --  straight to the Pi's UART, not the bundled USB adapter",
+     "230400 baud, 8N1, on /dev/serial0. The LD19's TX is 3.3 V logic, so it connects directly. Cable "
+     "colours differ between kits: match the pin names printed on the LD19 plug.",
+     [
+         ("W42a", ("LD19", "VCC"), None, ("Breadboard", "+5V rail"), "red", False),
+         ("W43a", ("LD19", "GND"), None, ("Breadboard", "GND rail"), "black", False),
+         ("W44a", ("LD19", "TX"), None, (Pi, pin(10, 15) + "  RX"), "yellow", False),
+         ("W45a", ("LD19", "RX"), None, (Pi, pin(8, 14) + "  TX"), "brown", False),
+     ]),
+]
+
+
+def renumber(sections):
+    """Give every wire a sequential W number (the table above uses placeholders)."""
+    n = 0
+    out = []
+    for title, note, rows in sections:
+        new = []
+        for r in rows:
+            n += 1
+            new.append((f"W{n}",) + tuple(r[1:]))
+        out.append((title, note, new))
+    return out, n
+
+
+def _box(ax, x, y, w, title, sub, *, emphasis=False):
     ax.add_patch(mpatches.FancyBboxPatch(
-        (x, y), w, h, boxstyle="round,pad=0.02,rounding_size=0.7",
-        facecolor=C_FC, edgecolor=ec, linewidth=2.0, zorder=3))
-    ax.text(x + w / 2, y + h / 2 + (h * 0.16 if sub else 0), title,
-            ha="center", va="center", fontsize=9.5, fontweight="bold",
-            color=ec, zorder=4, **MONO)
-    if sub:
-        ax.text(x + w / 2, y + h / 2 - h * 0.16, sub, ha="center", va="center",
-                fontsize=7.4, color="#5a5a5a", zorder=4, linespacing=1.5, **MONO)
+        (x, y), w, BOX_H, boxstyle="round,pad=0.0,rounding_size=0.18",
+        facecolor="#fff7e6" if emphasis else BOX_FC, edgecolor=EDGE, linewidth=1.3, zorder=3))
+    ax.text(x + 0.7, y + BOX_H * 0.70, title, ha="left", va="center", fontsize=8.2,
+            fontweight="bold", color=INK, zorder=4, **MONO)
+    ax.text(x + 0.7, y + BOX_H * 0.28, sub, ha="left", va="center", fontsize=7.6,
+            color=MUTED, zorder=4, **MONO)
 
 
-def wire(ax, p0, p1, color=C_CTRL, style="-", lw=2.2, arrow=True):
-    ax.annotate("", xy=p1, xytext=p0, zorder=2, annotation_clip=False,
-                arrowprops=dict(arrowstyle="-|>" if arrow else "-", color=color,
-                                linewidth=lw, linestyle=style, shrinkA=0, shrinkB=1,
-                                mutation_scale=18))
+def _wire(ax, x0, x1, y, colour_name):
+    hexv = COLOURS[colour_name]
+    ls = (0, (5, 3)) if colour_name == "as supplied" else "-"
+    ax.plot([x0, x1], [y, y], color=EDGE, lw=6.0, solid_capstyle="butt", zorder=2, linestyle="-")
+    ax.plot([x0, x1], [y, y], color=hexv, lw=4.0, solid_capstyle="butt", zorder=2.5, linestyle=ls)
 
 
-def tag(ax, x, y, text, color="#333333", ha="center", box=True):
-    ax.text(x, y, text, ha=ha, va="center", fontsize=7.1, color=color, zorder=6,
-            linespacing=1.6, bbox=(_WBBOX if box else None), **MONO)
-
-
-# --------------------------------------------------------------------------
-def panel_power(ax):
-    ax.set_title("A   Power architecture -- two isolated supplies, one shared ground",
-                 fontsize=10.5, fontweight="bold", loc="left", pad=8)
-    ax.set_xlim(0, 128)
-    ax.set_ylim(0, 42)
-    ax.set_aspect("equal")
-    ax.axis("off")
-
-    block(ax, 6, 26, 26, 12, "18650 x2 pack", "~7.4 V   motors only")
-    block(ax, 6, 5, 26, 12, "USB power bank", "5 V / 2.4 A   Pi only")
-    block(ax, 64, 24, 26, 15, "L298N", "+12V / VMS  &  GND")
-    block(ax, 64, 4, 26, 13, "Raspberry Pi 4", "USB-C power in")
-
-    # V+ lead with an inline kill switch (broken wire + lever)
-    wire(ax, (32, 32), (45, 32), color=C_VPLUS, arrow=False)
-    ax.plot([45, 50], [32, 36.5], color=C_VPLUS, lw=2.2, zorder=4)
-    ax.scatter([45, 51], [32, 32], s=18, color=C_VPLUS, zorder=5)
-    wire(ax, (51, 32), (64, 32), color=C_VPLUS)
-    tag(ax, 48, 40, "KILL SWITCH", color=C_VPLUS)
-    tag(ax, 34, 28.5, "+ lead (red)", color=C_VPLUS, ha="left")
-
-    # USB power
-    wire(ax, (32, 11), (64, 11), color=C_USB)
-    tag(ax, 48, 14.5, "USB cable", color=C_USB)
-
-    # common ground bus
-    by = 1.6
-    ax.plot([13, 99], [by, by], color=C_GND, lw=3.4, zorder=3)
-    for gx, gy in [(16, 26), (24, 5), (73, 24), (81, 4)]:
-        ax.plot([gx, gx], [by, gy], color=C_GND, lw=1.8, ls=(0, (4, 3)), zorder=2)
-    ax.text(56, -1.6, "COMMON GROUND BUS  --  the only wire the two supplies share",
-            ha="center", va="center", fontsize=7.3, color=C_GND, **MONO)
-
-    ax.text(112, 34, "the Pi is NOT powered from\n"
-                     "the L298N 5 V rail -- it\n"
-                     "brown-outs under motor load",
-            ha="center", va="center", fontsize=7, color=C_SHIFT, style="italic",
-            linespacing=1.7, **MONO)
-
-
-# --------------------------------------------------------------------------
-def panel_signal(ax):
-    ax.set_title("B   Signal wiring -- the Pi as hub   (pin numbers are Broadcom / BCM)",
-                 fontsize=10.5, fontweight="bold", loc="left", pad=8)
-    ax.set_xlim(0, 150)
-    ax.set_ylim(0, 104)
-    ax.set_aspect("equal")
-    ax.axis("off")
-
-    block(ax, 8, 40, 28, 30, "Raspberry Pi 4", "40-pin header")
-
-    # --- L298N + motors ------------------------------------------------
-    block(ax, 58, 83, 26, 15, "L298N driver", "under the chassis")
-    block(ax, 114, 87, 32, 10, "Left drive motor")
-    block(ax, 114, 72, 32, 10, "Right drive motor")
-    wire(ax, (36, 66), (58, 88), color=C_CTRL)
-    tag(ax, 47, 80, "ENA 12 . IN1 5 . IN2 6\nIN3 13 . IN4 19 . ENB 18   (+GND)")
-    wire(ax, (84, 93), (114, 92), color=C_CTRL); tag(ax, 99, 95, "OUT1/2  L")
-    wire(ax, (84, 88), (114, 77), color=C_CTRL); tag(ax, 99, 80, "OUT3/4  R")
-
-    # --- AS5600 -----------------------------------------------------
-    block(ax, 58, 61, 26, 13, "AS5600 encoder", "fixed post\nno slip ring", ec=C_I2C)
-    wire(ax, (36, 60), (58, 67), color=C_I2C)
-    tag(ax, 47, 64, "I2C . SDA 2 . SCL 3 . 3V3 . GND   (0x36)", color=C_I2C)
-
-    # --- FS90R ----------------------------------------------------
-    block(ax, 58, 42, 26, 13, "FS90R servo", "continuous\nstator side")
-    wire(ax, (36, 53), (58, 49), color=C_CTRL)
-    tag(ax, 47, 50, "SIG 25 . 5V . GND")
-
-    # --- MPU-6050 IMU -- shares the I2C bus with the AS5600 --
-    block(ax, 58, 25, 26, 13, "MPU-6050 IMU", "gyro Z\nflat on deck", ec=C_I2C)
-    wire(ax, (36, 57), (58, 31), color=C_I2C)
-    tag(ax, 47, 30, "I2C . SDA 2 . SCL 3 . 3V3 . GND   (0x68)", color=C_I2C)
-
-    # --- wheel encoders -- in the drive motors, back to the Pi
-    wire(ax, (36, 44), (114, 84), color=C_CTRL)
-    tag(ax, 92, 66, "encoders: L A/B = 16/20 . R A/B = 21/26   (3V3, GND)")
-
-    # --- slip-ring boundary --------------------------------------
-    ax.plot([103, 103], [5, 40], color="#8a8a8a", lw=1.7, ls=(0, (5, 4)), zorder=2)
-    ax.text(103, 41.5, "SLIP RING", ha="center", va="bottom", fontsize=7.6,
-            fontweight="bold", color="#666666", **MONO)
-    ax.text(99, 7, "stator", ha="right", fontsize=6.8, color="#777777", **MONO)
-    ax.text(107, 7, "rotor (turns)", ha="left", fontsize=6.8, color="#777777", **MONO)
-
-    # --- HC-SR04 on the rotor ------------------------------------
-    block(ax, 110, 18, 34, 15, "HC-SR04", "on the spinning head")
-
-    # --- ECHO divider inset (stator side, before GPIO24) --------
-    dx, dy, dw, dh = 60, 5, 26, 27
-    ax.add_patch(mpatches.FancyBboxPatch((dx, dy), dw, dh,
-                 boxstyle="round,pad=0.02,rounding_size=0.6",
-                 facecolor="#fdf1ea", edgecolor=C_SHIFT, linewidth=1.7, zorder=3))
-    ax.text(dx + dw / 2, dy + dh - 2.6, "ECHO divider  (stator side)",
-            ha="center", fontsize=7, color=C_SHIFT, fontweight="bold", **MONO)
-    ny = dy + dh - 10
-    ax.plot([dx + 3, dx + 9.5], [ny, ny], color=C_SHIFT, lw=2.2, zorder=4)
-    ax.add_patch(mpatches.Rectangle((dx + 9.5, ny - 1.7), 7, 3.4, facecolor="white",
-                 edgecolor=C_SHIFT, lw=1.5, zorder=4))
-    ax.text(dx + 13, ny + 3.6, "1k", ha="center", fontsize=6.6, color=C_SHIFT, **MONO)
-    ax.plot([dx + 16.5, dx + 24], [ny, ny], color=C_SHIFT, lw=2.2, zorder=4)
-    ax.text(dx + 2, ny + 3.6, "ECHO", ha="left", fontsize=6.6, color=C_SHIFT, **MONO)
-    ax.text(dx + 24, ny + 3.6, "GPIO24", ha="right", fontsize=6.6, color=C_SHIFT, **MONO)
-    ax.plot([dx + 20, dx + 20], [ny, ny - 7], color=C_SHIFT, lw=2.2, zorder=4)
-    ax.add_patch(mpatches.Rectangle((dx + 18.3, ny - 14), 3.4, 7, facecolor="white",
-                 edgecolor=C_SHIFT, lw=1.5, zorder=4))
-    ax.text(dx + 23.5, ny - 10.5, "2k", ha="left", fontsize=6.6, color=C_SHIFT, **MONO)
-    ax.plot([dx + 20, dx + 20], [ny - 14, ny - 17.5], color=C_GND, lw=2.2, zorder=4)
-    ax.text(dx + 20, ny - 19.5, "GND", ha="center", fontsize=6.6, color=C_GND, **MONO)
-
-    wire(ax, (36, 48), (dx, dy + dh - 6), color=C_SHIFT)
-    tag(ax, 46, 40, "4 wires through the slip ring:\n"
-                    "VCC 5V . TRIG 23 . ECHO* . GND", color=C_SHIFT)
-    wire(ax, (dx + dw, dy + dh - 9), (110, 25), color=C_SHIFT)
-    tag(ax, 95, 30, "* level-shifted", color=C_SHIFT)
-
-    # --- LD19 direct to the GPIO UART --
-    block(ax, 8, 12, 28, 13, "LD19 LiDAR", "360 deg DTOF")
-    wire(ax, (22, 25), (22, 40), color=C_USB)
-    tag(ax, 25, 33, "ribbon -> GPIO UART\nTX 14 . RX 15 . 5V . GND\n230400 8N1",
-        color=C_USB, ha="left")
-
-    handles = [
-        Line2D([0], [0], color=C_VPLUS, lw=3, label="V+  (motor-pack power)"),
-        Line2D([0], [0], color=C_GND, lw=3, label="GND  (common)"),
-        Line2D([0], [0], color=C_CTRL, lw=3, label="3.3 V GPIO  (direction / PWM)"),
-        Line2D([0], [0], color=C_I2C, lw=3, label="I2C bus"),
-        Line2D([0], [0], color=C_SHIFT, lw=3, label="5 V -> 3.3 V via 1k/2k divider"),
-        Line2D([0], [0], color=C_USB, lw=3, label="USB / UART"),
-    ]
-    ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.0, 1.0),
-              fontsize=7.2, framealpha=0.96, borderaxespad=0.4,
-              prop={"family": "monospace", "size": 7.2})
-
-
-# --------------------------------------------------------------------------
 def render(out_path: str) -> None:
-    fig, (ax_p, ax_s) = plt.subplots(
-        2, 1, figsize=(13, 14), gridspec_kw=dict(height_ratios=[0.9, 2.1]))
-    fig.suptitle("LiDAR / Sonar Robot  --  Wiring reference",
-                 fontsize=13.5, fontweight="bold", x=0.03, ha="left", y=0.992)
-    fig.text(0.03, 0.955,
-             "Shared chassis: 360 deg LiDAR on one build, spinning HC-SR04 turret on the "
-             "other.  Nothing built yet -- wire in docs/build-guide.md order, bench-test "
-             "each block first.",
-             fontsize=8, color="#5a5a5a", ha="left", **MONO)
-    panel_power(ax_p)
-    panel_signal(ax_s)
-    fig.tight_layout(rect=(0, 0, 1, 0.925))
-    fig.savefig(out_path, dpi=200, bbox_inches="tight", facecolor="white")
-    print(f"Saved {out_path}")
+    sections, total_wires = renumber(SECTIONS)
+
+    # ---- first pass: total height ------------------------------------
+    legend_h = 6.2
+    height = 4.4 + legend_h
+    wrapped = []
+    for title, note, rows in sections:
+        lines = textwrap.wrap(note, 150)
+        wrapped.append(lines)
+        height += 1.5 + 0.75 * len(lines) + 0.5 + ROW_H * len(rows) + 1.1
+    height += 1.0
+
+    fig = plt.figure(figsize=(FIG_W, height * UNIT_IN))
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, height)
+    ax.axis("off")
+
+    y = height - 1.0
+    ax.text(0.8, y, "LiDAR / Sonar Robot  --  wire-by-wire wiring", fontsize=15, fontweight="bold",
+            ha="left", va="center", color=INK, **MONO)
+    y -= 1.2
+    ax.text(0.8, y, f"{total_wires} wires.  Each row: where the wire starts, its colour, where it ends.  "
+            "Pi pins are header positions, with the BCM (GPIO) number in brackets.",
+            fontsize=8.2, ha="left", va="center", color=MUTED, **MONO)
+    y -= 0.9
+    for ln in textwrap.wrap("Build in numbered order and bench-test each block first (docs/build-guide.md). "
+                            "Both sensor builds share the chassis wiring; the LD19 and the HC-SR04 turret "
+                            "are swapped, never fitted together.", 150):
+        ax.text(0.8, y, ln, fontsize=8.2, ha="left", va="center", color=MUTED, **MONO)
+        y -= 0.9
+    y -= 0.6
+
+    # ---- colour key ---------------------------------------------------
+    ax.text(0.8, y, "COLOUR KEY", fontsize=8.6, fontweight="bold", ha="left", va="center",
+            color=INK, **MONO)
+    key = [("red", "+5 V / battery +"), ("black", "ground"), ("orange", "+3.3 V"),
+           ("blue", "I2C SDA"), ("yellow", "I2C SCL"),
+           ("green", "signal"), ("purple", "signal"), ("grey", "signal"),
+           ("white", "signal"), ("brown", "signal")]
+    kx, ky = 0.8, y - 1.1
+    for i, (c, label) in enumerate(key):
+        cx = kx + (i % 5) * 19.6
+        cy = ky - (i // 5) * 1.2
+        ax.add_patch(mpatches.FancyBboxPatch((cx, cy - 0.3), 3.0, 0.6, boxstyle="round,pad=0,rounding_size=0.2",
+                     facecolor=COLOURS[c], edgecolor=EDGE, linewidth=1.0, zorder=3))
+        ax.text(cx + 3.6, cy, f"{c}: {label}", fontsize=7.8, ha="left", va="center", color=INK, **MONO)
+    ky -= 2.4
+    ax.text(0.8, ky, "Signal wires repeat colours, as a real jumper set does. A wire is identified by its "
+            "number and its pin.   Dashed grey = the lead the part ships with.   Orange box = a "
+            "5 V line.", fontsize=7.8, ha="left", va="center", color=MUTED, **MONO)
+    y = ky - 1.4
+
+    # ---- sections -----------------------------------------------------
+    for (title, note, rows), lines in zip(sections, wrapped):
+        ax.add_patch(mpatches.Rectangle((0.4, y - 1.2), 99.2, 1.2, facecolor="#2b2b2b", edgecolor="none", zorder=1))
+        ax.text(1.2, y - 0.6, title, fontsize=9.6, fontweight="bold", ha="left", va="center",
+                color="white", zorder=2, **MONO)
+        y -= 1.5
+        for ln in lines:
+            ax.text(0.8, y - 0.35, ln, fontsize=7.7, ha="left", va="center", color=MUTED,
+                    style="italic", **MONO)
+            y -= 0.75
+        y -= 0.5
+        for wid, src, mid, dst, colour, own in rows:
+            yc = y - ROW_H / 2
+            yb = yc - BOX_H / 2
+            ax.text(X_ID, yc, wid, fontsize=9.2, fontweight="bold", ha="left", va="center", color=INK, **MONO)
+            five_v = "5 V level" in src[1]
+            _box(ax, X_SRC, yb, W_SRC, *src, emphasis=five_v)
+            if mid is None:
+                _wire(ax, X_SRC + W_SRC, X_DST, yc, colour)
+                xm = (X_SRC + W_SRC + X_DST) / 2
+            else:
+                _wire(ax, X_SRC + W_SRC, X_MID, yc, colour)
+                _box(ax, X_MID, yb, W_MID, *mid)
+                _wire(ax, X_MID + W_MID, X_DST, yc, colour)
+                xm = (X_SRC + W_SRC + X_MID) / 2
+            label = colour + ("  (own lead)" if own and colour not in ("as supplied", "usb") else "")
+            if colour == "usb":
+                label = "USB-C cable (supplied)"
+            ax.text(xm, yc + 0.5, label, fontsize=7.4, ha="center", va="bottom", color=INK, **MONO)
+            _box(ax, X_DST, yb, W_DST, *dst, emphasis=five_v)
+            y -= ROW_H
+        y -= 1.1
+
+    fig.savefig(out_path, dpi=120, facecolor="white")
+    print(f"Saved {out_path}  ({total_wires} wires)")
 
 
 def main() -> None:
