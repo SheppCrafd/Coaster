@@ -12,6 +12,32 @@ Three machines are involved:
 
 ---
 
+## Read this first
+
+You need no prior experience with robots, Linux or 3D printing. Everything on your
+computer runs in **Windows PowerShell** (Windows 10 or 11). To open it, press the
+Windows key, type `PowerShell`, and press Enter. A grey box of text in this repository
+is a command: type or paste it, press Enter, and wait for the prompt to come back. If
+a command prints a red error, stop and look in the Troubleshooting table at the end
+of this file before going on. Words you may not know are explained in the Glossary at
+the end.
+
+What it takes:
+
+| Part | Time | Needs |
+|------|------|-------|
+| Software and checks (Phase 0) | an evening | the laptop only |
+| Simulator (Phase 4) | 4 to 5 hours on one core; under an hour when split across cores (see `docs/build-guide.md` section 9) | the laptop only |
+| Orders and printing (Phase 1) | shipping takes days | about $300 and a 3D printer, or a print service |
+| Raspberry Pi first boot (Phase 1.5) | mostly waiting while it updates and builds | a microSD card and a Wi-Fi network you can join |
+| Assembly, wiring, calibration (Phases 2 and 3) | several sessions | hand tools and a multimeter |
+| The 60 scored runs (Phase 6) | 6 sessions of 10 runs | a flat 20 ft by 12 ft space, a phone and a tripod |
+
+Where this file says "the repository root", it means the folder that contains this
+file. Open PowerShell there with `cd lidar-vs-ultrasonic` after cloning (step 0.2).
+
+---
+
 ## Phase 0: preparation
 
 ### 0.1 Read
@@ -21,9 +47,9 @@ Three machines are involved:
 - [ ] `docs/procedure.md#safety`: laser class, lithium-ion cells, moving robot
 
 ### 0.2 Software (laptop)
-- [ ] Python 3 and Git (`python --version`, `git --version`)
+- [ ] Python 3 and Git. Check with `python --version` and `git --version`. If either says the command is not found, install it: `winget install Python.Python.3.13` and `winget install Git.Git`, then close PowerShell and open a new one.
 - [ ] Clone the repository and work from its top folder: `git clone https://github.com/SheppCrafd/lidar-vs-ultrasonic`, then `cd lidar-vs-ultrasonic`
-- [ ] Create and activate the Python environment (PowerShell): `python -m venv .venv-rl`, then `.venv-rl\Scripts\Activate.ps1`. Activate it again in every new terminal window, and run every `pip install` below inside it.
+- [ ] Create and activate the Python environment (PowerShell): `python -m venv .venv-rl`, then `.venv-rl\Scripts\Activate.ps1`. Activate it again in every new terminal window, and run every `pip install` below inside it. If PowerShell says running scripts is disabled, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, answer `Y`, and activate again. A `(.venv-rl)` at the start of the prompt means it is active.
 - [ ] `pip install -r sim/rl/requirements-rl.txt -r analysis/requirements.txt -r requirements-dev.txt` (the simulator, the analysis, and the full test suite; without the last two, some tests skip)
 - [ ] `pip install trimesh manifold3d shapely numpy-stl usd-core` (the CAD checks)
 - [ ] OpenSCAD **2025 or later**, for `build_stl.py`. The release on winget and on the main download page is 2021 and too old. Take a Development Snapshot from <https://openscad.org/downloads.html#snapshots>, unzip it, and point the script at it: `$env:OPENSCAD = "C:\path\to\openscad.exe"`
@@ -247,3 +273,44 @@ Follow the per-run checklist in `docs/procedure.md` every time.
 | Odometry reads near-zero forward speed | Encoder direction signs: re-run `python -m src.robot.calibrate odometry` |
 | The robot curves when driving straight | Trim in `motors.py`, via `python -m src.robot.calibrate motors` |
 | `analyze.py` reports no real data | The template rows are session 0; add real rows |
+
+---
+
+## Glossary
+
+| Term | Meaning |
+|------|---------|
+| Pi | The Raspberry Pi 4, the small computer on the robot that runs the code. |
+| SSH | A way to type commands on the Pi from your laptop over Wi-Fi. `ssh` and `scp` (copy a file) are built into Windows. |
+| Terminal / PowerShell | The text window where you type commands. |
+| Virtual environment (venv) | A private folder of Python packages for this project, so it does not disturb the rest of your computer. |
+| LiDAR | A sensor that measures distance with a spinning laser. Here, the LDROBOT LD19. |
+| Ultrasonic (HC-SR04) | A sensor that measures distance with sound. Here it is turned by a small motor to look all around. |
+| GPIO / BCM | The numbered pins on the Pi. "GPIO12" and "BCM 12" mean the same pin. |
+| UART | A serial connection. The LiDAR sends its data to the Pi over one. |
+| I2C | A two-wire connection shared by two small sensors, the AS5600 and the MPU-6050. |
+| AS5600 | A sensor that reads the angle of the turning ultrasonic head. |
+| MPU-6050 (IMU) | A sensor that measures how fast the robot is turning. |
+| Wheel encoder | A sensor on each motor that counts wheel turns. |
+| L298N | The board that drives the two motors. |
+| Slip ring | A connector that lets wires pass into a part that spins. |
+| Dovetail | A sliding joint. The sensor modules slide onto the front mount on one. |
+| Captive nut | A nut held in a slot in the printed part so you can tighten the screw without holding it. |
+| MEASURE value | A dimension in the CAD file that depends on your exact parts. You measure it and enter it before printing. |
+| Pre-registration | Writing down the prediction and the analysis plan before the real runs, so you cannot adjust them afterwards. |
+| Trixie | The name of Debian 13, the version of Linux the Pi runs. |
+| Hotspot / `Robot-Fallback` | A Wi-Fi network the Pi creates itself when it cannot join yours, so you can still reach it. |
+
+---
+
+## Troubleshooting (setup)
+
+| Symptom | Fix |
+|---------|-----|
+| `running scripts is disabled on this system` | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, answer `Y`, try again. |
+| `python` or `git` is not recognised | Install it with `winget` (step 0.2), then open a new PowerShell window. |
+| `ssh` is not recognised | Settings, Apps, Optional features, add **OpenSSH Client**. |
+| `ping robot.local` finds nothing | Wait two more minutes. Make sure the laptop is on the same Wi-Fi as the Pi. If it still fails, look for the Pi in your router's device list and use its address instead of `robot.local`. |
+| `Host key verification failed` after re-flashing the card | `ssh-keygen -R robot.local`, then connect again. |
+| `No module named 'trimesh'` (or similar) | The virtual environment is not active. Activate it and install again. |
+| `OpenSCAD not found` | Install OpenSCAD 2025 or later and set `$env:OPENSCAD` (step 0.2). |

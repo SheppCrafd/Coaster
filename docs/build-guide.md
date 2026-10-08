@@ -17,7 +17,7 @@ connection tables.
 
 Every command in a PowerShell block runs on the laptop. The Pi-side work is in the
 scripts in `pi/`, which you copy over with `scp` and run with `ssh -t`. `ssh` and `scp`
-ship with Windows 10 and 11. `<user>` below is the Pi account name (`sheppcrafd` on the
+ship with Windows 10 and 11. `$pi` and `$key` (set below) last only as long as the PowerShell window: in a new window, run the two lines that define them again. `<user>` below is the Pi account name (`sheppcrafd` on the
 current robot). Nothing secret is stored in the repository: the scripts ask for the
 Wi-Fi name and the hotspot password when they run.
 
@@ -415,10 +415,19 @@ python analysis/analyze.py sim/results/rl_eval.csv
 seeds and separate output files, then combine them:
 
 ```powershell
-0..4 | ForEach-Object {
-  Start-Process python -NoNewWindow -ArgumentList "sim/rl/eval.py --sensor lidar --course random --episodes 40 --seed0 $(10000 + $_*40) --out shard_$_.csv"
+# 10 copies: 5 per sensor, 40 episodes each. Needs about 6 free cores and 4 GB of memory.
+$jobs = foreach ($sensor in 'lidar', 'ultrasonic') {
+  0..4 | ForEach-Object {
+    Start-Process python -NoNewWindow -PassThru -ArgumentList "sim/rl/eval.py --sensor $sensor --course random --episodes 40 --seed0 $(10000 + $_*40) --out shard_${sensor}_$_.csv"
+  }
 }
+$jobs | Wait-Process        # roughly 35 to 60 minutes; each file appears only when its copy finishes
+python -c "import glob, pandas as pd; pd.concat(map(pd.read_csv, sorted(glob.glob('shard_*.csv')))).to_csv('sim/results/rl_eval.csv', index=False)"
+python analysis/analyze.py sim/results/rl_eval.csv
 ```
+
+One episode takes about 28 seconds, so 200 episodes per sensor take about 1.5 hours on a
+single core. The split above brings the whole 400 down to roughly the time of 40.
 
 On Linux or macOS:
 
