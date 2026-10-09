@@ -59,7 +59,7 @@ SONAR_BEAM_HALFWIDTH_DEG = 15.0
 
 # -- values copied straight from the real robot's code, so the simulation matches the robot -- #
 V_REF = 0.25                 # metres per second that the robot reaches at full wheel power (src/robot/motors.V_REF)
-WHEEL_BASE_M = 0.15          # distance between the wheel centres, in metres (src/robot/motors.WHEEL_BASE)
+WHEEL_BASE_M = 0.132         # distance between the wheel centres, in metres (src/robot/motors.WHEEL_BASE)
 MOTOR_TAU_ODO = 0.12         # the fixed motor delay that the robot's own position tracking assumes (src/robot/policy_runner.MOTOR_TAU)
 DT_NOM = 1.0 / 50.0         # the usual time per step (the target rate); see HZ in src/robot/policy_runner.py
 DT_MIN, DT_MAX = 1.0e-3, 0.10   # the lowest and highest time per step. The SAME limits are used in the simulation and on the robot (policy_runner)
@@ -99,7 +99,7 @@ OOB_MARGIN_M = 0.10          # An old allowance for leaving the arena, measured 
 # ---- The settings the random variation changes (their layout is unchanged; env.py maps the random values onto these) ---- #
 @dataclass
 class Dynamics:
-    wheel_base: float = 0.15
+    wheel_base: float = 0.132
     motor_gain: float = 1.0
     motor_tau: float = 0.12
     heading_bias: float = 0.0          # a constant sideways pull, in radians per second

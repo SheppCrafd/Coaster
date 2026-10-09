@@ -476,7 +476,7 @@ map, so it is expected to fail there; it is a stress test only.
 ### Check the build geometry
 
 ```powershell
-python hardware/build_stl.py --plate-top 45.0   # render the parts from hardware/cad/sensorbot.scad
+python hardware/build_stl.py --plate-top 49.0   # render the parts from hardware/cad/sensorbot.scad
 python hardware/verify_fit.py                   # fit, clearance, and sim-vs-CAD checks -> hardware/FIT_REPORT.md
 ```
 

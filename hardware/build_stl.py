@@ -36,8 +36,7 @@ BUILD = HW / "build"
 
 PRINT_PARTS = [
     # the chassis, shared by both sensor modules
-    "deck", "turret_shim", "turret_rail", "harness_plug", "belly_frame", "battery_tray",
-    "bank_cradle",
+    "deck", "turret_shim", "turret_rail", "harness_plug", "battery_cage", "ballast_tray", "ballast_lid",
     # ultrasonic module
     "us_base", "us_gantry", "us_rotor", "us_head_carrier", "us_counterweight", "us_pinion",
     # LiDAR module
@@ -47,7 +46,7 @@ PRINT_PARTS = [
     # props for the course
     "cone", "wall_corner",
 ]
-COMMON = ["deck", "belly_frame", "battery_tray", "bank_cradle", "harness_plug",
+COMMON = ["deck", "battery_cage", "ballast_tray", "ballast_lid", "harness_plug",
           "turret_shim", "turret_rail"]
 US_STATIC = ["us_base", "us_gantry"]
 US_ROTOR = ["us_rotor", "us_head_carrier", "us_counterweight"]   # the turning parts, around the spin axis, with rot_a = 0
@@ -58,7 +57,7 @@ VALUES = ["plate_top", "plate_t", "plate_x0", "plate_x1", "plate_hw_front", "pla
           "track", "wheel_d", "wheel_w", "caster_x", "caster_r", "motor_x0", "motor_x1",
           "motor_in_y", "deck_top", "Z_PLANE", "AXIS_X", "ORBIT_R", "Z_HEAD0", "SV_X",
           "Z_ROTOR", "Z_PINION", "Z_MS", "HC_PF", "us_can_h", "us_can_cc", "us_can_d",
-          "ld_optic_h"]
+          "ld_optic_h", "BK_X0", "BK_X1", "BK_HY", "BK_RIB_H", "BANK_Z", "BATT_Z", "Z_CAGE", "CG_CX", "CG_IX", "CG_IY", "PB"]
 
 
 def openscad() -> str:
@@ -105,8 +104,8 @@ def render(exe: str, src: Path, part: str, out: Path, plate_top: float) -> tuple
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--plate-top", type=float, default=45.0,
-                    help="the height from the floor to the top of the clear plate, in mm (40 to 52; the usual value is 45.0)")
+    ap.add_argument("--plate-top", type=float, default=49.0,
+                    help="the height from the floor to the top of the clear plate, in mm (40 to 52; the usual value is 49.0)")
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     args = ap.parse_args()
 

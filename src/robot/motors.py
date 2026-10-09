@@ -24,7 +24,7 @@ PIVOT_SPEED = 0.60
 PIVOT_MS = 350        # the length of one turn step, in milliseconds. It stays fixed after the pilot runs
 
 V_REF = 0.25          # metres per second that the robot really travels at DRIVE_SPEED (from calibrate.py)
-WHEEL_BASE = 0.15     # metres between the centres of the two wheels (MEASURE this)
+WHEEL_BASE = 0.132    # metres between the centres of the two wheels (measured: 132 mm; hardware/params.py TRACK_WIDTH)
 
 
 class Drive:

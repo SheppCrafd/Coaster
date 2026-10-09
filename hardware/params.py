@@ -17,23 +17,22 @@ hardware, then change them in sensorbot.scad and here, both together.
 # --------------------------------------------------------------------------- #
 # The chassis kit (see "kit & component parameters" in sensorbot.scad)
 # --------------------------------------------------------------------------- #
-PLATE_TOP_Z    = 45.0    # (MEASURE) from the floor to the top of the clear plate; the design accepts 40 to 52
+PLATE_TOP_Z    = 49.0    # (MEASURE) from the floor to the top of the clear plate; the design accepts 40 to 52
 PLATE_T        = 3.0     # (MEASURE)
-PLATE_X0       = -62.0   # (MEASURE) the rear edge
-PLATE_X1       = 150.0   # (MEASURE) the front edge: the robot's frontmost point
-PLATE_HW_MID   = 58.0    # (MEASURE) half the width between the wheel cut-outs
-PLATE_HW_FRONT = 76.0    # (MEASURE) half the width ahead of the wheels
-PLATE_WIDE_X   = 36.0    # (MEASURE) where the plate gets wider, just ahead of the wheel cut-outs
-TRACK_WIDTH    = 150.0   # (MEASURE) from one wheel's centre to the other's
-WHEEL_DIAMETER = 66.0    # (MEASURE)
-WHEEL_WIDTH    = 26.0
-CASTER_X       = 130.0   # (MEASURE) from the axle to the caster's swivel axis
-CASTER_SWEEP_R = 16.0    # (MEASURE) the radius the caster's fork sweeps as it swivels
-CASTER_BALL_D  = 12.0    # (MEASURE) the caster's wheel or ball, for the Gazebo and Isaac exports
-MOTOR_X0       = -69.0   # (MEASURE) the rear end of the TT motor and its wheel sensor
-MOTOR_X1       = 11.0    # (MEASURE) the front end of the gearbox
-MOTOR_IN_Y     = 34.0    # (MEASURE) the inner face of each motor, as |Y|
-MOTOR_Z0       = 22.0    # (MEASURE) the lowest point of the motor body
+PLATE_X0       = -78.0   # (MEASURE) the rear edge
+PLATE_X1       = 130.0   # (MEASURE) the front edge: the robot's frontmost point
+PLATE_HW_MID   = 49.0    # (MEASURE) half the width between the wheel cut-outs
+PLATE_HW_FRONT = 49.0    # (MEASURE) half the width ahead of the wheels
+TRACK_WIDTH    = 132.0   # (MEASURE) from one wheel's centre to the other's
+WHEEL_DIAMETER = 70.0    # (MEASURE)
+WHEEL_WIDTH    = 25.0
+CASTER_X       = 113.0   # (MEASURE) from the axle to the caster's swivel axis
+CASTER_SWEEP_R = 28.0    # (MEASURE) the radius the caster's fork sweeps as it swivels
+CASTER_BALL_D  = 22.0    # (MEASURE) the caster's wheel or ball, for the Gazebo and Isaac exports
+MOTOR_X0       = -18.0   # (MEASURE) the rear end of the TT motor and its wheel sensor
+MOTOR_X1       = 65.0    # (MEASURE) the front end of the gearbox
+MOTOR_IN_Y     = 20.5    # (MEASURE) the inner face of each motor, as |Y|
+MOTOR_Z0       = 20.0    # (MEASURE) the lowest point of the motor body
 ENC_COUNTS_PER_WHEEL_REV = 1440.0   # (MEASURE, then keep fixed) the counts per wheel turn, the way odometry.py counts them
 
 CHASSIS_TOP_Z = PLATE_TOP_Z          # the names that sim/gen_urdf.py and sim/gen_usd.py use
@@ -42,15 +41,16 @@ CHASSIS_PLATE_THICKNESS = PLATE_T
 # --------------------------------------------------------------------------- #
 # The deck (printed; it sits on the clear plate)
 # --------------------------------------------------------------------------- #
-DECK_X0, DECK_X1 = -98.0, 115.0
-DECK_STEP_X  = 37.0      # the deck gets wider here, ahead of the wheels
-DECK_HW_REAR = 58.0
-DECK_HW_FRONT = 69.0
+DECK_X0, DECK_X1 = -112.0, 121.0   # the rear and front edges
+DECK_STEP_R, DECK_STEP_F = -37.0, 37.0   # where the deck narrows to pass the tyres (a tyre covers X from -35 to 35)
+DECK_HW_SHELF = 92.0     # half the width of the rear shelf (it carries the power bank)
+DECK_HW_MID   = 49.0     # half the width between the tyres: the same as the clear plate
+DECK_HW_FRONT = 75.0     # half the width of the front part (it carries the motor driver and the wiring socket)
 DECK_THICK   = 3.0
 DECK_TOP_Z   = PLATE_TOP_Z + DECK_THICK
 DECK_CX      = (DECK_X0 + DECK_X1) / 2          # the middle of the box around the deck, for the exports
 DECK_LEN_X   = DECK_X1 - DECK_X0
-DECK_WID_Y   = 2 * DECK_HW_FRONT
+DECK_WID_Y   = 2 * DECK_HW_SHELF      # the widest part, for the exports
 
 # --------------------------------------------------------------------------- #
 # Sensors
@@ -90,14 +90,13 @@ LIDAR_BODY_H = 33.50
 # --------------------------------------------------------------------------- #
 _P = PLATE_TOP_Z - PLATE_T
 OUTLINE = {
-    "plate_mid":     (PLATE_X0, PLATE_WIDE_X, -PLATE_HW_MID, PLATE_HW_MID, _P),
-    "plate_front":   (PLATE_WIDE_X, PLATE_X1, -PLATE_HW_FRONT, PLATE_HW_FRONT, _P),
-    "deck_rear":     (DECK_X0, DECK_STEP_X, -DECK_HW_REAR, DECK_HW_REAR, PLATE_TOP_Z),
-    "belly_frame":   (-84.0, 38.0, -31.0, 31.0, 15.0),
-    "battery_tray":  (-90.0, -4.0, -22.9, 22.9, 18.0),
-    "cradle_floor":  (32.0, 111.6, -49.8, 49.8, 15.0),
-    "cradle_ears":   (32.0, 111.6, -57.8, 57.8, 31.0),
-    "harness_plug":  (18.0, 39.0, 45.1, 58.7, 48.0),
+    "plate":         (PLATE_X0, PLATE_X1, -PLATE_HW_MID, PLATE_HW_MID, _P),
+    "deck_shelf":    (DECK_X0, DECK_STEP_R, -DECK_HW_SHELF, DECK_HW_SHELF, PLATE_TOP_Z),
+    "deck_mid":      (DECK_STEP_R, DECK_STEP_F, -DECK_HW_MID, DECK_HW_MID, PLATE_TOP_Z),
+    "deck_front":    (DECK_STEP_F, DECK_X1, -DECK_HW_FRONT, DECK_HW_FRONT, PLATE_TOP_Z),
+    "battery_cage":  (-74.3, -29.7, -47.8, 47.8, 23.0),
+    "ballast_tray":  (67.0, 83.0, -44.5, 44.5, 12.0),
+    "harness_plug":  (51.0, 72.0, 45.1, 58.7, 52.0),
     "motor_left":    (MOTOR_X0, MOTOR_X1, MOTOR_IN_Y, TRACK_WIDTH / 2 - WHEEL_WIDTH / 2, MOTOR_Z0),
     "motor_right":   (MOTOR_X0, MOTOR_X1, -(TRACK_WIDTH / 2 - WHEEL_WIDTH / 2), -MOTOR_IN_Y, MOTOR_Z0),
 }

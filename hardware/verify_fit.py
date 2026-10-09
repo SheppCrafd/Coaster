@@ -155,6 +155,40 @@ def main() -> None:
                 worst.append(f"{a} x {b}: {v:.1f} mm^3")
         check(f"{label} assembly: no interfering parts", not worst, "; ".join(worst) or "clear")
 
+    # ---- 3b. the printed parts against the parts you buy: the motors, tyres, caster, clear plate, power bank and battery holder ---- #
+    def blk(x0, x1, y0, y1, z0, z1):
+        return manifold(trimesh.creation.box(extents=(x1 - x0, y1 - y0, z1 - z0),
+                                             transform=trimesh.transformations.translation_matrix(
+                                                 ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))))
+
+    def cyl_y(x, y, z, r, length):
+        c = trimesh.creation.cylinder(radius=r, height=length, sections=96)
+        c.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, (1, 0, 0)))
+        c.apply_transform(trimesh.transformations.translation_matrix((x, y, z)))
+        return manifold(c)
+
+    pb = cad["PB"]
+    kit = {"plate": blk(P.PLATE_X0, P.PLATE_X1, -P.PLATE_HW_MID, P.PLATE_HW_MID, pb, cad["plate_top"]),
+           "motor_left": blk(P.MOTOR_X0, P.MOTOR_X1, P.MOTOR_IN_Y, P.TRACK_WIDTH / 2 - P.WHEEL_WIDTH / 2, P.MOTOR_Z0, pb),
+           "motor_right": blk(P.MOTOR_X0, P.MOTOR_X1, -(P.TRACK_WIDTH / 2 - P.WHEEL_WIDTH / 2), -P.MOTOR_IN_Y, P.MOTOR_Z0, pb),
+           "tyre_left": cyl_y(0, P.TRACK_WIDTH / 2, P.WHEEL_DIAMETER / 2, P.WHEEL_DIAMETER / 2, P.WHEEL_WIDTH),
+           "tyre_right": cyl_y(0, -P.TRACK_WIDTH / 2, P.WHEEL_DIAMETER / 2, P.WHEEL_DIAMETER / 2, P.WHEEL_WIDTH),
+           "power_bank": blk(cad["BK_X0"], cad["BK_X1"], -71.5, 71.5, cad["deck_top"] + cad["BK_RIB_H"],
+                             cad["deck_top"] + cad["BK_RIB_H"] + cad["BANK_Z"]),
+           "battery_holder": blk(cad["CG_CX"] - 20, cad["CG_CX"] + 20, -37.5, 37.5, cad["Z_CAGE"] + 2, cad["Z_CAGE"] + 2 + cad["BATT_Z"])}
+    caster = trimesh.creation.cylinder(radius=P.CASTER_SWEEP_R, height=pb, sections=96)
+    caster.apply_transform(trimesh.transformations.translation_matrix((P.CASTER_X, 0, pb / 2)))
+    kit["caster_sweep"] = manifold(caster)
+    for label, group in (("ultrasonic", COMMON + US_STATIC + US_ROTOR + ["us_pinion"]), ("LiDAR", COMMON + LIDAR)):
+        worst = []
+        for a in group:
+            for kname, km in kit.items():
+                v, kept = overlap(man[a], km)
+                if kept > 0.5 and v > 0.5:
+                    worst.append(f"{a} x {kname}: {v:.1f} mm^3")
+        check(f"{label} assembly: no printed part runs into the motors, tyres, caster, plate, bank or battery holder",
+              not worst, "; ".join(worst[:6]) or "clear")
+
     # ---- 4. the head through a full turn ------------------------------------ #
     ax, svx = cad["AXIS_X"], cad["SV_X"]
     ratio = cad["Z_ROTOR"] / cad["Z_PINION"]
@@ -251,26 +285,33 @@ def main() -> None:
             outside += plan(part).difference(cover.buffer(0.05)).area
         check(f"[{p}] inside the collision outline at every height (lowest {z0:.1f})", outside < 1.0,
               f"{outside:.1f} mm^2 outside")
-    exact = {"deck_rear": ("deck", lambda v: v[v[:, 0] < P.DECK_STEP_X]),
-             "belly_frame": ("belly_frame", None), "battery_tray": ("battery_tray", None),
-             "cradle_floor": ("bank_cradle", lambda v: v[np.abs(v[:, 1]) <= 49.81]),
-             "cradle_ears": ("bank_cradle", lambda v: v[np.abs(v[:, 1]) > 49.81]),
-             "harness_plug": ("harness_plug", None)}
+    exact = {"battery_cage": ("battery_cage", None), "ballast_tray": ("ballast_tray", None), "harness_plug": ("harness_plug", None)}
     for name, (part, sel) in exact.items():
         v = asm[part].vertices if sel is None else sel(asm[part].vertices)
         got = (v[:, 0].min(), v[:, 0].max(), v[:, 1].min(), v[:, 1].max(), v[:, 2].min())
-        if name == "cradle_ears":         # the sloped supports: cut the mesh where they leave the floor box
-            cut = asm[part].slice_plane((0, 49.8, 0), (0, 1, 0))
-            got = got[:4] + (float(cut.bounds[0][2]),)
         want = P.OUTLINE[name]
-        if name == "deck_rear":           # the box ends at the step; the deck runs past it
-            got = (got[0], P.DECK_STEP_X, got[2], got[3], got[4])
         check(f"outline {name} == measured {part}", all(close(g, w, 0.1) for g, w in zip(got, want)),
               f"measured {tuple(round(float(g), 1) for g in got)} vs {want}")
-    deck_front = asm["deck"].vertices[asm["deck"].vertices[:, 0] >= P.DECK_STEP_X]
-    check("deck front lies within the acrylic plate's front box",
-          deck_front[:, 0].max() <= P.PLATE_X1 and np.abs(deck_front[:, 1]).max() <= P.PLATE_HW_FRONT,
-          f"deck front to X {deck_front[:, 0].max():.1f}, |Y| {np.abs(deck_front[:, 1]).max():.1f}")
+    # The deck is one part with three boxes: the shelf, the narrow middle and the front. The deck seen from above, cut to each box, must reach all four sides of it.
+    deck_plan = plan(asm["deck"])
+    for name in ("deck_shelf", "deck_mid", "deck_front"):
+        x0, x1, y0, y1, z0 = P.OUTLINE[name]
+        cut = deck_plan.intersection(sbox(x0, y0, x1, y1))
+        b = cut.bounds if not cut.is_empty else (0, 0, 0, 0)
+        got = (b[0], b[2], b[1], b[3])
+        lowest = float(asm["deck"].vertices[:, 2].min())
+        check(f"outline {name} == measured deck", all(close(g, w, 0.1) for g, w in zip(got, (x0, x1, y0, y1))) and close(lowest, z0, 0.1),
+              f"measured X {got[0]:.1f}..{got[1]:.1f}, Y {got[2]:.1f}..{got[3]:.1f}, lowest {lowest:.1f} vs {(x0, x1, y0, y1, z0)}")
+    mid = P.OUTLINE["deck_mid"]; plate = P.OUTLINE["plate"]
+    check("the narrow middle of the deck lies within the clear plate",
+          plate[0] <= mid[0] and mid[1] <= plate[1] and plate[2] <= mid[2] and mid[3] <= plate[3],
+          f"deck middle {mid[:4]} vs plate {plate[:4]}")
+    # The tyres: the deck is narrower than the gap between the tyres wherever a tyre is
+    tyre_in = P.TRACK_WIDTH / 2 - P.WHEEL_WIDTH / 2
+    wide = [n for n in ("deck_shelf", "deck_front") for (x0, x1, y0, y1, z0) in [P.OUTLINE[n]]
+            if x0 < P.WHEEL_DIAMETER / 2 and x1 > -P.WHEEL_DIAMETER / 2 and y1 > tyre_in - 2.0]
+    check("the wide parts of the deck stay clear of the tyres", not wide and P.DECK_HW_MID <= tyre_in - 2.0,
+          f"wide parts over a tyre: {wide}; middle half-width {P.DECK_HW_MID} vs tyre inner face {tyre_in}")
 
     # ---- 8. the copies in src/robot and sim equal params ------------------------ #
     spec = importlib.util.spec_from_file_location("footprint", ROOT / "src" / "robot" / "footprint.py")
@@ -316,6 +357,14 @@ def main() -> None:
     cpr = [float(v) for v in re.findall(r"^ENC_CPR = ([0-9.]+)", odo, flags=re.M)]
     check("odometry ENC_CPR == params ENC_COUNTS_PER_WHEEL_REV", cpr == [P.ENC_COUNTS_PER_WHEEL_REV],
           f"odometry {cpr} vs params {P.ENC_COUNTS_PER_WHEEL_REV}")
+    rad = [float(v) for v in re.findall(r"^WHEEL_RADIUS_M = ([0-9.]+)", odo, flags=re.M)]
+    check("odometry WHEEL_RADIUS_M == params WHEEL_DIAMETER / 2", len(rad) == 1 and abs(rad[0] - P.WHEEL_DIAMETER / 2 * mm) < 1e-6,
+          f"odometry {rad} vs params {P.WHEEL_DIAMETER / 2 * mm}")
+    for rel, pat in [("src/robot/motors.py", r"^WHEEL_BASE = ([0-9.]+)"), ("sim/rl/world2d.py", r"^WHEEL_BASE_M = ([0-9.]+)"),
+                     ("sim/rl/world2d.py", r"^    wheel_base: float = ([0-9.]+)")]:
+        vals = [float(v) for v in re.findall(pat, (ROOT / rel).read_text(encoding="utf-8"), flags=re.M)]
+        check(f"{rel} wheel base == params TRACK_WIDTH", len(vals) == 1 and abs(vals[0] - P.TRACK_WIDTH * mm) < 1e-6,
+              f"found {vals} vs {P.TRACK_WIDTH * mm}")
 
     # ---- the report ---------------------------------------------------------- #
     n_pass = sum(1 for _, ok, _ in CHECKS if ok)

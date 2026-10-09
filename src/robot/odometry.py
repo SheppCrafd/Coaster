@@ -56,7 +56,7 @@ ENC_CPR = 1440.0                 # counts per WHEEL turn, as counted below. Cali
 ENC_LEFT_SIGN = +1               # set by calibration: python -m src.robot.calibrate odometry
 ENC_RIGHT_SIGN = +1              # set by calibration
 GYRO_SIGN = +1                   # set by calibration
-WHEEL_RADIUS_M = 0.033          # radius of the TT wheel: 66 mm across / 2 (MEASURE this)
+WHEEL_RADIUS_M = 0.035          # radius of the TT wheel: 70 mm across / 2 (measured; hardware/params.py WHEEL_DIAMETER)
 _WHEEL_M_PER_COUNT = (2.0 * 3.141592653589793 * WHEEL_RADIUS_M) / ENC_CPR
 
 # The "w_est" value is a smoothed copy of the turn command, the same as world2d.ow. It

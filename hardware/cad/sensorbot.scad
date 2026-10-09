@@ -20,19 +20,19 @@ O = 0.1;    // how far a cut reaches past each face it cuts through, to leave no
 
 // ================= (MEASURE) sizes of your kit and parts =================
 // MEASURE means: check this on your own parts and type in your number. The value shown is only a first guess.
-plate_top      = 45.0;  // MEASURE: the height from the floor to the top of the clear plate. It must be from 40.0 to 52.0 (the build stops otherwise)
+plate_top      = 49.0;  // MEASURE: the height from the floor to the top of the clear plate. It must be from 40.0 to 52.0 (the build stops otherwise)
 plate_t        = 3.0;   // MEASURE
-plate_x0       = -62;   // MEASURE: the rear edge (the seller's listing says the plate is about 212 x 152)
-plate_x1       = 150;   // MEASURE: the front edge
-plate_hw_front = 76;    // MEASURE: half the width of the plate ahead of the wheels
-plate_hw_mid   = 58;    // MEASURE: half the width of the plate between the wheel cut-outs
-track          = 150;   // MEASURE: the distance from the centre of one wheel to the centre of the other
-wheel_d        = 66;    // MEASURE
-wheel_w        = 26;    // MEASURE
-caster_x       = 130;   // MEASURE
-motor_x0       = -69;   // MEASURE: the rear end of the TT motor and its wheel sensor
-motor_x1       = 11;    // MEASURE: the front end of the TT motor's gearbox
-motor_in_y     = 34;    // MEASURE: the inner face of the motor, as |Y| (its distance from the centre line)
+plate_x0       = -78;   // MEASURED: the rear edge. The plate is 208 long and 98 wide
+plate_x1       = 130;   // MEASURE: the front edge
+plate_hw_front = 49;    // MEASURE: half the width of the plate ahead of the wheels
+plate_hw_mid   = 49;    // MEASURE: half the width of the plate between the wheel cut-outs
+track          = 132;   // MEASURE: the distance from the centre of one wheel to the centre of the other
+wheel_d        = 70;    // MEASURE
+wheel_w        = 25;    // MEASURE
+caster_x       = 113;   // MEASURE
+motor_x0       = -18;   // MEASURE: the rear end of the TT motor and its wheel sensor
+motor_x1       = 65;    // MEASURE: the front end of the TT motor's gearbox
+motor_in_y     = 20.5;    // MEASURE: the inner face of the motor, as |Y| (its distance from the centre line)
 // The slip ring (seller listing B07KNTXYHP: 12.5 across the body, 15 long, 24 across the flange)
 sr_d           = 12.5;  // MEASURE: the diameter of the body
 sr_len         = 15.0;  // MEASURE: from the underside of the flange to the top of the turning end
@@ -69,7 +69,7 @@ imu_hole_d = 3.0;               // MEASURE: the diameter of the GY-521's mountin
 IMU_CHIP_H = 1.1;               // the tallest part on top of the board (the regulator) above the circuit board
 // The L298N motor driver and the Pi
 l298_sq = 43; l298_hole = 37.5; l298_hole_d = 3.0;   // MEASURE: the diameter of the holes (3.0 to 3.2 on the usual module), which takes M3
-L298_X0 = 48; L298_Y0 = 25;     // the corner of the board; the board rests on 4 small raised pads on the deck, at deck_top
+L298_X0 = 76; L298_Y0 = 29;     // the corner of the board; the board rests on 4 small raised pads on the deck, at deck_top
 L298_HOLES = [for(i=[0,1]) for(j=[0,1]) [L298_X0+(l298_sq-l298_hole)/2+i*l298_hole, L298_Y0+(l298_sq-l298_hole)/2+j*l298_hole]];
 pi_hole = [58, 49];             // from the Raspberry Pi 4's mechanical drawing: 58 along Y and 49 along X, with 2.7 holes, which take M2.5
 PI_X0 = -29.5; PI_Y0 = -19;     // the first of the Pi's holes
@@ -92,12 +92,13 @@ horn_hub_d = 7.0;   // MEASURE: the outside diameter of the hub
 horn_screw_h = 1.4; // MEASURE: the height of the horn screw's head
 sv_wire_z  = 4.5;   // MEASURE: the height of the servo cable's centre above the bottom of the body (it leaves the end away from the shaft)
 // Power
-bank = [59, 91, 22];            // MEASURE: the power bank's size: X (short side) x Y (long side, with the ports on one Y end) x Z (height)
+bank = [68, 143, 15];           // MEASURE: the power bank's size: X (short side) x Y (long side, across the robot) x Z (height)
+batt = [40, 75, 20];            // MEASURE: the holder for the two 18650 cells: X (the short side) x Y (the long side, across the robot) x Z (height)
 // The Pi 4 runs from the USB-C power bank. The motors run from the holder for two 18650 cells (B0F3NV69L1), through its own on/off switch on the lead.
 isw    = [24, 11, 9];           // MEASURE: the size of the on/off switch body: length (along the lead, X) x width x height
-isw_c  = [-80, 48.75];          // the centre of the clip on the top of the deck, at the rear left corner (there is no clear plate below)
+isw_c  = [-75, 83];             // the centre of the clip on the top of the deck, on the left side of the rear shelf (there is no clear plate below)
 ISW_WALL = 1.6;  ISW_H = 6;     // the clip's side walls; one cable tie runs along X over the top of the switch
-caster_r   = 16;                // MEASURE: the radius that the caster sweeps as it swivels around caster_x
+caster_r   = 28;                // MEASURE: the radius that the caster sweeps as it swivels around caster_x
 // Bundles of wires (MEASURE), each laid flat like a ribbon: [width, thickness]
 W_STATOR = [5.4, 0.9];   // the fixed side of the slip ring: 6 wires, 28 AWG
 W_ROTOR  = [3.6, 0.9];   // the turning side of the slip ring, to the HC-SR04: 4 wires used
@@ -108,7 +109,7 @@ W_CLR    = 1.5;          // the room that must be left around every bundle
 // ================= TOLERANCES (TUNE THESE after you print the test piece, tol_coupon) =================
 // A tolerance is the extra room that a joint needs so that two printed parts fit. Printers differ, so print two
 // tol_coupon pieces first. If a fit is too tight or too loose, change the matching number below, and print the coupons again.
-T_SLIDE  = 0.30;  // on each side: for parts that slide (the tray in its grooves, the power bank in its cradle)
+T_SLIDE  = 0.30;  // on each side: for parts that slide (the 18650 holder in its cage, the power bank in its wall)
 T_SNUG   = 0.15;  // on each side: for a snug fit that holds position (pins, circuit-board channels, the horn, the magnet, nut traps)
 T_PRESS  = 0.10;  // on each side: for a press fit (the slip-ring boss, the lid)
 T_DT     = 0.25;  // on each side: for the slanted sides of the sliding joint (the "dovetail")
@@ -205,7 +206,7 @@ DK_H  = DK_FLOOR + CELL_Z + 3.0;      // 19.84, with an open top and retaining p
 // The socket ("dock") sits on the deck beside the Pi's +Y end (where the SD card is), behind the turret. Its pins point in +X.
 // With the plug in, it covers X 18 to 39 and Y 45.06 to 58.74. That keeps it clear of the path the module slides along (Y up to 22),
 // the Pi's collar (Y up to 44.5, with 0.56 to spare), the cable-tie slot (x up to 6.7) and the tyre (Y from 62, with 3.26 to spare).
-DK_X0 = 7.0; DK_X1 = DK_X0 + DK_REAR + dp_len + DK_FRONT;   // 7..23
+DK_X0 = 40.0; DK_X1 = DK_X0 + DK_REAR + dp_len + DK_FRONT;   // 40..56
 DK_Y  = 51.2;
 // The holes for the retaining pins. The dock's pins stay at least 1.0 behind the plug's skirt (which starts at DK_X1-5) and over the housings
 DK_PIN_X = [DK_X0+DK_REAR+FIL_H/2+1.0, DK_X1-5-1.0-FIL_H/2];   // 10.175, 16.025
@@ -219,8 +220,7 @@ for(x=DK_PIN_X){ assert(x + FIL_H/2 <= DK_X1 - 5 - 1.0 + EPS, "dock pin hole und
 for(x=PL_PIN_X){ assert(x - FIL_H/2 >= DK_X1 + DK_FRONT && x + FIL_H/2 <= PLUG_X1 - DK_REAR, "plug pin not over the housings");
   assert(x - FIL_H/2 >= DK_X1 + 1.0, "plug pin hole covered by the dock nose"); }
 assert(PLUG_Y0 >= MY1 + 2, "harness plug in the module slide path");
-assert(PLUG_Y1 <= track/2 - wheel_w/2 - 3, "harness plug within 3 mm of the tyre");
-assert(DK_X0 >= 6.7 + 0.3, "dock covers the deck tie slot");
+assert(PLUG_Y1 <= DECK_HW_FRONT - 1.5, "harness plug past the deck edge");
 DECK_PIN_H = 0.9;       // the pins that locate the shim on the deck (shim_h must be at least 1.0)
 PIN_H = 2.0;            // the pins that locate the rail on the shim
 assert(deck_top + DK_H < Z_HEAD0 - 3, "harness dock reaches the head orbit");
@@ -300,16 +300,38 @@ module dt2d(w0,w1,h){ polygon([[-w0/2,0],[w0/2,0],[w1/2,h],[-w1/2,h]]); }
 module dt_along_y(y0,y1,w0,w1,h,z0){ translate([AXIS_X,y1,z0]) rotate([90,0,0]) linear_extrude(y1-y0) dt2d(w0,w1,h); }
 
 // ================= THE DECK =================
+// The deck is narrow (as wide as the clear plate) between the tyres, and wider in front and behind, where there are no tyres.
+// The wide rear part is a shelf that carries the power bank. Part of it sticks out past the plate, so it has ribs on top.
+DECK_X0 = -112;  DECK_X1 = 121;          // the rear and front edges of the deck
+DECK_STEP_R = -37;  DECK_STEP_F = 37;    // where the deck narrows to pass the tyres (a tyre covers X from -35 to 35)
+DECK_HW_SHELF = 92;  DECK_HW_MID = 49;  DECK_HW_FRONT = 75;   // half the width of each part
 module deck_outline(){ union(){
-  polygon([[-98,-58],[37,-58],[37,-69],[115,-69],[115,69],[37,69],[37,58],[-98,58]]); } }
+  polygon([[DECK_X0,-DECK_HW_SHELF],[DECK_STEP_R,-DECK_HW_SHELF],[DECK_STEP_R,-DECK_HW_MID],[DECK_STEP_F,-DECK_HW_MID],
+           [DECK_STEP_F,-DECK_HW_FRONT],[DECK_X1,-DECK_HW_FRONT],[DECK_X1,DECK_HW_FRONT],[DECK_STEP_F,DECK_HW_FRONT],
+           [DECK_STEP_F,DECK_HW_MID],[DECK_STEP_R,DECK_HW_MID],[DECK_STEP_R,DECK_HW_SHELF],[DECK_X0,DECK_HW_SHELF]]); } }
+// The power bank lies across the robot on top of the rear shelf, on ribs, inside a low wall. Cable ties go over it and through slots in the shelf.
+BK_X1 = -40;  BK_X0 = BK_X1 - bank[0] - 2*T_SLIDE;  BK_CX = (BK_X0+BK_X1)/2;
+BK_HY = bank[1]/2 + T_SLIDE;                       // half the length of the bank's space
+BK_RIB_H = 5;  BK_RIB_T = 2.4;  BK_WALL_T = 2;  BK_WALL_H = 8;
+BK_TIE_X = [BK_CX-16, BK_CX+16];  BK_TIE_Y = BK_HY + BK_WALL_T + 2.5;   // the slots for the cable ties
+BANK_Z = bank[2];  BATT_Z = batt[2];
+BK_OPEN = 20;                                       // the side walls stop this far from the middle, so the cable can leave at either end
+module bank_shelf(){
+  // ribs along X and across Y, to stiffen the part of the shelf that has no plate under it
+  for(y=[-BK_HY+2,-48,-24,0,24,48,BK_HY-2]) box(BK_X0,BK_X1,y-BK_RIB_T/2,y+BK_RIB_T/2,deck_top-E,deck_top+BK_RIB_H);
+  for(x=[BK_X0+2,BK_CX,BK_X1-2]) box(x-BK_RIB_T/2,x+BK_RIB_T/2,-BK_HY,BK_HY,deck_top-E,deck_top+BK_RIB_H);
+  // the walls round the bank
+  box(BK_X0-BK_WALL_T,BK_X0,-BK_HY-BK_WALL_T,BK_HY+BK_WALL_T,deck_top-E,deck_top+BK_RIB_H+BK_WALL_H);
+  box(BK_X1,BK_X1+BK_WALL_T,-BK_HY-BK_WALL_T,BK_HY+BK_WALL_T,deck_top-E,deck_top+BK_RIB_H+BK_WALL_H);
+  for(s=[1,-1]) for(sx=[1,-1]) box(sx>0?BK_CX+BK_OPEN:BK_X0,sx>0?BK_X1:BK_CX-BK_OPEN,s>0?BK_HY:-BK_HY-BK_WALL_T,s>0?BK_HY+BK_WALL_T:-BK_HY,deck_top-E,deck_top+BK_RIB_H+BK_WALL_H);
+}
 module deck(){
   difference(){
     union(){
       translate([0,0,plate_top]) chx(deck_t,0.8) offset(r=3) offset(delta=-3) deck_outline();
       for(p=PI_HOLES) { cyl(p[0],p[1],deck_top-E,deck_top+PI_SO,6.5); // Pi bosses
         translate([p[0],p[1],deck_top-E]) cylinder(d1=8.5,d2=6.5,h=1+E); }                          // a 1 mm rounded base
-      for(x=[-60,-10]) box(x,x+6,-57,-51,deck_top-E,deck_top+4);   // cable-tie bridges (right channel)
-      for(x=[-60,-10]) box(x,x+6, 51, 57,deck_top-E,deck_top+4);   // cable-tie bridges (left channel)
+      bank_shelf();
       for(y=[-imu_hole_sp/2,imu_hole_sp/2]) cyl(IMU_HX,y,deck_top-E,deck_top+IMU_PAD,IMU_PAD_D); // the IMU pads, with a small M3 hole
       for(s=[1,-1]) box(IMU_X-imu_pcb[1]/2,IMU_X+imu_pcb[1]/2,s>0?imu_pcb[0]/2+T_SNUG:-(imu_pcb[0]/2+T_SNUG+1.2),s>0?imu_pcb[0]/2+T_SNUG+1.2:-(imu_pcb[0]/2+T_SNUG),deck_top-E,deck_top+IMU_PAD+1.0); // edge fences OUTSIDE the board, to line it up
       translate([0,0,deck_top-E]) linear_extrude(0.8) difference(){ rr(-35,25,-44.5,44.5,3); rr(-33.6,23.6,-43.1,43.1,2); }
@@ -324,14 +346,14 @@ module deck(){
     box(LT_X0-1.5,LT_X1+1.5,LT_TIP_Y-1,LT_ROOT_Y,plate_top-O,deck_top+O); // room for the latch, cut right through (so it can move to release)
     difference(){ box(L298_X0,L298_X0+l298_sq,L298_Y0,L298_Y0+l298_sq,plate_top-O,deck_top+O);   // the window for the L298N, leaving 4 small raised pads
       for(p=L298_HOLES) cyl(p[0],p[1],plate_top-1,deck_top+1,9); }
-    for(p=L298_HOLES){ hole(p[0],p[1],plate_top-O,deck_top+1,H_M3); m3nut(p[0],p[1],plate_top-O,NUT_TRAP_D+O); } // M3 x 8 pan-head screws go into nuts held in pockets
+    for(p=L298_HOLES){ hole(p[0],p[1],plate_top-O,deck_top+1,H_M3); if (p[1] <= plate_hw_mid) m3nut(p[0],p[1],plate_top-O,NUT_TRAP_D+O); } // M3 x 8 pan-head screws go into nuts held in pockets. The two outer holes are past the edge of the plate, so their nuts just go on the screw under the deck
     box(30,44,26,37,plate_top-O,deck_top+2);
-    box(-30,-12,-55,-47,plate_top-O,deck_top+5);                  // a pass-through for the motor leads, 18 x 8
+    for(s=[1,-1]) box(-30,-12,s>0?43.5:-48,s>0?48:-43.5,plate_top-O,deck_top+5);   // a pass-through for the motor leads on each side, 18 x 4.5
     for(y=[-imu_hole_sp/2,imu_hole_sp/2]) hole(IMU_HX,y,plate_top-O,deck_top+IMU_PAD,P_M3);   // M3 x 8 screws that cut their own thread, going right through
-    // pockets cut from the top to save plastic, leaving a floor 1.2 thick. The rows skip |y| from 22 to 34 (the belly screws) and the switch
-    for(x=[-92,-70]) for(y=[[-50,-34],[-22,-2],[2,22],[34,50]]) if(!(y[0]==34)) box(x,x+18,y[0],y[1],deck_top-1.8,deck_top+O); // the rear row on the +Y side is left solid, under the switch clip
-    // The deck, the plate and the frames clamp together in one stack: M3 pan-head screws go from the top of the deck into nuts held in pockets below
-    for(s=[1,-1]){ for(x=BF_X) hole(x,s*28,plate_top-O,deck_top+O,H_M3); for(x=CR_EAR_X) hole(x,s*CR_EAR_Y,plate_top-O,deck_top+O,H_M3); }
+    // The deck, the plate and the battery cage clamp together in one stack: M3 pan-head screws go from the top of the deck into nuts held in pockets below
+    for(s=[1,-1]) for(x=BC_X) hole(x,s*BC_Y,plate_top-O,deck_top+O,H_M3);   // the screws for the battery cage
+    for(s=[1,-1]) hole(BT_PX,s*BT_PY,plate_top-O,deck_top+O,H_M3);          // the screws for the front ballast tray
+    for(x=BK_TIE_X) for(s=[1,-1]) box(x-2.2,x+2.2,s*BK_TIE_Y-0.8,s*BK_TIE_Y+0.8,plate_top-O,deck_top+O);   // the slots for the cable ties over the bank
   }
 }
 // The clip for the on/off switch: an open U-shaped channel along X. The cable tie runs along its length: down through the
@@ -343,14 +365,14 @@ module isw_clip(){
   for(s=[1,-1]) box(isw_c[0]-isw[0]/2,isw_c[0]+isw[0]/2,s>0?isw_c[1]+ISW_HW:isw_c[1]-ISW_HW-ISW_WALL,s>0?isw_c[1]+ISW_HW+ISW_WALL:isw_c[1]-ISW_HW,deck_top-E,deck_top+ISW_H);
 }
 module isw_cuts(){
-  box(-98-O,isw_c[0]-isw[0]/2-1,isw_c[1]-ISW_LEAD/2,isw_c[1]+ISW_LEAD/2,plate_top-O,deck_top+O); // the battery lead, and the pass for the rear tie
+  box(DECK_X0-O,isw_c[0]-isw[0]/2-1,isw_c[1]-ISW_LEAD/2,isw_c[1]+ISW_LEAD/2,plate_top-O,deck_top+O); // the battery lead, and the pass for the rear tie
   box(isw_c[0]+isw[0]/2+0.5,isw_c[0]+isw[0]/2+ISW_TS,isw_c[1]-2.5,isw_c[1]+2.5,plate_top-O,deck_top+O); // the front slot for the tie
 }
-assert(isw_c[0]-isw[0]/2-1 - (-98) >= 4, "switch clip leaves < 4 mm lead notch");
-assert(isw_c[1]-ISW_HW-ISW_WALL >= 40 + 1, "switch clip hits the breadboard");
-assert(isw_c[1]+ISW_HW+ISW_WALL <= 58 - 1.5, "switch clip past the deck edge");
-assert(isw_c[1]-ISW_LEAD/2 >= 40 + 1 && isw_c[1]+ISW_LEAD/2 <= 58 - 1.5, "switch tie slot / notch past the clip band");
-assert(isw_c[0]+isw[0]/2+ISW_TS <= plate_x0 - 1, "switch clip front tie slot over the acrylic");
+assert(isw_c[0]-isw[0]/2-1 - DECK_X0 >= 4, "switch clip leaves < 4 mm lead notch");
+assert(isw_c[1]-ISW_HW-ISW_WALL >= BK_HY + BK_WALL_T + 1, "switch clip hits the bank wall");
+assert(isw_c[1]+ISW_HW+ISW_WALL <= DECK_HW_SHELF - 1.5, "switch clip past the deck edge");
+assert(isw_c[1]-ISW_LEAD/2 >= BK_HY + BK_WALL_T + 1 && isw_c[1]+ISW_LEAD/2 <= DECK_HW_SHELF - 1.5, "switch tie slot / notch past the clip band");
+assert(isw_c[1]-ISW_HW-ISW_WALL >= plate_hw_mid + 1, "switch clip over the acrylic (it needs the tie to pass under the deck)");
 // The socket on the robot, with a key so the plug fits only one way: the male jumper-wire housings drop in from the open top, with their pins out of the +X face
 module harness_dock_body(){
   z0 = deck_top;
@@ -374,7 +396,6 @@ module harness_plug(){
     box(DK_X1+DK_FRONT,xb-DK_REAR,DK_Y-CELL_Y/2,DK_Y+CELL_Y/2,z0+DK_FLOOR,z0+DK_H+O);
     box(DK_X1-O,xb+O,DK_Y-1.99,DK_Y+1.99,z0+DK_FLOOR+0.75,z0+DK_H+O);
     for(x=PL_PIN_X) translate([x,DK_Y-DK_HW-1.8-O,z0+DK_FLOOR+CELL_Z+1.0]) rotate([-90,0,0]) cylinder(d=FIL_H,h=2*DK_HW+5.0+2*O,$fn=20); // it stops 0.6 short of the +Y face
-    box(DK_X1-5-O,xb+O,CR_EAR_Y-CB_M3_D/2,CR_EAR_Y+CB_M3_D/2,z0-O,z0+CB_M3_H);  // a slot over the head of screw CR1, open at both ends (the plug slides in the -X direction over it)
   }
 }
 
@@ -633,77 +654,66 @@ module lidar_ballast_lid(){ // printed flat. It has 0.1 of clearance, and 4 ribs
   }
 }
 
-// ================= THE BELLY FRAME, THE BATTERY TRAY AND THE POWER-BANK CRADLE =================
-Z_BELLY = 15.0;
-BW_IN = 21; BW_OUT = 25; BF_OUT = 31;   // the side wall (as |y|) and the flange
-BF_T = 5;                               // the thickness of the flange (it holds nuts in pockets)
-BF_X = [10, -50];                       // where the belly frame is fixed, at |y| 28; both are under the clear plate (plate_x0 is -62)
-TR_HW = 22.2;                           // half the width of the tray (it runs in grooves 1.5 deep)
-assert(min(BF_X) - 6 > plate_x0, "belly fixing off the acrylic");
-module belly_frame(){ // printed with the plate face down
-  pb = plate_top - plate_t;
+// ================= THE BATTERY CAGE (under the rear of the clear plate, behind the motors) =================
+// It holds the holder for the two 18650 cells. The holder slides in from the rear and stops against the front wall. A strap
+// (velcro or a cable tie) goes through the two windows in the side walls and across the open rear, to keep it in.
+// Four M3 screws go down from the top of the deck, through the plate, into nuts in the four corner posts.
+CG_CX = -52;                                              // the middle of the cage in X: behind the motors, under the rear of the plate
+CG_IX = batt[0]/2 + T_SLIDE;  CG_IY = batt[1]/2 + T_SLIDE; // half the inside size
+CG_W = 2;                                                 // the wall thickness
+CG_FLOOR = 2;
+PB = plate_top - plate_t;                                 // the underside of the clear plate
+Z_CAGE = PB - batt[2] - 1.0 - CG_FLOOR;                   // the underside of the cage floor (the holder has 1.0 of room above it)
+BC_X = [CG_CX-14, CG_CX+14];  BC_Y = CG_IY + CG_W + 4;    // the four screws
+CG_X0 = CG_CX - CG_IX - CG_W;  CG_X1 = CG_CX + CG_IX + CG_W;
+module battery_cage(){ // printed with the floor down
   difference(){
     union(){
-      for(s=[1,-1]) box(-84,38,s>0?BW_IN:-BW_OUT,s>0?BW_OUT:-BW_IN,Z_BELLY,pb);          // the side walls
-      for(s=[1,-1]) box(-84,36,s>0?BW_OUT-E:-BF_OUT,s>0?BF_OUT:-BW_OUT+E,pb-BF_T,pb);   // the flanges
-      for(s=[1,-1]) translate([-84,s*BW_OUT,pb-BF_T+E]) rotate([0,90,0]) linear_extrude(120) polygon(s>0?[[0,0],[1.5,0],[0,1.5]]:[[0,0],[1.5,0],[0,-1.5]]); // a 1.5 rounded base
-      box(34,38,-BW_OUT,BW_OUT,Z_BELLY,pb);                                               // the front wall
+      box(CG_X0,CG_X1,-CG_IY-CG_W,CG_IY+CG_W,Z_CAGE,Z_CAGE+CG_FLOOR);                                    // the floor
+      box(CG_CX+CG_IX,CG_X1,-CG_IY-CG_W,CG_IY+CG_W,Z_CAGE,PB);                                           // the front wall
+      for(s=[1,-1]) box(CG_X0,CG_X1,s>0?CG_IY:-CG_IY-CG_W,s>0?CG_IY+CG_W:-CG_IY,Z_CAGE,PB);             // the two end walls
+      for(s=[1,-1]) for(x=BC_X) box(x-4,x+4,s*BC_Y-4,s*BC_Y+4,Z_CAGE,PB);                                 // the corner posts, with the nuts
     }
-    for(s=[1,-1]) box(-84-O,-3.7,s>0?BW_IN-O:-(TR_HW+T_SLIDE),s>0?TR_HW+T_SLIDE:-(BW_IN-O),18-T_SLIDE,20+T_SLIDE); // the grooves for the tray
-    for(s=[1,-1]) translate([0,0,17.75]) linear_extrude(2.5) polygon([[-41,s*(TR_HW+0.2)],[-37,s*(TR_HW+1.2)],[-33,s*(TR_HW+0.2)]]); // notches that the tray clicks into
-    for(s=[1,-1]) for(x=BF_X) { hole(x,s*28,pb-BF_T-O,pb+O,H_M3); m3nut(x,s*28,Z_BELLY-O,(pb-BF_T+NUT_TRAP_D)-(Z_BELLY-O)); }
-    for(s=[1,-1]) for(x=[-70,-30]) box(x,x+4,s>0?BW_IN-O:-BW_OUT-O,s>0?BW_OUT+O:-BW_IN+O,30,34); // windows for cable ties
+    for(s=[1,-1]) for(x=BC_X) { m3nut(x,s*BC_Y,Z_CAGE-O,(PB-3)-(Z_CAGE-O)); hole(x,s*BC_Y,PB-3-O,PB+O,H_M3); }   // a nut pocket open at the bottom, and the hole above it
+    for(s=[1,-1]) box(CG_X0+4,CG_X0+8,s>0?CG_IY-O:-CG_IY-CG_W-O,s>0?CG_IY+CG_W+O:-CG_IY+O,Z_CAGE+4,Z_CAGE+14);   // the windows for the strap
+    box(CG_CX+CG_IX-O,CG_X1+O,-6,6,Z_CAGE+CG_FLOOR,Z_CAGE+CG_FLOOR+8);                                    // the notch for the holder's leads
   }
 }
-module battery_tray(){ // printed flat. It slides in from the rear, and clicks in when it is fully home
-  z0 = Z_BELLY + 3;
+
+// ================= THE FRONT BALLAST TRAY (under the front of the clear plate, between the motors and the caster) =================
+// A closed box for loose nuts and bolts, to balance the robot. Fill it through the lid, which is on the underside:
+// take out the two lid screws, tip nuts and bolts in or out, and screw the lid back on. The plate closes the top.
+// Two M3 x 16 screws go down from the top of the deck, through the plate, into the two posts. Two M3 x 8 screws hold the lid.
+BT_X0 = 67;  BT_X1 = 83;  BT_HY = 44.5;                 // 2 mm clear of the motors (they end at 65) and of the caster's sweep (it starts at 85)
+BT_W = 1.5;  BT_TOP_T = 2;  BT_LID_T = 4;
+BT_Z0 = 12;                                              // the underside of the walls and of the lid
+BT_PX = 72.5;  BT_PY = 40;                               // the two screws
+module ballast_tray(){ // printed with its top face down
   difference(){
     union(){
-      translate([0,0,z0]) linear_extrude(2) rr(-86,-4,-TR_HW,TR_HW,1.5);
-      box(-90,-84,-12,12,z0,30);                                   // the pull handle
-      hull(){ box(-84-E,-84,-12,12,z0,z0+5); box(-84,-81,-12,12,z0,z0+2); }  // the rounded base of the handle
-      box(-6,-4,-16,16,z0+2-E,z0+6);                               // the front lip
-      for(s=[1,-1]) translate([0,0,z0]) linear_extrude(2) polygon([[-40.5,s*(TR_HW-E)],[-37,s*(TR_HW+0.7)],[-33.5,s*(TR_HW-E)]]); // bumps that click into the notches
+      box(BT_X0,BT_X1,-BT_HY,BT_HY,PB-BT_TOP_T,PB);                                                  // the top, against the plate
+      difference(){ box(BT_X0,BT_X1,-BT_HY,BT_HY,BT_Z0,PB-BT_TOP_T+E);
+                    box(BT_X0+BT_W,BT_X1-BT_W,-BT_HY+BT_W,BT_HY-BT_W,BT_Z0-O,PB-BT_TOP_T+2*E+O); }   // the four walls
+      for(s=[1,-1]) box(BT_PX-2.5,BT_PX+2.5,s*BT_PY-2.5,s*BT_PY+2.5,BT_Z0+BT_LID_T,PB-BT_TOP_T+E);   // the posts
     }
-    // Springy arms, 2.4 x 25, cut into the plane along each edge, fixed at x -16 (0.25 % strain at 0.4 of bending), with a 1.2 relief at the root
-    for(s=[1,-1]) translate([0,0,z0-O]) linear_extrude(2+2*O) union(){
-      translate([-41,s>0?TR_HW-3.4:-(TR_HW-2.4)]) square([25,1.0]);
-      translate([-42,s>0?TR_HW-3.4:-(TR_HW+1)]) square([1.0,4.4]);
-      translate([-16,s*(TR_HW-2.9)]) circle(d=1.2,$fn=16);
-    }
+    for(s=[1,-1]) { hole(BT_PX,s*BT_PY,PB-BT_TOP_T-O,PB+O,H_M3);                                     // the hole through the top
+                    cyl(BT_PX,s*BT_PY,PB-BT_TOP_T-10,PB-BT_TOP_T+O,P_M3);                           // a small hole in the post, for the screw from the deck
+                    cyl(BT_PX,s*BT_PY,BT_Z0+BT_LID_T-O,BT_Z0+BT_LID_T+8,P_M3); }                    // a small hole in the post, for the lid screw
   }
 }
-// The power-bank cradle: the bank slides out to either side in Y, over lips 1.5 tall. (The posts sit outside the bank's width in X.)
-CR_IN0 = 42; CR_IN1 = CR_IN0 + bank[0] + 2*T_SLIDE;   // 101.6
-CR_X0 = CR_IN0 - 2; CR_X1 = CR_IN1 + 2;               // the end walls, from 40 to 42 and from 101.6 to 103.6
-CR_YI = bank[1]/2 + T_SLIDE;                          // 45.8
-CR_HW = CR_YI + 4;                                    // 49.8
-CR_PW = 8;                                            // the length of a post in X
-CR_EAR_X = [CR_X0 - CR_PW/2, CR_X1 + CR_PW/2];        // 36, 107.6
-CR_EAR_Y = CR_HW + 4;                                 // 53.8
-assert(plate_top - plate_t - (Z_BELLY+2) - bank[2] >= 2.0, "bank cannot lift over the 1.5 lip");
-assert(CR_X1 + CR_PW + 2 <= caster_x - caster_r, "cradle post within 2 mm of the caster sweep");
-module bank_cradle(){ // printed with the floor down. It hangs from four ears with 45-degree supports
-  pb = plate_top - plate_t;
+module ballast_lid(){ // printed flat, with the recessed side down
   difference(){
-    union(){
-      translate([0,0,Z_BELLY]) linear_extrude(2) rr(CR_X0,CR_X1,-CR_HW,CR_HW,3);
-      for(x=[CR_X0,CR_X1-2]) box(x-O,x+2+O,-CR_YI,CR_YI,Z_BELLY,30);                 // the end walls, 0.1 past the edge of the floor
-      for(m=[0,1]) mirror([0,m,0]) {
-        box(CR_IN0+1,CR_IN1-1,CR_YI-O,CR_YI+1.5,Z_BELLY+2-E,Z_BELLY+3.5);            // the lip that holds the bank in
-        for(xs=[[CR_X0-CR_PW, CR_X0+O], [CR_X1-O, CR_X1+CR_PW]]) {   // 0.1 into the floor and the end wall
-          xa = xs[0]; xb = xs[1];
-          box(xa,xb,CR_HW-10,CR_HW,Z_BELLY,Z_BELLY+2);                               // a tab on the floor
-          box(xa,xb,CR_HW-4,CR_HW,Z_BELLY,pb);                                       // a corner post
-          hull(){ box(xa,xb,CR_HW-4,CR_HW,Z_BELLY+2,Z_BELLY+4); box(xa,xb,CR_HW-6,CR_HW,Z_BELLY+2-E,Z_BELLY+2); } // the rounded base of the post
-          hull(){ box(xa,xb,CR_HW-E,CR_HW,pb-11,pb); box(xa,xb,CR_HW,CR_HW+8,pb-3,pb); } // the ear
-        }
-      }
-    }
-    for(x=CR_EAR_X) for(s=[1,-1]) { hole(x,s*CR_EAR_Y,pb-12,pb+O,H_M3); m3nut(x,s*CR_EAR_Y,Z_BELLY-O,(pb-3)-(Z_BELLY-O)); }
-    for(x=[48:12:88]) for(y=[-38:14:24]) box(x,x+9,y,y+10,Z_BELLY-O,Z_BELLY+2+O);  // windows in the floor
+    box(BT_X0+BT_W+T_SNUG,BT_X1-BT_W-T_SNUG,-BT_HY+BT_W+T_SNUG,BT_HY-BT_W-T_SNUG,BT_Z0,BT_Z0+BT_LID_T);
+    for(s=[1,-1]) { hole(BT_PX,s*BT_PY,BT_Z0-O,BT_Z0+BT_LID_T+O,H_M3); cyl(BT_PX,s*BT_PY,BT_Z0-O,BT_Z0+CB_M3_H,CB_M3_D,32); }
   }
 }
+assert(BT_X0 - motor_x1 >= 2.0, "ballast tray within 2 mm of the motors");
+assert(caster_x - caster_r - BT_X1 >= 1.5, "ballast tray within 1.5 mm of the caster sweep");
+assert(BT_HY <= plate_hw_mid - 4.5, "ballast tray too wide: its edge would meet a cone before the plate does");
+assert(BT_PX - 3 >= BT_X0 + BT_W + 0.5 - 1 && BT_PY + 3 <= BT_HY - BT_W, "ballast posts too close to the walls");
+assert(BT_PX - CB_M3_D/2 >= BT_X0 + BT_W + T_SNUG, "lid screw recess breaks the lid edge");
+assert(BT_PX + PAN_M3_DK/2 <= L298_X0 - 0.5, "tray screw head within 0.5 of the motor-driver window");
+assert(PB - BT_TOP_T - 10 > BT_Z0 + BT_LID_T + 8 + 1.0, "tray: the two small holes in a post meet");
 
 // ================= PROPS FOR THE COURSE =================
 cone_h = 228.6; cone_r0 = 101.6/2; cone_r1 = 30/2; cone_wall = 0.6; cone_floor = 0.6;
@@ -774,14 +784,17 @@ FASTENERS = concat(
    [["RPi4","bought:Raspberry Pi 4 PCB"],["deck","pilot"]]]],
  [for(i=[0:1]) let(s=i==0?-1:1) [str("IMU",i+1),"M3",IMU_L,"pan",[IMU_HX,s*imu_hole_sp/2,deck_top+IMU_PAD+1.6],[0,0,-1],
    [["GY521","bought:GY-521 PCB"],["deck","pilot"]]]],
- [for(i=[0:3]) let(x=BF_X[floor(i/2)], s=(i%2==0)?1:-1) [str("BF",i+1),"M3",12,"pan",[x,s*28,deck_top],[0,0,-1],
-   [["deck","clearance"],["acrylic_plate","clearance"],["belly_frame","nut"]]]],
- [for(i=[0:3]) let(x=CR_EAR_X[floor(i/2)], s=(i%2==0)?1:-1) [str("CR",i+1),"M3",12,"pan",[x,s*CR_EAR_Y,deck_top],[0,0,-1],
-   [["deck","clearance"],["acrylic_plate","clearance"],["bank_cradle","nut"]]]],
+ [for(i=[0:3]) let(x=BC_X[floor(i/2)], s=(i%2==0)?1:-1) [str("BC",i+1),"M3",12,"pan",[x,s*BC_Y,deck_top],[0,0,-1],
+   [["deck","clearance"],["acrylic_plate","clearance"],["battery_cage","nut"]]]],
+ [for(i=[0:1]) let(s=i==0?1:-1) [str("BT",i+1),"M3",16,"pan",[BT_PX,s*BT_PY,deck_top],[0,0,-1],
+   [["deck","clearance"],["acrylic_plate","clearance"],["ballast_tray","pilot"]]]],
+ [for(i=[0:1]) let(s=i==0?1:-1) [str("BL",i+1),"M3",8,"pan",[BT_PX,s*BT_PY,BT_Z0+CB_M3_H],[0,0,1],
+   [["ballast_lid","clearance"],["ballast_tray","pilot"]]]],
  [for(i=[0:2]) [str("TU",i+1),"M3",L_TUR,"pan",[TU_POS[i][0],TU_POS[i][1],Z_MS],[0,0,-1],
    [["turret_rail","clearance"],["turret_shim","clearance"],["deck","nut"],["acrylic_plate","clearance"]]]],
- [for(i=[0:3]) [str("LN",i+1),"M3",LN_L,"pan",[L298_HOLES[i][0],L298_HOLES[i][1],deck_top+1.6],[0,0,-1],
-   [["L298N","bought:L298N module PCB"],["deck","nut"],["acrylic_plate","clearance"]]]],
+ [for(i=[0:3]) let(out = L298_HOLES[i][1] > plate_hw_mid) [str("LN",i+1),"M3",LN_L,"pan",[L298_HOLES[i][0],L298_HOLES[i][1],deck_top+1.6],[0,0,-1],
+   out ? [["L298N","bought:L298N module PCB"],["deck","clearance"],["loose_nut","nut"]]
+       : [["L298N","bought:L298N module PCB"],["deck","nut"],["acrylic_plate","clearance"]]]],
  [for(i=[0:1]) let(s=i==0?-1:1) [str("US_SV",i+1),"M2",8,"pan",[SV_X,SV_Y+s*sv_hole_sp/2,SV_FL_Z+sv_flange_t],[0,0,-1],
    [["FS90R","bought:FS90R mounting flange"],["us_base","pilot"]]]],
  [["US_HORN","M2",4,"pan",[SV_X,0,SV_TOP+horn_top_h],[0,0,-1],
@@ -827,16 +840,15 @@ assert(ld_hole_d < 3.0 && sv_flange_hole_d < 3.0 && sr_flange_hole_d < 3.0, "a b
 
 // ---- How much thread holds (the small hole must be at least 2 screw-diameters deep, or a full nut), and the tip must stay at least 1.0 clear of anything it could reach ----
 function eng_ok(pilot_top, tip, d) = pilot_top - tip >= 2*d;
-BANK_LIFT_TOP = Z_BELLY + 2 + bank[2] + 1.5;     // 40.5: the top of the power bank while it is lifted over its lip
 assert(eng_ok(deck_top+PI_SO, deck_top+PI_SO+PI_PCB-8, 2.5) && (deck_top+PI_SO+PI_PCB-8) - (deck_top-2) >= 1.0, "PI M2.5 x 8");
 IMU_TIP = deck_top+IMU_PAD+1.6-IMU_L;            // 46.0
 assert(eng_ok(deck_top+IMU_PAD, IMU_TIP, 3) && IMU_TIP >= plate_top + 1.0 - EPS, "IMU M3 x 8");
-assert(deck_top-12 <= (plate_top-plate_t-BF_T+NUT_TRAP_D) - NUT_M3_T - 0.5, "BF M3 x 12");
-assert(deck_top-12 <= (plate_top-plate_t-3) - NUT_M3_T - 0.5, "CR M3 x 12");
+assert(deck_top-12 <= PB-3 - NUT_M3_T - 0.5, "BC M3 x 12");
+assert(eng_ok(PB-BT_TOP_T, deck_top-16, 3) && (deck_top-16) - (PB-BT_TOP_T-10) >= 1.0, "BT M3 x 16");
+assert((BT_Z0+CB_M3_H+8) - (BT_Z0+BT_LID_T) >= 6 && (BT_Z0+BT_LID_T+8) - (BT_Z0+CB_M3_H+8) >= 1.0, "BL M3 x 8");
 assert(Z_MS-L_TUR <= plate_top+NUT_TRAP_D-NUT_M3_T, "TU nut not fully engaged");
-assert(Z_MS-L_TUR >= BANK_LIFT_TOP + 1.0, "TU tip within 1.0 of the lifted bank");
 LN_TIP = deck_top+1.6-LN_L;                       // 41.6
-assert(LN_TIP <= plate_top+NUT_TRAP_D-NUT_M3_T && LN_TIP >= BANK_LIFT_TOP + 1.0 - EPS, "LN M3 x 8");
+assert(LN_TIP <= plate_top+NUT_TRAP_D-NUT_M3_T, "LN M3 x 8");
 assert(eng_ok(SV_FL_Z, SV_FL_Z+sv_flange_t-8, 2) && (SV_FL_Z+sv_flange_t-8) - (SV_FL_Z-8) >= 0.5, "US_SV M2 x 8");
 assert(eng_ok(Z_COLTOP, Z_COLTOP+sr_flange_t-6, 2) && (Z_COLTOP+sr_flange_t-6) - (Z_COLTOP-6) >= 0.5, "US_SR M2 x 6");
 GT_TIP = Z_MS+GT_CB+GT_L;                         // 74.4
@@ -859,10 +871,10 @@ assert(Z_HEAD0 + CB_ADD_H - Z_PIN1 >= 1.0, "trim heads within 1.0 of the pinion"
 assert(eng_ok(Z_LD0, Z_LD0+ld_base_t-8, 2.5) && (Z_LD0+ld_base_t-8) - (Z_LD0-7) >= 1.0, "LD M2.5 x 8");
 
 // ---- Clearances: at least 0.5 for parts that do not move, at least 1.0 round moving parts, at least 2.0 to the tyre, at least 1.5 round wires ----
-assert(track/2 - wheel_w/2 - 58 >= 2.0 && 37 - wheel_d/2 >= 2.0, "deck within 2 mm of the tyre");
-assert(track/2 - wheel_w/2 - PLUG_Y1 >= 2.0, "plug within 2 mm of the tyre");
-assert(track/2 - wheel_w/2 - (isw_c[1]+ISW_HW+ISW_WALL) >= 2.0, "switch clip within 2 mm of the tyre");
-assert(motor_in_y - BF_OUT >= 0.5, "belly flange on the motor");
+assert(track/2 - wheel_w/2 - DECK_HW_MID >= 2.0 && DECK_STEP_F - wheel_d/2 >= 2.0 && -DECK_STEP_R - wheel_d/2 >= 2.0, "deck within 2 mm of the tyre");
+assert(DK_X0 - wheel_d/2 >= 2.0, "dock within 2 mm of the tyre");
+assert(-(isw_c[0]+isw[0]/2) - wheel_d/2 >= 2.0, "switch clip within 2 mm of the tyre");
+assert(motor_x0 - CG_X1 >= 2.0, "battery cage within 2 mm of the motor");
 assert((AXIS_X - POST_X1) - 46 >= 1.0, "gantry within 1.0 of the head sweep");
 assert(norm([CW_X0, CW_HW]) <= 46 - 1.0 + EPS, "counterweight corner outside the head sweep");
 assert((SRC_D - sr_flange_d)/2 >= 1.0 - EPS && (SRB_D - sr_d)/2 >= 1.0 - EPS, "rotor within 1.0 of the static slip ring");
@@ -887,16 +899,16 @@ assert((Z_MS+MP_T + (TU_POS[1][0]-PAN_M3_DK/2-MX1)) - (Z_MS+PAN_M3_K) >= SLIDE_A
 assert(TU_CH_H - PAN_M3_K >= SLIDE_AIR - EPS && TU_CH/2 - PAN_M3_DK/2 >= SLIDE_AIR - EPS, "TU1 channel < 1.0 round the head");
 assert(TU_POS[0][1] - TU_CH/2 >= 6.4 + 1.2 && TU_POS[0][1] - PAN_M3_DK/2 - 8.4 >= 1.0, "TU1 channel / head vs the servo pocket");
 assert(TU_POS[0][0] - TU_CH/2 - 1.2 >= BX1 + 1.0 && TU_POS[0][1] - TU_CH/2 - 1.2 >= 7 + 1.0, "TU1 channel rib vs ballast box / cable post");
-assert(DK_FLOOR - CB_M3_H >= 1.2 - EPS && CR_EAR_Y - CB_M3_D/2 >= PLUG_Y0 + 1.0 && CR_EAR_Y + CB_M3_D/2 <= PLUG_Y1 - 0.8, "plug slot over CR1");
-assert(deck_top + PAN_M3_K <= deck_top + PI_SO - 0.5, "BF heads within 0.5 of the Pi");
+assert(DK_FLOOR - CB_M3_H >= 1.2 - EPS, "dock floor under the plug < 1.2");
+assert(deck_top + PAN_M3_K <= deck_top + PI_SO - 0.5, "BC heads within 0.5 of the Pi");
 // the bands of height that the sensors scan
 assert(BAL_TOP <= Z_PLANE - 5 - 0.5 && LP_X1 > 0 && Z_LD0 + 8 <= Z_PLANE - 5 - 0.5, "printed part in the LiDAR band");
 assert(NECK_Z0 + 4 <= Z_PLANE - 10 && NECK_Z1 - 4 >= Z_PLANE + 10, "gantry taper in the ultrasonic band");
 assert(atan((NECK_W/2)/(AXIS_X - POST_X1)) <= 2.93, "ultrasonic blind slice wider than 2.92 deg");
 
 // THE ORDER OF ASSEMBLY (using the screw ids; use a Phillips #1 screwdriver, 5 across the tip and 7 across the shaft)
-//  1 Put the nuts into the nut pockets under the deck (TU1-3, LN1-4), in the belly frame (BF) and in the cradle (CR).
-//  2 Put the deck on the clear plate, with the belly frame and the cradle under it: BF1-4, CR1-4 (CR1 before the wiring plug, BF1-2 before the Pi).
+//  1 Put the nuts into the nut pockets under the deck (TU1-3, LN1-4) and in the battery cage (BC).
+//  2 Put the deck on the clear plate, with the battery cage under it: BC1-4 (before the Pi).
 //  3 The GY-521: IMU1-2 (screws that cut their own thread).  4 The Pi: PI1-4.  5 The L298N: LN1-4.  6 The shim and rail: TU1-3 (before any module).
 //  The ultrasonic module, built on the bench: 7 Put the servo in its pocket: US_SV1-2. 8 Put the horn on the splined shaft: US_HORN, then the small gear drops over the horn.
 //  9 Put the slip ring on the journal: US_SR1-2. 10 Build the turning head on the bench: the carrier US_HCL1-2 (before the board drops in),
@@ -907,8 +919,7 @@ assert(atan((NECK_W/2)/(AXIS_X - POST_X1)) <= 2.93, "ultrasonic blind slice wide
 //  13 Slide the module on from -Y until the latch clicks (the head of TU1 runs in the channel on the underside). 14 Push the wiring plug onto the dock in the -X direction.
 
 // ================= ASSEMBLIES, AND CHOOSING WHICH PART TO MAKE =================
-module asm_common(){ color("Gainsboro") deck(); color("Gainsboro") belly_frame(); color("Gainsboro") battery_tray();
-  color("Gainsboro") bank_cradle(); color("DimGray") harness_plug();
+module asm_common(){ color("Gainsboro") deck(); color("Gainsboro") battery_cage(); color("Gainsboro") ballast_tray(); color("Gainsboro") ballast_lid(); color("DimGray") harness_plug();
   color("Silver") turret_shim(); color("Silver") turret_rail(); }
 module asm_us(){ asm_common(); color("Orange"){ us_base(); us_gantry();
   translate([SV_X,0,0]) rotate([0,0,180/Z_PINION - rot_a*Z_ROTOR/Z_PINION]) translate([-SV_X,0,0]) us_pinion();  // turned so that the gear teeth mesh
@@ -923,9 +934,9 @@ else if (part=="deck") on_bed(plate_top) deck();
 else if (part=="turret_shim") on_bed(deck_top) turret_shim();
 else if (part=="turret_rail") on_bed(Z_RAIL0) turret_rail();
 else if (part=="harness_plug") on_bed(deck_top) harness_plug();
-else if (part=="bank_cradle") on_bed(Z_BELLY) bank_cradle();
-else if (part=="belly_frame") rotate([180,0,0]) translate([0,0,-(plate_top-plate_t)]) belly_frame(); // with the plate face down
-else if (part=="battery_tray") on_bed(Z_BELLY+3) battery_tray();
+else if (part=="battery_cage") on_bed(Z_CAGE) battery_cage();
+else if (part=="ballast_tray") rotate([180,0,0]) translate([0,0,-PB]) ballast_tray();   // with the top face down
+else if (part=="ballast_lid") on_bed(BT_Z0) ballast_lid();
 else if (part=="us_base") on_bed(Z_MS) us_base();
 else if (part=="us_gantry") rotate([90,0,0]) translate([0,-Y_BED,0]) us_gantry();
 else if (part=="us_rotor") on_bed(Z_THRUST) us_rotor();

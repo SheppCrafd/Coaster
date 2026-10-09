@@ -281,8 +281,8 @@ before the final print (`BUILD.md` section 3.4). The LiDAR module is lighter tha
 
 ## The 3D-printed parts (we assume you already have filament)
 
-The chassis: `deck`, `turret_shim`, `turret_rail`, `belly_frame`, `battery_tray`,
-`bank_cradle`, `harness_plug`. The ultrasonic module: `us_base`, `us_rotor`,
+The chassis: `deck`, `turret_shim`, `turret_rail`, `battery_cage`,
+`ballast_tray`, `ballast_lid`, `harness_plug`. The ultrasonic module: `us_base`, `us_rotor`,
 `us_head_carrier`, `us_counterweight`, `us_pinion`, `us_gantry`. The LiDAR module:
 `lidar_base`, `lidar_ballast_lid`. A check of your printer: `tol_coupon` × 2. The course:
 `cone` × 14, `wall_corner` × 4. All of them are made from `hardware/cad/sensorbot.scad` by `python hardware/build_stl.py`, and checked for fit by `python hardware/verify_fit.py` (see `hardware/README.md`).

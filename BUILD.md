@@ -80,7 +80,7 @@ sensor (40 in total) and say in your write-up that the result is less certain. T
 **Never cut:** the one fixed course, the pilot test, scoring the videos without knowing
 which sensor was used, the battery and weight checks, or freezing the code.
 
-**Done when:** `setup-laptop.ps1` ended with `DONE`, and `python hardware/build_stl.py --plate-top 45.0` makes the parts (with `(.venv-rl)` showing).
+**Done when:** `setup-laptop.ps1` ended with `DONE`, and `python hardware/build_stl.py --plate-top 49.0` makes the parts (with `(.venv-rl)` showing).
 
 ---
 
@@ -103,7 +103,7 @@ Links, prices and backups are in `docs/bill-of-materials.md`.
 
 ### 1.3 Make the 3D designs and check them (on the laptop)
 **Measure first.** The printed parts are made to fit your exact chassis kit. Before you print the chassis parts, measure everything in the first three rows of the table in step 3.4 and type the numbers in as that step says. Printing before you do may give you parts that do not fit.
-- [ ] Measure the chassis kit's clear plate: the height from the floor to the top of the plate, in millimetres. Then run `python hardware/build_stl.py --plate-top <mm>` with your number in place of `<mm>`. It should make 18 parts without an error.
+- [ ] Measure the chassis kit's clear plate: the height from the floor to the top of the plate, in millimetres. Then run `python hardware/build_stl.py --plate-top <mm>` with your number in place of `<mm>`. It should make 16 parts without an error.
 - [ ] Run `python hardware/verify_fit.py`. **Every check must say PASS.** If one fails, stop. Fix the design file `hardware/cad/sensorbot.scad`, and fix the matching number in `hardware/params.py`.
 - [ ] Run `python sim/gen_urdf.py`. It should print `XML OK`. Then run `python sim/gen_usd.py`. It should print `USD opens clean`.
 
@@ -112,7 +112,7 @@ What each part does is in `hardware/README.md`. Print in PLA plastic, with 0.2 m
 least 3 walls and at least 25% infill. Every part prints without supports, lying the way its
 file is already turned.
 - [ ] **Print two `tol_coupon` test pieces first.** Slide the tongue of one into the groove of the other. Drop an M3 nut into its pocket. Drive screws into the small holes and press in the peg. If anything is too tight or too loose, change the `T_*` numbers in `hardware/cad/sensorbot.scad`, run `build_stl.py` again, and print new test pieces.
-- [ ] Parts for the chassis: `deck`, `turret_shim`, `turret_rail`, `belly_frame`, `battery_tray`, `bank_cradle`, `harness_plug`.
+- [ ] Parts for the chassis: `deck`, `turret_shim`, `turret_rail`, `battery_cage`, `ballast_tray`, `ballast_lid`, `harness_plug`.
 - [ ] Parts for the ultrasonic module: `us_base`, `us_rotor`, `us_head_carrier`, `us_counterweight`, `us_pinion`, `us_gantry`.
 - [ ] Parts for the LiDAR module: `lidar_base`, `lidar_ballast_lid`.
 - [ ] 14 `cone` parts and 4 `wall_corner` parts. Before you print the wall corners, set `paper_gap` in `sensorbot.scad` to the thickness of your paper plus a little room.
@@ -143,10 +143,11 @@ ultrasonic results would be unfair, and the experiment would be testing the wall
 
 Follow the building order in `hardware/README.md`. It lists every screw and its size.
 - [ ] Put the chassis together using the motors with wheel-turn sensors (not the plain motors from the kit), the two rear wheels, and the front caster wheel.
-- [ ] Mark the 15 holes in the clear plate by pushing a pen through the printed parts (see "Screws" in `hardware/README.md`). Drill any hole the plate does not already have, with a 3.4 mm drill bit.
-- [ ] Fit the deck, the belly frame and the cradle onto the plate (steps 1 and 2 in `hardware/README.md`), then the turn sensor, the Pi and the motor driver (steps 3 to 5), then the shim and the rail (step 6).
-- [ ] Slide the battery tray into the belly frame with the 18650 holder in it. Clip the holder's on/off switch into the clip at the back left of the deck.
-- [ ] Slide the power bank into its cradle.
+- [ ] Mark the 11 holes in the clear plate by pushing a pen through the printed parts (see "Screws" in `hardware/README.md`). Drill any hole the plate does not already have, with a 3.4 mm drill bit.
+- [ ] Fit the deck, the battery cage and the empty ballast tray onto the plate (steps 1 and 2 in `hardware/README.md`), then the turn sensor, the Pi and the motor driver (steps 3 to 5), then the shim and the rail (step 6).
+- [ ] Slide the 18650 holder into the battery cage from the rear, and put the strap across the open end. Clip the holder's on/off switch into the clip at the back left of the deck (the left side of the rear shelf).
+- [ ] Lay the power bank on the rear shelf, across the robot, inside its low wall. Put two cable ties over it and through the slots in the shelf.
+- [ ] **Balance check, before the first drive.** The battery holder and the power bank sit behind the wheels, so the robot may be heavy at the back. Put the robot on a table with the wheels and the front caster down. Fit the sensor module you plan to use. Press down gently on the rear edge of the shelf with one finger. If the front caster lifts off the table, add weight at the front until it stays down. Take the two screws out of the ballast tray's lid (it hangs under the front of the plate), tip in spare nuts and bolts, and screw the lid back on. The tray holds about 100 g. Write down how much you added (weigh the robot before and after). Do the check again with the other module.
 - [ ] Build the arena: tape the outline of the floor area, stand the walls on the tape, and tape a ruler flat in one corner.
 - [ ] Place the 14 cones where `docs/procedure.md` ("The course") says. Draw around each base so a cone can go back to the same spot. Tape the circle for the goal.
 - [ ] Set up the camera so the whole course is in view, and mark where the tripod legs stand.

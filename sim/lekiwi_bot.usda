@@ -16,8 +16,8 @@ def Xform "lekiwi_bot" (
         float physics:mass = 1.15
         color3f[] primvars:displayColor = [(0.2, 0.22, 0.25)]
         double size = 1
-        float3 xformOp:scale = (0.22, 0.116, 0.028)
-        double3 xformOp:translate = (0.045, 0, 0.031)
+        float3 xformOp:scale = (0.203, 0.098, 0.028)
+        double3 xformOp:translate = (0.0365, 0, 0.035)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
 
@@ -26,11 +26,11 @@ def Xform "lekiwi_bot" (
     )
     {
         uniform token axis = "Y"
-        double height = 0.026000000000000002
+        double height = 0.025
         float physics:mass = 0.05
         color3f[] primvars:displayColor = [(0.12, 0.12, 0.12)]
-        double radius = 0.033
-        double3 xformOp:translate = (0, 0.075, 0.033)
+        double radius = 0.035
+        double3 xformOp:translate = (0, 0.066, 0.035)
         uniform token[] xformOpOrder = ["xformOp:translate"]
     }
 
@@ -39,7 +39,7 @@ def Xform "lekiwi_bot" (
         uniform token physics:axis = "Y"
         rel physics:body0 = </lekiwi_bot/base_link>
         rel physics:body1 = </lekiwi_bot/wheel_l>
-        point3f physics:localPos0 = (0, 0.075, 0.002)
+        point3f physics:localPos0 = (0, 0.066, 0)
         point3f physics:localPos1 = (0, 0, 0)
     }
 
@@ -48,11 +48,11 @@ def Xform "lekiwi_bot" (
     )
     {
         uniform token axis = "Y"
-        double height = 0.026000000000000002
+        double height = 0.025
         float physics:mass = 0.05
         color3f[] primvars:displayColor = [(0.12, 0.12, 0.12)]
-        double radius = 0.033
-        double3 xformOp:translate = (0, -0.075, 0.033)
+        double radius = 0.035
+        double3 xformOp:translate = (0, -0.066, 0.035)
         uniform token[] xformOpOrder = ["xformOp:translate"]
     }
 
@@ -61,7 +61,7 @@ def Xform "lekiwi_bot" (
         uniform token physics:axis = "Y"
         rel physics:body0 = </lekiwi_bot/base_link>
         rel physics:body1 = </lekiwi_bot/wheel_r>
-        point3f physics:localPos0 = (0, -0.075, 0.002)
+        point3f physics:localPos0 = (0, -0.066, 0)
         point3f physics:localPos1 = (0, 0, 0)
     }
 
@@ -72,8 +72,8 @@ def Xform "lekiwi_bot" (
         float physics:mass = 0.01
         color3f[] primvars:displayColor = [(0.35, 0.35, 0.38)]
         double size = 1
-        float3 xformOp:scale = (0.012, 0.012, 0.012)
-        double3 xformOp:translate = (0.13, 0, 0.006)
+        float3 xformOp:scale = (0.022, 0.022, 0.022)
+        double3 xformOp:translate = (0.113, 0, 0.011)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
 
@@ -106,7 +106,7 @@ def Xform "lekiwi_bot" (
         uniform token physics:axis = "Z"
         rel physics:body0 = </lekiwi_bot/base_link>
         rel physics:body1 = </lekiwi_bot/ultrasonic_rotor_link>
-        point3f physics:localPos0 = (0.088, 0, 0.064)
+        point3f physics:localPos0 = (0.088, 0, 0.06)
     }
 }
 

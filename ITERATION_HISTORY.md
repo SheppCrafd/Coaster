@@ -2721,11 +2721,22 @@ clone through gh, a verify script, and a separate last-step SSH lockdown.
 
 ## Latest work, not yet saved to git
 
-- **2026-10-08** Rewrote every document, code comment and docstring in plain English
-  for a complete beginner. Code behaviour is unchanged; a check confirmed the code is
-  identical once comments and docstrings are removed, and all 46 tests pass.
-- **2026-10-08** Redrew `docs/course_map.png` with plain labels. Plain wording for the
-  web viewer's labels. Removed a personal email address from the ROS package files.
-- **2026-10-08** Decision: the only iteration history in the repo is this file, at the
-  top level. `docs/iteration-history.md` moved here, in full. An earlier shortened
-  rewrite of it was discarded.
+- **2026-10-08** The Pi setup script was run on the real Pi. Three failures were found and fixed: `ssh-keygen`'s harmless
+  message stopped the script on Windows PowerShell; the pigpio download used the wrong tag case (`V79`, must be `v79`);
+  pigpio's own Python install step needs `distutils`, which Python 3.13 no longer has, so that step is removed. The wait for
+  the restart now checks for a key login, not a ping. The Pi finished setup and passed its final check.
+- **2026-10-08** The real chassis was measured: plate 208 x 98 mm, wheels 132 apart and 70 across, caster 113 ahead of the
+  axle, motors from 18 mm behind the axle to 65 ahead with a 41 mm gap between them. The 3D design had been laid out for a
+  plate more than half as wide again, so it was re-laid out. Decisions: the deck narrows to the plate's width between the
+  tyres and widens into a rear shelf that carries the power bank (68 x 143 x 15, which the user kept); the 18650 holder
+  (40 x 75 x 20) hangs in a new `battery_cage` under the rear of the plate; the wiring socket and motor driver moved
+  forward; `belly_frame`, `battery_tray` and `bank_cradle` were removed.
+- **2026-10-08** Wheel spacing (0.15 to 0.132 m) and wheel radius (0.033 to 0.035 m) were changed in `motors.py`,
+  `odometry.py` and `world2d.py`, and `verify_fit.py` now checks them against `params.py`. `verify_fit.py` also gained a check
+  that no printed part runs into the motors, tyres, caster, plate, power bank or battery holder.
+- **2026-10-08** A front ballast tray with a screw-on lid was added under the front of the plate, for loose nuts and bolts
+  to balance the robot (the bank and cells sit behind the axle). It is narrower than the plate, so the sim's outline is
+  unchanged by it.
+- **2026-10-08** The sim results for this chassis were re-run from scratch (the previous 100% / 100% and 98.5% / 99.5%
+  were for the old chassis).
+- **2026-10-08** Decision: the only iteration history in the repo is this file, at the top level.

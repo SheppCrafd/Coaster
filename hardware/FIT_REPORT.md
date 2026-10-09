@@ -1,32 +1,32 @@
 # Fit verification report
 
-Plate top at 45.0 mm (`python hardware/build_stl.py --plate-top`).
+Plate top at 49.0 mm (`python hardware/build_stl.py --plate-top`).
 
-**122/122 checks passed** (ALL PASS)
+**129/129 checks passed** (ALL PASS)
 
 | ok | check | detail |
 |:--:|---|---|
 | PASS | [deck] one watertight solid | watertight=True, 1 bodies |
 | PASS | [deck] sits on the bed (z min = 0) | z min 0.00 |
-| PASS | [deck] fits the 250 mm bed | 26 x 138 x 213 mm |
+| PASS | [deck] fits the 250 mm bed | 26 x 184 x 233 mm |
 | PASS | [turret_shim] one watertight solid | watertight=True, 1 bodies |
 | PASS | [turret_shim] sits on the bed (z min = 0) | z min 0.00 |
-| PASS | [turret_shim] fits the 250 mm bed | 10 x 46 x 87 mm |
+| PASS | [turret_shim] fits the 250 mm bed | 6 x 46 x 87 mm |
 | PASS | [turret_rail] one watertight solid | watertight=True, 1 bodies |
 | PASS | [turret_rail] sits on the bed (z min = 0) | z min 0.00 |
 | PASS | [turret_rail] fits the 250 mm bed | 7 x 54 x 87 mm |
 | PASS | [harness_plug] one watertight solid | watertight=True, 1 bodies |
 | PASS | [harness_plug] sits on the bed (z min = 0) | z min 0.00 |
 | PASS | [harness_plug] fits the 250 mm bed | 14 x 21 x 23 mm |
-| PASS | [belly_frame] one watertight solid | watertight=True, 1 bodies |
-| PASS | [belly_frame] sits on the bed (z min = 0) | z min 0.00 |
-| PASS | [belly_frame] fits the 250 mm bed | 27 x 62 x 122 mm |
-| PASS | [battery_tray] one watertight solid | watertight=True, 1 bodies |
-| PASS | [battery_tray] sits on the bed (z min = 0) | z min 0.00 |
-| PASS | [battery_tray] fits the 250 mm bed | 12 x 46 x 86 mm |
-| PASS | [bank_cradle] one watertight solid | watertight=True, 1 bodies |
-| PASS | [bank_cradle] sits on the bed (z min = 0) | z min 0.00 |
-| PASS | [bank_cradle] fits the 250 mm bed | 27 x 80 x 116 mm |
+| PASS | [battery_cage] one watertight solid | watertight=True, 1 bodies |
+| PASS | [battery_cage] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [battery_cage] fits the 250 mm bed | 23 x 45 x 96 mm |
+| PASS | [ballast_tray] one watertight solid | watertight=True, 1 bodies |
+| PASS | [ballast_tray] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [ballast_tray] fits the 250 mm bed | 16 x 34 x 89 mm |
+| PASS | [ballast_lid] one watertight solid | watertight=True, 1 bodies |
+| PASS | [ballast_lid] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [ballast_lid] fits the 250 mm bed | 4 x 13 x 86 mm |
 | PASS | [us_base] one watertight solid | watertight=True, 1 bodies |
 | PASS | [us_base] sits on the bed (z min = 0) | z min 0.00 |
 | PASS | [us_base] fits the 250 mm bed | 37 x 46 x 82 mm |
@@ -61,21 +61,21 @@ Plate top at 45.0 mm (`python hardware/build_stl.py --plate-top`).
 | PASS | [wall_corner] sits on the bed (z min = 0) | z min 0.00 |
 | PASS | [wall_corner] fits the 250 mm bed | 50 x 103 x 103 mm |
 | PASS | course cone size == params (base, top, height) | base 101.6, top 30.0, height 228.6 mm vs 101.6, 30.0, 228.6 |
-| PASS | CAD plate_top == params | CAD 45.0 vs params 45.0 |
+| PASS | CAD plate_top == params | CAD 49.0 vs params 49.0 |
 | PASS | CAD plate_t == params | CAD 3.0 vs params 3.0 |
-| PASS | CAD plate_x0 == params | CAD -62.0 vs params -62.0 |
-| PASS | CAD plate_x1 == params | CAD 150.0 vs params 150.0 |
-| PASS | CAD plate_hw_mid == params | CAD 58.0 vs params 58.0 |
-| PASS | CAD plate_hw_front == params | CAD 76.0 vs params 76.0 |
-| PASS | CAD track == params | CAD 150.0 vs params 150.0 |
-| PASS | CAD wheel_d == params | CAD 66.0 vs params 66.0 |
-| PASS | CAD wheel_w == params | CAD 26.0 vs params 26.0 |
-| PASS | CAD caster_x == params | CAD 130.0 vs params 130.0 |
-| PASS | CAD caster_r == params | CAD 16.0 vs params 16.0 |
-| PASS | CAD motor_x0 == params | CAD -69.0 vs params -69.0 |
-| PASS | CAD motor_x1 == params | CAD 11.0 vs params 11.0 |
-| PASS | CAD motor_in_y == params | CAD 34.0 vs params 34.0 |
-| PASS | CAD deck_top == params | CAD 48.0 vs params 48.0 |
+| PASS | CAD plate_x0 == params | CAD -78.0 vs params -78.0 |
+| PASS | CAD plate_x1 == params | CAD 130.0 vs params 130.0 |
+| PASS | CAD plate_hw_mid == params | CAD 49.0 vs params 49.0 |
+| PASS | CAD plate_hw_front == params | CAD 49.0 vs params 49.0 |
+| PASS | CAD track == params | CAD 132.0 vs params 132.0 |
+| PASS | CAD wheel_d == params | CAD 70.0 vs params 70.0 |
+| PASS | CAD wheel_w == params | CAD 25.0 vs params 25.0 |
+| PASS | CAD caster_x == params | CAD 113.0 vs params 113.0 |
+| PASS | CAD caster_r == params | CAD 28.0 vs params 28.0 |
+| PASS | CAD motor_x0 == params | CAD -18.0 vs params -18.0 |
+| PASS | CAD motor_x1 == params | CAD 65.0 vs params 65.0 |
+| PASS | CAD motor_in_y == params | CAD 20.5 vs params 20.5 |
+| PASS | CAD deck_top == params | CAD 52.0 vs params 52.0 |
 | PASS | CAD Z_PLANE == params | CAD 95.0 vs params 95.0 |
 | PASS | CAD AXIS_X == params | CAD 88.0 vs params 88.0 |
 | PASS | CAD ORBIT_R == params | CAD 40.0 vs params 40.0 |
@@ -86,6 +86,8 @@ Plate top at 45.0 mm (`python hardware/build_stl.py --plate-top`).
 | PASS | CAD us_can_d == params | CAD 16.0 vs params 16.0 |
 | PASS | ultrasonic assembly: no interfering parts | clear |
 | PASS | LiDAR assembly: no interfering parts | clear |
+| PASS | ultrasonic assembly: no printed part runs into the motors, tyres, caster, plate, bank or battery holder | clear |
+| PASS | LiDAR assembly: no printed part runs into the motors, tyres, caster, plate, bank or battery holder | clear |
 | PASS | rotor group and pinion clear everything through 360 deg | clear at every 5 deg |
 | PASS | SONAR_SWEPT_R == the transducer can rim, and covers the printed rotor parts | can rim 45.35 mm, printed parts 42.72 mm, params 45.35 mm |
 | PASS | head's lowest point == SONAR_HEAD_Z0 | 84.20 vs 84.2 |
@@ -93,12 +95,12 @@ Plate top at 45.0 mm (`python hardware/build_stl.py --plate-top`).
 | PASS | LiDAR assembly: nothing static reaches the scan band | all below z 90 |
 | PASS | ultrasonic assembly: only the encoder gantry reaches the scan band | gantry only |
 | PASS | ultrasonic blind slice (ray-cast) == params.SONAR_BLIND_HALF_DEG | 2.92 deg half-angle centred at 180.00 vs 2.92 at 180.0 |
-| PASS | [deck] inside the collision outline at every height (lowest 45.0) | 0.0 mm^2 outside |
-| PASS | [belly_frame] inside the collision outline at every height (lowest 15.0) | 0.0 mm^2 outside |
-| PASS | [battery_tray] inside the collision outline at every height (lowest 18.0) | 0.0 mm^2 outside |
-| PASS | [bank_cradle] inside the collision outline at every height (lowest 15.0) | 0.0 mm^2 outside |
-| PASS | [harness_plug] inside the collision outline at every height (lowest 48.0) | 0.0 mm^2 outside |
-| PASS | [turret_shim] inside the collision outline at every height (lowest 48.0) | 0.0 mm^2 outside |
+| PASS | [deck] inside the collision outline at every height (lowest 49.0) | 0.0 mm^2 outside |
+| PASS | [battery_cage] inside the collision outline at every height (lowest 23.0) | 0.0 mm^2 outside |
+| PASS | [ballast_tray] inside the collision outline at every height (lowest 12.0) | 0.0 mm^2 outside |
+| PASS | [ballast_lid] inside the collision outline at every height (lowest 12.0) | 0.0 mm^2 outside |
+| PASS | [harness_plug] inside the collision outline at every height (lowest 52.0) | 0.0 mm^2 outside |
+| PASS | [turret_shim] inside the collision outline at every height (lowest 52.0) | 0.0 mm^2 outside |
 | PASS | [turret_rail] inside the collision outline at every height (lowest 56.0) | 0.0 mm^2 outside |
 | PASS | [us_base] inside the collision outline at every height (lowest 59.0) | 0.0 mm^2 outside |
 | PASS | [us_gantry] inside the collision outline at every height (lowest 68.0) | 0.0 mm^2 outside |
@@ -108,17 +110,18 @@ Plate top at 45.0 mm (`python hardware/build_stl.py --plate-top`).
 | PASS | [us_head_carrier] inside the collision outline at every height (lowest 84.2) | 0.0 mm^2 outside |
 | PASS | [us_counterweight] inside the collision outline at every height (lowest 84.2) | 0.0 mm^2 outside |
 | PASS | [us_pinion] inside the collision outline at every height (lowest 78.5) | 0.0 mm^2 outside |
-| PASS | outline deck_rear == measured deck | measured (-98.0, 37.0, -58.0, 58.0, 45.0) vs (-98.0, 37.0, -58.0, 58.0, 45.0) |
-| PASS | outline belly_frame == measured belly_frame | measured (-84.0, 38.0, -31.0, 31.0, 15.0) vs (-84.0, 38.0, -31.0, 31.0, 15.0) |
-| PASS | outline battery_tray == measured battery_tray | measured (-90.0, -4.0, -22.9, 22.9, 18.0) vs (-90.0, -4.0, -22.9, 22.9, 18.0) |
-| PASS | outline cradle_floor == measured bank_cradle | measured (32.0, 111.6, -49.8, 49.8, 15.0) vs (32.0, 111.6, -49.8, 49.8, 15.0) |
-| PASS | outline cradle_ears == measured bank_cradle | measured (32.0, 111.6, -57.8, 57.8, 31.0) vs (32.0, 111.6, -57.8, 57.8, 31.0) |
-| PASS | outline harness_plug == measured harness_plug | measured (18.0, 39.0, 45.1, 58.7, 48.0) vs (18.0, 39.0, 45.1, 58.7, 48.0) |
-| PASS | deck front lies within the acrylic plate's front box | deck front to X 115.0, |Y| 69.0 |
-| PASS | footprint.BOXES == params.OUTLINE | 10 boxes vs 10 |
-| PASS | footprint WHEEL_LEFT == params | (0.0, 0.075, 0.033, 0.013) vs (0.0, 0.075, 0.033, 0.013) |
-| PASS | footprint WHEEL_RIGHT == params | (0.0, -0.075, 0.033, 0.013) vs (0.0, -0.075, 0.033, 0.013) |
-| PASS | footprint CASTER == params | (0.13, 0.0, 0.016, 0.0) vs (0.13, 0.0, 0.016, 0.0) |
+| PASS | outline battery_cage == measured battery_cage | measured (-74.3, -29.7, -47.8, 47.8, 23.0) vs (-74.3, -29.7, -47.8, 47.8, 23.0) |
+| PASS | outline ballast_tray == measured ballast_tray | measured (67.0, 83.0, -44.5, 44.5, 12.0) vs (67.0, 83.0, -44.5, 44.5, 12.0) |
+| PASS | outline harness_plug == measured harness_plug | measured (51.0, 72.0, 45.1, 58.7, 52.0) vs (51.0, 72.0, 45.1, 58.7, 52.0) |
+| PASS | outline deck_shelf == measured deck | measured X -112.0..-37.0, Y -92.0..92.0, lowest 49.0 vs (-112.0, -37.0, -92.0, 92.0, 49.0) |
+| PASS | outline deck_mid == measured deck | measured X -37.0..37.0, Y -49.0..49.0, lowest 49.0 vs (-37.0, 37.0, -49.0, 49.0, 49.0) |
+| PASS | outline deck_front == measured deck | measured X 37.0..121.0, Y -75.0..75.0, lowest 49.0 vs (37.0, 121.0, -75.0, 75.0, 49.0) |
+| PASS | the narrow middle of the deck lies within the clear plate | deck middle (-37.0, 37.0, -49.0, 49.0) vs plate (-78.0, 130.0, -49.0, 49.0) |
+| PASS | the wide parts of the deck stay clear of the tyres | wide parts over a tyre: []; middle half-width 49.0 vs tyre inner face 53.5 |
+| PASS | footprint.BOXES == params.OUTLINE | 9 boxes vs 9 |
+| PASS | footprint WHEEL_LEFT == params | (0.0, 0.066, 0.035, 0.0125) vs (0.0, 0.066, 0.035, 0.0125) |
+| PASS | footprint WHEEL_RIGHT == params | (0.0, -0.066, 0.035, 0.0125) vs (0.0, -0.066, 0.035, 0.0125) |
+| PASS | footprint CASTER == params | (0.113, 0.0, 0.028, 0.0) vs (0.113, 0.0, 0.028, 0.0) |
 | PASS | footprint sonar head == params | (0.088, 0.04535, 0.0842) vs (0.088, 0.04535, 0.0842) |
 | PASS | sim/domain_randomization.py sonar blind half-angle == params (2.92) | found [2.92] |
 | PASS | src/robot/sensors.py sonar blind half-angle == params (2.92) | found [2.92] |
@@ -128,6 +131,10 @@ Plate top at 45.0 mm (`python hardware/build_stl.py --plate-top`).
 | PASS | sim pinned sonar_arm_m == params (0.040 m) | found [0.04] |
 | PASS | sim cone taper == params CONE_TOP_D / CONE_BASE_D | CONE_TOP_RATIO = 30.0 / 101.6 |
 | PASS | odometry ENC_CPR == params ENC_COUNTS_PER_WHEEL_REV | odometry [1440.0] vs params 1440.0 |
+| PASS | odometry WHEEL_RADIUS_M == params WHEEL_DIAMETER / 2 | odometry [0.035] vs params 0.035 |
+| PASS | src/robot/motors.py wheel base == params TRACK_WIDTH | found [0.132] vs 0.132 |
+| PASS | sim/rl/world2d.py wheel base == params TRACK_WIDTH | found [0.132] vs 0.132 |
+| PASS | sim/rl/world2d.py wheel base == params TRACK_WIDTH | found [0.132] vs 0.132 |
 
 ## Printed parts
 
@@ -135,13 +142,13 @@ Every part prints in the orientation it is exported in, without supports.
 
 | part | size (mm) | volume | PLA (solid) |
 |---|---|--:|--:|
-| deck | 213 x 138 x 26 | 68.2 cm³ | 84.6 g |
-| turret_shim | 87 x 46 x 10 | 17.8 cm³ | 22.0 g |
+| deck | 233 x 184 x 26 | 111.9 cm³ | 138.8 g |
+| turret_shim | 87 x 46 x 6 | 8.9 cm³ | 11.0 g |
 | turret_rail | 87 x 54 x 7 | 11.4 cm³ | 14.1 g |
-| harness_plug | 21 x 14 x 23 | 3.4 cm³ | 4.3 g |
-| belly_frame | 122 x 62 x 27 | 37.1 cm³ | 45.9 g |
-| battery_tray | 86 x 46 x 12 | 9.2 cm³ | 11.4 g |
-| bank_cradle | 80 x 116 x 27 | 19.8 cm³ | 24.5 g |
+| harness_plug | 21 x 14 x 23 | 3.7 cm³ | 4.6 g |
+| battery_cage | 45 x 96 x 23 | 17.1 cm³ | 21.2 g |
+| ballast_tray | 16 x 89 x 34 | 13.8 cm³ | 17.1 g |
+| ballast_lid | 13 x 86 x 4 | 4.2 cm³ | 5.2 g |
 | us_base | 82 x 46 x 37 | 33.2 cm³ | 41.2 g |
 | us_gantry | 75 x 70 x 15 | 13.8 cm³ | 17.1 g |
 | us_rotor | 43 x 40 x 44 | 15.2 cm³ | 18.8 g |

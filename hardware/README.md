@@ -24,7 +24,7 @@ installed the packages and OpenSCAD yet, do step 0.2 in `BUILD.md` first.
 # OpenSCAD 2025 or later must be on the PATH, or give its full path:
 # $env:OPENSCAD = "C:\path\to\openscad.exe"
 pip install trimesh manifold3d shapely
-python hardware/build_stl.py --plate-top 45.0
+python hardware/build_stl.py --plate-top 49.0
 python hardware/verify_fit.py        # every check must say PASS
 ```
 
@@ -33,7 +33,7 @@ Measure these first, then type them in as described.
 
 1. **The height of the chassis kit's clear plate.** Measure from the floor to the top of the
    plate, in millimetres. This is the number after `--plate-top` (use your number in place of
-   `45.0`). The design accepts 40 to 52 mm. Only the spacer `turret_shim` (and whatever sits on
+   `49.0`). The design accepts 40 to 52 mm. Only the spacer `turret_shim` (and whatever sits on
    the deck) changes with it. The sensors stay at 95 mm. If your plate is higher than 52 mm,
    cut a notch in the plate under the servo instead of changing the parts.
 2. **Every other `MEASURE` number** in `sensorbot.scad`. `BUILD.md` step 3.4 lists them. Change
@@ -45,13 +45,12 @@ Measure these first, then type them in as described.
 | Part | What it does |
 |---|---|
 | **Chassis** | |
-| `deck` | The main plate that sits on the kit's clear plate. It carries the Pi, the motor driver (L298N), the turn sensor (flat, under the Pi, on the robot's centre line), the socket for the sensor wiring, and the clip for the battery holder's on/off switch. Flat-head M3 screws clamp the deck, the plate, the belly frame and the cradle together, into nuts held in slots. |
+| `deck` | The main plate that sits on the kit's clear plate. It carries the Pi, the motor driver (L298N), the turn sensor (flat, under the Pi, on the robot's centre line), the socket for the sensor wiring, and the clip for the battery holder's on/off switch. The deck is only as wide as the clear plate between the tyres. Behind the tyres it widens into a shelf that carries the power bank, on ribs, inside a low wall. Cable ties go over the bank and through slots in the shelf. M3 screws clamp the deck, the plate and the battery cage together, into nuts held in slots. |
 | `turret_shim` | A spacer between the deck and the rail. It is the only part whose height follows `--plate-top`. It is pinned to both. |
 | `turret_rail` | The fixed half of the sensor mount. It is a sliding joint (a "dovetail") with a spring strip, a stop, and a snap latch that holds the module in place. |
 | `harness_plug` | A plug on the end of the module's wires. It fits the socket on the deck one way round only. |
-| `belly_frame` | Under the clear plate. It holds the battery tray in grooves and the front of the electronics. |
-| `battery_tray` | Holds the holder for two 18650 cells. It slides out of the belly frame for charging, and clicks back in. |
-| `bank_cradle` | Under the front of the clear plate. It holds the USB-C power bank that powers the Pi. The bank slides out sideways over two lips. |
+| `ballast_tray` and `ballast_lid` | A closed box under the front of the clear plate, between the motors and the caster. You fill it with loose nuts and bolts to balance the robot. The lid is on the underside, held by two screws, so you can add or remove weight without taking anything else apart. |
+| `battery_cage` | Under the back of the clear plate, behind the motors. It holds the holder for two 18650 cells. The holder slides in from the rear. A strap across the open rear keeps it in. |
 | **Ultrasonic module** | |
 | `us_base` | The module's base plate. It has the matching half of the sliding joint, the towers for the servo, and the collar that the rotor turns on. |
 | `us_rotor` | The turning part. It spins on the collar, driven by the small gear, and carries the spinning end of the slip ring and the magnet. |
@@ -82,36 +81,36 @@ goes through. It also checks that every screw is in the kit and long enough.
 
 | Screw | How many | Where |
 |---|--:|---|
-| M3 × 8 | 10 | turn sensor (2), motor driver (4), AS5600 (2), HC-SR04 carrier to rotor (2) |
-| M3 × 12 | 10 | belly frame (4) and cradle (4), through the deck and the clear plate; gantry (2) |
-| M3 × 16 | 7 | shim and rail (3), carrier top (2), counterweight (2) |
+| M3 × 8 | 12 | turn sensor (2), motor driver (4), AS5600 (2), HC-SR04 carrier to rotor (2), ballast lid (2) |
+| M3 × 12 | 9 | battery cage (4), through the deck and the clear plate; shim and rail (3); gantry (2) |
+| M3 × 16 | 6 | ballast tray, through the deck and the clear plate (2); carrier top (2); counterweight (2) |
 | M3 × 20 | 4 | the counterweight's adjusting bolts |
 | M2.5 × 8 | 7 | Pi (4), LD19 (3) |
 | M2 × 8 | 2 | servo flange |
 | M2 × 6 | 2 | slip-ring flange |
 | M2 × 4 | 1 | servo arm (the screw that comes with the servo) |
 
-You also need 19 M3 nuts to sit in the slots, plus the nuts you use as weights in the LiDAR module.
+You also need 11 M3 nuts: 9 sit in slots, and 2 go on the motor-driver screws under the deck. You need more nuts as weights in the LiDAR module.
 
-**Holes in the clear plate.** Fifteen M3 screws pass through the kit's clear plate. Each goes
+**Holes in the clear plate.** Eleven M3 screws pass through the kit's clear plate. Each goes
 through a 3.4 mm hole. The table gives the positions in millimetres, measured from the middle of
 the rear axle, with +X pointing forward and +Y pointing left. Mark each position by pushing a pen
 through the printed part, and drill any hole the kit plate does not already have:
 
-- belly frame: (10, ±28) and (−50, ±28)
-- cradle: (36, ±53.8) and (107.6, ±53.8)
+- battery cage: (−66, ±43.8) and (−38, ±43.8)
+- ballast tray: (72.5, ±40)
 - turret: (56.5, 15), (109, −18) and (109, 16)
-- motor driver: (50.8, 27.8), (50.8, 65.2), (88.2, 27.8) and (88.2, 65.2)
+- motor driver: (78.75, 31.75) and (116.25, 31.75). The other two screw holes of the motor driver are past the edge of the plate, so they need no hole in it.
 
 ## Building order
 
 The order matters. Some screws are hidden by parts that go on later.
 
-1. Press M3 nuts into the slots under the deck (for the turret and motor-driver screws), in the
-   belly frame, and in the cradle.
-2. Put the deck on the clear plate, with the belly frame and the cradle underneath. Screw them
-   together: the four belly-frame screws first, then the four cradle screws. Fit the rear-left cradle
-   screw before the harness plug. Fit the front two belly-frame screws before the Pi.
+1. Press M3 nuts into the slots under the deck (for the turret screws and the two inner motor-driver
+   screws), and into the battery cage.
+2. Put the deck on the clear plate, with the battery cage underneath. Screw them together with
+   the four battery-cage screws. Fit the two screws nearest the Pi before the Pi. Then fit the ballast tray
+   with its two M3 × 16 screws (it hangs under the front of the plate). Fill it with nuts and bolts later, during the balance check.
 3. Screw the GY-521 turn sensor flat onto its pads, chip up (2 screws, M3 × 8, which cut their own thread).
 4. Mount the Pi (4 screws, M2.5 × 8).
 5. Mount the motor driver (4 screws, M3 × 8).

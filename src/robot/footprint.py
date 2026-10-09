@@ -27,27 +27,26 @@ import math
 
 # Each rectangle is (centre_x, centre_y, half_x, half_y, z0). z0 is the height of its lowest point. This is params.OUTLINE, in metres.
 BOXES = (
-    (-0.0130, 0.0, 0.0490, 0.0580, 0.042),    # plate_mid
-    (0.0930, 0.0, 0.0570, 0.0760, 0.042),     # plate_front
-    (-0.0305, 0.0, 0.0675, 0.0580, 0.045),    # deck_rear
-    (-0.0230, 0.0, 0.0610, 0.0310, 0.015),    # belly_frame
-    (-0.0470, 0.0, 0.0430, 0.0229, 0.018),    # battery_tray
-    (0.0718, 0.0, 0.0398, 0.0498, 0.015),     # cradle_floor
-    (0.0718, 0.0, 0.0398, 0.0578, 0.031),     # cradle_ears
-    (0.0285, 0.05190, 0.0105, 0.00680, 0.048),  # harness_plug
-    (-0.0290, 0.0480, 0.0400, 0.0140, 0.022),   # motor_left
-    (-0.0290, -0.0480, 0.0400, 0.0140, 0.022),  # motor_right
+    (0.0260, 0.0000, 0.1040, 0.0490, 0.046),  # plate
+    (-0.0745, 0.0000, 0.0375, 0.0920, 0.049),  # deck_shelf
+    (0.0000, 0.0000, 0.0370, 0.0490, 0.049),  # deck_mid
+    (0.0790, 0.0000, 0.0420, 0.0750, 0.049),  # deck_front
+    (-0.0520, 0.0000, 0.0223, 0.0478, 0.023),  # battery_cage
+    (0.0750, 0.0000, 0.0080, 0.0445, 0.012),  # ballast_tray
+    (0.0615, 0.0519, 0.0105, 0.0068, 0.052),  # harness_plug
+    (0.0235, 0.0370, 0.0415, 0.0165, 0.020),  # motor_left
+    (0.0235, -0.0370, 0.0415, 0.0165, 0.020),  # motor_right
 )
-WHEEL_RADIUS = 0.033    # seen from the side, each drive wheel is a disc of this radius that touches the floor
-WHEEL_LEFT = (0.0, 0.075, WHEEL_RADIUS, 0.013)    # from params: TRACK_WIDTH / 2 and WHEEL_WIDTH / 2
-WHEEL_RIGHT = (0.0, -0.075, WHEEL_RADIUS, 0.013)
+WHEEL_RADIUS = 0.035    # seen from the side, each drive wheel is a disc of this radius that touches the floor
+WHEEL_LEFT = (0.0, 0.066, WHEEL_RADIUS, 0.0125)    # from params: TRACK_WIDTH / 2 and WHEEL_WIDTH / 2
+WHEEL_RIGHT = (0.0, -0.066, WHEEL_RADIUS, 0.0125)
 WHEELS = (WHEEL_LEFT, WHEEL_RIGHT)
 
 # Every rectangle seen from above, wheels included: (centre_x, centre_y, half_x, half_y)
 RECTS = tuple(b[:4] for b in BOXES) + WHEELS
 
 # The caster: the circle its fork sweeps around the swivel axis, down to the floor
-CASTER = (0.130, 0.0, 0.016, 0.0)                 # (centre_x, centre_y, radius, z0)
+CASTER = (0.113, 0.0, 0.028, 0.0)                 # (centre_x, centre_y, radius, z0)
 # The ultrasonic module: the spin axis (params SPIN_AXIS_X), the radius it sweeps
 # (params SONAR_SWEPT_R, the front rim of a sound transducer), and the lowest point of the head
 SONAR_AXIS_X = 0.088
