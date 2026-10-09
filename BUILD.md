@@ -58,7 +58,7 @@ on. Words you may not know are explained in the "Glossary" at the end.
 - [ ] **Download the project.** Run `git clone https://github.com/SheppCrafd/lidar-vs-ultrasonic`, then `cd lidar-vs-ultrasonic`. You are now in the top folder.
 - [ ] **Install everything else with one command.** Run `powershell -ExecutionPolicy Bypass -File setup-laptop.ps1`. It installs Python if you do not have it, installs every package the project needs, and runs a self-check. It takes a few minutes. **You should see** `DONE. The software is ready.`
 - [ ] **OpenSCAD, version 2025 or later.** This program turns the design file into printable parts. The version on `winget` and on the main download page is from 2021 and is too old. Go to <https://openscad.org/downloads.html#snapshots>, download a "Development Snapshot", and unzip it. Then tell the project where it is: `$env:OPENSCAD = "C:\path\to\openscad.exe"`, using your own folder. This setting lasts only for the current PowerShell window.
-- [ ] A **slicer** for your 3D printer (the program that turns a part into printer instructions).
+- [ ] **Bambu Studio** (the slicer for the P1S printer: the program that turns a part into printer instructions).
 - [ ] **Raspberry Pi Imager** (free, from raspberrypi.com/software).
 - [ ] A **light-meter app** on your phone. Write down which one, because you use it at every run.
 
@@ -70,7 +70,9 @@ In every new PowerShell window, start by switching the Python workspace on: `.ve
 - [ ] A multimeter
 - [ ] A kitchen scale that reads in grams (the two robot builds must weigh the same)
 - [ ] A phone and a tripod to film from above
-- [ ] Painter's tape, a 30 cm ruler, a long tape measure, and a permanent marker
+- [ ] Painter's tape, a 30 cm ruler, a long tape measure, a pen and a permanent marker
+- [ ] Callipers (for the `MEASURE` numbers), a drill with a 3.4 mm bit (for the plate holes), a wooden dowel or pencil (for the LiDAR calibration), super glue and electrical tape
+- [ ] The printer (Bambu Lab P1S) and 2 rolls of PLA, 1.75 mm. The full list of what you must own is in `docs/bill-of-materials.md`, "What you already own".
 
 ### 0.4 If you run short of time
 Cut things in this order. First, skip the optional Gazebo check. Second, do 20 runs per
@@ -145,7 +147,7 @@ Follow the building order in `hardware/README.md`. It lists every screw and its 
 - [ ] Put the chassis together using the motors with wheel-turn sensors (not the plain motors from the kit), the two rear wheels, and the front caster wheel.
 - [ ] Mark the 11 holes in the clear plate by pushing a pen through the printed parts (see "Screws" in `hardware/README.md`). Drill any hole the plate does not already have, with a 3.4 mm drill bit.
 - [ ] Fit the deck, the battery cage and the empty ballast tray onto the plate (steps 1 and 2 in `hardware/README.md`), then the turn sensor, the Pi and the motor driver (steps 3 to 5), then the shim and the rail (step 6).
-- [ ] Slide the 18650 holder into the battery cage from the rear, and put the strap across the open end. Clip the holder's on/off switch into the clip at the back left of the deck (the left side of the rear shelf).
+- [ ] Slide the 18650 holder into the battery cage from the rear, and put a zip tie or a velcro strap across the open end, through the two windows in the side walls. Clip the holder's on/off switch into the clip at the back left of the deck (the left side of the rear shelf).
 - [ ] Lay the power bank on the rear shelf, across the robot, inside its low wall. Put two cable ties over it and through the slots in the shelf.
 - [ ] **Balance check, before the first drive.** The battery holder and the power bank sit behind the wheels, so the robot may be heavy at the back. Put the robot on a table with the wheels and the front caster down. Fit the sensor module you plan to use. Press down gently on the rear edge of the shelf with one finger. If the front caster lifts off the table, add weight at the front until it stays down. Take the two screws out of the ballast tray's lid (it hangs under the front of the plate), tip in spare nuts and bolts, and screw the lid back on. The tray holds about 100 g. Write down how much you added (weigh the robot before and after). Do the check again with the other module.
 - [ ] Build the arena: tape the outline of the floor area, stand the walls on the tape, and tape a ruler flat in one corner.

@@ -2,7 +2,7 @@
 
 **The budget is $300.00 delivered.** That covers the robot, both sensors, the power, every small item you use up, and
 the arena walls, including shipping and sales tax. It does not cover things we assume you already have: a laptop, a 3D printer
-and filament, the tools listed under "Already owned", and a roll of paper for the walls.
+and filament, and the tools and materials listed under "What you already own", below.
 
 Every link, price and stock level below was checked on 2026-09-30. Each part was also checked against what the code and the 3D
 design assume (`hardware/params.py`, `src/robot/`, `sim/`). The shipping prices for the shops other than Amazon are quotes from each
@@ -74,7 +74,7 @@ Backup choices: [XTAR 2600 mAh](https://imrbatteries.com/products/xtar-18650-260
 | **Total** | **$297.05** |
 
 Not bought (assumed to be owned already): super glue, electrical tape, and everything under
-"Already owned" below.
+"What you already own", below.
 
 ---
 
@@ -279,7 +279,7 @@ The printed parts (`hardware/cad/sensorbot.scad`) are designed around the parts 
 the slip ring's 24 mm flange, the GY-521 (flat on the deck under the Pi), the L298N, the power bank and the 18650 holder. Sizes that the listings do not fix are marked MEASURE in the design file. Measure them on the real parts
 before the final print (`BUILD.md` section 3.4). The LiDAR module is lighter than the ultrasonic one, so its weight box takes M3 nuts (about 30 g) to bring the two builds within 10 g of each other.
 
-## The 3D-printed parts (we assume you already have filament)
+## The 3D-printed parts (made on the printer and filament listed under "What you already own")
 
 The chassis: `deck`, `turret_shim`, `turret_rail`, `battery_cage`,
 `ballast_tray`, `ballast_lid`, `harness_plug`. The ultrasonic module: `us_base`, `us_rotor`,
@@ -294,11 +294,51 @@ bias the comparison. The fallback, coroplast (from Home Depot, $10.78 for a 24 �
 
 We assume you already have a floor (hard and flat, with about 240 sq ft clear).
 
-## Things we assume you already own (not in the total)
+## What you already own (not in the $300 total)
 
-A laptop · a 3D printer and filament · **a soldering iron and solder** · **small Phillips (cross-head) and hex (Allen) screwdrivers, wire strippers, side cutters** · painter's tape and a permanent marker · a ruler and a tape measure · a phone and a tripod · a multimeter
-(or the battery readout) · a kitchen scale · a lux-meter app for your phone · a microSD card reader (or a card slot on your laptop) · spare nuts from the screw kit for the weight box in the LiDAR module ·
-a roll of paper for the arena walls · super glue · electrical tape. None of these is in the total.
+Everything the project needs, apart from the three orders above, is listed here. We assume you already own it, so none of it is in the total.
+If you do not own something, buy or borrow it before you start.
+
+### Equipment
+
+| Item | What we use | What it is for |
+|---|---|---|
+| 3D printer | **Bambu Lab P1S.** Its build space is 256 × 256 × 256 mm. The biggest part, the `deck`, is 230 × 184 mm and fits. | Every printed part, the cones and the wall corners |
+| Filament | **2 rolls of PLA, 1.75 mm.** PLA is the only plastic used. If every part were printed solid, they would weigh about 1.2 kg. With normal infill the real use is well below that, so 2 rolls of 1 kg leave room for failed prints. | The same |
+| Laptop | **Windows 11, Intel Core i7-1355U, 16 GB of memory.** Windows PowerShell 5.1 and OpenSSH, which come with Windows. | The slicer, OpenSCAD, the simulation, the analysis, setting up the Pi |
+| Phone and tripod | Any phone that films in full HD. The tripod holds it above the course. | Filming every run from above, and the light-meter app |
+| Kitchen scale | Reads in grams | The two robot builds must weigh the same within 10 g, and for weighing nuts |
+| Multimeter | Any | Checking the battery voltage and the wiring |
+| microSD card reader | Only if your laptop has no card slot | Writing the Pi's operating system |
+
+### Hand tools
+
+| Item | What it is for |
+|---|---|
+| Small Phillips (cross-head) screwdriver, size #1, and hex (Allen) keys | Every screw |
+| Wire strippers and side cutters | Preparing and trimming wires and zip ties |
+| Soldering iron and solder | The pin headers on two small boards, and the slip ring's joints |
+| Drill (a hand drill or a power drill) with a 3.4 mm bit | The holes in the clear plate that the kit does not already have (11 of them) |
+| Callipers | Measuring your parts, for the `MEASURE` numbers in `sensorbot.scad` |
+| 30 cm ruler and a long tape measure | Measuring, and the ruler in the video |
+| Pen, and a permanent marker | Marking the plate holes and the cone positions |
+| Wooden dowel (a pencil works) | Calibrating the LiDAR's forward direction |
+
+### Materials you use up
+
+| Item | What it is for |
+|---|---|
+| Painter's tape | Marking the arena outline, the goal circle and the cone positions on the floor |
+| A roll of paper | The arena walls (about 64 ft of wall). Test one sheet first. |
+| Super glue | The magnet, and the drive tube on the sensor head |
+| Electrical tape | Wiring |
+| Spare nuts and bolts | Balance weights: the LiDAR module's weight box (about 30 g of nuts from the screw kit) and the front ballast tray (about 100 g of loose nuts and bolts) |
+| A strap or zip tie | The strap across the open rear of the battery cage. Zip ties are in the order (row 18). Velcro also works. |
+
+### Software (all free)
+
+Git, Python, OpenSCAD 2025 or later (a "Development Snapshot", the older release is too old), the Bambu Studio slicer, Raspberry Pi Imager,
+and a light-meter app for your phone. `setup-laptop.ps1` installs Python and the project's packages. `BUILD.md`, section 0.2, says where to get the rest.
 
 ## Buying order
 
