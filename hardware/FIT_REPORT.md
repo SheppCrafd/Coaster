@@ -2,7 +2,7 @@
 
 Plate top at 49.0 mm (`python hardware/build_stl.py --plate-top`).
 
-**129/129 checks passed** (ALL PASS)
+**131/131 checks passed** (ALL PASS)
 
 | ok | check | detail |
 |:--:|---|---|
@@ -29,10 +29,10 @@ Plate top at 49.0 mm (`python hardware/build_stl.py --plate-top`).
 | PASS | [ballast_lid] fits the 250 mm bed | 4 x 13 x 86 mm |
 | PASS | [us_base] one watertight solid | watertight=True, 1 bodies |
 | PASS | [us_base] sits on the bed (z min = 0) | z min 0.00 |
-| PASS | [us_base] fits the 250 mm bed | 37 x 46 x 82 mm |
+| PASS | [us_base] fits the 250 mm bed | 40 x 46 x 82 mm |
 | PASS | [us_gantry] one watertight solid | watertight=True, 1 bodies |
 | PASS | [us_gantry] sits on the bed (z min = 0) | z min 0.00 |
-| PASS | [us_gantry] fits the 250 mm bed | 15 x 70 x 75 mm |
+| PASS | [us_gantry] fits the 250 mm bed | 15 x 73 x 75 mm |
 | PASS | [us_rotor] one watertight solid | watertight=True, 1 bodies |
 | PASS | [us_rotor] sits on the bed (z min = 0) | z min 0.00 |
 | PASS | [us_rotor] fits the 250 mm bed | 40 x 43 x 44 mm |
@@ -76,10 +76,10 @@ Plate top at 49.0 mm (`python hardware/build_stl.py --plate-top`).
 | PASS | CAD motor_x1 == params | CAD 65.0 vs params 65.0 |
 | PASS | CAD motor_in_y == params | CAD 20.5 vs params 20.5 |
 | PASS | CAD deck_top == params | CAD 52.0 vs params 52.0 |
-| PASS | CAD Z_PLANE == params | CAD 95.0 vs params 95.0 |
+| PASS | CAD Z_PLANE == params | CAD 98.0 vs params 98.0 |
 | PASS | CAD AXIS_X == params | CAD 88.0 vs params 88.0 |
 | PASS | CAD ORBIT_R == params | CAD 40.0 vs params 40.0 |
-| PASS | CAD Z_HEAD0 == params | CAD 84.2 vs params 84.2 |
+| PASS | CAD Z_HEAD0 == params | CAD 87.2 vs params 87.2 |
 | PASS | CAD HC_PF == params | CAD 28.2 vs params 28.2 |
 | PASS | CAD us_can_h == params | CAD 12.0 vs params 12.0 |
 | PASS | CAD us_can_cc == params | CAD 26.0 vs params 26.0 |
@@ -90,9 +90,9 @@ Plate top at 49.0 mm (`python hardware/build_stl.py --plate-top`).
 | PASS | LiDAR assembly: no printed part runs into the motors, tyres, caster, plate, bank or battery holder | clear |
 | PASS | rotor group and pinion clear everything through 360 deg | clear at every 5 deg |
 | PASS | SONAR_SWEPT_R == the transducer can rim, and covers the printed rotor parts | can rim 45.35 mm, printed parts 42.72 mm, params 45.35 mm |
-| PASS | head's lowest point == SONAR_HEAD_Z0 | 84.20 vs 84.2 |
-| PASS | LD19 window at SENSOR_PLANE_Z (seat + optic height) | seat 71.01 + 24.0 = 95.01 |
-| PASS | LiDAR assembly: nothing static reaches the scan band | all below z 90 |
+| PASS | head's lowest point == SONAR_HEAD_Z0 | 87.20 vs 87.2 |
+| PASS | LD19 window at SENSOR_PLANE_Z (seat + optic height) | seat 74.01 + 24.0 = 98.01 |
+| PASS | LiDAR assembly: nothing static reaches the scan band | all below z 93 |
 | PASS | ultrasonic assembly: only the encoder gantry reaches the scan band | gantry only |
 | PASS | ultrasonic blind slice (ray-cast) == params.SONAR_BLIND_HALF_DEG | 2.92 deg half-angle centred at 180.00 vs 2.92 at 180.0 |
 | PASS | [deck] inside the collision outline at every height (lowest 49.0) | 0.0 mm^2 outside |
@@ -106,10 +106,10 @@ Plate top at 49.0 mm (`python hardware/build_stl.py --plate-top`).
 | PASS | [us_gantry] inside the collision outline at every height (lowest 68.0) | 0.0 mm^2 outside |
 | PASS | [lidar_base] inside the collision outline at every height (lowest 59.0) | 0.0 mm^2 outside |
 | PASS | [lidar_ballast_lid] inside the collision outline at every height (lowest 84.5) | 0.0 mm^2 outside |
-| PASS | [us_rotor] inside the collision outline at every height (lowest 75.0) | 0.0 mm^2 outside |
-| PASS | [us_head_carrier] inside the collision outline at every height (lowest 84.2) | 0.0 mm^2 outside |
-| PASS | [us_counterweight] inside the collision outline at every height (lowest 84.2) | 0.0 mm^2 outside |
-| PASS | [us_pinion] inside the collision outline at every height (lowest 78.5) | 0.0 mm^2 outside |
+| PASS | [us_rotor] inside the collision outline at every height (lowest 78.0) | 0.0 mm^2 outside |
+| PASS | [us_head_carrier] inside the collision outline at every height (lowest 87.2) | 0.0 mm^2 outside |
+| PASS | [us_counterweight] inside the collision outline at every height (lowest 87.2) | 0.0 mm^2 outside |
+| PASS | [us_pinion] inside the collision outline at every height (lowest 81.5) | 0.0 mm^2 outside |
 | PASS | outline battery_cage == measured battery_cage | measured (-74.3, -29.7, -47.8, 47.8, 23.0) vs (-74.3, -29.7, -47.8, 47.8, 23.0) |
 | PASS | outline ballast_tray == measured ballast_tray | measured (67.0, 83.0, -44.5, 44.5, 12.0) vs (67.0, 83.0, -44.5, 44.5, 12.0) |
 | PASS | outline harness_plug == measured harness_plug | measured (51.0, 72.0, 45.1, 58.7, 52.0) vs (51.0, 72.0, 45.1, 58.7, 52.0) |
@@ -122,13 +122,15 @@ Plate top at 49.0 mm (`python hardware/build_stl.py --plate-top`).
 | PASS | footprint WHEEL_LEFT == params | (0.0, 0.066, 0.035, 0.0125) vs (0.0, 0.066, 0.035, 0.0125) |
 | PASS | footprint WHEEL_RIGHT == params | (0.0, -0.066, 0.035, 0.0125) vs (0.0, -0.066, 0.035, 0.0125) |
 | PASS | footprint CASTER == params | (0.113, 0.0, 0.028, 0.0) vs (0.113, 0.0, 0.028, 0.0) |
-| PASS | footprint sonar head == params | (0.088, 0.04535, 0.0842) vs (0.088, 0.04535, 0.0842) |
+| PASS | footprint sonar head == params | (0.088, 0.04535, 0.0872) vs (0.088, 0.04535, 0.0872) |
 | PASS | sim/domain_randomization.py sonar blind half-angle == params (2.92) | found [2.92] |
 | PASS | src/robot/sensors.py sonar blind half-angle == params (2.92) | found [2.92] |
 | PASS | randomised blind half-angle range brackets params | "sonar_blind_half_deg":    (2.5,   3.4 |
+| PASS | sim pinned sensor_mount_height_m == params (0.098 m) | found [0.098] |
 | PASS | sim pinned lidar_fwd_offset_m == params (0.088 m) | found [0.088] |
 | PASS | sim pinned sonar_fwd_offset_m == params (0.088 m) | found [0.088] |
 | PASS | sim pinned sonar_arm_m == params (0.040 m) | found [0.04] |
+| PASS | sim SCAN_PLANE_M == params SENSOR_PLANE_Z | SCAN_PLANE_M = 0.098 |
 | PASS | sim cone taper == params CONE_TOP_D / CONE_BASE_D | CONE_TOP_RATIO = 30.0 / 101.6 |
 | PASS | odometry ENC_CPR == params ENC_COUNTS_PER_WHEEL_REV | odometry [1440.0] vs params 1440.0 |
 | PASS | odometry WHEEL_RADIUS_M == params WHEEL_DIAMETER / 2 | odometry [0.035] vs params 0.035 |
@@ -149,13 +151,13 @@ Every part prints in the orientation it is exported in, without supports.
 | battery_cage | 45 x 96 x 23 | 17.1 cm³ | 21.2 g |
 | ballast_tray | 16 x 89 x 34 | 13.8 cm³ | 17.1 g |
 | ballast_lid | 13 x 86 x 4 | 4.2 cm³ | 5.2 g |
-| us_base | 82 x 46 x 37 | 33.2 cm³ | 41.2 g |
-| us_gantry | 75 x 70 x 15 | 13.8 cm³ | 17.1 g |
-| us_rotor | 43 x 40 x 44 | 15.2 cm³ | 18.8 g |
+| us_base | 82 x 46 x 40 | 34.9 cm³ | 43.3 g |
+| us_gantry | 75 x 73 x 15 | 14.3 cm³ | 17.8 g |
+| us_rotor | 43 x 40 x 44 | 17.6 cm³ | 21.8 g |
 | us_head_carrier | 36 x 49 x 9 | 6.5 cm³ | 8.0 g |
 | us_counterweight | 18 x 30 x 22 | 8.5 cm³ | 10.6 g |
-| us_pinion | 30 x 30 x 4 | 1.5 cm³ | 1.9 g |
-| lidar_base | 79 x 54 x 28 | 36.5 cm³ | 45.3 g |
+| us_pinion | 30 x 30 x 4 | 1.4 cm³ | 1.7 g |
+| lidar_base | 79 x 54 x 28 | 42.4 cm³ | 52.5 g |
 | lidar_ballast_lid | 21 x 39 x 2 | 1.6 cm³ | 2.0 g |
 | tol_coupon | 48 x 31 x 10 | 6.7 cm³ | 8.4 g |
 | cone | 102 x 102 x 229 | 36.4 cm³ | 45.1 g |

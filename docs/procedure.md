@@ -14,7 +14,7 @@ changes is the sensor module on the front of the robot. Build the course once an
   **Y** is the distance across the 12 ft width. The point `(0, 0)` is the start-end corner on the
   low-Y side.
 - **Walls.** Put a wall on all four sides, standing on the tape line. Each wall must be at least
-  20 cm tall, so it reaches the 95 mm height at which the sensors look. The robot works out where
+  20 cm tall, so it reaches the 98 mm height at which the sensors look. The robot works out where
   it is by looking at these walls, and the simulation assumes walls on every side with no gaps.
   Nothing else may stand in the arena.
   - The planned wall material is a roll of paper, held at each corner by a printed
@@ -57,7 +57,7 @@ There are 14 identical cones. You print them from `hardware/stl/cone.stl`, which
 
 - Each cone is **101.6 mm (4 in) across at the bottom, 30 mm across at the open top, and 228.6 mm
   (9 in) tall.**
-- The slope matters. At the 95 mm height of the sensors, a cone is about 72 mm across, and the
+- The slope matters. At the 98 mm height of the sensors, a cone is about 71 mm across, and the
   simulation treats the sensors as seeing exactly that.
 - Print all cones in one colour. The colours on the map are only labels.
 

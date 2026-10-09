@@ -342,12 +342,16 @@ def main() -> None:
     check("randomised blind half-angle range brackets params",
           rng is not None and float(rng.group(1)) < P.SONAR_BLIND_HALF_DEG < float(rng.group(2)),
           rng.group(0) if rng else "missing")
-    for key, want in [("lidar_fwd_offset_m", P.SPIN_AXIS_X * mm), ("sonar_fwd_offset_m", P.SPIN_AXIS_X * mm),
+    for key, want in [("sensor_mount_height_m", P.SENSOR_PLANE_Z * mm),
+                      ("lidar_fwd_offset_m", P.SPIN_AXIS_X * mm), ("sonar_fwd_offset_m", P.SPIN_AXIS_X * mm),
                       ("sonar_arm_m", P.SONAR_ARM_RADIUS * mm)]:
         pinned = [float(v) for v in re.findall(rf'"{key}":\s*([0-9.]+)\s*,', dr)]
         check(f"sim pinned {key} == params ({want:.3f} m)",
               len(pinned) == 1 and abs(pinned[0] - want) < 5e-4, f"found {pinned}")
     w2d = (ROOT / "sim" / "rl" / "world2d.py").read_text(encoding="utf-8")
+    scan = re.search(r"^SCAN_PLANE_M = ([0-9.]+)", w2d, flags=re.M)
+    check("sim SCAN_PLANE_M == params SENSOR_PLANE_Z", scan is not None and abs(float(scan.group(1)) - P.SENSOR_PLANE_Z * mm) < 1e-9,
+          scan.group(0) if scan else "missing")
     taper = re.search(r"CONE_TOP_RATIO = ([0-9.]+) / ([0-9.]+)", w2d)
     check("sim cone taper == params CONE_TOP_D / CONE_BASE_D",
           taper is not None and abs(float(taper.group(1)) / float(taper.group(2))

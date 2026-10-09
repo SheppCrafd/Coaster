@@ -61,7 +61,7 @@ if there is less than a 5% chance of seeing it when nothing is really different.
 | The robot's weight | Weighed after each swap. Nuts in the LiDAR module's weight box make the two builds weigh the same within ±10 g. |
 | The driving speed | A fixed motor power gives a target of **0.25 m/s**. It is checked again over a 1 m taped line at the start of every session. |
 | The program | One **fully rule-based** program (seeing, finding the position, and navigating; section 7, and `docs/how-it-works.md`; no neural network). It receives the same stream of 2 numbers (direction, distance) at 50 per second, and sends out the speed and the turn rate 50 times a second. The code is identical for both sensors and is frozen at the trial tag. Only the sensor driver in `sensors.py` differs between the two conditions. A frozen, hand-written simple program (`avoidance.py`, which stops at 30 cm) is kept as an optional reference, scored separately. |
-| The sensor height and aim | The LiDAR's scanning level **and** the HC-SR04's sound axis are both **95 mm** above the floor (set by the printed mounts; see `hardware/`), on the robot's centre line, facing straight ahead when at rest. |
+| The sensor height and aim | The LiDAR's scanning level **and** the HC-SR04's sound axis are both **98 mm** above the floor (set by the printed mounts; see `hardware/`), on the robot's centre line, facing straight ahead when at rest. |
 | **The obstacle course** | **ONE fixed layout**, the standard cone course: a 20 × 12 ft area, **14 identical traffic cones** at generated positions, and a fixed 3 ft target circle at the far end. It is built once, taped down, and never moved. The full description is in `docs/procedure.md#the-course`, and the copy the computer reads is `src/robot/course.py`. |
 | The arena | 20 × 12 ft (6.10 × 3.66 m), a smooth hard matte floor, with a **solid wall on all four sides** along the tape line, in the same room with the same tape marks. The walls are paper held by printed corner brackets ($0, the main plan) or coroplast (the tested fallback); see `docs/bill-of-materials.md`. |
 | The lighting | 300 to 500 lux, measured every session. Runs are paused if it goes outside that range. |
@@ -165,7 +165,7 @@ of the beam. That is deliberate. The shape of the beam **is the mechanism throug
 
 | Property | LD19 LiDAR | HC-SR04 spinning head | Matched? |
 |---|---|---|---|
-| Mounting height | 95 mm | 95 mm | **Yes (kept the same)** |
+| Mounting height | 98 mm | 98 mm | **Yes (kept the same)** |
 | Coverage | 360° | 360° | **Yes (both spin)** |
 | The data given to the program | one `(direction, distance)` reading every 1/50 s | one `(direction, distance)` reading every 1/50 s | **Yes (kept the same)** |
 | The program | the frozen rule-based program: seeing, position finding, navigating; identical code; nothing trained for each sensor | the frozen rule-based program: seeing, position finding, navigating; identical code; nothing trained for each sensor | **Yes: identical code** |

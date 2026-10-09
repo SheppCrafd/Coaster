@@ -188,7 +188,7 @@ second copy that could drift apart from the first.
 **2. Every physical effect with a known value is modelled directly, not approximated.** For example:
 
 - **The cone shape.** The printed cones narrow from 101.6 mm across at the floor to 30 mm across at the top. The laser
-  sees each cone at the width it has at the height of the beam (about 72 mm across at 95 mm). The ultrasonic echo comes
+  sees each cone at the width it has at the height of the beam (about 71 mm across at 98 mm). The ultrasonic echo comes
   from the nearest point of the cone's surface inside its beam. Touching is tested part by part, at each part's own
   height. The caster and the wheels meet the cone near the floor, where it is widest.
 - **The robot's outline.** The deck, both drive wheels and the caster. With the ultrasonic sensor fitted, it also

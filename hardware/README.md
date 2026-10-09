@@ -34,7 +34,7 @@ Measure these first, then type them in as described.
 1. **The height of the chassis kit's clear plate.** Measure from the floor to the top of the
    plate, in millimetres. This is the number after `--plate-top` (use your number in place of
    `49.0`). The design accepts 40 to 52 mm. Only the spacer `turret_shim` (and whatever sits on
-   the deck) changes with it. The sensors stay at 95 mm. If your plate is higher than 52 mm,
+   the deck) changes with it. The sensors stay at 98 mm. If your plate is higher than 52 mm,
    cut a notch in the plate under the servo instead of changing the parts.
 2. **Every other `MEASURE` number** in `sensorbot.scad`. `BUILD.md` step 3.4 lists them. Change
    each one in `sensorbot.scad` and in `params.py`, run `build_stl.py` again, and run
@@ -59,7 +59,7 @@ Measure these first, then type them in as described.
 | `us_pinion` | A 28-tooth gear on the servo's arm. It drives the rotor's 34 teeth. |
 | `us_gantry` | Holds the AS5600 angle sensor over the magnet. Its narrow neck is the only part in the ultrasonic sensor's view (see "Parts that block the view"). |
 | **LiDAR module** | |
-| `lidar_base` | The module's base plate. It has the matching half of the sliding joint and a pedestal that puts the LD19's window at 95 mm. Behind it is a box for weights. |
+| `lidar_base` | The module's base plate. It has the matching half of the sliding joint and a pedestal that puts the LD19's window at 98 mm. Behind it is a box for weights. |
 | `lidar_ballast_lid` | A press-fit lid for the weight box. |
 | **Other** | |
 | `tol_coupon` | **Print two of these first.** It is a small test piece with a sliding joint, a nut pocket, small screw holes, and a press-fit peg. It shows you whether your printer's accuracy matches the design (the `T_*` numbers in `sensorbot.scad`) before you print the rest. |
@@ -166,7 +166,7 @@ The simulation and the robot ignore readings inside the same slice, by the same 
 - The design's reference points and kit sizes match `params.py`.
 - No two parts overlap in either build (except the spring strip on the joint and the press-fit ribs on the weight-box
   lid, which are meant to overlap). The rotor and the small gear clear everything through a full turn.
-- The LD19's window sits at 95 mm, and nothing else reaches the sensors' level except the angle-sensor gantry.
+- The LD19's window sits at 98 mm, and nothing else reaches the sensors' level except the angle-sensor gantry.
 - The ultrasonic blind slice, measured on the real parts, matches the number the simulation uses.
 - The simulation's collision outline (`src/robot/footprint.py`) covers every printed part at its own height. Each part's
   box matches its measured size, and the outline matches `params.OUTLINE`.
@@ -192,7 +192,7 @@ The course layout is in [`docs/procedure.md`](../docs/procedure.md#the-course).
 - A plain slope, with no flange wider than the base.
 
 The slope matters. The simulation models each cone as exactly this shape, so the sensors see the cone's width at their
-own height (about 72 mm at 95 mm). `hardware/verify_fit.py` checks that the simulation's slope matches `params.py`. If you
+own height (about 71 mm at 98 mm). `hardware/verify_fit.py` checks that the simulation's slope matches `params.py`. If you
 change any cone size, change it in `sensorbot.scad` and in `params.py`, redraw the course map
 (`python sim/render_course_map.py --hero --out docs/course_map.png`), and run the simulation again.
 

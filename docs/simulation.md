@@ -57,7 +57,7 @@ prints the whole table.)
 | The drive | motor strength (0.93 to 1.08 after calibration), motor delay, the leftover sideways pull (±0.6° per second after trimming), floor grip and slipping, and the motor dead band |
 | Position tracking | gyro scale error (±0.4%), leftover constant gyro offset, gyro noise, wheel-sensor scale error from the wheel-radius tolerance (±0.8%), and jitter at the wheel-sensor signal edges |
 | Timing | delay of the control loop (20 to 90 ms), with occasional steps that are 2 to 4 times slower, and a loop rate of 40 to 50 steps a second |
-| Build tolerances | sensor height (95 ± 5 mm), how far forward the sensor sits (± 5 mm), the radius of the turning head (± 3 mm), error in the starting direction, and the ±10 g weight difference between the builds |
+| Build tolerances | sensor height (98 ± 5 mm), how far forward the sensor sits (± 5 mm), the radius of the turning head (± 3 mm), error in the starting direction, and the ±10 g weight difference between the builds |
 | The course | error in where each cone is placed (±3 cm), and the wall position relative to the tape (0 to 3 cm) |
 | Within a session | battery sag (the motors weaken by up to 10%) and floor dust (grip changes by up to 8%) |
 

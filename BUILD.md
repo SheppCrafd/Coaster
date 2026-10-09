@@ -181,7 +181,7 @@ Run these on the Pi, from the `~/robot` folder, with its Python workspace switch
 ### 3.3 Fit the sensors
 - [ ] Build the ultrasonic module on the bench (`hardware/README.md`, assembly steps 7 to 12). Build the LiDAR module as well (the LD19 on its pedestal, 3 screws of M2.5 × 8).
 - [ ] **To fit a module,** slide it onto the rail from the robot's right side until the latch clicks. Then push the harness plug onto the dock. **To take it off,** unplug the harness, press the tip of the latch, and slide the module off.
-- [ ] Measure the height of the LiDAR's scanning level and the HC-SR04's centre line above the floor. Both must be **95 mm, within 3 mm**.
+- [ ] Measure the height of the LiDAR's scanning level and the HC-SR04's centre line above the floor. Both must be **98 mm, within 3 mm**.
 - [ ] Weigh the robot with each module on. Adjust the nuts in the LiDAR module's weight box until the two weights agree within 10 g. Write both weights down.
 
 ### 3.4 Measure your build and tell the simulation
@@ -205,7 +205,7 @@ then run `python hardware/verify_fit.py` and the simulation again.
 | How often the robot updates, and how late its readings are | `python -m src.robot.policy_runner fake`, then a practice run | The `ctrl_hz` and `control_latency_ms` ranges |
 | How far the robot drifts sideways on a straight line after adjusting | Drive the 1 m line five times and measure the sideways drift | The `heading_bias_deg_per_s` range |
 
-**Done when:** both sensors read correctly, both heights are 95 mm within 3 mm, the two
+**Done when:** both sensors read correctly, both heights are 98 mm within 3 mm, the two
 weights match, the robot covers 1 m in the same time each run (within 0.3 seconds), and
 every measurement above is entered.
 
@@ -269,7 +269,7 @@ Follow the checklist for each run in `docs/procedure.md`, every time.
 
 - [ ] `hardware/verify_fit.py` passes and the printed parts fit together
 - [ ] The robot finishes the course with both sensors, and the code is tagged `pilot-frozen`
-- [ ] Both sensor heights were measured at 95 mm within 3 mm, and both builds weigh within 10 g of each other
+- [ ] Both sensor heights were measured at 98 mm within 3 mm, and both builds weigh within 10 g of each other
 - [ ] `data/runs.csv` has 60 real rows, and every battery reading was between 7.2 and 8.0 V
 - [ ] All videos were scored without knowing the sensor, and only then labelled
 - [ ] `analysis/analyze.py` makes both charts and `summary.md`

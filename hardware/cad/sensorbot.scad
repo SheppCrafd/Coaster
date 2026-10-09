@@ -33,21 +33,22 @@ caster_x       = 113;   // MEASURE
 motor_x0       = -18;   // MEASURE: the rear end of the TT motor and its wheel sensor
 motor_x1       = 65;    // MEASURE: the front end of the TT motor's gearbox
 motor_in_y     = 20.5;    // MEASURE: the inner face of the motor, as |Y| (its distance from the centre line)
-// The slip ring (seller listing B07KNTXYHP: 12.5 across the body, 15 long, 24 across the flange)
-sr_d           = 12.5;  // MEASURE: the diameter of the body
-sr_len         = 15.0;  // MEASURE: from the underside of the flange to the top of the turning end
-sr_flange_d    = 24.0;  // MEASURE
-sr_flange_t    = 1.5;   // MEASURE
-sr_flange_hole = 18.0;  // MEASURE: the distance between the flange's two screw holes (2 screws, M2)
-sr_rot_d       = 8.0;   // MEASURE: the diameter of the round boss on the turning end
-sr_flange_hole_d = 2.2; // MEASURE: the diameter of the flange holes (only M2 fits)
+// The slip ring (seller listing B07KNTXYHP). It is shaped like a top hat. The flat flange (the brim) is on the end that carries the
+// turning wires, and it is fixed to the body. The body hangs below the flange. A small round head, with the turning wires coming out of its top, sticks up above the flange.
+sr_d           = 12.5;  // MEASURED: the diameter of the body
+sr_len         = 16.0;  // MEASURED: the length of the body below the flange
+sr_flange_d    = 24.0;  // MEASURED
+sr_flange_t    = 1.5;   // MEASURED
+sr_flange_edge = 1.6;   // MEASURED: from the edge of the flange to the edge of each of its 3 screw holes (the holes are 120 degrees apart)
+sr_rot_d       = 10.0;  // MEASURED: the diameter of the round head on the turning end
+sr_flange_hole_d = 3.0; // MEASURED: the diameter of the flange holes (M3 passes)
 // The FS90R servo
-sv_l = 22.8; sv_w = 12.2; sv_h = 22.5;          // DATASHEET: the size of the body
+sv_l = 22.8; sv_w = 12.2; sv_h = 23.0;          // DATASHEET: the size of the body
 sv_flange_span = 32.2; sv_hole_sp = 27.8;         // DATASHEET: the width of the mounting flange, and the distance between its holes
 sv_flange_z    = 16.0;  // the height of the underside of the flange above the bottom of the body
-sv_shaft_end   = 5.9;   // MEASURE: the distance from the end of the body to the centre of the shaft
-sv_spline_h    = 4.0;   // MEASURE: how far the splined shaft and the horn hub stick up above the top of the body
-sv_flange_t    = 2.5;   // MEASURE: the thickness of the flange
+sv_shaft_end   = 5.0;   // MEASURED: the distance from the end of the body to the centre of the shaft
+sv_spline_h    = 9.5;   // MEASURED: how far the shaft and the horn hub stick up above the top of the body (the case has a raised round part, 5.5 tall, under the horn)
+sv_flange_t    = 2.75;  // MEASURED: the thickness of the flange
 sv_flange_hole_d = 2.0; // MEASURE: the diameter of the flange holes (only M2 fits)
 // HC-SR04
 us_pcb = [45, 20, 1.6]; us_can_d = 16; us_can_h = 12; us_can_cc = 26;
@@ -82,15 +83,15 @@ paper_gap = 3.0;        // MEASURE: the real thickness of the paper, plus a litt
 us_can_z   = 10.0;  // MEASURE: the height of the transducer "can" centre line above the board edge OPPOSITE the pins
 us_back_h  = 2.0;   // MEASURE: the tallest part on the back (small chips, and trimmed can leads)
 // The turning end of the slip ring
-sr_boss_h  = 2.5;   // MEASURE: the height of the round boss (diameter sr_rot_d) above the body
+sr_boss_h  = 1.0;   // MEASURED: how far the round head (diameter sr_rot_d) sticks up above the flange
 // The FS90R cross-shaped horn (from the servo's bag), with its arms trimmed to horn_span
-horn_top_h = 4.0;   // MEASURE: the top of the horn above the top of the servo case, with the horn pressed fully on
-horn_arm_t = 1.6;   // MEASURE: the thickness of an arm
-horn_arm_w = 5.5;   // MEASURE: the width of an arm at the hub (the widest point)
+horn_top_h = 10.0;  // MEASURED: the top of the horn above the top of the servo case, with the horn pressed fully on (the horn is 4.5 tall, on a raised part of the case 5.5 tall)
+horn_arm_t = 2.0;   // MEASURED: the thickness of an arm
+horn_arm_w = 7.0;   // MEASURED: the width of an arm at the hub (the widest point)
 horn_span  = 19.0;  // trim the arms to this length from tip to tip
 horn_hub_d = 7.0;   // MEASURE: the outside diameter of the hub
-horn_screw_h = 1.4; // MEASURE: the height of the horn screw's head
-sv_wire_z  = 4.5;   // MEASURE: the height of the servo cable's centre above the bottom of the body (it leaves the end away from the shaft)
+horn_screw_h = 1.0; // MEASURED: the height of the horn screw's head
+sv_wire_z  = 5.5;   // MEASURED: the height of the servo cable's centre above the bottom of the body (it leaves the end away from the shaft)
 // Power
 bank = [68, 143, 15];           // MEASURE: the power bank's size: X (short side) x Y (long side, across the robot) x Z (height)
 batt = [40, 75, 20];            // MEASURE: the holder for the two 18650 cells: X (the short side) x Y (the long side, across the robot) x Z (height)
@@ -145,7 +146,8 @@ assert(imu_hole_d >= 3.0, "GY-521 holes < 3.0: M3 won't pass, switch IMU to M2.5
 assert(l298_hole_d >= 3.0, "L298N holes < 3.0: M3 won't pass");
 
 // ================= fixed design reference points ("datums") =================
-Z_PLANE = 95.0;   AXIS_X = 88.0;   ORBIT_R = 40.0;
+ZS = 3.0;   // The upper part of the module is raised by this much, so that the servo (23 tall, with a 10 tall horn stack) clears the clear plate by 2.5
+Z_PLANE = 95.0 + ZS;   AXIS_X = 88.0;   ORBIT_R = 40.0;
 deck_t  = 3.0;
 deck_top = plate_top + deck_t;
 Z_MS    = 59.0;             // the underside of a module, which is also the flat top of the rail (the height reference for both modules)
@@ -176,21 +178,21 @@ SV_X = AXIS_X - CD;                      // 57 (behind the head)
 HC_FLOOR = 0.8;
 Z_HCB    = Z_PLANE - us_can_z;           // 85.0, the bottom edge of the HC-SR04 (its cans are centred on z 95)
 Z_HEAD0  = Z_HCB - HC_FLOOR;             // 84.2, the lowest point of the turning head as it sweeps round
-Z_PIN1   = 82.0;                         // the top of the small gear (the "pinion")
+Z_PIN1   = 82.0 + ZS;                       // the top of the small gear (the "pinion")
 Z_PIN0   = Z_PIN1 - 3.5;                 // 78.5: 1.0 above the servo case. The small gear hangs on the tops of the horn arms
 SV_TOP   = Z_PIN1 - 0.5 - horn_top_h;    // 77.5 (the top of the horn is 0.5 below the top of the small gear)
 SV_BOT   = SV_TOP - sv_h;                // 55.0
 SV_FL_Z  = SV_BOT + sv_flange_z;         // 71.0
-Z_THRUST = 75.0;                         // the head's disc sits on the collar here (with a graphite face)
-Z_GEAR0  = 76.5;  Z_GEAR1 = Z_PIN1;      // the gear face is 5.5 tall
-Z_COLTOP = 96.0;                         // where the slip ring's flange sits
-Z_SRTOP  = Z_COLTOP + sr_len;            // 111.0, the turning end
-Z_HUBTOP = 118.5; MAG_D = 6; MAG_T = 2.5;
+Z_THRUST = 75.0 + ZS;                       // the head's disc sits on the collar here (with a graphite face)
+Z_GEAR0  = 76.5 + ZS;  Z_GEAR1 = Z_PIN1;      // the gear face is 5.5 tall
+Z_COLTOP = 96.0 + ZS;                    // the top of the journal, where the slip ring's flange sits
+Z_SRTOP  = Z_COLTOP + sr_flange_t + sr_boss_h;   // the top of the turning head of the slip ring
+Z_HUBTOP = 118.5 + ZS; MAG_D = 6; MAG_T = 2.5;
 Z_CHIP   = Z_HUBTOP + as_gap;            // 120.0, the height of the chip
 Z_ASB0   = Z_CHIP + 1.5;                 // 121.5, the underside of the board
-Z_ARM0   = 124.0; Z_ARM1 = 138.0;        // the arm is 14 deep (the deeper it is, the stiffer)
+Z_ARM0   = 124.0 + ZS; Z_ARM1 = 138.0 + ZS;        // the arm is 14 deep (the deeper it is, the stiffer)
 POST_X0  = 26; POST_X1 = 39;             // 49 to 62 from the spin axis, behind it
-NECK_W   = 5.0; NECK_Z0 = 80; NECK_Z1 = 110; // the neck covers the 90 to 100 band, with 10 to spare each side
+NECK_W   = 5.0; NECK_Z0 = 80 + ZS; NECK_Z1 = 110 + ZS; // the neck covers the 90 to 100 band, with 10 to spare each side
 Y_BED    = -NECK_W/2;                    // the gantry is printed lying flat on this plane
 GT_W0    = 15;                           // the width of the lower post (below the 90 to 100 band)
 GT_SCR   = [[31.5,9.5],[35.5,1.5]];      // the gantry screws: M3 pan-head screws go up through the module plate into small holes in the post
@@ -233,7 +235,8 @@ assert(SV_TOP + horn_top_h - horn_arm_t >= Z_PIN0 + 0.5, "horn arms below the pi
 assert(horn_span/2 + T_SNUG <= GEAR_M*Z_PINION/2 - (1+GEAR_CL)*GEAR_M - 2.5, "horn arms too long for the pinion");
 assert(Z_PIN0 >= SV_TOP + 1.0 - EPS, "pinion within 1.0 of the servo case");
 assert(SV_BOT - plate_top >= 2.5, "servo within 2.5 of the acrylic");
-assert(SV_BOT + sv_wire_z >= Z_MS && SV_BOT + sv_wire_z <= Z_MS + MP_T, "servo cable not at the plate slot");
+assert(SV_BOT + sv_wire_z <= Z_MS + MP_T, "servo cable above the module plate");
+assert(SV_BOT + sv_wire_z - W_SERVO[1]/2 - W_CLR >= plate_top, "servo cable would touch the clear plate");
 // ================= worked out from the above: screws, holes and clearances =================
 IMU_HX = IMU_X - imu_pcb[1]/2 + imu_hole_off;      // 4.8
 IMU_PAD_D = 7.0;                                    // the pad around the small M3 hole
@@ -242,16 +245,19 @@ IMU_PAD_D = 7.0;                                    // the pad around the small 
 TU_POS = [[56.5,15],[109,-18],[109,16]];
 TU_CH = PAN_M3_DK + 2*SLIDE_AIR; TU_CH_H = PAN_M3_K + SLIDE_AIR;   // 7.6 x 3.4: the channel in the underside of the module
 L_TUR = kit_min("M3", Z_MS - (plate_top + NUT_TRAP_D - NUT_M3_T));   // 16 @ plate_top 45
-SV_Y = -(sv_l/2 - sv_shaft_end);                    // -5.5, the centre of the servo body
+SV_Y = -(sv_l/2 - sv_shaft_end);                    // the centre of the servo body
+SVP_Y0 = SV_Y - sv_l/2 - 0.5;  SVP_Y1 = SV_Y + sv_l/2 + 0.5;   // the ends of the pocket for the servo (0.5 of room)
 SVC_HW = W_SERVO[0]/2 + W_CLR;                      // 3.45, half the width of the servo cable slot
 ST_BORE = ceil(20*(norm([W_STATOR[0]/2, W_STATOR[1]/2]) + W_CLR))/10;  // 8.6, the bore for the wires on the slip ring's fixed side
 ST_EX_W = W_STATOR[0] + 2*W_CLR; ST_EX_H = 4.0;     // 8.4 x 4.0, the exit for those wires
-RW_HW = W_ROTOR[0]/2 + W_CLR; RW_Z0 = Z_SRTOP + 0.2; RW_Z1 = RW_Z0 + W_ROTOR[1] + 2*W_CLR; // 6.6 x 3.9, the exit for the wires on the turning side
+RW_HW = W_ROTOR[0]/2 + W_CLR;                       // 6.6, half the width of the exit for the wires on the turning side (the height is set below, after HC_TOP)
 ISW_LEAD = W_BATT[0] + 2*W_CLR;                     // 6.6, the notch for the battery lead
 SRC_D = sr_flange_d + 2*1.0;                        // 26, the counterbore in the turning head around the fixed flange
-SRC_Z1 = Z_COLTOP + sr_flange_t + PAN_M2_K + 1.0;   // 100.1: 1.0 above the heads of the flange screws
-SRB_D = sr_d + 2*1.0;                               // 14.5, the bore in the turning head around the fixed body of the slip ring
-RN_Z = 101.5;                                       // the top of the 30-across neck of the turning head (a 45-degree cone leads up to 22 across above it)
+SRC_Z1 = Z_COLTOP + sr_flange_t + PAN_M3_K + 1.0;   // 1.0 above the heads of the flange screws
+SR_HR = sr_flange_d/2 - sr_flange_edge - sr_flange_hole_d/2;   // 8.9, how far the centres of the 3 flange holes are from the middle
+SRW_D = sr_d + 0.5;                                 // the bore in the journal that the body of the slip ring hangs in
+RW_CH_D = 8;                                        // the chamber for the turning wires, above the drive tube
+RN_Z = SRC_Z1 + 1.4;                                       // the top of the 30-across neck of the turning head (a 45-degree cone leads up to 22 across above it)
 AS_M3 = as_hole_d >= 3.1;
 AS_SIZE = AS_M3 ? "M3" : "M2";  AS_PILOT = AS_M3 ? P_M3 : P_M2;
 AS_K = AS_M3 ? PAN_M3_K : PAN_M2_K;  AS_L = AS_M3 ? 8 : 6;
@@ -479,7 +485,7 @@ module us_base(){
       module_plate();
       cyl(AXIS_X,0,Z_MS+MP_T-E,Z_THRUST,40);                     // the collar; its top is the thrust ring (with a graphite face)
       cyl(AXIS_X,0,Z_THRUST-E,Z_COLTOP,24.4);                    // the journal (the stub the head turns on)
-      for(y=[[-24,-17.4+E],[6.4-E,13.5]]) slab(51,63,y[0],y[1],Z_MS+MP_T-E,SV_FL_Z,1.5,0);  // the towers for the servo (out to the edge of the pocket)
+      for(y=[[-24,SVP_Y0+E],[SVP_Y1-E,13.5]]) slab(51,63,y[0],y[1],Z_MS+MP_T-E,SV_FL_Z,1.5,0);  // the towers for the servo (out to the edge of the pocket)
       slab(POST_X0,POST_X1+4,-6,13.5,Z_MS+MP_T-E,Z_MS+MP_T+6,2,0.6);                     // the foot of the gantry
       slab(40,46,14,20,Z_MS+MP_T-E,Z_MS+MP_T+6,1,0);              // a lug for the wiring's cable tie, at the rear left (towards the dock)
     }
@@ -488,10 +494,11 @@ module us_base(){
     box(40-O,46+O,15.5,18,Z_MS+MP_T+2,Z_MS+MP_T+4);               // the slot for the tie
     hole(AXIS_X,0,Z_ROOF+1.2,Z_COLTOP+1,ST_BORE);                 // the bore for the wires on the fixed side, with a floor 1.2 thick over the groove's roof
     box(AXIS_X-ST_EX_W/2,AXIS_X+ST_EX_W/2,0,22,Z_ROOF+1.2,Z_ROOF+1.2+ST_EX_H); // a flat exit for the wires towards +Y (the top is 73.1, and the top of the collar is 75)
-    for(s=[-1,1]) hole(AXIS_X+s*sr_flange_hole/2,0,Z_COLTOP-6,Z_COLTOP+1,P_M2); // M2 holes for the flange
-    box(50.4,63.6,-17.4,6.4,Z_MS-1,SV_FL_Z+1);                   // the pocket for the servo body (it hangs down to 55.0)
+    hole(AXIS_X,0,Z_COLTOP-sr_len-1.0,Z_COLTOP+1,SRW_D);          // the bore that the body of the slip ring hangs in
+    for(k=[0:2]) hole(AXIS_X+SR_HR*cos(90+120*k),SR_HR*sin(90+120*k),Z_COLTOP-8,Z_COLTOP+1,P_M3); // small M3 holes for the 3 flange screws
+    box(50.4,63.6,SVP_Y0,SVP_Y1,Z_MS-1,SV_FL_Z+1);                   // the pocket for the servo body (it hangs down to 55.0)
     for(s=[-1,1]) hole(SV_X,SV_Y+s*sv_hole_sp/2,SV_FL_Z-8,SV_FL_Z+1,P_M2);
-    box(SV_X-SVC_HW,SV_X+SVC_HW,MY0-O,-17.4+O,Z_MS-O,Z_MS+MP_T+O); // a slot for the servo cable under the tower, going out of the -Y face
+    box(SV_X-SVC_HW,SV_X+SVC_HW,MY0-O,SVP_Y0+O,Z_MS-O,Z_MS+MP_T+O); // a slot for the servo cable under the tower, going out of the -Y face
     for(p=GT_SCR){ hole(p[0],p[1],Z_MS-O,Z_MS+MP_T+6+O,H_M3); cyl(p[0],p[1],Z_MS-O,Z_MS+GT_CB,CB_M3_D,32); } // the gantry's M3 x 12 pan-head screws, from below
   }
 }
@@ -515,29 +522,29 @@ module us_gantry(){ // printed lying flat on its Y = -2.5 face
 }
 RB = 24.4 + 2*T_BEAR;   // the bore of the turning head, on the 24.4-across journal
 module us_rotor(){ // printed upright, with the thrust face on the print bed
-  zb = Z_SRTOP - sr_boss_h;   // the top of the slip ring's body, which is the base of the drive boss
-  difference(){
-    union(){
-      cyl(0,0,Z_THRUST,Z_GEAR0,40);                               // the thrust disc
-      translate([0,0,Z_GEAR0-E]) linear_extrude(Z_GEAR1-Z_GEAR0) gear2d(Z_ROTOR,GEAR_M,20);
-      cyl(0,0,Z_GEAR1-E,RN_Z,30);
-      translate([0,0,RN_Z-E]) cylinder(d1=30,d2=22,h=4+2*E);      // a 45-degree neck: the wall is 3.4 thick over the bore cone
-      cyl(0,0,RN_Z+4,Z_HUBTOP,22);
-      for(s=[1,-1]) hull(){ box(s>0?10:-22.4,s>0?HC_X0:-10,-6,6,92,98); box(s>0?10:-15,s>0?15:-10,-6,6,84.8,85); } // the yokes, with 45-degree undersides
-      hull(){ box(8,HC_X0,-9.5,9.5,110.5,116.5); box(10,11,-9.5,9.5,103.6,104); }  // the top bridge (from x 8, which is 1.35 behind the HCT small holes)
+  union(){
+    difference(){
+      union(){
+        cyl(0,0,Z_THRUST,Z_GEAR0,40);                               // the thrust disc
+        translate([0,0,Z_GEAR0-E]) linear_extrude(Z_GEAR1-Z_GEAR0) gear2d(Z_ROTOR,GEAR_M,20);
+        cyl(0,0,Z_GEAR1-E,RN_Z,30);
+        translate([0,0,RN_Z-E]) cylinder(d1=30,d2=22,h=4+2*E);      // a 45-degree neck: the wall is 3.4 thick over the bore cone
+        cyl(0,0,RN_Z+4,Z_HUBTOP,22);
+        for(s=[1,-1]) hull(){ box(s>0?10:-22.4,s>0?HC_X0:-10,-6,6,92+ZS,98+ZS); box(s>0?10:-15,s>0?15:-10,-6,6,84.8+ZS,85+ZS); } // the yokes, with 45-degree undersides
+        hull(){ box(8,HC_X0,-9.5,9.5,110.5+ZS,116.5+ZS); box(10,11,-9.5,9.5,103.6+ZS,104+ZS); }  // the top bridge (from x 8, which is 1.35 behind the HCT small holes)
+      }
+      hole(0,0,Z_THRUST-1,Z_COLTOP,RB);
+      hole(0,0,Z_COLTOP-E,SRC_Z1,SRC_D);                            // 1.0 of room round the fixed flange and the heads of its 3 screws
+      hole(0,0,SRC_Z1-O,RW_Z1,RW_CH_D);                             // the chamber for the turning wires, above the drive tube
+      box(0,23,-RW_HW,RW_HW,RW_Z0,RW_Z1);                           // a flat exit for the wires to the head
+      hole(0,0,Z_HUBTOP-MAG_T-0.1,Z_HUBTOP+1,MAG_D+2*T_SNUG);       // the pocket for the magnet (plus super glue)
+      for(y=[-3.5,3.5]) { translate([HCL_TIP-0.5,y,94.5+ZS]) rotate([0,90,0]) cylinder(d=P_M3,h=HC_X0-HCL_TIP+0.5+O,$fn=24); // for the carrier, lower
+                          translate([-26,y,94.5+ZS]) rotate([0,90,0]) cylinder(d=P_M3,h=12,$fn=24); }                          // for the counterweight
+      for(y=[-7,7]) translate([HCT_TIP-1.0,y,113.5+ZS]) rotate([0,90,0]) cylinder(d=P_M3,h=HC_X0-HCT_TIP+1.0+O,$fn=24);   // for the carrier, top
     }
-    hole(0,0,Z_THRUST-1,Z_COLTOP,RB);
-    hole(0,0,Z_COLTOP-E,SRC_Z1,SRC_D);                            // 1.0 of room round the fixed flange and the M2 heads
-    translate([0,0,SRC_Z1-E]) cylinder(d1=SRC_D,d2=SRB_D,h=(SRC_D-SRB_D)/2+2*E);  // a 45-degree change of shape
-    hole(0,0,SRC_Z1+(SRC_D-SRB_D)/2,zb+0.3,SRB_D);               // 1.0 of room round the fixed body of the slip ring
-    hole(0,0,zb+0.3-E,Z_SRTOP+0.2,sr_rot_d-2*T_PRESS);            // a socket that grips the drive boss
-    for(a=[0,90]) rotate([0,0,a]) box(-(sr_rot_d/2+1.6),sr_rot_d/2+1.6,-0.4,0.4,zb+0.3,Z_SRTOP); // slits that let the socket give a little
-    translate([0,0,Z_SRTOP-E]) cylinder(d1=14,d2=6,h=4);          // the chamber for the wires, with a 45-degree roof
-    box(0,23,-RW_HW,RW_HW,RW_Z0,RW_Z1);                           // a flat exit for the wires to the head
-    hole(0,0,Z_HUBTOP-MAG_T-0.1,Z_HUBTOP+1,MAG_D+2*T_SNUG);       // the pocket for the magnet (plus super glue)
-    for(y=[-3.5,3.5]) { translate([HCL_TIP-0.5,y,94.5]) rotate([0,90,0]) cylinder(d=P_M3,h=HC_X0-HCL_TIP+0.5+O,$fn=24); // for the carrier, lower
-                        translate([-26,y,94.5]) rotate([0,90,0]) cylinder(d=P_M3,h=12,$fn=24); }                          // for the counterweight
-    for(y=[-7,7]) translate([HCT_TIP-1.0,y,113.5]) rotate([0,90,0]) cylinder(d=P_M3,h=HC_X0-HCT_TIP+1.0+O,$fn=24);   // for the carrier, top
+    // The drive tube: it hangs from the ceiling of the counterbore down to the top of the slip ring's turning head. You glue it there with
+    // super glue. The turning wires come out of the top of the head and pass up through the tube.
+    difference(){ cyl(0,0,Z_SRTOP,SRC_Z1+E,sr_rot_d); hole(0,0,Z_SRTOP-O,SRC_Z1+2*E,sr_rot_d-4); }
   }
 }
 // The HC-SR04 carrier. The board drops in from the top between two side channels, and rests on a floor. Its back face is 2.4 away
@@ -551,6 +558,8 @@ HC_HW = us_pcb[0]/2 + T_SNUG;              // 22.65, half the width of the chann
 HC_W  = HC_HW + 1.85;                      // 24.5
 HC_IN = us_can_cc/2 + us_can_d/2 + 0.5;    // 21.5, the inner face of the posts, clear of the cans
 HC_TOP = Z_HCB + us_pcb[1];                // 105.0, the edge with the pins
+RW_Z0 = max(SRC_Z1 + 0.5, HC_TOP + 0.5);       // the exit for the turning wires: above the top edge of the HC-SR04, and above the ceiling of the counterbore
+RW_Z1 = RW_Z0 + W_ROTOR[1] + 2*W_CLR;       // 3.9 tall
 HC_CAP = HC_PB - T_SNUG - 0.1;             // 26.35, the front of the rear cap
 HCT_TIP = HC_CAP - HCT_L;                  // 10.35
 assert(HC_HW - HC_IN >= 0.8, "side posts overlap the board edge by < 0.8");
@@ -562,17 +571,17 @@ module us_head_carrier(){ // printed lying on its back (x = HC_X0)
       for(s=[1,-1]) box(HC_X0,HC_LIP,s>0?HC_IN:-HC_W,s>0?HC_W:-HC_IN,Z_HEAD0,HC_TOP+3); // the side posts (3.0 thick)
       box(HC_X0,HC_LIP,-HC_W,HC_W,Z_HEAD0,Z_HCB);                                      // the floor
       for(s=[1,-1]) box(HC_PF,HC_LIP,s>0?8:-HC_W,s>0?HC_W:-8,Z_HCB-E,Z_HCB+1.5);       // lips at the bottom front (the centre is left free)
-      box(HC_X0,HC_CAP,-9.5,9.5,HC_TOP-E,120);                                         // the rear cap: for the top screws and the wire exit
+      box(HC_X0,HC_CAP,-9.5,9.5,HC_TOP-E,120+ZS);                                         // the rear cap: for the top screws and the wire exit
     }
     box(HC_PB-T_SNUG,HC_PF+T_SNUG,-HC_HW,HC_HW,Z_HCB,HC_TOP+3+O);                    // the channel for the board, open at the top
     for(s=[1,-1]) translate([HC_X0-O,s*(HC_HW-0.75),HC_TOP+1.25]) rotate([0,90,0]) cylinder(d=FIL_H,h=HC_LIP-HC_X0+2*O,$fn=20); // the retaining pins
-    for(y=[-3.5,3.5]) { translate([HC_X0-O,y,94.5]) rotate([0,90,0]) cylinder(d=H_M3,h=HC_BK+2*O,$fn=32);
-                        translate([HC_X0+HC_BK-CB_M3_H,y,94.5]) rotate([0,90,0]) cylinder(d=CB_M3_D,h=CB_M3_H+O,$fn=32); } // M3 x 8 pan-head screws, with the head 0.3 below the face
-    for(y=[-7,7]) translate([HC_X0-O,y,113.5]) rotate([0,90,0]) cylinder(d=H_M3,h=HC_CAP-HC_X0+2*O,$fn=32);       // M3 x 16 pan-head screws
+    for(y=[-3.5,3.5]) { translate([HC_X0-O,y,94.5+ZS]) rotate([0,90,0]) cylinder(d=H_M3,h=HC_BK+2*O,$fn=32);
+                        translate([HC_X0+HC_BK-CB_M3_H,y,94.5+ZS]) rotate([0,90,0]) cylinder(d=CB_M3_D,h=CB_M3_H+O,$fn=32); } // M3 x 8 pan-head screws, with the head 0.3 below the face
+    for(y=[-7,7]) translate([HC_X0-O,y,113.5+ZS]) rotate([0,90,0]) cylinder(d=H_M3,h=HC_CAP-HC_X0+2*O,$fn=32);       // M3 x 16 pan-head screws
     box(HC_X0-O,HC_CAP+O,-RW_HW,RW_HW,RW_Z0,RW_Z1);                                  // the wire exit
   }
 }
-CW_X0 = -40; CW_X1 = -22.4; CW_HW = 15; CW_TOP = 106;     // CW_HW is 15 so the balancing wells stay 1.0 clear of the screwdriver slot
+CW_X0 = -40; CW_X1 = -22.4; CW_HW = 15; CW_TOP = 106 + ZS;     // CW_HW is 15 so the balancing wells stay 1.0 clear of the screwdriver slot
 CW_TY = 11.1; CW_CB = DRV_D + 2*0.2; CW_CB_X = -31;       // the line of balancing bolts, the width of the screwdriver slot, and where the head sits
 CW_TX = [-35.5,-27.5];
 CW_WELL_Z = CW_TOP - CW_NMAX*NUT_M3_T;                     // 94.0, the floor of the six-sided wells
@@ -582,8 +591,8 @@ module us_counterweight(){ // printed upright. Two M3 x 16 pan-head screws go in
     box(CW_X0,CW_X1,-CW_HW,CW_HW,Z_HEAD0,CW_TOP);
     for(x=CW_TX) for(y=[-CW_TY,CW_TY]) { hole(x,y,Z_HEAD0-1,CW_WELL_Z+O,H_M3); cyl(x,y,Z_HEAD0-O,Z_HEAD0+CB_M3_H,CB_M3_D,32);
       m3nut(x,y,CW_WELL_Z,CW_TOP-CW_WELL_Z+O); }
-    for(y=[-3.5,3.5]) translate([CW_X0-O,y,94.5]) rotate([0,90,0]) cylinder(d=H_M3,h=CW_X1-CW_X0+2*O,$fn=32);
-    hull() for(y=[-3.5,3.5]) translate([CW_X0-O,y,94.5]) rotate([0,90,0]) cylinder(d=CW_CB,h=CW_CB_X-CW_X0+O,$fn=32); // the head, and a 7 mm slot for the screwdriver, out to x -31
+    for(y=[-3.5,3.5]) translate([CW_X0-O,y,94.5+ZS]) rotate([0,90,0]) cylinder(d=H_M3,h=CW_X1-CW_X0+2*O,$fn=32);
+    hull() for(y=[-3.5,3.5]) translate([CW_X0-O,y,94.5+ZS]) rotate([0,90,0]) cylinder(d=CW_CB,h=CW_CB_X-CW_X0+O,$fn=32); // the head, and a 7 mm slot for the screwdriver, out to x -31
   }
 }
 module us_pinion(){ // the cross-shaped pocket opens DOWNWARDS: the small gear drops over the horn once it is fitted, and hangs on the tops of the arms (with a 0.5 roof).
@@ -799,17 +808,17 @@ FASTENERS = concat(
    [["FS90R","bought:FS90R mounting flange"],["us_base","pilot"]]]],
  [["US_HORN","M2",4,"pan",[SV_X,0,SV_TOP+horn_top_h],[0,0,-1],
    [["servo_horn","bought:FS90R horn screw (supplied with the servo)"],["FS90R","bought:FS90R output spline (own thread)"]]]],
- [for(i=[0:1]) let(s=i==0?-1:1) [str("US_SR",i+1),"M2",6,"pan",[AXIS_X+s*sr_flange_hole/2,0,Z_COLTOP+sr_flange_t],[0,0,-1],
-   [["slip_ring","bought:slip-ring stator flange"],["us_base","pilot"]]]],
+ [for(i=[0:2]) [str("US_SR",i+1),"M3",8,"pan",[AXIS_X+SR_HR*cos(90+120*i),SR_HR*sin(90+120*i),Z_COLTOP+sr_flange_t],[0,0,-1],
+   [["slip_ring","bought:slip-ring flange"],["us_base","pilot"]]]],
  [for(i=[0:1]) [str("US_GT",i+1),"M3",GT_L,"pan",[GT_SCR[i][0],GT_SCR[i][1],Z_MS+GT_CB],[0,0,1],
    [["us_base","clearance"],["us_gantry","pilot"]]]],
  [for(i=[0:1]) let(s=i==0?-1:1) [str("US_AS",i+1),AS_SIZE,AS_L,"pan",[AXIS_X+s*as_hole_sp/2,0,Z_ASB0],[0,0,1],
    [["AS5600","bought:AS5600 board"],["us_gantry","pilot"]]]],
- [for(i=[0:1]) let(s=i==0?-1:1) [str("US_HCL",i+1),"M3",HCL_L,"pan",[AXIS_X+HC_X0+HC_BK-CB_M3_H,s*3.5,94.5],[-1,0,0],
+ [for(i=[0:1]) let(s=i==0?-1:1) [str("US_HCL",i+1),"M3",HCL_L,"pan",[AXIS_X+HC_X0+HC_BK-CB_M3_H,s*3.5,94.5+ZS],[-1,0,0],
    [["us_head_carrier","clearance"],["us_rotor","pilot"]]]],
- [for(i=[0:1]) let(s=i==0?-1:1) [str("US_HCT",i+1),"M3",HCT_L,"pan",[AXIS_X+HC_CAP,s*7,113.5],[-1,0,0],
+ [for(i=[0:1]) let(s=i==0?-1:1) [str("US_HCT",i+1),"M3",HCT_L,"pan",[AXIS_X+HC_CAP,s*7,113.5+ZS],[-1,0,0],
    [["us_head_carrier","clearance"],["us_rotor","pilot"]]]],
- [for(i=[0:1]) let(s=i==0?-1:1) [str("US_CW",i+1),"M3",CW_L,"pan",[AXIS_X+CW_CB_X,s*3.5,94.5],[1,0,0],
+ [for(i=[0:1]) let(s=i==0?-1:1) [str("US_CW",i+1),"M3",CW_L,"pan",[AXIS_X+CW_CB_X,s*3.5,94.5+ZS],[1,0,0],
    [["us_counterweight","clearance"],["us_rotor","pilot"]]]],
  [for(i=[0:3]) let(x=CW_TX[floor(i/2)], s=(i%2==0)?1:-1) [str("US_CWT",i+1),"M3",CW_TRIM_L,"pan",[AXIS_X+x,s*CW_TY,Z_HEAD0+CB_M3_H],[0,0,1],
    [["us_counterweight","clearance"],["trim_nuts","nut"]]]],
@@ -836,7 +845,7 @@ assert(NUTS_M3 <= KIT_NUTS && NUTS_M25 <= KIT_NUTS && NUTS_M2 <= KIT_NUTS, "more
 assert(BAL_M3*NUT_G + BAL_M25*NUT25_G >= 30, "ballast fill < 30 g");
 assert(ceil(BAL_M3/BAL_N) + ceil(BAL_M25/floor((BAL_PT-BZ0)/NUT25_T)) <= BAL_COLS*BAL_ROWS, "ballast fill needs more pockets");
 // Use a size other than M3 only where the hole in the part you buy is too small for M3
-assert(ld_hole_d < 3.0 && sv_flange_hole_d < 3.0 && sr_flange_hole_d < 3.0, "a bought part now takes M3: change its screws");
+assert(ld_hole_d < 3.0 && sv_flange_hole_d < 3.0 && sr_flange_hole_d >= 3.0, "a bought part now takes M3 (or no longer does): change its screws");
 
 // ---- How much thread holds (the small hole must be at least 2 screw-diameters deep, or a full nut), and the tip must stay at least 1.0 clear of anything it could reach ----
 function eng_ok(pilot_top, tip, d) = pilot_top - tip >= 2*d;
@@ -850,7 +859,8 @@ assert(Z_MS-L_TUR <= plate_top+NUT_TRAP_D-NUT_M3_T, "TU nut not fully engaged");
 LN_TIP = deck_top+1.6-LN_L;                       // 41.6
 assert(LN_TIP <= plate_top+NUT_TRAP_D-NUT_M3_T, "LN M3 x 8");
 assert(eng_ok(SV_FL_Z, SV_FL_Z+sv_flange_t-8, 2) && (SV_FL_Z+sv_flange_t-8) - (SV_FL_Z-8) >= 0.5, "US_SV M2 x 8");
-assert(eng_ok(Z_COLTOP, Z_COLTOP+sr_flange_t-6, 2) && (Z_COLTOP+sr_flange_t-6) - (Z_COLTOP-6) >= 0.5, "US_SR M2 x 6");
+assert(eng_ok(Z_COLTOP, Z_COLTOP+sr_flange_t-8, 3) && (Z_COLTOP+sr_flange_t-8) - (Z_COLTOP-8) >= 0.5, "US_SR M3 x 8");
+assert(SR_HR - P_M3/2 - SRW_D/2 >= 1.0 && sr_flange_d/2 - SR_HR - P_M3/2 >= 1.0 - EPS, "flange screw holes too close to the bore or to the edge of the journal");
 GT_TIP = Z_MS+GT_CB+GT_L;                         // 74.4
 assert(GT_TIP - (Z_MS+MP_T+6) >= 6 && GT_PIL_Z1 - GT_TIP >= 1.0 - EPS && GT_PIL_Z1 <= NECK_Z0 - 2, "US_GT M3 x 12");
 assert(GT_CB - PAN_M3_K >= SLIDE_AIR - EPS, "gantry heads within 1.0 of the rail while sliding");
@@ -877,11 +887,12 @@ assert(-(isw_c[0]+isw[0]/2) - wheel_d/2 >= 2.0, "switch clip within 2 mm of the 
 assert(motor_x0 - CG_X1 >= 2.0, "battery cage within 2 mm of the motor");
 assert((AXIS_X - POST_X1) - 46 >= 1.0, "gantry within 1.0 of the head sweep");
 assert(norm([CW_X0, CW_HW]) <= 46 - 1.0 + EPS, "counterweight corner outside the head sweep");
-assert((SRC_D - sr_flange_d)/2 >= 1.0 - EPS && (SRB_D - sr_d)/2 >= 1.0 - EPS, "rotor within 1.0 of the static slip ring");
-assert(SRC_Z1 - (Z_COLTOP + sr_flange_t + PAN_M2_K) >= 1.0 - EPS && SRC_D/2 - (sr_flange_hole/2 + PAN_M2_DK/2) >= 1.0, "rotor within 1.0 of the flange screw heads");
+assert((SRC_D - sr_flange_d)/2 >= 1.0 - EPS, "rotor within 1.0 of the fixed slip ring flange");
+assert(SR_HR - PAN_M3_DK/2 - sr_rot_d/2 >= 1.0 - EPS, "drive tube within 1.0 of the flange screw heads");
+assert(SRC_Z1 - (Z_COLTOP + sr_flange_t + PAN_M3_K) >= 1.0 - EPS && SRC_D/2 - (SR_HR + PAN_M3_DK/2) >= 1.0 - EPS, "rotor within 1.0 of the flange screw heads");
 assert(RN_Z - SRC_Z1 >= 1.0, "rotor neck cone breaks into the counterbore");
 assert(Z_ASB0 - AS_K - Z_HUBTOP >= 1.0, "AS5600 screw heads within 1.0 of the rotor hub");
-assert(Z_ASB0 - 120 >= 1.0, "carrier cap within 1.0 of the AS5600 board");
+assert(Z_ASB0 - (120+ZS) >= 1.0, "carrier cap within 1.0 of the AS5600 board");
 assert(Z_PIN0 - Z_GEAR0 >= 1.0, "pinion within 1.0 of the thrust disc");
 assert(CD - (GEAR_M*Z_PINION/2 + GEAR_M) - 15 >= 1.0 - EPS, "pinion tip within 1.0 of the rotor d30 neck");
 assert(Z_MS - LT_BT >= 1.0 - EPS, "latch beam within 1.0 of the sliding module");

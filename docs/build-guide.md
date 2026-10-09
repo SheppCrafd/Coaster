@@ -368,9 +368,9 @@ the turn sensor count. Paste those numbers into `odometry.py` and `hardware/para
 ## 7. Check the build
 
 - [ ] `python hardware/verify_fit.py` passes (run it on your laptop)
-- [ ] The LiDAR's scanning level and the HC-SR04's centre line are both 95 mm above the floor, within 3 mm
+- [ ] The LiDAR's scanning level and the HC-SR04's centre line are both 98 mm above the floor, within 3 mm
 - [ ] Both sensors point straight ahead when at rest, on the robot's centre line
-- [ ] Nothing except the sensor reaches the 95 mm level, and the wires run low
+- [ ] Nothing except the sensor reaches the 98 mm level, and the wires run low
 - [ ] Everything on the deck is fastened and does not shift between runs
 - [ ] You can reach the kill switch without chasing the robot
 - [ ] The robot weighs the same, within 10 g, with either module. Use spare nuts in the LiDAR module's weight box to match them. Write both weights down.

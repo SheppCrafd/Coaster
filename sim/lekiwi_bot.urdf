@@ -88,7 +88,7 @@
     <origin xyz="0.1130 0.0000 0.0110"/>
   </joint>
 
-  <!-- LiDAR: the scanning level is 95 mm above the floor -->
+  <!-- LiDAR: the scanning level is 98 mm above the floor -->
   <link name="lidar_link">
     <visual>
       <geometry><cylinder radius="0.0193" length="0.0335"/></geometry>
@@ -100,7 +100,7 @@
   <joint name="lidar_joint" type="fixed">
     <parent link="base_link"/>
     <child link="lidar_link"/>
-    <origin xyz="0.0880 0 0.0950"/>
+    <origin xyz="0.0880 0 0.0980"/>
   </joint>
 
   <!-- Ultrasonic: a joint that spins without end, then the HC-SR04 on an arm.
@@ -118,7 +118,7 @@
   <joint name="ultrasonic_spin_joint" type="continuous">
     <parent link="base_link"/>
     <child link="ultrasonic_rotor_link"/>
-    <origin xyz="0.0880 0 0.0950"/>
+    <origin xyz="0.0880 0 0.0980"/>
     <axis xyz="0 0 1"/>
     <dynamics damping="0.0002" friction="0.0"/>
   </joint>

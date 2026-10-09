@@ -75,7 +75,7 @@ ROBOT_RADIUS = 0.16          # a circle around the whole robot, used to check th
 # height of the sensors, they see a narrower circle than the base that the robot can bump.
 # The "cone" and "pylon" shapes are modelled as that tapered shape, and "barrel" as a straight cylinder.
 CONE_TOP_RATIO = 30.0 / 101.6
-SCAN_PLANE_M = 0.095         # the height of the sensor beam. Anything shorter than this passes UNDER the beam
+SCAN_PLANE_M = 0.098         # the height of the sensor beam. Anything shorter than this passes UNDER the beam
 EP_LEN_S = 80.0               # The time limit. It is 30 s of travel (the original allowance)
                               # + 10 s for HOLD_S + 40 s of extra room. We widened the close-range
                               # safety distances (see _REACT_SLOW_D, _REACT_STOP_D and _REACT_SIDE_D

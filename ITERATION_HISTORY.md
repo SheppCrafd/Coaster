@@ -2739,4 +2739,9 @@ clone through gh, a verify script, and a separate last-step SSH lockdown.
   unchanged by it.
 - **2026-10-08** The sim results for this chassis were re-run from scratch (the previous 100% / 100% and 98.5% / 99.5%
   were for the old chassis).
+- **2026-10-08** The first measurements of the slip ring and servo did not match what the design assumed. The slip ring is a
+  top hat (flange on the turning-wire end, body hanging below, three M3 holes). The servo case is 23 tall and its horn stack
+  is 10 above the case. So the slip ring now hangs in a bore in the journal, the rotor drives it through a glued tube on its
+  head, and the whole upper part of the sensor module is raised 3 mm. The sensor height therefore changes from 95 to 98 mm
+  (still within the 3 mm limit); the sim's scan height, cone width and head height follow it. Sim results re-run after.
 - **2026-10-08** Decision: the only iteration history in the repo is this file, at the top level.
