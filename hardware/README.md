@@ -175,7 +175,7 @@ The simulation and the robot ignore readings inside the same slice, by the same 
 ## Material
 
 Use PLA, with 0.2 mm layers, at least 3 outer walls, and at least 25% infill. The printer needs to fit
-250 × 250 × 250 mm. The largest robot part is the deck, at 213 × 138 mm.
+250 × 250 × 250 mm. The largest robot part is the deck, at 233 × 184 mm (a Bambu Lab P1S has 256 × 256 mm).
 
 ## Course cones
 

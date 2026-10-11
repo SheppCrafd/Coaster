@@ -105,7 +105,7 @@ Links, prices and backups are in `docs/bill-of-materials.md`.
 
 ### 1.3 Make the 3D designs and check them (on the laptop)
 **Measure first.** The printed parts are made to fit your exact chassis kit. Before you print the chassis parts, measure everything in the first three rows of the table in step 3.4 and type the numbers in as that step says. Printing before you do may give you parts that do not fit.
-- [ ] Measure the chassis kit's clear plate: the height from the floor to the top of the plate, in millimetres. Then run `python hardware/build_stl.py --plate-top <mm>` with your number in place of `<mm>`. It should make 16 parts without an error.
+- [ ] Measure the chassis kit's clear plate: the height from the floor to the top of the plate, in millimetres. Then run `python hardware/build_stl.py --plate-top <mm>` with your number in place of `<mm>`. It should make 18 parts without an error.
 - [ ] Run `python hardware/verify_fit.py`. **Every check must say PASS.** If one fails, stop. Fix the design file `hardware/cad/sensorbot.scad`, and fix the matching number in `hardware/params.py`.
 - [ ] Run `python sim/gen_urdf.py`. It should print `XML OK`. Then run `python sim/gen_usd.py`. It should print `USD opens clean`.
 

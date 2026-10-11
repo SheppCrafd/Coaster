@@ -2754,3 +2754,6 @@ clone through gh, a verify script, and a separate last-step SSH lockdown.
   screws), which would stop the deck lying flat. Decision: keep the acrylic plate (a printed plate would also need new
   motor and caster mounts) and cut six windows through the deck over those parts. Their positions and heights were
   estimated from photos, so each window is about 3 mm oversize; to be confirmed by laying the printed deck on the plate.
+- **2026-10-11** The nut weights (0.37 g, 0.20 g), the paper gap (3 mm) and the servo sizes were confirmed as the assumed
+  values, so every size in the design is now measured except the wire-bundle sizes. Print guide numbers fixed (the deck is
+  233 x 184, 18 parts). The sim was started again for this chassis.
