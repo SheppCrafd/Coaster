@@ -20,19 +20,19 @@ O = 0.1;    // how far a cut reaches past each face it cuts through, to leave no
 
 // ================= (MEASURE) sizes of your kit and parts =================
 // MEASURE means: check this on your own parts and type in your number. The value shown is only a first guess.
-plate_top      = 49.0;  // MEASURE: the height from the floor to the top of the clear plate. It must be from 40.0 to 52.0 (the build stops otherwise)
+plate_top      = 49.0;  // MEASURED: the height from the floor to the top of the clear plate. It must be from 40.0 to 52.0 (the build stops otherwise)
 plate_t        = 3.0;   // MEASURE
 plate_x0       = -78;   // MEASURED: the rear edge. The plate is 208 long and 98 wide
-plate_x1       = 130;   // MEASURE: the front edge
-plate_hw_front = 49;    // MEASURE: half the width of the plate ahead of the wheels
-plate_hw_mid   = 49;    // MEASURE: half the width of the plate between the wheel cut-outs
-track          = 132;   // MEASURE: the distance from the centre of one wheel to the centre of the other
+plate_x1       = 130;   // MEASURED: the front edge
+plate_hw_front = 49;    // MEASURED: half the width of the plate ahead of the wheels
+plate_hw_mid   = 49;    // MEASURED: half the width of the plate between the wheel cut-outs
+track          = 132;   // MEASURED: the distance from the centre of one wheel to the centre of the other
 wheel_d        = 70;    // MEASURE
 wheel_w        = 25;    // MEASURE
 caster_x       = 113;   // MEASURE
-motor_x0       = -18;   // MEASURE: the rear end of the TT motor and its wheel sensor
-motor_x1       = 65;    // MEASURE: the front end of the TT motor's gearbox
-motor_in_y     = 20.5;    // MEASURE: the inner face of the motor, as |Y| (its distance from the centre line)
+motor_x0       = -18;   // MEASURED: the rear end of the TT motor and its wheel sensor
+motor_x1       = 65;    // MEASURED: the front end of the TT motor's gearbox
+motor_in_y     = 20.5;    // MEASURED: the inner face of the motor, as |Y| (its distance from the centre line)
 // The slip ring (seller listing B07KNTXYHP). It is shaped like a top hat. The flat flange (the brim) is on the end that carries the
 // turning wires, and it is fixed to the body. The body hangs below the flange. A small round head, with the turning wires coming out of its top, sticks up above the flange.
 sr_d           = 12.5;  // MEASURED: the diameter of the body
@@ -43,13 +43,13 @@ sr_flange_edge = 1.6;   // MEASURED: from the edge of the flange to the edge of 
 sr_rot_d       = 10.0;  // MEASURED: the diameter of the round head on the turning end
 sr_flange_hole_d = 3.0; // MEASURED: the diameter of the flange holes (M3 passes)
 // The FS90R servo
-sv_l = 22.8; sv_w = 12.2; sv_h = 23.0;          // DATASHEET: the size of the body
-sv_flange_span = 32.2; sv_hole_sp = 27.8;         // DATASHEET: the width of the mounting flange, and the distance between its holes
+sv_l = 22.8; sv_w = 12.2; sv_h = 23.0;          // MEASURED: the size of the body
+sv_flange_span = 32.2; sv_hole_sp = 27.8;         // MEASURED: the width of the mounting flange, and the distance between its holes
 sv_flange_z    = 16.0;  // the height of the underside of the flange above the bottom of the body
 sv_shaft_end   = 5.0;   // MEASURED: the distance from the end of the body to the centre of the shaft
 sv_spline_h    = 9.5;   // MEASURED: how far the shaft and the horn hub stick up above the top of the body (the case has a raised round part, 5.5 tall, under the horn)
 sv_flange_t    = 2.75;  // MEASURED: the thickness of the flange
-sv_flange_hole_d = 2.0; // MEASURE: the diameter of the flange holes (only M2 fits)
+sv_flange_hole_d = 2.0; // MEASURED: the diameter of the flange holes (only M2 fits)
 // HC-SR04
 us_pcb = [45, 20, 1.6]; us_can_d = 16; us_can_h = 12; us_can_cc = 26;
 // The AS5600 angle sensor
@@ -78,9 +78,9 @@ PI_SO = 9.5;                    // the height of the posts under the Pi (the IMU
 PI_PCB = 1.5;                   // MEASURED: the thickness of the Pi's circuit board
 PI_HOLES = [for(i=[0,1]) for(j=[0,1]) [PI_X0+i*pi_hole[1], PI_Y0+j*pi_hole[0]]];
 // The arena
-paper_gap = 3.0;        // MEASURE: the real thickness of the paper, plus a little room
+paper_gap = 3.0;        // MEASURED: the real thickness of the paper, plus a little room
 // More details of the HC-SR04
-us_can_z   = 10.0;  // MEASURE: the height of the transducer "can" centre line above the board edge OPPOSITE the pins
+us_can_z   = 10.0;  // MEASURED: the height of the transducer "can" centre line above the board edge OPPOSITE the pins
 us_back_h  = 3.9;   // MEASURED: the tallest part on the back above the board (5.5 measured from the front of the board, less the 1.6 board)
 // The turning end of the slip ring
 sr_boss_h  = 1.0;   // MEASURED: how far the round head (diameter sr_rot_d) sticks up above the flange
@@ -89,17 +89,17 @@ horn_top_h = 10.0;  // MEASURED: the top of the horn above the top of the servo 
 horn_arm_t = 2.0;   // MEASURED: the thickness of an arm
 horn_arm_w = 7.0;   // MEASURED: the width of an arm at the hub (the widest point)
 horn_span  = 19.0;  // trim the arms to this length from tip to tip
-horn_hub_d = 7.0;   // MEASURE: the outside diameter of the hub
+horn_hub_d = 7.0;   // MEASURED: the outside diameter of the hub
 horn_screw_h = 1.0; // MEASURED: the height of the horn screw's head
 sv_wire_z  = 5.5;   // MEASURED: the height of the servo cable's centre above the bottom of the body (it leaves the end away from the shaft)
 // Power
-bank = [68, 143, 15];           // MEASURE: the power bank's size: X (short side) x Y (long side, across the robot) x Z (height)
-batt = [40, 75, 20];            // MEASURE: the holder for the two 18650 cells: X (the short side) x Y (the long side, across the robot) x Z (height)
+bank = [68, 143, 15];           // MEASURED: the power bank's size: X (short side) x Y (long side, across the robot) x Z (height)
+batt = [40, 75, 20];            // MEASURED: the holder for the two 18650 cells: X (the short side) x Y (the long side, across the robot) x Z (height)
 // The Pi 4 runs from the USB-C power bank. The motors run from the holder for two 18650 cells (B0F3NV69L1), through its own on/off switch on the lead.
 isw    = [20, 13, 7];           // MEASURED: the size of the on/off switch body: length (along the lead, X) x width x height
 isw_c  = [-75, 82.65];             // the centre of the clip on the top of the deck, on the left side of the rear shelf (there is no clear plate below)
 ISW_WALL = 1.1;  ISW_H = 6;     // the clip's side walls; one cable tie runs along X over the top of the switch
-caster_r   = 28;                // MEASURE: the radius that the caster sweeps as it swivels around caster_x
+caster_r   = 28;                // MEASURED: the radius that the caster sweeps as it swivels around caster_x
 // Bundles of wires (MEASURE), each laid flat like a ribbon: [width, thickness]
 W_STATOR = [5.4, 0.9];   // the fixed side of the slip ring: 6 wires, 28 AWG
 W_ROTOR  = [3.6, 0.9];   // the turning side of the slip ring, to the HC-SR04: 4 wires used
@@ -202,8 +202,8 @@ GT_SCR   = [[31.5,9.5],[35.5,1.5]];      // the gantry screws: M3 pan-head screw
 GT_CB    = PAN_M3_K + SLIDE_AIR;         // 3.4 deep counterbore from below, so the head stays 1.0 clear of the sliding underside
 GT_L     = 12;  GT_PIL_Z1 = Z_MS+GT_CB+GT_L+1.0;   // the top of the small hole is 75.4, and the post is solid up to 80
 // The wiring plug ("harness"): 2 columns (in Y) by 6 rows (in Z) of jumper-wire housings (Dupont), lying along X, with the pins pointing in +X
-dp_len = 14.0;          // MEASURE: the length of a jumper-wire housing
-dp_pin = 6.0;           // MEASURE: how far the male pin sticks out past the housing (the part that plugs in is dp_pin - 1.6)
+dp_len = 14.0;          // MEASURED: the length of a jumper-wire housing
+dp_pin = 6.0;           // MEASURED: how far the male pin sticks out past the housing (the part that plugs in is dp_pin - 1.6)
 CELL_Y = 2*2.54 + 0.4;  CELL_Z = 6*2.54 + 0.4;
 DK_WALL = 1.6; DK_FLOOR = CB_M3_H + 1.2; DK_REAR = 1.2; DK_FRONT = 0.8;  // the floor is 3.9 thick: the plug has a slot over the head of screw CR1
 DK_HW = CELL_Y/2 + DK_WALL;           // 4.34
@@ -616,11 +616,11 @@ module us_pinion(){ // the cross-shaped pocket opens DOWNWARDS: the small gear d
 Z_LD0 = Z_PLANE - ld_optic_h;   // 71.0, the height of the LD19's base
 // The weights: standard (DIN 934) M3 nuts, stacked flat in six-sided pockets behind the LD19, under a press-fit lid
 NUT_AF = 5.5; NUT_T = 2.5;      // MEASURED
-NUT_G  = 0.37;                  // MEASURE: the weight of one nut in grams (weigh 10 nuts and divide by 10)
+NUT_G  = 0.37;                  // MEASURED: the weight of one nut in grams (weigh 10 nuts and divide by 10)
 BAL_COLS = 3; BAL_ROWS = 5; BAL_N = 10;      // 3 columns, 5 rows, 10 nuts in each: 150 nuts, which hold 55 g
 // How the weights are filled, from the kit (about 30 g): spare M3 nuts plus M2.5 nuts (both fit the M3 six-sided pockets)
 BAL_M3 = 60; BAL_M25 = 40;
-NUT25_G = 0.20; NUT25_T = 2.0;  // the thickness is MEASURED; MEASURE the weight of an M2.5 nut
+NUT25_G = 0.20; NUT25_T = 2.0;  // MEASURED: the weight and thickness of an M2.5 nut
 BAL_AF = NUT_AF + 0.3; BAL_AC = BAL_AF/cos(30); BAL_WEB = 1.2; BAL_WALL = 1.6;
 BAL_PX = BAL_AF + BAL_WEB; BAL_PY = BAL_AC + BAL_WEB;
 BAL_XM = 0.3;   // the flat sides of the pockets stay clear of the wall of the lid's recess
