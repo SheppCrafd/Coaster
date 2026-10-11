@@ -54,7 +54,7 @@ Measure these first, then type them in as described.
 | **Ultrasonic module** | |
 | `us_base` | The module's base plate. It has the matching half of the sliding joint, the towers for the servo, and the collar that the rotor turns on. |
 | `us_rotor` | The turning part. It spins on the collar, driven by the small gear, and carries the spinning end of the slip ring and the magnet. |
-| `us_head_carrier` | Holds the HC-SR04, with its two sound transducers (the round "eyes") 95 mm and 40 mm from the spin axis. |
+| `us_head_carrier` | Holds the HC-SR04, with its two sound transducers (the round "eyes") 95 mm and 42 mm from the spin axis. |
 | `us_counterweight` | Balances the head. You adjust it with M3 nuts. |
 | `us_pinion` | A 28-tooth gear on the servo's arm. It drives the rotor's 34 teeth. |
 | `us_gantry` | Holds the AS5600 angle sensor over the magnet. Its narrow neck is the only part in the ultrasonic sensor's view (see "Parts that block the view"). |
@@ -85,7 +85,8 @@ goes through. It also checks that every screw is in the kit and long enough.
 | M3 × 12 | 9 | battery cage (4), through the deck and the clear plate; shim and rail (3); gantry (2) |
 | M3 × 16 | 6 | ballast tray, through the deck and the clear plate (2); carrier top (2); counterweight (2) |
 | M3 × 20 | 4 | the counterweight's adjusting bolts |
-| M2.5 × 8 | 7 | Pi (4), LD19 (3) |
+| M2.5 × 8 | 4 | Pi (4) |
+| M2.5 × 12 | 3 | LD19 (3) |
 | M2 × 8 | 2 | servo flange |
 | M2 × 6 | 2 | slip-ring flange |
 | M2 × 4 | 1 | servo arm (the screw that comes with the servo) |
@@ -129,7 +130,7 @@ The ultrasonic module (build it on the bench):
 12. Fit the gantry onto the base from below (2 screws, M3 × 12).
 
 The LiDAR module (build it on the bench): fill the weight box (see below), press on its lid, and screw the
-LD19 to its pedestal (3 screws, M2.5 × 8).
+LD19 to its pedestal (3 screws, M2.5 × 12).
 
 13. Slide the module onto the rail (see "Swapping sensors").
 14. Push the harness plug onto its socket.

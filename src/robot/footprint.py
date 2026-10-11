@@ -50,7 +50,7 @@ CASTER = (0.113, 0.0, 0.028, 0.0)                 # (centre_x, centre_y, radius,
 # The ultrasonic module: the spin axis (params SPIN_AXIS_X), the radius it sweeps
 # (params SONAR_SWEPT_R, the front rim of a sound transducer), and the lowest point of the head
 SONAR_AXIS_X = 0.088
-SONAR_SWEPT_R = 0.04535
+SONAR_SWEPT_R = 0.04705
 SONAR_HEAD_Z0 = 0.0872
 
 

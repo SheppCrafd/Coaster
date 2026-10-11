@@ -181,7 +181,7 @@ Run these on the Pi, from the `~/robot` folder, with its Python workspace switch
 - [ ] `python -m src.robot.calibrate`. Work through every step. It prints numbers; paste them into `odometry.py`, `motors.py`, `sensors.py` and `hardware/params.py`.
 
 ### 3.3 Fit the sensors
-- [ ] Build the ultrasonic module on the bench (`hardware/README.md`, assembly steps 7 to 12). Build the LiDAR module as well (the LD19 on its pedestal, 3 screws of M2.5 × 8).
+- [ ] Build the ultrasonic module on the bench (`hardware/README.md`, assembly steps 7 to 12). Build the LiDAR module as well (the LD19 on its pedestal, 3 screws of M2.5 × 12).
 - [ ] **To fit a module,** slide it onto the rail from the robot's right side until the latch clicks. Then push the harness plug onto the dock. **To take it off,** unplug the harness, press the tip of the latch, and slide the module off.
 - [ ] Measure the height of the LiDAR's scanning level and the HC-SR04's centre line above the floor. Both must be **98 mm, within 3 mm**.
 - [ ] Weigh the robot with each module on. Adjust the nuts in the LiDAR module's weight box until the two weights agree within 10 g. Write both weights down.

@@ -106,7 +106,7 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "sensor_mount_height_m":   (0.093, 0.103, "build", "the real height of the sensor level (metres); the usual value is 0.098, and it varies with printing and assembly"),
     "lidar_fwd_offset_m":      (0.083, 0.093, "build", "how far ahead of the driven axle the LiDAR scan starts (FRONT_MOUNT_CENTER_X = 88 mm; MEASURE this)"),
     "sonar_fwd_offset_m":      (0.083, 0.093, "build", "how far ahead of the driven axle the ultrasonic head's spin axis is. It uses the same front mount as the LiDAR (FRONT_MOUNT_CENTER_X = 88 mm)"),
-    "sonar_arm_m":             (0.037, 0.043, "build", "how far the HC-SR04 transducer is from the spin axis (SONAR_ARM_RADIUS = 40 mm). The ping starts from a point that travels round this circle"),
+    "sonar_arm_m":             (0.039, 0.045, "build", "how far the HC-SR04 transducer is from the spin axis (SONAR_ARM_RADIUS = 42.1 mm). The ping starts from a point that travels round this circle"),
     "start_yaw_noise_deg":     (0.0,   2.0,   "run",   "the error in the start direction when the robot is put down (degrees)"),
     "mass_delta_g":            (-10.0, 10.0,  "build", "the leftover weight difference between the LiDAR build and the ultrasonic build, within the +-10 g limit"),
 
@@ -140,7 +140,7 @@ _PINNED = {
     "motor_deadband": 0.0,
     "control_latency_ms": 20.0, "latency_tail_prob": 0.0,
     "sensor_mount_height_m": 0.098, "start_yaw_noise_deg": 0.0, "mass_delta_g": 0.0,
-    "lidar_fwd_offset_m": 0.088, "sonar_fwd_offset_m": 0.088, "sonar_arm_m": 0.040,
+    "lidar_fwd_offset_m": 0.088, "sonar_fwd_offset_m": 0.088, "sonar_arm_m": 0.0421,
     "obstacle_pos_noise_m": 0.0, "obstacle_yaw_noise_deg": 0.0,
     "venue_wall_setback_m": 0.0,
     "drift_battery": 0.0, "drift_friction": 0.0,

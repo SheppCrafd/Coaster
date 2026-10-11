@@ -305,7 +305,7 @@ comes with it.
    - checks each packet for damage (the "CRC-8" check)
    - turns each angle into the robot's anticlockwise convention
    - keeps the newest reading at each angle
-4. Screw the LD19 onto the pedestal on `lidar_base` (3 screws, M2.5 × 8), with its forward mark
+4. Screw the LD19 onto the pedestal on `lidar_base` (3 screws, M2.5 × 12), with its forward mark
    pointing ahead. Fill the weight box and press on its lid. Slide the module onto the rail from the
    robot's right side until the latch clicks, then push the harness plug onto the dock.
 5. Run `python -m src.robot.calibrate lidar`. It asks you to hold a dowel straight ahead and measures

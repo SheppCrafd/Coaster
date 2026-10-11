@@ -31,7 +31,7 @@ cross-check. It has not yet been updated for the current robot program. See
 | The robot's outline | The deck, both drive wheels, the caster, and (with the ultrasonic sensor fitted) the full circle swept by its spinning head (`src/robot/footprint.py`). |
 | Touching a cone | Each part is tested at its own height against the cone's width there: the deck and caster at their lowest point, each wheel slice by slice round its circular side, and the ultrasonic head at its lowest point. |
 | Touching a wall | The full reach of the outline, at the current direction. |
-| The sensor positions | Both sensors spin round the same axis, 88 mm ahead of the rear axle. The ultrasonic transducer circles 40 mm from that axis. |
+| The sensor positions | Both sensors spin round the same axis, 88 mm ahead of the rear axle. The ultrasonic transducer circles 42 mm from that axis. |
 | The blind slices | Each sensor's blind slice, measured from the 3D design by `hardware/verify_fit.py`, is blanked out in the same way in the simulation and in `src/robot/sensors.py`. |
 | The wheel sensors | Whole counts per wheel, at the robot's calibrated counts per wheel turn, decoded the way `odometry.py` decodes them. |
 | The gyro | 16-bit output (131 counts per degree per second), stopping at ±250 degrees per second, behind the MPU-6050's own 44 Hz smoothing filter. |

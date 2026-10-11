@@ -53,35 +53,35 @@ sv_flange_hole_d = 2.0; // MEASURE: the diameter of the flange holes (only M2 fi
 // HC-SR04
 us_pcb = [45, 20, 1.6]; us_can_d = 16; us_can_h = 12; us_can_cc = 26;
 // The AS5600 angle sensor
-as_board = 23.0;        // MEASURE: the size of the board
-as_hole_sp = 18.0;      // MEASURE: the distance between its screw holes
+as_board = 23.0;        // MEASURED: the size of the board
+as_hole_sp = 15.5;      // MEASURED: the distance between its screw holes
 as_gap = 2.0;           // the gap from the chip's face to the top of the hub. The M3 screw heads then clear the hub by 1.1, and the magnet is 2.1 from the chip
-as_hole_d = 3.2;        // MEASURE: the diameter of the AS5600 board's holes. At 3.1 or more, M3 screws are used; otherwise M2
+as_hole_d = 3.5;        // MEASURED: the diameter of the AS5600 board's holes. At 3.1 or more, M3 screws are used; otherwise M2
 // The LD19 LiDAR
 ld_body = 38.59; ld_front_sp = 46.80; ld_rear_dx = 31.92;
-ld_optic_h  = 24.0;     // MEASURE: the height of the centre of the window above its base
-ld_front_dx = 10.64;    // MEASURE: how far the front holes are ahead of the spin axis
-ld_hole_d = 2.5;        // MEASURE: the diameter of the holes in the LD19's base (2.5 means M2.5 screws; too small for M3)
-ld_base_t = 3.0;        // MEASURE: the thickness of the LD19's base at the holes (from where the screw head sits to the underside)
+ld_optic_h  = 28.0;     // MEASURED: the height of the centre of the window above its base
+ld_front_dx = 11.5;     // MEASURED: how far the front holes are ahead of the spin axis
+ld_hole_d = 2.5;        // MEASURED: the diameter of the holes in the LD19's base (2.5 means M2.5 screws; too small for M3)
+ld_base_t = 4.0;        // MEASURED: the thickness of the LD19's base at the holes (from where the screw head sits to the underside)
 // The GY-521 turn sensor (IMU)
-imu_pcb = [21.2, 15.6]; imu_hole_sp = 15.2; imu_hole_off = 5.6; // MEASURE: the board size, the distance between its holes, and the offset of the holes
+imu_pcb = [21.0, 15.5]; imu_hole_sp = 15.0; imu_hole_off = 5.6; // MEASURED (the hole offset is still assumed): the board size, the distance between its holes, and the offset of the holes
 IMU_X = 7.0; IMU_PAD = 4.4;    // The GY-521 sits on two pads under the Pi, centred at (IMU_X, 0), with its long edge along Y. It uses M3 x 8 screws that cut their own thread, and the tip ends 1.0 above the clear plate
-imu_hole_d = 3.0;               // MEASURE: the diameter of the GY-521's mounting holes (3.0 on the usual board), which takes M3
+imu_hole_d = 3.0;               // MEASURED: the diameter of the GY-521's mounting holes (3.0 on the usual board), which takes M3
 IMU_CHIP_H = 1.1;               // the tallest part on top of the board (the regulator) above the circuit board
 // The L298N motor driver and the Pi
-l298_sq = 43; l298_hole = 37.5; l298_hole_d = 3.0;   // MEASURE: the diameter of the holes (3.0 to 3.2 on the usual module), which takes M3
+l298_sq = 43.5; l298_hole = 36.5; l298_hole_d = 3.0;   // MEASURED: the diameter of the holes (3.0 to 3.2 on the usual module), which takes M3
 L298_X0 = 76; L298_Y0 = 29;     // the corner of the board; the board rests on 4 small raised pads on the deck, at deck_top
 L298_HOLES = [for(i=[0,1]) for(j=[0,1]) [L298_X0+(l298_sq-l298_hole)/2+i*l298_hole, L298_Y0+(l298_sq-l298_hole)/2+j*l298_hole]];
 pi_hole = [58, 49];             // from the Raspberry Pi 4's mechanical drawing: 58 along Y and 49 along X, with 2.7 holes, which take M2.5
 PI_X0 = -29.5; PI_Y0 = -19;     // the first of the Pi's holes
 PI_SO = 9.5;                    // the height of the posts under the Pi (the IMU pads are 4.4 tall for an M3 x 8, and the heads sit 0.8+0.3 under the Pi)
-PI_PCB = 1.4;                   // MEASURE: the thickness of the Pi's circuit board
+PI_PCB = 1.5;                   // MEASURED: the thickness of the Pi's circuit board
 PI_HOLES = [for(i=[0,1]) for(j=[0,1]) [PI_X0+i*pi_hole[1], PI_Y0+j*pi_hole[0]]];
 // The arena
 paper_gap = 3.0;        // MEASURE: the real thickness of the paper, plus a little room
 // More details of the HC-SR04
 us_can_z   = 10.0;  // MEASURE: the height of the transducer "can" centre line above the board edge OPPOSITE the pins
-us_back_h  = 2.0;   // MEASURE: the tallest part on the back (small chips, and trimmed can leads)
+us_back_h  = 3.9;   // MEASURED: the tallest part on the back above the board (5.5 measured from the front of the board, less the 1.6 board)
 // The turning end of the slip ring
 sr_boss_h  = 1.0;   // MEASURED: how far the round head (diameter sr_rot_d) sticks up above the flange
 // The FS90R cross-shaped horn (from the servo's bag), with its arms trimmed to horn_span
@@ -96,9 +96,9 @@ sv_wire_z  = 5.5;   // MEASURED: the height of the servo cable's centre above th
 bank = [68, 143, 15];           // MEASURE: the power bank's size: X (short side) x Y (long side, across the robot) x Z (height)
 batt = [40, 75, 20];            // MEASURE: the holder for the two 18650 cells: X (the short side) x Y (the long side, across the robot) x Z (height)
 // The Pi 4 runs from the USB-C power bank. The motors run from the holder for two 18650 cells (B0F3NV69L1), through its own on/off switch on the lead.
-isw    = [24, 11, 9];           // MEASURE: the size of the on/off switch body: length (along the lead, X) x width x height
-isw_c  = [-75, 83];             // the centre of the clip on the top of the deck, on the left side of the rear shelf (there is no clear plate below)
-ISW_WALL = 1.6;  ISW_H = 6;     // the clip's side walls; one cable tie runs along X over the top of the switch
+isw    = [20, 13, 7];           // MEASURED: the size of the on/off switch body: length (along the lead, X) x width x height
+isw_c  = [-75, 82.65];             // the centre of the clip on the top of the deck, on the left side of the rear shelf (there is no clear plate below)
+ISW_WALL = 1.1;  ISW_H = 6;     // the clip's side walls; one cable tie runs along X over the top of the switch
 caster_r   = 28;                // MEASURE: the radius that the caster sweeps as it swivels around caster_x
 // Bundles of wires (MEASURE), each laid flat like a ribbon: [width, thickness]
 W_STATOR = [5.4, 0.9];   // the fixed side of the slip ring: 6 wires, 28 AWG
@@ -122,7 +122,7 @@ GEAR_PA  = 20;    // the pressure angle (the slant of the tooth faces)
 // Hole sizes: there is ONE value for each type, and every hole of that type uses it
 H_M2 = 2.4; H_M25 = 2.9; H_M3 = 3.4;   // holes the screw passes through freely
 P_M2 = 1.7; P_M25 = 2.1; P_M3 = 2.5;   // small holes in PLA, for screws that cut their own thread
-NUT_M3_AF = 5.5; NUT_M3_T = 2.4;        // MEASURE: the M3 nut (standard DIN 934): the width across its flats, and its thickness
+NUT_M3_AF = 5.5; NUT_M3_T = 2.5;        // MEASURED: the M3 nut (standard DIN 934): the width across its flats, and its thickness
 NT_M3 = NUT_M3_AF + 2*T_SNUG;           // the width of the pocket that holds an M3 nut, across its flats (5.8)
 NUT_TRAP_D = 2.6;                       // the depth of the M3 nut pocket
 // The screw kit: HanTof, 900 pieces (row 17 of the parts list, B0FF4T2HMJ). It has Phillips pan-head screws only, 25 of each length, and 100 nuts of each size.
@@ -147,7 +147,7 @@ assert(l298_hole_d >= 3.0, "L298N holes < 3.0: M3 won't pass");
 
 // ================= fixed design reference points ("datums") =================
 ZS = 3.0;   // The upper part of the module is raised by this much, so that the servo (23 tall, with a 10 tall horn stack) clears the clear plate by 2.5
-Z_PLANE = 95.0 + ZS;   AXIS_X = 88.0;   ORBIT_R = 40.0;
+Z_PLANE = 95.0 + ZS;   AXIS_X = 88.0;   ORBIT_R = 42.1;
 deck_t  = 3.0;
 deck_top = plate_top + deck_t;
 Z_MS    = 59.0;             // the underside of a module, which is also the flat top of the rail (the height reference for both modules)
@@ -365,7 +365,7 @@ module deck(){
 // The clip for the on/off switch: an open U-shaped channel along X. The cable tie runs along its length: down through the
 // notch for the rear lead, under the part of the deck that overhangs (there is no clear plate there, and the top of the wheel-sensor
 // circuit board is 41 against 45 for the underside of the deck), and up through the front slot.
-ISW_HW = isw[1]/2 + T_SLIDE;
+ISW_HW = isw[1]/2 + T_SNUG;
 ISW_TS = 4.0;   // the front slot for the tie: from 0.5 to 4.0 past the end of the switch
 module isw_clip(){
   for(s=[1,-1]) box(isw_c[0]-isw[0]/2,isw_c[0]+isw[0]/2,s>0?isw_c[1]+ISW_HW:isw_c[1]-ISW_HW-ISW_WALL,s>0?isw_c[1]+ISW_HW+ISW_WALL:isw_c[1]-ISW_HW,deck_top-E,deck_top+ISW_H);
@@ -563,7 +563,7 @@ RW_Z1 = RW_Z0 + W_ROTOR[1] + 2*W_CLR;       // 3.9 tall
 HC_CAP = HC_PB - T_SNUG - 0.1;             // 26.35, the front of the rear cap
 HCT_TIP = HC_CAP - HCT_L;                  // 10.35
 assert(HC_HW - HC_IN >= 0.8, "side posts overlap the board edge by < 0.8");
-assert(norm([HC_PF+us_can_h, us_can_cc/2+us_can_d/2]) <= 46.0, "head sweep beyond R 46");
+assert(norm([HC_PF+us_can_h, us_can_cc/2+us_can_d/2]) <= 47.5, "head sweep beyond R 47.5");
 module us_head_carrier(){ // printed lying on its back (x = HC_X0)
   difference(){
     union(){
@@ -609,12 +609,12 @@ module us_pinion(){ // the cross-shaped pocket opens DOWNWARDS: the small gear d
 // ================= THE LIDAR MODULE =================
 Z_LD0 = Z_PLANE - ld_optic_h;   // 71.0, the height of the LD19's base
 // The weights: standard (DIN 934) M3 nuts, stacked flat in six-sided pockets behind the LD19, under a press-fit lid
-NUT_AF = 5.5; NUT_T = 2.4;      // MEASURE
+NUT_AF = 5.5; NUT_T = 2.5;      // MEASURED
 NUT_G  = 0.37;                  // MEASURE: the weight of one nut in grams (weigh 10 nuts and divide by 10)
 BAL_COLS = 3; BAL_ROWS = 5; BAL_N = 10;      // 3 columns, 5 rows, 10 nuts in each: 150 nuts, which hold 55 g
 // How the weights are filled, from the kit (about 30 g): spare M3 nuts plus M2.5 nuts (both fit the M3 six-sided pockets)
 BAL_M3 = 60; BAL_M25 = 40;
-NUT25_G = 0.20; NUT25_T = 2.0;  // MEASURE: the weight and thickness of an M2.5 nut
+NUT25_G = 0.20; NUT25_T = 2.0;  // the thickness is MEASURED; MEASURE the weight of an M2.5 nut
 BAL_AF = NUT_AF + 0.3; BAL_AC = BAL_AF/cos(30); BAL_WEB = 1.2; BAL_WALL = 1.6;
 BAL_PX = BAL_AF + BAL_WEB; BAL_PY = BAL_AC + BAL_WEB;
 BAL_XM = 0.3;   // the flat sides of the pockets stay clear of the wall of the lid's recess
@@ -644,8 +644,8 @@ module lidar_base(){
       slab(LP_X0,LP_X1,-7,7,Z_MS+MP_T-E,Z_LD0+8,2,0.6);           // a post that takes the strain off the cable
     }
     module_plate_cuts();
-    for(s=[1,-1]) hole(AXIS_X+ld_front_dx,s*ld_front_sp/2,Z_LD0-7,Z_LD0+1,P_M25);
-    hole(AXIS_X+ld_front_dx-ld_rear_dx,0,Z_LD0-8,Z_LD0+1,P_M25);  // M2.5 x 8 screws that cut their own thread
+    for(s=[1,-1]) hole(AXIS_X+ld_front_dx,s*ld_front_sp/2,Z_LD0-9,Z_LD0+1,P_M25);
+    hole(AXIS_X+ld_front_dx-ld_rear_dx,0,Z_LD0-9,Z_LD0+1,P_M25);  // M2.5 x 12 screws that cut their own thread
     for(i=[0:BAL_COLS-1]) for(j=[0:BAL_ROWS-1])
       translate([BX0+BAL_WALL+BAL_XM+BAL_AF/2+i*BAL_PX, BY0+BAL_WALL+BAL_YM+BAL_AC/2+j*BAL_PY, BZ0])
         rotate([0,0,30]) cylinder(d=BAL_AC,h=BAL_PT-BZ0+O,$fn=6);  // the flat sides face ±X
@@ -823,7 +823,7 @@ FASTENERS = concat(
  [for(i=[0:3]) let(x=CW_TX[floor(i/2)], s=(i%2==0)?1:-1) [str("US_CWT",i+1),"M3",CW_TRIM_L,"pan",[AXIS_X+x,s*CW_TY,Z_HEAD0+CB_M3_H],[0,0,1],
    [["us_counterweight","clearance"],["trim_nuts","nut"]]]],
  [for(i=[0:2]) let(p=[[AXIS_X+ld_front_dx,ld_front_sp/2],[AXIS_X+ld_front_dx,-ld_front_sp/2],[AXIS_X+ld_front_dx-ld_rear_dx,0]][i])
-   [str("LD",i+1),"M2.5",8,"pan",[p[0],p[1],Z_LD0+ld_base_t],[0,0,-1],[["LD19","bought:LD19 base"],["lidar_base","pilot"]]]]
+   [str("LD",i+1),"M2.5",12,"pan",[p[0],p[1],Z_LD0+ld_base_t],[0,0,-1],[["LD19","bought:LD19 base"],["lidar_base","pilot"]]]]
 );
 // ---- Check against the kit: every screw is a kit pan-head screw of a kit length, and no length is used more than 25 times ----
 function in_kit(sz,l) = len([for(k=KIT) if(k[0]==sz) for(x=k[1]) if(x==l) 1]) > 0;
@@ -878,7 +878,7 @@ assert(CWT_TIP >= CW_TOP - EPS && CW_TOP - CW_WELL_Z >= CW_NMAX*NUT_M3_T - EPS, 
 assert(CWT_TIP <= Z_ARM0 - 1.0, "trim bolt tips within 1.0 of the gantry arm");
 assert(CW_TY - NT_M3/2 - (3.5 + CW_CB/2) >= 1.0 - EPS && CW_HW - CW_TY - NT_M3/2 >= 1.0 - EPS, "trim wells: < 1.0 wall");
 assert(Z_HEAD0 + CB_ADD_H - Z_PIN1 >= 1.0, "trim heads within 1.0 of the pinion");
-assert(eng_ok(Z_LD0, Z_LD0+ld_base_t-8, 2.5) && (Z_LD0+ld_base_t-8) - (Z_LD0-7) >= 1.0, "LD M2.5 x 8");
+assert(eng_ok(Z_LD0, Z_LD0+ld_base_t-12, 2.5) && (Z_LD0+ld_base_t-12) - (Z_LD0-9) >= 1.0, "LD M2.5 x 12");
 
 // ---- Clearances: at least 0.5 for parts that do not move, at least 1.0 round moving parts, at least 2.0 to the tyre, at least 1.5 round wires ----
 assert(track/2 - wheel_w/2 - DECK_HW_MID >= 2.0 && DECK_STEP_F - wheel_d/2 >= 2.0 && -DECK_STEP_R - wheel_d/2 >= 2.0, "deck within 2 mm of the tyre");

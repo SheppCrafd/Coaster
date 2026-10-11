@@ -58,16 +58,16 @@ DECK_WID_Y   = 2 * DECK_HW_SHELF      # the widest part, for the exports
 SENSOR_PLANE_Z = 98.0    # from the floor to the LiDAR's scanning level and the HC-SR04's sound axis
 SPIN_AXIS_X    = 88.0    # both sensors spin around this axis
 FRONT_MOUNT_CENTER_X = SPIN_AXIS_X
-SONAR_ARM_RADIUS = 40.0  # the distance from the spin axis to the faces of the HC-SR04's transducers
+SONAR_ARM_RADIUS = 42.1  # the distance from the spin axis to the faces of the HC-SR04's transducers
 
 HCSR04_PCB_L, HCSR04_PCB_W = 45.0, 20.0
 HCSR04_CAN_D     = 16.0
 HCSR04_CAN_H     = 12.0  # how far a transducer "can" sticks out from the board's front face
 HCSR04_CAN_PITCH = 26.0  # the distance between the centres of the two cans
-HCSR04_BOARD_FRONT_R = 28.2   # the distance from the spin axis to the board's front face (HC_PF in sensorbot.scad)
+HCSR04_BOARD_FRONT_R = 30.1   # the distance from the spin axis to the board's front face (HC_PF in sensorbot.scad)
 # The outermost point of the turning head is the front rim of a can:
 SONAR_SWEPT_R = ((HCSR04_BOARD_FRONT_R + HCSR04_CAN_H) ** 2
-                 + (HCSR04_CAN_PITCH / 2 + HCSR04_CAN_D / 2) ** 2) ** 0.5    # 45.35
+                 + (HCSR04_CAN_PITCH / 2 + HCSR04_CAN_D / 2) ** 2) ** 0.5    # 47.05
 SONAR_HEAD_Z0 = 87.2     # the lowest point of the turning head (Z_HEAD0 in sensorbot.scad)
 
 # The blind slice: the slice behind the ultrasonic head that is blocked by the neck of the

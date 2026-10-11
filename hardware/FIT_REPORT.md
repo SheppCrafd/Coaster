@@ -38,7 +38,7 @@ Plate top at 49.0 mm (`python hardware/build_stl.py --plate-top`).
 | PASS | [us_rotor] fits the 250 mm bed | 40 x 43 x 44 mm |
 | PASS | [us_head_carrier] one watertight solid | watertight=True, 1 bodies |
 | PASS | [us_head_carrier] sits on the bed (z min = 0) | z min 0.00 |
-| PASS | [us_head_carrier] fits the 250 mm bed | 9 x 36 x 49 mm |
+| PASS | [us_head_carrier] fits the 250 mm bed | 11 x 36 x 49 mm |
 | PASS | [us_counterweight] one watertight solid | watertight=True, 1 bodies |
 | PASS | [us_counterweight] sits on the bed (z min = 0) | z min 0.00 |
 | PASS | [us_counterweight] fits the 250 mm bed | 18 x 22 x 30 mm |
@@ -78,9 +78,9 @@ Plate top at 49.0 mm (`python hardware/build_stl.py --plate-top`).
 | PASS | CAD deck_top == params | CAD 52.0 vs params 52.0 |
 | PASS | CAD Z_PLANE == params | CAD 98.0 vs params 98.0 |
 | PASS | CAD AXIS_X == params | CAD 88.0 vs params 88.0 |
-| PASS | CAD ORBIT_R == params | CAD 40.0 vs params 40.0 |
+| PASS | CAD ORBIT_R == params | CAD 42.1 vs params 42.1 |
 | PASS | CAD Z_HEAD0 == params | CAD 87.2 vs params 87.2 |
-| PASS | CAD HC_PF == params | CAD 28.2 vs params 28.2 |
+| PASS | CAD HC_PF == params | CAD 30.1 vs params 30.1 |
 | PASS | CAD us_can_h == params | CAD 12.0 vs params 12.0 |
 | PASS | CAD us_can_cc == params | CAD 26.0 vs params 26.0 |
 | PASS | CAD us_can_d == params | CAD 16.0 vs params 16.0 |
@@ -89,9 +89,9 @@ Plate top at 49.0 mm (`python hardware/build_stl.py --plate-top`).
 | PASS | ultrasonic assembly: no printed part runs into the motors, tyres, caster, plate, bank or battery holder | clear |
 | PASS | LiDAR assembly: no printed part runs into the motors, tyres, caster, plate, bank or battery holder | clear |
 | PASS | rotor group and pinion clear everything through 360 deg | clear at every 5 deg |
-| PASS | SONAR_SWEPT_R == the transducer can rim, and covers the printed rotor parts | can rim 45.35 mm, printed parts 42.72 mm, params 45.35 mm |
+| PASS | SONAR_SWEPT_R == the transducer can rim, and covers the printed rotor parts | can rim 47.05 mm, printed parts 42.72 mm, params 47.05 mm |
 | PASS | head's lowest point == SONAR_HEAD_Z0 | 87.20 vs 87.2 |
-| PASS | LD19 window at SENSOR_PLANE_Z (seat + optic height) | seat 74.01 + 24.0 = 98.01 |
+| PASS | LD19 window at SENSOR_PLANE_Z (seat + optic height) | seat 70.01 + 28.0 = 98.01 |
 | PASS | LiDAR assembly: nothing static reaches the scan band | all below z 93 |
 | PASS | ultrasonic assembly: only the encoder gantry reaches the scan band | gantry only |
 | PASS | ultrasonic blind slice (ray-cast) == params.SONAR_BLIND_HALF_DEG | 2.92 deg half-angle centred at 180.00 vs 2.92 at 180.0 |
@@ -105,7 +105,7 @@ Plate top at 49.0 mm (`python hardware/build_stl.py --plate-top`).
 | PASS | [us_base] inside the collision outline at every height (lowest 59.0) | 0.0 mm^2 outside |
 | PASS | [us_gantry] inside the collision outline at every height (lowest 68.0) | 0.0 mm^2 outside |
 | PASS | [lidar_base] inside the collision outline at every height (lowest 59.0) | 0.0 mm^2 outside |
-| PASS | [lidar_ballast_lid] inside the collision outline at every height (lowest 84.5) | 0.0 mm^2 outside |
+| PASS | [lidar_ballast_lid] inside the collision outline at every height (lowest 85.5) | 0.0 mm^2 outside |
 | PASS | [us_rotor] inside the collision outline at every height (lowest 78.0) | 0.0 mm^2 outside |
 | PASS | [us_head_carrier] inside the collision outline at every height (lowest 87.2) | 0.0 mm^2 outside |
 | PASS | [us_counterweight] inside the collision outline at every height (lowest 87.2) | 0.0 mm^2 outside |
@@ -122,14 +122,14 @@ Plate top at 49.0 mm (`python hardware/build_stl.py --plate-top`).
 | PASS | footprint WHEEL_LEFT == params | (0.0, 0.066, 0.035, 0.0125) vs (0.0, 0.066, 0.035, 0.0125) |
 | PASS | footprint WHEEL_RIGHT == params | (0.0, -0.066, 0.035, 0.0125) vs (0.0, -0.066, 0.035, 0.0125) |
 | PASS | footprint CASTER == params | (0.113, 0.0, 0.028, 0.0) vs (0.113, 0.0, 0.028, 0.0) |
-| PASS | footprint sonar head == params | (0.088, 0.04535, 0.0872) vs (0.088, 0.04535, 0.0872) |
+| PASS | footprint sonar head == params | (0.088, 0.04705, 0.0872) vs (0.088, 0.04705, 0.0872) |
 | PASS | sim/domain_randomization.py sonar blind half-angle == params (2.92) | found [2.92] |
 | PASS | src/robot/sensors.py sonar blind half-angle == params (2.92) | found [2.92] |
 | PASS | randomised blind half-angle range brackets params | "sonar_blind_half_deg":    (2.5,   3.4 |
 | PASS | sim pinned sensor_mount_height_m == params (0.098 m) | found [0.098] |
 | PASS | sim pinned lidar_fwd_offset_m == params (0.088 m) | found [0.088] |
 | PASS | sim pinned sonar_fwd_offset_m == params (0.088 m) | found [0.088] |
-| PASS | sim pinned sonar_arm_m == params (0.040 m) | found [0.04] |
+| PASS | sim pinned sonar_arm_m == params (0.042 m) | found [0.0421] |
 | PASS | sim SCAN_PLANE_M == params SENSOR_PLANE_Z | SCAN_PLANE_M = 0.098 |
 | PASS | sim cone taper == params CONE_TOP_D / CONE_BASE_D | CONE_TOP_RATIO = 30.0 / 101.6 |
 | PASS | odometry ENC_CPR == params ENC_COUNTS_PER_WHEEL_REV | odometry [1440.0] vs params 1440.0 |
@@ -144,7 +144,7 @@ Every part prints in the orientation it is exported in, without supports.
 
 | part | size (mm) | volume | PLA (solid) |
 |---|---|--:|--:|
-| deck | 233 x 184 x 26 | 111.9 cm³ | 138.8 g |
+| deck | 233 x 184 x 26 | 111.7 cm³ | 138.5 g |
 | turret_shim | 87 x 46 x 6 | 8.9 cm³ | 11.0 g |
 | turret_rail | 87 x 54 x 7 | 11.4 cm³ | 14.1 g |
 | harness_plug | 21 x 14 x 23 | 3.7 cm³ | 4.6 g |
@@ -154,10 +154,10 @@ Every part prints in the orientation it is exported in, without supports.
 | us_base | 82 x 46 x 40 | 34.9 cm³ | 43.3 g |
 | us_gantry | 75 x 73 x 15 | 14.3 cm³ | 17.8 g |
 | us_rotor | 43 x 40 x 44 | 17.6 cm³ | 21.8 g |
-| us_head_carrier | 36 x 49 x 9 | 6.5 cm³ | 8.0 g |
-| us_counterweight | 18 x 30 x 22 | 8.5 cm³ | 10.6 g |
+| us_head_carrier | 36 x 49 x 11 | 7.2 cm³ | 9.0 g |
+| us_counterweight | 18 x 30 x 22 | 8.5 cm³ | 10.5 g |
 | us_pinion | 30 x 30 x 4 | 1.4 cm³ | 1.7 g |
-| lidar_base | 79 x 54 x 28 | 42.4 cm³ | 52.5 g |
+| lidar_base | 79 x 54 x 28 | 35.1 cm³ | 43.6 g |
 | lidar_ballast_lid | 21 x 39 x 2 | 1.6 cm³ | 2.0 g |
 | tol_coupon | 48 x 31 x 10 | 6.7 cm³ | 8.4 g |
 | cone | 102 x 102 x 229 | 36.4 cm³ | 45.1 g |

@@ -194,7 +194,7 @@ second copy that could drift apart from the first.
 - **The robot's outline.** The deck, both drive wheels and the caster. With the ultrasonic sensor fitted, it also
   includes the full circle that its spinning head sweeps.
 - **The sensor positions.** Both sensors spin around the same axis, 88 mm ahead of the rear axle. The ultrasonic
-  transducer circles 40 mm from that axis.
+  transducer circles 42 mm from that axis.
 - **The sensor resolution.** The wheel sensors report whole counts. The gyro reports whole 16-bit steps, through its
   own 44 Hz smoothing filter.
 - **The blind slices.** Each sensor's blind slice is measured from the 3D design and used the same way in the

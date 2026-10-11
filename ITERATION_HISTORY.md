@@ -2745,3 +2745,8 @@ clone through gh, a verify script, and a separate last-step SSH lockdown.
   head, and the whole upper part of the sensor module is raised 3 mm. The sensor height therefore changes from 95 to 98 mm
   (still within the 3 mm limit); the sim's scan height, cone width and head height follow it. Sim results re-run after.
 - **2026-10-08** Decision: the only iteration history in the repo is this file, at the top level.
+- **2026-10-11** Measured the remaining boards and parts (AS5600 23 mm with holes 15.5 apart, LD19 window centre 28 and
+  4 mm base, GY-521, L298N, Pi board 1.5, M3 nut 2.5 thick, push-button power switch 20 x 13 x 7) and put them in the design.
+  The HC-SR04 back height (5.5 with the board) moves its board 1.9 mm out, so the sonar reach is now 42.1 mm (sim arm length,
+  footprint swept radius and fit-check values changed with it). The wider switch needed a narrower clip. The LD19 screws are
+  now M2.5 x 12 because a 4 mm base is too thin for a deep bite with M2.5 x 8.
