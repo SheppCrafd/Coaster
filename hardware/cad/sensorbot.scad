@@ -679,7 +679,7 @@ CG_W = 2;                                                 // the wall thickness
 CG_FLOOR = 2;
 PB = plate_top - plate_t;                                 // the underside of the clear plate
 Z_CAGE = PB - batt[2] - 1.0 - CG_FLOOR;                   // the underside of the cage floor (the holder has 1.0 of room above it)
-BC_X = [CG_CX-14, CG_CX+14];  BC_Y = CG_IY + CG_W + 4;    // the four screws
+BC_X = [CG_CX-14, CG_CX+5];  BC_Y = CG_IY + CG_W + 4;    // the four screws
 CG_X0 = CG_CX - CG_IX - CG_W;  CG_X1 = CG_CX + CG_IX + CG_W;
 module battery_cage(){ // printed with the floor down
   difference(){
@@ -711,6 +711,7 @@ module ballast_tray(){ // printed with its top face down
                     box(BT_X0+BT_W,BT_X1-BT_W,-BT_HY+BT_W,BT_HY-BT_W,BT_Z0-O,PB-BT_TOP_T+2*E+O); }   // the four walls
       for(s=[1,-1]) box(BT_PX-2.5,BT_PX+2.5,s*BT_PY-2.5,s*BT_PY+2.5,BT_Z0+BT_LID_T,PB-BT_TOP_T+E);   // the posts
     }
+    hole(L298_HOLES[0][0],L298_HOLES[0][1],PB-BT_TOP_T-O,PB+O,H_M3);                                  // room for the tip of the motor-driver screw LN1, which comes through the plate
     for(s=[1,-1]) { hole(BT_PX,s*BT_PY,PB-BT_TOP_T-O,PB+O,H_M3);                                     // the hole through the top
                     cyl(BT_PX,s*BT_PY,PB-BT_TOP_T-10,PB-BT_TOP_T+O,P_M3);                           // a small hole in the post, for the screw from the deck
                     cyl(BT_PX,s*BT_PY,BT_Z0+BT_LID_T-O,BT_Z0+BT_LID_T+8,P_M3); }                    // a small hole in the post, for the lid screw
@@ -926,14 +927,14 @@ assert(atan((NECK_W/2)/(AXIS_X - POST_X1)) <= 2.93, "ultrasonic blind slice wide
 // THE ORDER OF ASSEMBLY (using the screw ids; use a Phillips #1 screwdriver, 5 across the tip and 7 across the shaft)
 //  1 Put the nuts into the nut pockets under the deck (TU1-3, LN1-4) and in the battery cage (BC).
 //  2 Put the deck on the clear plate, with the battery cage under it: BC1-4 (before the Pi).
-//  3 The GY-521: IMU1-2 (screws that cut their own thread).  4 The Pi: PI1-4.  5 The L298N: LN1-4.  6 The shim and rail: TU1-3 (before any module).
-//  The ultrasonic module, built on the bench: 7 Put the servo in its pocket: US_SV1-2. 8 Put the horn on the splined shaft: US_HORN, then the small gear drops over the horn.
+//  3 The GY-521: IMU1-2 (screws that cut their own thread).  4 The Pi: PI1-4.  5 (the L298N waits until step 15).  6 The shim and rail: TU1-3 (before any module).
+//  The ultrasonic module, built on the bench: 7 Put the servo in its pocket: US_SV1-2. 8 Put the horn on the splined shaft: US_HORN (the small gear waits until after the head).
 //  9 Put the slip ring on the journal: US_SR1-2. 10 Build the turning head on the bench: the carrier US_HCL1-2 (before the board drops in),
 //    US_HCT1-2; the counterweight US_CW1-2 through the slot; 1 to 5 nuts into each balancing well, then US_CWT1-4 from below
-//    (they thread up through the nuts); then put the head onto the journal (the boss goes into the socket).
+//    (they thread up through the nuts); then put the head onto the journal (the boss goes into the socket), turn it sideways (about 90 degrees), and drop the small gear over the horn, turning it until the teeth mesh (its flange would block the gear if the gear were fitted first).
 //  11 Put the AS5600 on the gantry from below: US_AS1-2. 12 Put the gantry on the base from below: US_GT1-2.
 //  The LiDAR module, built on the bench: the weights (60 M3 and 40 M2.5 nuts), the lid, LD1-3.
-//  13 Slide the module on from -Y until the latch clicks (the head of TU1 runs in the channel on the underside). 14 Push the wiring plug onto the dock in the -X direction.
+//  13 Slide the module on from -Y until the latch clicks (the head of TU1 runs in the channel on the underside). 14 Push the wiring plug onto the dock in the -X direction.  15 The L298N: LN1-4 (the plug passes through its space, so it goes last).
 
 // ================= ASSEMBLIES, AND CHOOSING WHICH PART TO MAKE =================
 module asm_common(){ color("Gainsboro") deck(); color("Gainsboro") battery_cage(); color("Gainsboro") ballast_tray(); color("Gainsboro") ballast_lid(); color("DimGray") harness_plug();

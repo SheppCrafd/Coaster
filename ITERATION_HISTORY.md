@@ -2757,3 +2757,9 @@ clone through gh, a verify script, and a separate last-step SSH lockdown.
 - **2026-10-11** The nut weights (0.37 g, 0.20 g), the paper gap (3 mm) and the servo sizes were confirmed as the assumed
   values, so every size in the design is now measured except the wire-bundle sizes. Print guide numbers fixed (the deck is
   233 x 184, 18 parts). The sim was started again for this chassis.
+- **2026-10-11** A new check, `hardware/verify_assembly.py`, tests that the robot can be put together in the build order:
+  a screwdriver reaches every screw at the step where it is driven, no screw runs into a part it should not, and each
+  sliding or dropped part moves in without touching anything. It found four real problems, all fixed: the two front battery-cage
+  screws sat against the power bank's end wall and rib (the front pair moved back so the two are 19 mm apart); screw LN1 poked into the ballast
+  tray (a clearance hole was added); the wiring plug could not be pushed past the motor driver (the driver now goes on
+  last); and the small gear's flange was blocked by the head's flange (the gear now goes on after the head, with the head turned sideways).

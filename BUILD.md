@@ -146,7 +146,7 @@ ultrasonic results would be unfair, and the experiment would be testing the wall
 Follow the building order in `hardware/README.md`. It lists every screw and its size.
 - [ ] Put the chassis together using the motors with wheel-turn sensors (not the plain motors from the kit), the two rear wheels, and the front caster wheel.
 - [ ] Mark the 11 holes in the clear plate by pushing a pen through the printed parts (see "Screws" in `hardware/README.md`). Drill any hole the plate does not already have, with a 3.4 mm drill bit.
-- [ ] Fit the deck, the battery cage and the empty ballast tray onto the plate (steps 1 and 2 in `hardware/README.md`), then the turn sensor, the Pi and the motor driver (steps 3 to 5), then the shim and the rail (step 6).
+- [ ] Fit the deck, the battery cage and the empty ballast tray onto the plate (steps 1 and 2 in `hardware/README.md`), then the turn sensor and the Pi (steps 3 and 4), then the shim and the rail (step 6). The motor driver goes on last (step 15), after the sensor module and the harness plug.
 - [ ] Slide the 18650 holder into the battery cage from the rear, and put a zip tie or a velcro strap across the open end, through the two windows in the side walls. Clip the holder's on/off switch into the clip at the back left of the deck (the left side of the rear shelf).
 - [ ] Lay the power bank on the rear shelf, across the robot, inside its low wall. Put two cable ties over it and through the slots in the shelf.
 - [ ] **Balance check, before the first drive.** The battery holder and the power bank sit behind the wheels, so the robot may be heavy at the back. Put the robot on a table with the wheels and the front caster down. Fit the sensor module you plan to use. Press down gently on the rear edge of the shelf with one finger. If the front caster lifts off the table, add weight at the front until it stays down. Take the two screws out of the ballast tray's lid (it hangs under the front of the plate), tip in spare nuts and bolts, and screw the lid back on. The tray holds about 100 g. Write down how much you added (weigh the robot before and after). Do the check again with the other module.
@@ -163,6 +163,7 @@ Follow the building order in `hardware/README.md`. It lists every screw and its 
 ### 3.1 Wire it
 The wiring diagram is `docs/wiring_diagram.png`, with the same wiring as tables in
 `docs/wiring.html`. The full instructions are in `docs/build-guide.md`, sections 2 to 5.
+The motor driver is not screwed down yet (step 15 of `hardware/README.md`). Wire it while it sits loose beside its place, and screw it down once the sensor module and the harness plug are on.
 - [ ] **Power.** Battery pack to the motor driver's `+12V` and `GND`. Power bank to the Pi's USB-C socket. **Join all the grounds together** (battery minus, motor driver `GND`, and the Pi's `GND`).
 - [ ] **Motors.** Each motor's two power wires (M+ and M−) go to the motor driver: `OUT1/2` for the left motor, `OUT3/4` for the right.
 - [ ] **Pi to motor driver.** ENA to GPIO12. IN1 to GPIO5. IN2 to GPIO6. IN3 to GPIO13. IN4 to GPIO19. ENB to GPIO18.
@@ -219,6 +220,7 @@ More detail is in `docs/simulation.md`. Run these from the top folder with `(.ve
 - [ ] `python sim/rl/eval.py --sensor lidar --course random --episodes 200`, then the same line with `--sensor ultrasonic`
 - [ ] `python sim/rl/eval.py --sensor lidar --course hero --episodes 60`, then the same line with `--sensor ultrasonic` (these are only a reference)
 - [ ] `python hardware/verify_fit.py` (every check must pass)
+- [ ] `python hardware/verify_assembly.py` (every check must pass: it shows that the robot can be put together in the build order)
 - [ ] `python analysis/analyze.py sim/results/rl_eval.csv`. Write the results in your notebook as your prediction, **before you do any real runs**. That way you cannot change the prediction to fit the results.
 - [ ] On the Pi: `python -m src.robot.policy_runner fake` should report about 50 Hz (50 updates a second)
 - [ ] Optional: the Gazebo check (`docs/simulation.md`, "Gazebo cross-check"). It needs Ubuntu, and its controller must be updated first.

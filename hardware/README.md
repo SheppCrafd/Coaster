@@ -114,18 +114,20 @@ The order matters. Some screws are hidden by parts that go on later.
    with its two M3 × 16 screws (it hangs under the front of the plate). Fill it with nuts and bolts later, during the balance check.
 3. Screw the GY-521 turn sensor flat onto its pads, chip up (2 screws, M3 × 8, which cut their own thread).
 4. Mount the Pi (4 screws, M2.5 × 8).
-5. Mount the motor driver (4 screws, M3 × 8).
+5. Leave the motor driver for step 15. The harness plug (step 14) has to be pushed on first, because it moves through the space where the driver sits.
 6. Fit the shim and the rail (3 screws, M3 × 16). Do this before you fit either sensor module.
 
 The ultrasonic module (build it on the bench):
 
 7. Put the servo in its pocket (2 screws, M2 × 8).
-8. Fit the arm on the servo's splined shaft with the servo's own screw. Drop the small gear over the arm.
+8. Fit the arm on the servo's splined shaft with the servo's own screw. Leave the small gear off for now: it goes on in step 10, after the rotor.
 9. Screw the slip ring onto the collar's rounded stub (2 screws, M2 × 6).
 10. The rotor: screw the head carrier to the rotor (2 screws, M3 × 8) before you drop in the HC-SR04.
     Then fit the carrier top (2 screws, M3 × 16). Fit the counterweight through its slot (2 screws,
     M3 × 16). Drop 1 to 5 M3 nuts into each small well, and drive the four M3 × 20 bolts up from below
-    through them. Then press the rotor onto the stub, with its boss in the slip ring's socket.
+    through them. Then press the rotor onto the stub, with its boss in the slip ring's socket. Last, turn the head so that
+    it points to the side (about 90 degrees, to the robot's left or right), drop the small gear over the arm, and turn the gear
+    a little until its teeth mesh with the rotor's. The head's flange blocks the gear if it goes on earlier.
 11. Fit the AS5600 onto the gantry from below (2 screws, M3 × 8).
 12. Fit the gantry onto the base from below (2 screws, M3 × 12).
 
@@ -134,6 +136,7 @@ LD19 to its pedestal (3 screws, M2.5 × 12).
 
 13. Slide the module onto the rail (see "Swapping sensors").
 14. Push the harness plug onto its socket.
+15. Mount the motor driver (4 screws, M3 × 8).
 
 ## Swapping sensors
 

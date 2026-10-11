@@ -244,7 +244,7 @@ Build this module on the bench first, then slide it onto the robot. Every screw 
 `hardware/README.md` ("Screws" and "Assembly order", steps 7 to 12).
 
 1. Screw the servo into its pocket in `us_base`, with its shaft pointing up (2 screws, M2 × 8).
-2. Fit the servo's arm with the screw that comes with it. Drop `us_pinion` over the arm.
+2. Fit the servo's arm with the screw that comes with it. Leave `us_pinion` off for now.
 3. Screw the slip ring's flange onto the collar's rounded stub (2 screws, M2 × 6).
 4. Work on `us_rotor`:
    - Screw on `us_head_carrier` (2 screws, M3 × 8).
@@ -254,7 +254,8 @@ Build this module on the bench first, then slide it onto the robot. Every screw 
    - Put M3 nuts in the small wells and drive the four M3 × 20 bolts up from below. This balances the rotor.
    - Glue the round magnet into the top of the hub.
 5. Press the rotor onto the stub so that its boss sits in the slip ring's socket. A dab of dry
-   PTFE lubricant on the graphite face helps. Turn it by hand. It should spin freely and the gears
+   PTFE lubricant on the graphite face helps. Now turn the head so that it points to the side (about 90 degrees),
+   drop `us_pinion` over the arm, and turn it a little until its teeth mesh. Turn the head by hand. It should spin freely and the gears
    should not bind. If it spins unevenly once the wires are fitted, move nuts between the wells.
 6. Screw the AS5600 onto `us_gantry` (2 screws, M3 × 8), then screw the gantry onto the base from
    below (2 screws, M3 × 12). The chip should sit about 2 mm above the magnet. `i2cdetect`
@@ -478,6 +479,7 @@ map, so it is expected to fail there; it is a stress test only.
 ```powershell
 python hardware/build_stl.py --plate-top 49.0   # render the parts from hardware/cad/sensorbot.scad
 python hardware/verify_fit.py                   # fit, clearance, and sim-vs-CAD checks -> hardware/FIT_REPORT.md
+python hardware/verify_assembly.py              # can it be put together in the build order? -> hardware/ASSEMBLY_REPORT.md
 ```
 
 `--plate-top` is the measured height of the chassis kit's acrylic plate (floor to
