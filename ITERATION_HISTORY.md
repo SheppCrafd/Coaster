@@ -2750,3 +2750,7 @@ clone through gh, a verify script, and a separate last-step SSH lockdown.
   The HC-SR04 back height (5.5 with the board) moves its board 1.9 mm out, so the sonar reach is now 42.1 mm (sim arm length,
   footprint swept radius and fit-check values changed with it). The wider switch needed a narrower clip. The LD19 screws are
   now M2.5 x 12 because a 4 mm base is too thin for a deep bite with M2.5 x 8.
+- **2026-10-11** The acrylic plate has clear tabs and screw heads standing up from it (the motor clamps and the caster
+  screws), which would stop the deck lying flat. Decision: keep the acrylic plate (a printed plate would also need new
+  motor and caster mounts) and cut six windows through the deck over those parts. Their positions and heights were
+  estimated from photos, so each window is about 3 mm oversize; to be confirmed by laying the printed deck on the plate.

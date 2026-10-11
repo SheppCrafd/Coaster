@@ -144,7 +144,7 @@ Every part prints in the orientation it is exported in, without supports.
 
 | part | size (mm) | volume | PLA (solid) |
 |---|---|--:|--:|
-| deck | 233 x 184 x 26 | 111.7 cm³ | 138.5 g |
+| deck | 233 x 184 x 26 | 108.0 cm³ | 133.9 g |
 | turret_shim | 87 x 46 x 6 | 8.9 cm³ | 11.0 g |
 | turret_rail | 87 x 54 x 7 | 11.4 cm³ | 14.1 g |
 | harness_plug | 21 x 14 x 23 | 3.7 cm³ | 4.6 g |

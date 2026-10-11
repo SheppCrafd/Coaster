@@ -149,6 +149,9 @@ assert(l298_hole_d >= 3.0, "L298N holes < 3.0: M3 won't pass");
 ZS = 3.0;   // The upper part of the module is raised by this much, so that the servo (23 tall, with a 10 tall horn stack) clears the clear plate by 2.5
 Z_PLANE = 95.0 + ZS;   AXIS_X = 88.0;   ORBIT_R = 42.1;
 deck_t  = 3.0;
+// The parts of the kit that stick up from the top of the acrylic plate (about 3.5 tall: the clear tabs; about 3 tall: the screw heads). ESTIMATED from photos: confirm by laying the printed deck on the plate.
+KIT_TAB_X0 = 4;  KIT_TAB_X1 = 31;  KIT_TAB_Y0 = 18;  KIT_TAB_Y1 = 38;   // the window over each motor clamp (one each side, mirrored)
+KIT_CAS_X = [96.2, 123.4];  KIT_CAS_Y = [-14.2, 14.2];  KIT_CAS_D = 9;  // the four caster screw heads
 deck_top = plate_top + deck_t;
 Z_MS    = 59.0;             // the underside of a module, which is also the flat top of the rail (the height reference for both modules)
 RAIL_T  = 3.0;
@@ -347,6 +350,9 @@ module deck(){
     }
     for(p=PI_HOLES) hole(p[0],p[1],deck_top-2,deck_top+PI_SO+1,P_M25);
     isw_cuts();
+    // Windows cut right through the deck, over the parts of the kit that stick up from the acrylic plate (estimated from photos, so each is about 3 mm oversize)
+    for(s=[1,-1]) box(KIT_TAB_X0,KIT_TAB_X1,s>0?KIT_TAB_Y0:-KIT_TAB_Y1,s>0?KIT_TAB_Y1:-KIT_TAB_Y0,plate_top-O,deck_top+O);   // the motor clamps: a clear tab and a screw beside each motor
+    for(x=KIT_CAS_X) for(y=KIT_CAS_Y) cyl(x,y,plate_top-O,deck_top+O,KIT_CAS_D);                                       // the four caster screws
     for(p=TU_POS){ hole(p[0],p[1],plate_top-O,deck_top+1,H_M3); m3nut(p[0],p[1],plate_top-O,NUT_TRAP_D+O); }  // nuts for the turret screws
     box(48.4,65.6,-70-O,8.4,plate_top-O,deck_top+10);             // the channel the servo slides through
     box(LT_X0-1.5,LT_X1+1.5,LT_TIP_Y-1,LT_ROOT_Y,plate_top-O,deck_top+O); // room for the latch, cut right through (so it can move to release)
