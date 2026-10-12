@@ -2763,3 +2763,13 @@ clone through gh, a verify script, and a separate last-step SSH lockdown.
   screws sat against the power bank's end wall and rib (the front pair moved back so the two are 19 mm apart); screw LN1 poked into the ballast
   tray (a clearance hole was added); the wiring plug could not be pushed past the motor driver (the driver now goes on
   last); and the small gear's flange was blocked by the head's flange (the gear now goes on after the head, with the head turned sideways).
+
+### 2026-10-12: simulation re-run on the new chassis
+
+I ran the full simulation again on the final chassis (measured boards, the 42.1 mm sonar reach, the deck windows). Before the run, `hardware/verify_fit.py` passed 131 of 131 and all 46 unit tests passed, so the simulated robot and the real one match.
+
+- Put down anywhere (200 runs each): LiDAR cleared 197 (98.5%), with 0 cone touches, 1 wall touch and 2 time outs. Ultrasonic cleared 199 (99.5%), with 0 cone touches, 0 wall touches and 1 time out.
+- One fixed start (60 runs each): both sensors cleared 60 of 60.
+- Average closest approach: 16.6 cm (LiDAR) and 17.4 cm (ultrasonic) from random starts; 16.7 cm and 16.9 cm from the fixed start.
+- No run failed to localise. The success rates match the old chassis, so the new chassis cost nothing.
+- `docs/simulation.md` and `docs/how-it-works.md` now show these numbers.

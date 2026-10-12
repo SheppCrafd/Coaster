@@ -214,8 +214,8 @@ All the figures come from the simulation running the robot's own code, with ever
 
 | Test | LiDAR | Ultrasonic | What it shows |
 |---|---|---|---|
-| **Put down anywhere** (`--course random`) | **197 of 200 succeeded (98.5%)**: 0 cone touches, 2 wall touches, 1 time out (average closest approach 17.0 cm) | **199 of 200 succeeded (99.5%)**: 0 cone touches, 0 wall touches, 1 time out (average closest approach 17.7 cm) | The real procedure: started anywhere by the placement rule, facing any direction. This is the prediction for the 60 real runs. |
-| **One fixed start** (`--course hero`) | **60 of 60 succeeded** (average closest approach 20.4 cm) | **60 of 60 succeeded** (average closest approach 20.4 cm) | One fixed start position, as a reference. |
+| **Put down anywhere** (`--course random`) | **197 of 200 succeeded (98.5%)**: 0 cone touches, 1 wall touch, 2 time outs (average closest approach 16.6 cm) | **199 of 200 succeeded (99.5%)**: 0 cone touches, 0 wall touches, 1 time out (average closest approach 17.4 cm) | The real procedure: started anywhere by the placement rule, facing any direction. This is the prediction for the 60 real runs. |
+| **One fixed start** (`--course hero`) | **60 of 60 succeeded** (average closest approach 16.7 cm) | **60 of 60 succeeded** (average closest approach 16.9 cm) | One fixed start position, as a reference. |
 | **A different cone layout** (`--course heldout`) | about 5% | about 5% | A layout the robot was not given. Measured earlier, before the latest corrections. |
 
 These were made using the printed parts' real outline and each sensor's real timing for when its data
