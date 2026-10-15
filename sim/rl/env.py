@@ -343,8 +343,8 @@ class AvoidEnv(gym.Env):
             sen = SensorModel(kind="sonar",
                               sweep_dps=cfg.sonar_spin_hz * 360.0,
                               max_range_m=4.0,               # the HC-SR04's reliable limit (the same as the 395 cm cut-off in sensors.py)
-                              fwd_offset_m=0.088 if z else cfg.sonar_fwd_offset_m,
-                              arm_m=0.0421 if z else cfg.sonar_arm_m,
+                              fwd_offset_m=0.0835 if z else cfg.sonar_fwd_offset_m,
+                              arm_m=0.0400 if z else cfg.sonar_arm_m,
                               sweep_wobble=0.0 if z else cfg.sonar_spin_wobble,
                               beam_half_deg=14.0 if z else cfg.sonar_half_angle_deg,
                               bearing_read_err_deg=0.0 if z else cfg.encoder_angle_err_deg,
@@ -368,7 +368,7 @@ class AvoidEnv(gym.Env):
                               sweep_dps=LIDAR_STREAM_SWEEP_DPS,
                               pitch_deg=cfg.lidar_pitch_err_deg,       # the pedestal is not perfectly level
                               max_range_m=12.0,              # the LD19's rated range
-                              fwd_offset_m=0.088 if z else cfg.lidar_fwd_offset_m,
+                              fwd_offset_m=0.0835 if z else cfg.lidar_fwd_offset_m,
                               beam_half_deg=LIDAR_BEAM_HALFWIDTH_DEG,
                               range_noise_m=cfg.lidar_range_noise_m,
                               range_quant_m=0.0 if z else 0.015,      # the LD19's resolution is about 15 mm

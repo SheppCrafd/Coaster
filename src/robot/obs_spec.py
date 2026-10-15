@@ -89,9 +89,9 @@ _CELL = MAP_MERGE_M
 # MUST match the fixed values of lidar_fwd_offset_m and sonar_fwd_offset_m in
 # sim/domain_randomization.py, so there is no gap between the simulation and the robot.
 # For reference only: build_obs sorts by direction, not by where the scan starts.
-LIDAR_FWD_M = 0.088
-SONAR_FWD_M = 0.088
-SONAR_ARM_M = 0.0421
+LIDAR_FWD_M = 0.0835
+SONAR_FWD_M = 0.0835
+SONAR_ARM_M = 0.0400
 
 # The room and the target are FIXED and known (the standard course, which does not change).
 # They MUST match COURSE_LEN_X, COURSE_WID_Y and GOAL_XY in src/robot/course.py, and the

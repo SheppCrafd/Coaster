@@ -85,13 +85,13 @@ def Xform "lekiwi_bot" (
 
     def Xform "lidar_link"
     {
-        double3 xformOp:translate = (0.088, 0, 0.098)
+        double3 xformOp:translate = (0.0835, 0, 0.101)
         uniform token[] xformOpOrder = ["xformOp:translate"]
     }
 
     def Xform "ultrasonic_rotor_link"
     {
-        double3 xformOp:translate = (0.088, 0, 0.098)
+        double3 xformOp:translate = (0.0835, 0, 0.101)
         uniform token[] xformOpOrder = ["xformOp:translate"]
 
         def Xform "ultrasonic_link"
@@ -106,7 +106,7 @@ def Xform "lekiwi_bot" (
         uniform token physics:axis = "Z"
         rel physics:body0 = </lekiwi_bot/base_link>
         rel physics:body1 = </lekiwi_bot/ultrasonic_rotor_link>
-        point3f physics:localPos0 = (0.088, 0, 0.063)
+        point3f physics:localPos0 = (0.0835, 0, 0.066)
     }
 }
 

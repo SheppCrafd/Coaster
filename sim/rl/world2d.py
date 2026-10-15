@@ -75,7 +75,7 @@ ROBOT_RADIUS = 0.16          # a circle around the whole robot, used to check th
 # height of the sensors, they see a narrower circle than the base that the robot can bump.
 # The "cone" and "pylon" shapes are modelled as that tapered shape, and "barrel" as a straight cylinder.
 CONE_TOP_RATIO = 30.0 / 101.6
-SCAN_PLANE_M = 0.098         # the height of the sensor beam. Anything shorter than this passes UNDER the beam
+SCAN_PLANE_M = 0.101         # the height of the sensor beam. Anything shorter than this passes UNDER the beam
 EP_LEN_S = 80.0               # The time limit. It is 30 s of travel (the original allowance)
                               # + 10 s for HOLD_S + 40 s of extra room. We widened the close-range
                               # safety distances (see _REACT_SLOW_D, _REACT_STOP_D and _REACT_SIDE_D
@@ -199,7 +199,7 @@ _WHEEL_SLICES = tuple((i + 0.5) / 12 * 2.0 * footprint.WHEEL_RADIUS for i in ran
 def _cone_clearance(bx: float, by: float, r0: float, r1: float, h: float, kind: str) -> float:
     """The gap between the robot and one tapered cone, whose centre line is at (bx, by) in the
     robot's own frame. A value of 0 or less means they touch. Every part meets the cone at its
-    own height. Each rectangle of the outline, and the caster's swivel circle, meet it at their
+    own height. Each rectangle of the outline, the clear plate's shape, and the caster's swivel circle, meet it at their
     lowest point (a cone is widest at the floor). Each drive wheel is checked slice by slice
     around its round side. The ultrasonic head's swept circle meets it at the head's lowest point."""
     hyp = math.hypot
@@ -217,6 +217,11 @@ def _cone_clearance(bx: float, by: float, r0: float, r1: float, h: float, kind: 
     for rcx, rcy, rhx, rhy, z0 in footprint.BOXES:
         if z0 < h:
             best = min(best, rect(rcx, rcy, rhx, rhy, r0 + k * z0))
+    for i, (_pts, z0) in enumerate(footprint.POLYS):
+        if z0 < h:
+            cr = r0 + k * z0
+            if footprint.poly_bound_dist(bx, by, i) - cr < best:     # (a quick test first: most cones are far away)
+                best = min(best, footprint.poly_signed_dist(bx, by, i) - cr)
     R = footprint.WHEEL_RADIUS
     for rcx, rcy, _rhx, rhy in footprint.WHEELS:
         for z in _WHEEL_SLICES:

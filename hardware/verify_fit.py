@@ -6,23 +6,25 @@ verify_fit.py -- checks that everything fits, prints, and matches the simulation
 
 It needs trimesh, manifold3d and shapely (pip install trimesh manifold3d shapely).
 
-It makes these checks, using hardware/cad/sensorbot.scad (through the parts that build_stl.py
-makes) and hardware/params.py:
+It makes these checks, using hardware/cad/sensorbot.scad and kit_plate.scad (through the parts that
+build_stl.py makes) and hardware/params.py:
   1. Every printed part is one solid piece with no holes in its surface, sits flat on the print bed,
-     and fits the printer.
-  2. The reference points and kit sizes in the 3D design equal the ones in params.py.
-  3. In both assemblies, no two parts pass through each other (touching faces are allowed). The
-     exceptions are the sliding joint's spring strip and the ribs on the weight-box lid, which are
-     meant to overlap.
-  4. The ultrasonic head and its small gear, turned through a full turn, touch nothing.
-  5. The LD19 sits at the height of the scanning level, and nothing except the sensors and the
+     and fits the printer. The test piece is no bigger than two bank cards.
+  2. The reference points and kit sizes in the 3D design equal the ones in params.py, and the plate's
+     outline in params.py matches the plate in kit_plate.scad.
+  3. In both builds, no two parts pass through each other: the printed parts, the kit's parts, and
+     the parts you buy (touching faces are allowed; the weight box's lid is meant to press in).
+  4. Nothing reaches past the edge of the clear plate, seen from above.
+  5. The ultrasonic head and its small gear, turned through a full turn, touch nothing.
+  6. The LD19 sits at the height of the scanning level, and nothing except the sensors and the
      angle-sensor gantry reaches the band of heights that the sensors see.
-  6. The ultrasonic head's blind slice, measured on the finished parts by casting rays, equals
+  7. The ultrasonic head's blind slice, measured on the finished parts by casting rays, equals
      params.SONAR_BLIND_HALF_DEG.
-  7. The collision outline. Every printed part lies inside the params.OUTLINE boxes that are no higher
-     than the part's own lowest point. Each box matches the size actually measured on its part (the
-     outline is neither too small nor padded).
-  8. The copies of these numbers in src/robot/ and sim/ equal params.py.
+  8. The collision outline. Every part lies inside the params.OUTLINE boxes and OUTLINE_POLYS shapes
+     that are no higher than the part's own lowest point, and the boxes fit their parts exactly.
+  9. The copies of these numbers in src/robot/ and sim/ equal params.py.
+ 10. The weights: the two sensor modules can be made to weigh the same (the simulation allows 10 g),
+     and the robot's centre of mass keeps the caster on the floor at the simulation's hardest start.
 
 It writes hardware/FIT_REPORT.md. Exit code 0 means PASS, and 1 means FAIL.
 """
@@ -40,19 +42,36 @@ from pathlib import Path
 import numpy as np
 import trimesh
 from manifold3d import Manifold, Mesh
-from shapely.geometry import LineString, Polygon, box as sbox
+from shapely.geometry import LineString, Point, Polygon, box as sbox
 from shapely.ops import unary_union
 
 import params as P
-from build_stl import ASSEMBLED, COMMON, LIDAR, PRINT_PARTS, US_ROTOR, US_STATIC
+from build_stl import BASE, KIT, LIDAR, PRINT_PARTS, US_ROTOR, US_STATIC
 
 HW = Path(__file__).resolve().parent
 ROOT = HW.parent
 STL = HW / "stl"
 ASM = HW / "build" / "assembled"
+KITD = HW / "build" / "kit"
 VALUES = HW / "build" / "cad_values.json"
 REPORT = HW / "FIT_REPORT.md"
 PLA_G_PER_CM3 = 1.24
+ACRYLIC_G_PER_CM3 = 1.19
+CARD = (85.60, 53.98)               # a bank card, in mm
+
+# The kit's own parts (they touch each other where the kit joins them)
+KIT_OWN = {"plate", "motor_left", "motor_right", "wheel_left", "wheel_right", "caster"}
+US_ONLY = {"servo", "slip_ring", "as5600", "hcsr04"}
+LIDAR_ONLY = {"ld19"}
+# The weights, in grams, of the parts you buy (from their makers, or weighed). Change them to your own if you weigh them.
+MASS_G = {"ld19": 42.0, "servo": 9.0, "hcsr04": 8.5, "slip_ring": 5.0, "as5600": 2.1,
+          "bank": 200.0, "battery_holder": 109.0, "pi": 46.0, "l298n": 26.0, "gy521": 3.0,
+          "motor_left": 30.0, "motor_right": 30.0, "wheel_left": 30.0, "wheel_right": 30.0, "caster": 25.0,
+          "battery_switch": 3.0, "dock_housings": 6.0, "socket_housings": 6.0}
+SCREW_G = {("M2", 4): 0.15, ("M2", 8): 0.25, ("M2", 12): 0.35, ("M2.5", 6): 0.35, ("M2.5", 8): 0.45,
+           ("M2.5", 12): 0.6, ("M3", 8): 0.65, ("M3", 12): 0.9, ("M3", 16): 1.1, ("M3", 20): 1.3}
+NUT_G = {"M2": 0.1, "M2.5": 0.2, "M3": 0.37}
+FILLS = (0.6, 1.0)                  # how much of each printed part's volume is plastic: a usual print, and solid
 
 CHECKS: list[tuple[str, bool, str]] = []
 
@@ -73,14 +92,14 @@ def manifold(m: trimesh.Trimesh) -> Manifold:
 NUDGES = [(0.02, 0, 0), (-0.02, 0, 0), (0, 0.02, 0), (0, -0.02, 0), (0, 0, 0.02), (0, 0, -0.02)]
 
 
-def overlap(a: Manifold, b: Manifold) -> tuple[float, float]:
-    """Returns (the overlap volume, the volume left after the best nudge of b by 0.02 mm). Two parts
-    that only touch face to face come apart when one is nudged off the shared face. Parts that really
-    pass through each other keep almost all of their overlap."""
+def overlap(a: Manifold, b: Manifold) -> float:
+    """The overlap volume left after the best nudge of b by 0.02 mm. Two parts that only touch face to face
+    come apart when one is nudged off the shared face. Parts that really pass through each other keep almost
+    all of their overlap."""
     v = (a ^ b).volume()
     if v <= 0.5:
-        return v, v
-    return v, min((a ^ b.translate(d)).volume() for d in NUDGES)
+        return v
+    return min((a ^ b.translate(d)).volume() for d in NUDGES)
 
 
 def rotz(m: Manifold, deg: float, cx: float) -> Manifold:
@@ -88,19 +107,29 @@ def rotz(m: Manifold, deg: float, cx: float) -> Manifold:
 
 
 def plan(m: trimesh.Trimesh):
-    tris = m.vertices[m.faces][:, :, :2]
+    """The part seen from above, as a shapely shape."""
+    try:
+        g = trimesh.path.polygons.projected(m, normal=[0, 0, 1], ignore_sign=True)
+    except Exception:
+        g = None
+    if g is not None and not g.is_empty:
+        return g.buffer(0)
+    tris = m.vertices[m.faces][:, :, :2]                        # (slower) the union of every triangle seen from above
     return unary_union([Polygon(t) for t in tris if Polygon(t).area > 1e-6]).buffer(0)
 
 
 def main() -> None:
-    missing = [p for p in PRINT_PARTS if not (STL / f"{p}.stl").exists()] + \
-              [p for p in ASSEMBLED if not (ASM / f"{p}.stl").exists()]
+    printed_names = PRINT_PARTS
+    assembled_names = BASE + US_STATIC + US_ROTOR + ["us_pinion"] + LIDAR
+    missing = [p for p in printed_names if not (STL / f"{p}.stl").exists()] + \
+              [p for p in assembled_names if not (ASM / f"{p}.stl").exists()] + \
+              [k for k in KIT if not (KITD / f"{k}.stl").exists()]
     if missing or not VALUES.exists():
         sys.exit("Rendered parts missing -- run  python hardware/build_stl.py  first.")
     cad = json.loads(VALUES.read_text(encoding="utf-8"))
 
     # ---- 1. the printed parts ------------------------------------------------ #
-    printed = {p: trimesh.load(STL / f"{p}.stl") for p in PRINT_PARTS}
+    printed = {p: trimesh.load(STL / f"{p}.stl") for p in printed_names}
     bed = sorted([P.BED_X, P.BED_Y, P.BED_Z])
     for n, m in printed.items():
         bodies = len(m.split(only_watertight=False))
@@ -111,6 +140,11 @@ def main() -> None:
         ext = sorted(m.bounding_box.extents)
         check(f"[{n}] fits the {P.BED_X:.0f} mm bed", all(e <= b for e, b in zip(ext, bed)),
               f"{ext[0]:.0f} x {ext[1]:.0f} x {ext[2]:.0f} mm")
+    ft = printed["fit_test"].bounding_box.extents
+    a, b = sorted(ft[:2])
+    check("the test piece is no bigger than two bank cards",
+          (a <= CARD[1] * 2 and b <= CARD[0]) or (a <= CARD[1] and b <= CARD[0] * 2) or (a <= CARD[0] and b <= 2 * CARD[1]),
+          f"{b:.0f} x {a:.0f} mm, against two cards of {CARD[0]} x {CARD[1]}")
 
     cone = printed["cone"]
     ext = cone.bounding_box.extents
@@ -123,124 +157,125 @@ def main() -> None:
           f"{P.CONE_BASE_D}, {P.CONE_TOP_D}, {P.CONE_HEIGHT}")
 
     # ---- 2. the 3D design's reference points equal params ---------------------------------------- #
-    for key, want in [("plate_top", P.PLATE_TOP_Z), ("plate_t", P.PLATE_T),
-                      ("plate_x0", P.PLATE_X0), ("plate_x1", P.PLATE_X1),
-                      ("plate_hw_mid", P.PLATE_HW_MID), ("plate_hw_front", P.PLATE_HW_FRONT),
-                      ("track", P.TRACK_WIDTH), ("wheel_d", P.WHEEL_DIAMETER),
-                      ("wheel_w", P.WHEEL_WIDTH), ("caster_x", P.CASTER_X),
-                      ("caster_r", P.CASTER_SWEEP_R), ("motor_x0", P.MOTOR_X0),
-                      ("motor_x1", P.MOTOR_X1), ("motor_in_y", P.MOTOR_IN_Y),
-                      ("deck_top", P.DECK_TOP_Z), ("Z_PLANE", P.SENSOR_PLANE_Z),
-                      ("AXIS_X", P.SPIN_AXIS_X), ("ORBIT_R", P.SONAR_ARM_RADIUS),
+    for key, want in [("plate_top", P.PLATE_TOP_Z), ("plate_t", P.PLATE_T), ("x_rear", P.PLATE_X0),
+                      ("x_front", P.PLATE_X1), ("half_w", P.PLATE_HW_MID), ("half_w", P.PLATE_HW_FRONT),
+                      ("track", P.TRACK_WIDTH), ("wheel_d", P.WHEEL_DIAMETER), ("wheel_w", P.WHEEL_WIDTH),
+                      ("caster_r", P.CASTER_SWEEP_R), ("motor_x0", P.MOTOR_X0), ("motor_x1", P.MOTOR_X1),
+                      ("motor_in_y", P.MOTOR_IN_Y), ("motor_z0", P.MOTOR_Z0),
+                      ("Z_PLANE", P.SENSOR_PLANE_Z), ("AXIS_X", P.SPIN_AXIS_X), ("ORBIT_R", P.SONAR_ARM_RADIUS),
                       ("Z_HEAD0", P.SONAR_HEAD_Z0), ("HC_PF", P.HCSR04_BOARD_FRONT_R),
-                      ("us_can_h", P.HCSR04_CAN_H), ("us_can_cc", P.HCSR04_CAN_PITCH),
-                      ("us_can_d", P.HCSR04_CAN_D)]:
-        check(f"CAD {key} == params", close(cad[key], want, 1e-6), f"CAD {cad[key]} vs params {want}")
+                      ("us_can_h", P.HCSR04_CAN_H), ("us_can_cc", P.HCSR04_CAN_PITCH), ("us_can_d", P.HCSR04_CAN_D),
+                      ("SONAR_SWEPT_R", P.SONAR_SWEPT_R), ("MOD_Z0", P.MODULE_PLATE_Z), ("ROOF_Z1", P.ROOF_TOP_Z),
+                      ("BODY_X0", P.BODY_X0)]:
+        check(f"CAD {key} == params", close(cad[key], want, 1e-3), f"CAD {cad[key]} vs params {want}")   # (OpenSCAD prints 6 digits)
+    check("the caster's position: params (the ruler) is within 0.5 of the plate model (the photos)",
+          abs(cad["caster_x"] - P.CASTER_X) <= 0.5, f"model {cad['caster_x']} vs params {P.CASTER_X}")
+    kit = {k: trimesh.load(KITD / f"{k}.stl") for k in KIT}
+    plate_plan = plan(kit["plate"])
+    plate_outer = Polygon(max(getattr(plate_plan, "geoms", [plate_plan]), key=lambda g: g.area).exterior)
+    poly = Polygon(P.OUTLINE_POLYS["plate"][0])
+    outside = plate_outer.difference(poly.buffer(1e-3)).area
+    gap = poly.exterior.hausdorff_distance(plate_outer.exterior)
+    check("params' plate outline contains the plate model and stays within 0.15 mm of its edge",
+          outside < 0.01 and gap <= 0.15, f"{outside:.3f} mm^2 of the plate outside it; largest gap {gap:.3f} mm")
 
-    # ---- 3. parts passing through each other, in both assemblies ------------------------------ #
-    asm = {p: trimesh.load(ASM / f"{p}.stl") for p in ASSEMBLED}
+    # ---- 3. parts passing through each other, in both builds ------------------------------ #
+    asm = {p: trimesh.load(ASM / f"{p}.stl") for p in assembled_names}
     man = {p: manifold(m) for p, m in asm.items()}
-    designed = {  # each pair of parts -> the largest overlap the design intends, in mm^3
-        frozenset(("turret_rail", "us_base")): 60.0,       # the sliding joint's spring strip, 0.5 mm
-        frozenset(("turret_rail", "lidar_base")): 60.0,
-        frozenset(("lidar_base", "lidar_ballast_lid")): 3.0,   # the lid's press-fit ribs
-    }
-    for label, group in (("ultrasonic", COMMON + US_STATIC + US_ROTOR + ["us_pinion"]),
-                         ("LiDAR", COMMON + LIDAR)):
+    kman = {k: manifold(m) for k, m in kit.items()}
+    designed = {frozenset(("lidar_base", "lidar_lid")): 3.0}      # the lid's crush ribs
+    builds = {"ultrasonic": (BASE + US_STATIC + US_ROTOR + ["us_pinion"], [k for k in KIT if k not in LIDAR_ONLY]),
+              "LiDAR": (BASE + LIDAR, [k for k in KIT if k not in US_ONLY])}
+    for label, (group, kits) in builds.items():
         worst = []
         for a, b in itertools.combinations(group, 2):
-            v, kept = overlap(man[a], man[b])
-            allowed = designed.get(frozenset((a, b)), 0.0)
-            if kept > 0.5 and v > allowed:
+            v = overlap(man[a], man[b])
+            if v > max(0.5, designed.get(frozenset((a, b)), 0.0)):
                 worst.append(f"{a} x {b}: {v:.1f} mm^3")
-        check(f"{label} assembly: no interfering parts", not worst, "; ".join(worst) or "clear")
-
-    # ---- 3b. the printed parts against the parts you buy: the motors, tyres, caster, clear plate, power bank and battery holder ---- #
-    def blk(x0, x1, y0, y1, z0, z1):
-        return manifold(trimesh.creation.box(extents=(x1 - x0, y1 - y0, z1 - z0),
-                                             transform=trimesh.transformations.translation_matrix(
-                                                 ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))))
-
-    def cyl_y(x, y, z, r, length):
-        c = trimesh.creation.cylinder(radius=r, height=length, sections=96)
-        c.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, (1, 0, 0)))
-        c.apply_transform(trimesh.transformations.translation_matrix((x, y, z)))
-        return manifold(c)
-
-    pb = cad["PB"]
-    kit = {"plate": blk(P.PLATE_X0, P.PLATE_X1, -P.PLATE_HW_MID, P.PLATE_HW_MID, pb, cad["plate_top"]),
-           "motor_left": blk(P.MOTOR_X0, P.MOTOR_X1, P.MOTOR_IN_Y, P.TRACK_WIDTH / 2 - P.WHEEL_WIDTH / 2, P.MOTOR_Z0, pb),
-           "motor_right": blk(P.MOTOR_X0, P.MOTOR_X1, -(P.TRACK_WIDTH / 2 - P.WHEEL_WIDTH / 2), -P.MOTOR_IN_Y, P.MOTOR_Z0, pb),
-           "tyre_left": cyl_y(0, P.TRACK_WIDTH / 2, P.WHEEL_DIAMETER / 2, P.WHEEL_DIAMETER / 2, P.WHEEL_WIDTH),
-           "tyre_right": cyl_y(0, -P.TRACK_WIDTH / 2, P.WHEEL_DIAMETER / 2, P.WHEEL_DIAMETER / 2, P.WHEEL_WIDTH),
-           "power_bank": blk(cad["BK_X0"], cad["BK_X1"], -71.5, 71.5, cad["deck_top"] + cad["BK_RIB_H"],
-                             cad["deck_top"] + cad["BK_RIB_H"] + cad["BANK_Z"]),
-           "battery_holder": blk(cad["CG_CX"] - 20, cad["CG_CX"] + 20, -37.5, 37.5, cad["Z_CAGE"] + 2, cad["Z_CAGE"] + 2 + cad["BATT_Z"])}
-    caster = trimesh.creation.cylinder(radius=P.CASTER_SWEEP_R, height=pb, sections=96)
-    caster.apply_transform(trimesh.transformations.translation_matrix((P.CASTER_X, 0, pb / 2)))
-    kit["caster_sweep"] = manifold(caster)
-    for label, group in (("ultrasonic", COMMON + US_STATIC + US_ROTOR + ["us_pinion"]), ("LiDAR", COMMON + LIDAR)):
+        check(f"{label} build: no printed parts pass through each other", not worst, "; ".join(worst) or "clear")
         worst = []
         for a in group:
-            for kname, km in kit.items():
-                v, kept = overlap(man[a], km)
-                if kept > 0.5 and v > 0.5:
-                    worst.append(f"{a} x {kname}: {v:.1f} mm^3")
-        check(f"{label} assembly: no printed part runs into the motors, tyres, caster, plate, bank or battery holder",
-              not worst, "; ".join(worst[:6]) or "clear")
+            for k in kits:
+                v = overlap(man[a], kman[k])
+                if v > 0.5:
+                    worst.append(f"{a} x {k}: {v:.1f} mm^3")
+        check(f"{label} build: no printed part runs into the kit or a part you buy", not worst, "; ".join(worst[:6]) or "clear")
+        worst = []
+        for a, b in itertools.combinations(kits, 2):
+            if a in KIT_OWN and b in KIT_OWN:
+                continue
+            v = overlap(kman[a], kman[b])
+            if v > 0.5:
+                worst.append(f"{a} x {b}: {v:.1f} mm^3")
+        check(f"{label} build: the parts you buy have room, clear of each other and of the kit", not worst,
+              "; ".join(worst[:6]) or "clear")
 
-    # ---- 4. the head through a full turn ------------------------------------ #
+    # ---- 4. nothing past the edge of the clear plate ------------------------------------------------ #
+    edge = plate_outer.buffer(0.05)
+    over = []
+    for p in assembled_names:
+        a = plan(asm[p]).difference(edge).area
+        if a > 0.5:
+            over.append(f"{p} ({a:.1f} mm^2)")
+    for k in ("bank", "battery_holder", "battery_switch", "pi", "l298n", "gy521", "ld19", "servo", "as5600"):
+        a = plan(kit[k]).difference(edge).area
+        if a > 0.5:
+            over.append(f"{k} ({a:.1f} mm^2)")
+    head = Point(cad["AXIS_X"], 0).buffer(P.SONAR_SWEPT_R, 256)
+    a = head.difference(edge).area
+    if a > 0.5:
+        over.append(f"the ultrasonic head's swept circle ({a:.1f} mm^2)")
+    check("nothing reaches past the edge of the clear plate (seen from above)", not over, ", ".join(over) or "all inside")
+
+    # ---- 5. the head through a full turn ------------------------------------ #
     ax, svx = cad["AXIS_X"], cad["SV_X"]
     ratio = cad["Z_ROTOR"] / cad["Z_PINION"]
+    rotor = {p: man[p] for p in US_ROTOR}
+    rotor["hcsr04"] = kman["hcsr04"]
+    static = {p: man[p] for p in BASE + US_STATIC}
+    static.update({k: kman[k] for k in builds["ultrasonic"][1] if k not in ("hcsr04", "bank_plug")})
     hits = []
     for k in range(0, 360, 5):
         pin = rotz(man["us_pinion"], -k * ratio, svx)
-        for rp in US_ROTOR:
-            rm = rotz(man[rp], k, ax)
-            for sp in COMMON + US_STATIC + (["us_pinion"] if rp == "us_rotor" else []):
-                other = pin if sp == "us_pinion" else man[sp]
-                v, kept = overlap(rm, other)
-                if kept > 0.5:
-                    hits.append(f"{rp} x {sp} at {k} deg: {v:.1f} mm^3")
-        for sp in COMMON + US_STATIC:
-            v, kept = overlap(pin, man[sp])
-            if kept > 0.5:
-                hits.append(f"us_pinion x {sp} at {k} deg: {v:.1f} mm^3")
-    check("rotor group and pinion clear everything through 360 deg", not hits,
-          "; ".join(hits[:4]) or "clear at every 5 deg")
-    swept = max(float(np.hypot(asm[p].vertices[:, 0] - ax, asm[p].vertices[:, 1]).max())
-                for p in US_ROTOR)
+        for rp, rm0 in rotor.items():
+            rm = rotz(rm0, k, ax)
+            for sp, sm in list(static.items()) + ([("us_pinion", pin)] if rp != "us_rotor" else []):
+                if overlap(rm, sm) > 0.5:
+                    hits.append(f"{rp} x {sp} at {k} deg")
+        for sp, sm in static.items():
+            if overlap(pin, sm) > 0.5:
+                hits.append(f"us_pinion x {sp} at {k} deg")
+    check("the turning head and the small gear clear everything through 360 deg", not hits,
+          "; ".join(sorted(set(hits))[:4]) or "clear at every 5 deg")
+    swept = max(float(np.hypot(asm[p].vertices[:, 0] - ax, asm[p].vertices[:, 1]).max()) for p in US_ROTOR)
     can_r = math.hypot(cad["HC_PF"] + cad["us_can_h"], cad["us_can_cc"] / 2 + cad["us_can_d"] / 2)
-    check("SONAR_SWEPT_R == the transducer can rim, and covers the printed rotor parts",
+    check("SONAR_SWEPT_R == the transducer can rim, and covers the printed head parts",
           close(P.SONAR_SWEPT_R, can_r, 0.01) and swept <= P.SONAR_SWEPT_R,
           f"can rim {can_r:.2f} mm, printed parts {swept:.2f} mm, params {P.SONAR_SWEPT_R:.2f} mm")
-    head_z0 = min(float(asm[p].bounds[0][2]) for p in ("us_head_carrier", "us_counterweight"))
-    check("head's lowest point == SONAR_HEAD_Z0", close(head_z0, P.SONAR_HEAD_Z0),
-          f"{head_z0:.2f} vs {P.SONAR_HEAD_Z0}")
+    head_z0 = min(float(asm[p].bounds[0][2]) for p in US_ROTOR if p != "us_rotor")
+    check("the head's lowest point == SONAR_HEAD_Z0", close(head_z0, P.SONAR_HEAD_Z0), f"{head_z0:.2f} vs {P.SONAR_HEAD_Z0}")
 
-    # ---- 5. the sensor heights and the scanning band ----------------------------- #
+    # ---- 6. the sensor heights and the scanning band ----------------------------- #
     lb = asm["lidar_base"].vertices
-    seat = lb[(lb[:, 0] >= 62.0) & (lb[:, 0] <= 104.0) & (np.abs(lb[:, 1]) <= 20.0)]
+    seat = lb[(np.abs(lb[:, 0] - ax) <= 18.0) & (np.abs(lb[:, 1]) <= 18.0)]
     seat_z = float(seat[:, 2].max())
-    check("LD19 window at SENSOR_PLANE_Z (seat + optic height)",
-          close(seat_z + cad["ld_optic_h"], P.SENSOR_PLANE_Z),
+    check("LD19 window at SENSOR_PLANE_Z (seat + optic height)", close(seat_z + cad["ld_optic_h"], P.SENSOR_PLANE_Z),
           f"seat {seat_z:.2f} + {cad['ld_optic_h']} = {seat_z + cad['ld_optic_h']:.2f}")
-    band = (P.SENSOR_PLANE_Z - 5.0, P.SENSOR_PLANE_Z + 5.0)
-    intruders = [p for p in COMMON + LIDAR
-                 if float(asm[p].bounds[1][2]) > band[0]]
-    check("LiDAR assembly: nothing static reaches the scan band", not intruders,
-          ", ".join(intruders) or f"all below z {band[0]:.0f}")
-    us_intr = [p for p in COMMON + ["us_base"] if float(asm[p].bounds[1][2]) > band[0]
-               and p != "us_base"]
-    check("ultrasonic assembly: only the encoder gantry reaches the scan band", not us_intr,
-          ", ".join(us_intr) or "gantry only")
+    band0 = P.SENSOR_PLANE_Z - 5.0
+    intr = [p for p in BASE + LIDAR if float(asm[p].bounds[1][2]) > band0] + \
+           [k for k in builds["LiDAR"][1] if k not in KIT_OWN | {"ld19"} and float(kit[k].bounds[1][2]) > band0]
+    check("LiDAR build: nothing but the LD19 reaches the band the sensors see", not intr,
+          ", ".join(intr) or f"all below z {band0:.0f}")
+    intr = [p for p in BASE if float(asm[p].bounds[1][2]) > band0] + \
+           [k for k in builds["ultrasonic"][1] if k not in KIT_OWN | US_ONLY and float(kit[k].bounds[1][2]) > band0]
+    check("ultrasonic build: only the head, its stub and the angle-sensor gantry reach the band", not intr,
+          ", ".join(intr) or "clear")
 
-    # ---- 6. the blind slice, measured by casting rays ---------------------------------------- #
-    static = trimesh.util.concatenate([asm["us_base"], asm["us_gantry"]])
+    # ---- 7. the blind slice, measured by casting rays ---------------------------------------- #
+    stat = trimesh.util.concatenate([asm["us_base"], asm["us_gantry"]])
     blocked = set()
-    orbit = P.SONAR_ARM_RADIUS
-    for z in (90.0, 92.5, 95.0, 97.5, 100.0):
-        sec = static.section(plane_origin=[0, 0, z], plane_normal=[0, 0, 1])
+    for z in [P.SENSOR_PLANE_Z + d for d in (-4.0, -2.0, 0.0, 2.0, 4.0)]:
+        sec = stat.section(plane_origin=[0, 0, z], plane_normal=[0, 0, 1])
         if sec is None:
             continue
         planar, _ = sec.to_2D(to_2D=np.eye(4))
@@ -248,114 +283,106 @@ def main() -> None:
         for k in range(-1500, 1501):
             a = 180.0 + k * 0.02
             th = math.radians(a)
-            px, py = ax + orbit * math.cos(th), orbit * math.sin(th)
-            ray = LineString([(px, py), (px + 4000 * math.cos(th), py + 4000 * math.sin(th))])
-            if ray.intersects(geom):
+            px, py = ax + P.SONAR_ARM_RADIUS * math.cos(th), P.SONAR_ARM_RADIUS * math.sin(th)
+            if LineString([(px, py), (px + 4000 * math.cos(th), py + 4000 * math.sin(th))]).intersects(geom):
                 blocked.add(round(a, 2))
-    if blocked:
-        lo, hi = min(blocked), max(blocked)
-        half, centre = (hi - lo) / 2, (hi + lo) / 2
-    else:
-        half, centre = 0.0, 180.0
+    half, centre = ((max(blocked) - min(blocked)) / 2, (max(blocked) + min(blocked)) / 2) if blocked else (0.0, 180.0)
     check("ultrasonic blind slice (ray-cast) == params.SONAR_BLIND_HALF_DEG",
           close(half, P.SONAR_BLIND_HALF_DEG, 0.05) and close(centre, P.SONAR_BLIND_CENTER_DEG, 0.1),
-          f"{half:.2f} deg half-angle centred at {centre:.2f} vs {P.SONAR_BLIND_HALF_DEG} at "
-          f"{P.SONAR_BLIND_CENTER_DEG}")
+          f"{half:.2f} deg half-angle centred at {centre:.2f} vs {P.SONAR_BLIND_HALF_DEG} at {P.SONAR_BLIND_CENTER_DEG}")
 
-    # ---- 7. the collision outline -------------------------------------------- #
-    boxes = {n: (sbox(x0, y0, x1, y1), z0) for n, (x0, x1, y0, y1, z0) in P.OUTLINE.items()}
-    head = sbox(0, 0, 0, 0).union(
-        Polygon([(ax + P.SONAR_SWEPT_R * math.cos(t), P.SONAR_SWEPT_R * math.sin(t))
-                 for t in np.linspace(0, 2 * math.pi, 181)]))
-    # This check depends on height. The part's material at or above each box's lowest height (z0) may
-    # be covered by that box. So test the part one band of heights at a time, from each box height up.
-    levels = sorted({bz for _g, bz in boxes.values()} | {P.SONAR_HEAD_Z0})
-    for p in COMMON + US_STATIC + LIDAR + US_ROTOR + ["us_pinion"]:
-        m = asm[p]
+    # ---- 8. the collision outline -------------------------------------------- #
+    covers = [(sbox(x0, y0, x1, y1), z0) for (x0, x1, y0, y1, z0) in P.OUTLINE.values()] + \
+             [(Polygon(pts), z0) for pts, z0 in P.OUTLINE_POLYS.values()]
+    head_c = Point(ax, 0).buffer(P.SONAR_SWEPT_R, 256)
+    levels = sorted({z for _g, z in covers} | {P.SONAR_HEAD_Z0})
+    parts = {p: asm[p] for p in assembled_names}
+    parts.update({k: kit[k] for k in ("l298n", "gy521", "battery_holder", "battery_switch", "pi", "bank", "ld19", "servo",
+                                      "slip_ring", "as5600", "dock_housings", "socket_housings")})
+    for p, m in parts.items():
         z0 = float(m.bounds[0][2])
         outside = 0.0
         bands = [z0] + [lv for lv in levels if z0 < lv < m.bounds[1][2]]
         for i, lo in enumerate(bands):
             hi = bands[i + 1] if i + 1 < len(bands) else float(m.bounds[1][2]) + 1.0
-            part = m.slice_plane((0, 0, lo), (0, 0, 1)).slice_plane((0, 0, hi), (0, 0, -1))
-            if len(part.faces) == 0:
+            piece = m.slice_plane((0, 0, lo), (0, 0, 1)).slice_plane((0, 0, hi), (0, 0, -1))
+            if len(piece.faces) == 0:
                 continue
-            cover = unary_union([g for g, bz in boxes.values() if bz <= lo + 0.05] +
-                                ([head] if p in US_ROTOR and lo >= P.SONAR_HEAD_Z0 - 0.05 else []))
-            outside += plan(part).difference(cover.buffer(0.05)).area
+            cover = unary_union([g for g, bz in covers if bz <= lo + 0.05] +
+                                ([head_c] if p in US_ROTOR and lo >= P.SONAR_HEAD_Z0 - 0.05 else []))
+            outside += plan(piece).difference(cover.buffer(0.05)).area
         check(f"[{p}] inside the collision outline at every height (lowest {z0:.1f})", outside < 1.0,
               f"{outside:.1f} mm^2 outside")
-    exact = {"battery_cage": ("battery_cage", None), "ballast_tray": ("ballast_tray", None), "harness_plug": ("harness_plug", None)}
-    for name, (part, sel) in exact.items():
-        v = asm[part].vertices if sel is None else sel(asm[part].vertices)
-        got = (v[:, 0].min(), v[:, 0].max(), v[:, 1].min(), v[:, 1].max(), v[:, 2].min())
-        want = P.OUTLINE[name]
-        check(f"outline {name} == measured {part}", all(close(g, w, 0.1) for g, w in zip(got, want)),
-              f"measured {tuple(round(float(g), 1) for g in got)} vs {want}")
-    # The deck is one part with three boxes: the shelf, the narrow middle and the front. The deck seen from above, cut to each box, must reach all four sides of it.
-    deck_plan = plan(asm["deck"])
-    for name in ("deck_shelf", "deck_mid", "deck_front"):
+    # each box fits its part exactly: the part, cut to the box, reaches all four sides, and its lowest point is z0
+    owners = {"undertray_cage": "undertray", "undertray_tab_left": "undertray", "undertray_tab_right": "undertray", "undertray_mid": "undertray",
+              "undertray_front": "undertray", "switch_clip": "undertray", "l298n": "l298n", "gy521": "gy521"}
+    for name, owner in owners.items():
         x0, x1, y0, y1, z0 = P.OUTLINE[name]
-        cut = deck_plan.intersection(sbox(x0, y0, x1, y1))
-        b = cut.bounds if not cut.is_empty else (0, 0, 0, 0)
-        got = (b[0], b[2], b[1], b[3])
-        lowest = float(asm["deck"].vertices[:, 2].min())
-        check(f"outline {name} == measured deck", all(close(g, w, 0.1) for g, w in zip(got, (x0, x1, y0, y1))) and close(lowest, z0, 0.1),
-              f"measured X {got[0]:.1f}..{got[1]:.1f}, Y {got[2]:.1f}..{got[3]:.1f}, lowest {lowest:.1f} vs {(x0, x1, y0, y1, z0)}")
-    mid = P.OUTLINE["deck_mid"]; plate = P.OUTLINE["plate"]
-    check("the narrow middle of the deck lies within the clear plate",
-          plate[0] <= mid[0] and mid[1] <= plate[1] and plate[2] <= mid[2] and mid[3] <= plate[3],
-          f"deck middle {mid[:4]} vs plate {plate[:4]}")
-    # The tyres: the deck is narrower than the gap between the tyres wherever a tyre is
-    tyre_in = P.TRACK_WIDTH / 2 - P.WHEEL_WIDTH / 2
-    wide = [n for n in ("deck_shelf", "deck_front") for (x0, x1, y0, y1, z0) in [P.OUTLINE[n]]
-            if x0 < P.WHEEL_DIAMETER / 2 and x1 > -P.WHEEL_DIAMETER / 2 and y1 > tyre_in - 2.0]
-    check("the wide parts of the deck stay clear of the tyres", not wide and P.DECK_HW_MID <= tyre_in - 2.0,
-          f"wide parts over a tyre: {wide}; middle half-width {P.DECK_HW_MID} vs tyre inner face {tyre_in}")
+        m = asm[owner] if owner in asm else kit[owner]
+        cut = m
+        for o, n in (((x0 + 0.05, 0, 0), (1, 0, 0)), ((x1 - 0.05, 0, 0), (-1, 0, 0)),     # (just inside, so a part that
+                     ((0, y0 + 0.05, 0), (0, 1, 0)), ((0, y1 - 0.05, 0), (0, -1, 0))):   # only touches the box is left out)
+            cut = cut.slice_plane(o, n)
+        b = cut.bounds
+        ok = b is not None and all(close(g, w, 0.15) for g, w in zip((b[0][0], b[1][0], b[0][1], b[1][1], b[0][2]), (x0, x1, y0, y1, z0)))
+        got = tuple(round(float(v), 1) for v in (b[0][0], b[1][0], b[0][1], b[1][1], b[0][2])) if b is not None else None
+        check(f"outline {name} fits {owner} exactly", ok, f"measured {got} vs {(x0, x1, y0, y1, z0)}")
 
-    # ---- 8. the copies in src/robot and sim equal params ------------------------ #
+    # ---- 9. the copies in src/robot and sim equal params ------------------------ #
     spec = importlib.util.spec_from_file_location("footprint", ROOT / "src" / "robot" / "footprint.py")
     fp = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fp)
     mm = 1e-3
     want_boxes = [((x0 + x1) / 2 * mm, (y0 + y1) / 2 * mm, (x1 - x0) / 2 * mm, (y1 - y0) / 2 * mm, z0 * mm)
                   for (x0, x1, y0, y1, z0) in P.OUTLINE.values()]
-    check("footprint.BOXES == params.OUTLINE",
-          len(fp.BOXES) == len(want_boxes) and all(
-              all(abs(g - w) < 5e-5 for g, w in zip(gb, wb)) for gb, wb in zip(fp.BOXES, want_boxes)),
-          f"{len(fp.BOXES)} boxes vs {len(want_boxes)}")
+    check("footprint.BOXES == params.OUTLINE", len(fp.BOXES) == len(want_boxes) and all(
+        all(abs(g - w) < 5e-6 for g, w in zip(gb, wb)) for gb, wb in zip(fp.BOXES, want_boxes)),
+        f"{len(fp.BOXES)} boxes vs {len(want_boxes)}")
+    want_polys = [([(x * mm, y * mm) for x, y in pts], z0 * mm) for pts, z0 in P.OUTLINE_POLYS.values()]
+    check("footprint.POLYS == params.OUTLINE_POLYS", len(fp.POLYS) == len(want_polys) and all(
+        len(gp) == len(wp) and abs(gz - wz) < 1e-6 and all(abs(a - c) < 1e-5 and abs(b - d) < 1e-5 for (a, b), (c, d) in zip(gp, wp))
+        for (gp, gz), (wp, wz) in zip(fp.POLYS, want_polys)), f"{[len(p) for p, _ in fp.POLYS]} points")
     for name, got, want in [
             ("WHEEL_LEFT", fp.WHEEL_LEFT, (0.0, P.TRACK_WIDTH / 2 * mm, P.WHEEL_DIAMETER / 2 * mm, P.WHEEL_WIDTH / 2 * mm)),
             ("WHEEL_RIGHT", fp.WHEEL_RIGHT, (0.0, -P.TRACK_WIDTH / 2 * mm, P.WHEEL_DIAMETER / 2 * mm, P.WHEEL_WIDTH / 2 * mm)),
             ("CASTER", fp.CASTER, (P.CASTER_X * mm, 0.0, P.CASTER_SWEEP_R * mm, 0.0)),
             ("sonar head", (fp.SONAR_AXIS_X, fp.SONAR_SWEPT_R, fp.SONAR_HEAD_Z0),
              (P.SPIN_AXIS_X * mm, P.SONAR_SWEPT_R * mm, P.SONAR_HEAD_Z0 * mm))]:
-        check(f"footprint {name} == params", all(abs(g - w) < 5e-5 for g, w in zip(got, want)),
+        check(f"footprint {name} == params", all(abs(g - w) < 5e-6 for g, w in zip(got, want)),
               f"{tuple(round(g, 5) for g in got)} vs {tuple(round(w, 5) for w in want)}")
     for rel, pat in [("sim/domain_randomization.py", r'"sonar_blind_half_deg":\s*([0-9.]+)\s*,'),
                      ("src/robot/sensors.py", r'SONAR_BLIND_HALF_DEG\s*=\s*([0-9.]+)')]:
         vals = {float(v) for v in re.findall(pat, (ROOT / rel).read_text(encoding="utf-8"))}
-        check(f"{rel} sonar blind half-angle == params ({P.SONAR_BLIND_HALF_DEG})",
-              vals == {P.SONAR_BLIND_HALF_DEG}, f"found {sorted(vals)}")
+        check(f"{rel} sonar blind half-angle == params ({P.SONAR_BLIND_HALF_DEG})", vals == {P.SONAR_BLIND_HALF_DEG},
+              f"found {sorted(vals)}")
     dr = (ROOT / "sim" / "domain_randomization.py").read_text(encoding="utf-8")
     rng = re.search(r'"sonar_blind_half_deg":\s*\(([0-9.]+),\s*([0-9.]+)', dr)
     check("randomised blind half-angle range brackets params",
-          rng is not None and float(rng.group(1)) < P.SONAR_BLIND_HALF_DEG < float(rng.group(2)),
-          rng.group(0) if rng else "missing")
-    for key, want in [("sensor_mount_height_m", P.SENSOR_PLANE_Z * mm),
-                      ("lidar_fwd_offset_m", P.SPIN_AXIS_X * mm), ("sonar_fwd_offset_m", P.SPIN_AXIS_X * mm),
-                      ("sonar_arm_m", P.SONAR_ARM_RADIUS * mm)]:
+          rng is not None and float(rng.group(1)) < P.SONAR_BLIND_HALF_DEG < float(rng.group(2)), rng.group(0) if rng else "missing")
+    for key, want in [("sensor_mount_height_m", P.SENSOR_PLANE_Z * mm), ("lidar_fwd_offset_m", P.SPIN_AXIS_X * mm),
+                      ("sonar_fwd_offset_m", P.SPIN_AXIS_X * mm), ("sonar_arm_m", P.SONAR_ARM_RADIUS * mm)]:
         pinned = [float(v) for v in re.findall(rf'"{key}":\s*([0-9.]+)\s*,', dr)]
-        check(f"sim pinned {key} == params ({want:.3f} m)",
-              len(pinned) == 1 and abs(pinned[0] - want) < 5e-4, f"found {pinned}")
+        check(f"sim pinned {key} == params ({want:.4f} m)", len(pinned) == 1 and abs(pinned[0] - want) < 5e-5, f"found {pinned}")
+        r = re.search(rf'"{key}":\s*\(([0-9.]+),\s*([0-9.]+)', dr)
+        check(f"sim randomised {key} range brackets params", r is not None and float(r.group(1)) <= want <= float(r.group(2)),
+              r.group(0) if r else "missing")
+    env = (ROOT / "sim" / "rl" / "env.py").read_text(encoding="utf-8")
+    fwd = [float(v) for v in re.findall(r"fwd_offset_m=([0-9.]+) if z", env)]
+    arm = [float(v) for v in re.findall(r"arm_m=([0-9.]+) if z", env)]
+    check("sim/rl/env.py fixed sensor offsets == params", fwd and all(abs(v - P.SPIN_AXIS_X * mm) < 5e-5 for v in fwd)
+          and arm == [P.SONAR_ARM_RADIUS * mm], f"forward {fwd}, arm {arm}")
+    obs = (ROOT / "src" / "robot" / "obs_spec.py").read_text(encoding="utf-8")
+    vals = {k: float(v) for k, v in re.findall(r"^(LIDAR_FWD_M|SONAR_FWD_M|SONAR_ARM_M) = ([0-9.]+)", obs, flags=re.M)}
+    check("src/robot/obs_spec.py sensor offsets == params",
+          vals.get("LIDAR_FWD_M") == P.SPIN_AXIS_X * mm and vals.get("SONAR_FWD_M") == P.SPIN_AXIS_X * mm
+          and vals.get("SONAR_ARM_M") == P.SONAR_ARM_RADIUS * mm, f"{vals}")
     w2d = (ROOT / "sim" / "rl" / "world2d.py").read_text(encoding="utf-8")
     scan = re.search(r"^SCAN_PLANE_M = ([0-9.]+)", w2d, flags=re.M)
     check("sim SCAN_PLANE_M == params SENSOR_PLANE_Z", scan is not None and abs(float(scan.group(1)) - P.SENSOR_PLANE_Z * mm) < 1e-9,
           scan.group(0) if scan else "missing")
     taper = re.search(r"CONE_TOP_RATIO = ([0-9.]+) / ([0-9.]+)", w2d)
     check("sim cone taper == params CONE_TOP_D / CONE_BASE_D",
-          taper is not None and abs(float(taper.group(1)) / float(taper.group(2))
-                                    - P.CONE_TOP_D / P.CONE_BASE_D) < 1e-6,
+          taper is not None and abs(float(taper.group(1)) / float(taper.group(2)) - P.CONE_TOP_D / P.CONE_BASE_D) < 1e-6,
           taper.group(0) if taper else "missing")
     odo = (ROOT / "src" / "robot" / "odometry.py").read_text(encoding="utf-8")
     cpr = [float(v) for v in re.findall(r"^ENC_CPR = ([0-9.]+)", odo, flags=re.M)]
@@ -370,29 +397,84 @@ def main() -> None:
         check(f"{rel} wheel base == params TRACK_WIDTH", len(vals) == 1 and abs(vals[0] - P.TRACK_WIDTH * mm) < 1e-6,
               f"found {vals} vs {P.TRACK_WIDTH * mm}")
 
+    # ---- 10. the weights and the centre of mass -------------------------------------------- #
+    fasteners = json.loads((HW / "build" / "fasteners.json").read_text(encoding="utf-8")) if (HW / "build" / "fasteners.json").exists() else []
+
+    def screws_g(prefixes):
+        g = 0.0
+        for fid, size, length, _h, _p, _d, path in fasteners:
+            if any(fid.startswith(px) for px in prefixes):
+                g += SCREW_G.get((size, int(length)), 0.0) + (NUT_G[size] if any(r[1] == "nut" for r in path) else 0.0)
+        return g
+
+    vol = {p: asm[p].volume / 1000.0 for p in assembled_names}
+    us_bought = sum(MASS_G[k] for k in US_ONLY) + MASS_G["socket_housings"]
+    li_bought = MASS_G["ld19"] + MASS_G["socket_housings"]
+    lines_w = []
+    need = []
+    for fill in FILLS:
+        us = sum(vol[p] for p in US_STATIC + US_ROTOR + ["us_pinion"]) * PLA_G_PER_CM3 * fill + us_bought + screws_g(["US_"])
+        li = sum(vol[p] for p in LIDAR) * PLA_G_PER_CM3 * fill + li_bought + screws_g(["LD"])
+        need.append(us - li)
+        lines_w.append(f"at {fill:.0%} plastic: ultrasonic {us:.0f} g, LiDAR {li:.0f} g")
+    cap = cad["BAL_COLS"] * cad["BAL_ROWS"] * cad["BAL_N"] * cad["NUT_G"]
+    plan_fill = cad["BAL_M3"] * cad["NUT_G"] + cad["BAL_M25"] * cad["NUT25_G"]
+    check("the LiDAR module's weight box can take enough nuts to match the ultrasonic module (within the 10 g the sim allows)",
+          all(-10.0 <= d <= cap + 10.0 for d in need),
+          "; ".join(lines_w) + f"; the box takes up to {cap:.0f} g of M3 nuts (planned fill {plan_fill:.0f} g)")
+
+    def centre(fill, module):
+        items = []
+        for p in BASE:
+            items.append((vol[p] * PLA_G_PER_CM3 * fill, asm[p].center_mass))
+        for k in ("bank", "battery_holder", "battery_switch", "pi", "l298n", "gy521", "motor_left", "motor_right",
+                  "wheel_left", "wheel_right", "caster", "dock_housings"):
+            items.append((MASS_G[k], kit[k].bounding_box.centroid))
+        items.append((kit["plate"].volume / 1000.0 * ACRYLIC_G_PER_CM3, kit["plate"].center_mass))
+        if module == "ultrasonic":
+            for p in US_STATIC + US_ROTOR + ["us_pinion"]:
+                items.append((vol[p] * PLA_G_PER_CM3 * fill, asm[p].center_mass))
+            for k in US_ONLY | {"socket_housings"}:
+                items.append((MASS_G[k], kit[k].bounding_box.centroid))
+        else:
+            for p in LIDAR:
+                items.append((vol[p] * PLA_G_PER_CM3 * fill, asm[p].center_mass))
+            for k in ("ld19", "socket_housings"):
+                items.append((MASS_G[k], kit[k].bounding_box.centroid))
+            items.append((max(0.0, need[0 if fill == FILLS[0] else 1]), np.array([41.0, 0.0, 82.0])))   # the matching nuts
+        m = sum(w for w, _c in items)
+        c = sum(w * np.asarray(cc, float) for w, cc in items) / m
+        return m, c
+
+    a_sim = 0.30 / 0.12      # V_MAX / motor_tau in sim/rl/world2d.py: the hardest start the simulation commands
+    for module in ("ultrasonic", "LiDAR"):
+        worst = None
+        rows = []
+        for fill in FILLS:
+            m, c = centre(fill, module)
+            a_lift = 9.81 * c[0] / c[2]
+            rows.append(f"{fill:.0%}: {m:.0f} g, centre of mass X {c[0]:.1f} Y {c[1]:.1f} Z {c[2]:.1f} mm, caster lifts above {a_lift:.2f} m/s^2")
+            worst = a_lift if worst is None else min(worst, a_lift)
+        check(f"{module} build: the caster stays down at the simulation's hardest start ({a_sim:.1f} m/s^2)", worst > a_sim,
+              "; ".join(rows) + " (estimated from the part weights in verify_fit.py)")
+
     # ---- the report ---------------------------------------------------------- #
     n_pass = sum(1 for _, ok, _ in CHECKS if ok)
     n_fail = len(CHECKS) - n_pass
     lines = ["# Fit verification report", "",
-             f"Plate top at {cad['plate_top']:.1f} mm (`python hardware/build_stl.py --plate-top`).", "",
-             f"**{n_pass}/{len(CHECKS)} checks passed** "
-             f"({'ALL PASS' if n_fail == 0 else str(n_fail) + ' FAILED'})", "",
+             f"**{n_pass}/{len(CHECKS)} checks passed** ({'ALL PASS' if n_fail == 0 else str(n_fail) + ' FAILED'})", "",
              "| ok | check | detail |", "|:--:|---|---|"]
     for name, ok, detail in CHECKS:
         lines.append(f"| {'PASS' if ok else '**FAIL**'} | {name} | {detail} |")
-    lines += ["", "## Printed parts", "",
-              "Every part prints in the orientation it is exported in, without supports.", "",
+    lines += ["", "## Printed parts", "", "Every part prints in the orientation it is exported in, without supports.", "",
               "| part | size (mm) | volume | PLA (solid) |", "|---|---|--:|--:|"]
     for n, m in printed.items():
         e = m.bounding_box.extents
-        lines.append(f"| {n} | {e[0]:.0f} x {e[1]:.0f} x {e[2]:.0f} | {m.volume / 1000:.1f} cm³ | "
-                     f"{m.volume / 1000 * PLA_G_PER_CM3:.1f} g |")
-    lines += ["", "_Values marked (MEASURE) in `hardware/params.py` and `hardware/cad/sensorbot.scad` "
-              "must be confirmed on the real kit and parts before the final print._"]
+        lines.append(f"| {n} | {e[0]:.0f} x {e[1]:.0f} x {e[2]:.0f} | {m.volume / 1000:.1f} cm³ | {m.volume / 1000 * PLA_G_PER_CM3:.1f} g |")
+    lines += ["", "_Values marked (MEASURE) in `hardware/params.py` and the .scad files must be confirmed on the real kit "
+              "and parts before the final print._"]
     REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-    print("\n".join(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f"  -- {detail}" if not ok else "")
-                    for name, ok, detail in CHECKS))
+    print("\n".join(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f"  -- {detail}" if not ok else "") for name, ok, detail in CHECKS))
     print(f"\n{n_pass}/{len(CHECKS)} passed. wrote {REPORT}")
     sys.exit(0 if n_fail == 0 else 1)
 

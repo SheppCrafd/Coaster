@@ -2773,3 +2773,83 @@ I ran the full simulation again on the final chassis (measured boards, the 42.1 
 - Average closest approach: 16.6 cm (LiDAR) and 17.4 cm (ultrasonic) from random starts; 16.7 cm and 16.9 cm from the fixed start.
 - No run failed to localise. The success rates match the old chassis, so the new chassis cost nothing.
 - `docs/simulation.md` and `docs/how-it-works.md` now show these numbers.
+
+### 2026-10-14: the clear plate and everything fixed to it are modelled (hardware/cad/kit_plate.scad)
+
+`hardware/cad/kit_plate.scad` models the kit's clear plate with every cut-out, and the parts fixed to it: the two motors with their brackets and screws, the two wheels, and the caster with its four brass posts. Nothing else uses it yet.
+
+How it was measured: every feature was found in three photos of the real plate (flat on the ruler, hanging up, and on the built chassis seen from above). All three photos were solved together, including each camera's position, angle and lens distortion. The scale comes from the measured 208 mm length, so each position is the average of 2 to 6 sightings. The finished file was then drawn back onto all three photos as a check.
+
+- The outline and the position of every cut-out are good to about ±0.5 mm. The plate is 208.0 × 150.5 mm overall, and 98.6 mm wide between the wheels (the ruler said 98; the deck covers the plate's sides everywhere, so the simulator does not change).
+- 56 cut-outs: 28 round holes (the big rear hole included), 15 rectangles (the two bracket slots included), 2 rounded slots, 2 "+" cut-outs, and 3 long slots that bridges split into 9 pieces.
+- The small holes are only 8 to 10 pixels across in the photos, so their sizes are ±0.5 mm, rounded to the nearest 0.5 mm.
+- Corrections to the first trace: each motor bracket stands in a slot at |Y| 28.5 (there are no raised tabs); the long rear slot and the two slanted slots each have two bridges (cable-tie points); one "hole" was the rounded end of a slanted slot; the faint rings are shadows of the holes, not holes.
+- The attached parts follow the ruler measurements where there are some. Their placement was checked against the top-view photo, to about 1 mm. Values marked NOT MEASURED are the usual sizes of those parts.
+
+What this found:
+
+- The deck's windows for the caster screw heads are at X 96.2 and 123.4. The real screws are at X 101.5 and 123.5, so the rear pair of heads would press into the deck and stop it lying flat. `KIT_CAS_X` in `sensorbot.scad` should be [101.5, 123.5]. Not changed yet.
+- The four holes to drill for the battery cage hit cut-outs that are already there. (−66, ±43.8) leaves 0.4 mm of acrylic beside a hole, and (−47, ±43.8) runs into the rear slots. The cage's screws need to move. Not changed yet. The other seven drill holes are at least 1.5 mm from any cut-out.
+- `hardware/README.md` gives two of the drill positions with old numbers. The battery cage's (−38, ±43.8) is really (−47, ±43.8), and the motor driver's (78.75, 31.75) and (116.25, 31.75) are really (79.5, 32.5) and (116, 32.5).
+- The photos put the axle about 2 mm further forward than the 130 / −78 measurements do. Both tyres centre at X ≈ +2, and the "+" cut-outs, which sit right over the motor shafts, are centred at X 1.7. If that is right, the front edge is 128 mm ahead of the axle, not 130. The simulator uses 130, so this needs a ruler check.
+- The caster's swivel is in the middle of its four screws, at X 112.5 (the ruler said 113).
+- The rear skirt reaches 75.2 mm to each side. The deck's rear shelf (92 mm to each side) covers it, so the simulator's outline is still right.
+
+### 2026-10-15: every printed part redesigned from scratch
+
+All the old printed parts are gone. `hardware/cad/sensorbot.scad` is rewritten, and builds on the plate model from `kit_plate.scad`. The rules for the new design:
+
+- At most 3 base parts, fixed only through holes the clear plate already has. Nothing needs drilling.
+- At most 5 parts per sensor module, and one test piece no bigger than two bank cards.
+- Flat tops and rounded edges. Nothing reaches past the edge of the clear plate.
+- Plenty of room for wires.
+- The only fasteners are M2, M2.5 and M3 screws and nuts, and 10 cm cable ties.
+
+The parts (13 STL files):
+
+- The base (3):
+  - `body` sits on the plate and holds the power bank.
+  - `roof` is the flat lid over the body. The Pi hangs under it, upside down.
+  - `undertray` sits under the plate. It holds the 18650 battery holder, the motor driver and the turn sensor.
+- The ultrasonic module (5): `us_base`, `us_gantry`, `us_rotor`, `us_head` and `us_pinion`. The counterweight and the HC-SR04 carrier are now part of the head.
+- The LiDAR module (2): `lidar_base` and `lidar_lid`. Nuts in the base's weight box bring it to the ultrasonic module's weight.
+- `fit_test` (84 × 64 × 17 mm) checks every fit on one piece.
+- The course props, `cone` and `wall_corner`, are unchanged.
+
+Removed: `deck`, `turret_rail`, `turret_shim`, `battery_cage`, `ballast_tray`, `ballast_lid`, `lidar_ballast_lid`, `harness_plug`, `us_head_carrier`, `us_counterweight` and `tol_coupon`.
+
+How it goes together:
+
+- Eight screws clamp the body and the undertray together through the plate, using the kit's own holes. The plate is never drilled.
+- The battery cage's drill-hole problem from 2026-10-14 is gone, because nothing is drilled.
+- The body's pockets for the caster screw heads now sit at the measured positions from the plate model.
+- A sensor module drops straight down onto the body. Two pins line it up. A clip on the front wall and a clip beside the wiring dock hold it down.
+- The 2 × 6 jumper-wire dock on the body plugs into the module's socket as the module goes down, so swapping modules needs no tools and no loose wires.
+- A wiring channel 9 mm wide runs along each side of the body. Cable ties cross the channels high up, so the wires pass under them.
+- The modules have loops on top for cable ties.
+
+Decisions:
+
+- The power bank moved 30 mm forward, with its USB end at the rear. The first layout let the caster lift at 1.4 m/s², below the 2.5 m/s² the simulator's hardest start asks for. Now it lifts only above 3.2 to 3.6 m/s². No counterweight was added (the user asked for none).
+- The modules used to tilt in, but their pins bound at 16°. They now drop straight down, which does not bind.
+- The small gear goes on before the head, and the jumper housings go in before the roof. The assembly check found that the other order does not fit.
+
+The simulator now matches the new robot:
+
+- The robot's outline is the clear plate's real shape, as a polygon at most 0.1 mm outside it. Before, it was a set of boxes.
+- The sensors scan at 101 mm and spin about X 83.5 mm. The HC-SR04 is 40.0 mm from its spin axis.
+- The new boxes for the parts under the plate are in `params.py` and `footprint.py`.
+- These values are inside the ranges the policies trained with. But the forward offset is only 0.5 mm from the bottom of its range (83 to 93 mm), and the height is 2 mm from the top of its range (93 to 103 mm).
+
+Checks:
+
+- `hardware/verify_fit.py` passes 142 of 142, and `hardware/verify_assembly.py` passes 15 of 15.
+- All 46 unit tests passed after the simulator changes.
+- Every part is one watertight solid that prints without supports.
+- The URDF, the USD, the GLB and both reports are made again from the new design.
+
+Still to do:
+
+- The simulation results in the docs come from the old robot. They need a new run.
+- These docs still describe the old parts: `BUILD.md`, `hardware/README.md`, `docs/build-guide.md`, `docs/bill-of-materials.md`, `docs/how-it-works.md`, `docs/procedure.md` and `docs/simulation.md`.
+- The weights are estimates (the power bank is taken as 200 g). Weigh the real parts.

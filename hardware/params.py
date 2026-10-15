@@ -1,74 +1,121 @@
 """
 params.py -- the robot's sizes, as the Python code uses them.
 
-The printed parts are designed in hardware/cad/sensorbot.scad (OpenSCAD). This file repeats the
-numbers that the simulation's collision outline, the sensor models, and the Gazebo and Isaac
-exports need. The sizes are in millimetres and degrees. hardware/verify_fit.py checks every value
-here against the 3D design (its reference points, and measurements taken on the finished,
+The printed parts are designed in hardware/cad/sensorbot.scad (OpenSCAD), and the kit's clear plate in
+hardware/cad/kit_plate.scad. This file repeats the numbers that the simulation's collision outline, the sensor
+models, and the Gazebo and Isaac exports need. The sizes are in millimetres and degrees. hardware/verify_fit.py
+checks every value here against the 3D design (its reference points, and measurements taken on the finished,
 assembled parts). It also checks them against the copies in src/robot/ and sim/.
 
 The coordinates: +X is forward, +Y is left, and +Z is up. The origin is the middle of the driven
 (rear) axle on the floor. That is also the point the robot turns around, and what odometry.py adds up.
 
 Values marked (MEASURE) depend on the exact kit and parts you bought. Check them on the real
-hardware, then change them in sensorbot.scad and here, both together.
+hardware, then change them in the .scad files and here, both together.
 """
 
+import math
+
 # --------------------------------------------------------------------------- #
-# The chassis kit (see "kit & component parameters" in sensorbot.scad)
+# The chassis kit (see kit_plate.scad)
 # --------------------------------------------------------------------------- #
-PLATE_TOP_Z    = 49.0    # (MEASURE) from the floor to the top of the clear plate; the design accepts 40 to 52
+PLATE_TOP_Z    = 49.0    # (MEASURED) from the floor to the top of the clear plate
 PLATE_T        = 3.0     # (MEASURE)
-PLATE_X0       = -78.0   # (MEASURE) the rear edge
-PLATE_X1       = 130.0   # (MEASURE) the front edge: the robot's frontmost point
-PLATE_HW_MID   = 49.0    # (MEASURE) half the width between the wheel cut-outs
-PLATE_HW_FRONT = 49.0    # (MEASURE) half the width ahead of the wheels
-TRACK_WIDTH    = 132.0   # (MEASURE) from one wheel's centre to the other's
+PLATE_X0       = -78.0   # (MEASURED) the rear edge (the tip of the rear curve)
+PLATE_X1       = 130.0   # (MEASURED) the front edge (the tip of the front curve)
+PLATE_HW_MID   = 49.3    # half the width of the plate between the wheels (from the photos of the plate; the ruler said 49)
+PLATE_HW_FRONT = 49.3    # the plate is the same width ahead of the wheels
+TRACK_WIDTH    = 132.0   # (MEASURED) from one wheel's centre to the other's
 WHEEL_DIAMETER = 70.0    # (MEASURE)
 WHEEL_WIDTH    = 25.0
-CASTER_X       = 113.0   # (MEASURE) from the axle to the caster's swivel axis
-CASTER_SWEEP_R = 28.0    # (MEASURE) the radius the caster's fork sweeps as it swivels
+CASTER_X       = 113.0   # (MEASURE) from the axle to the caster's swivel axis (the photos give 112.5)
+CASTER_SWEEP_R = 28.0    # (MEASURED) the radius the caster's fork sweeps as it swivels
 CASTER_BALL_D  = 22.0    # (MEASURE) the caster's wheel or ball, for the Gazebo and Isaac exports
-MOTOR_X0       = -18.0   # (MEASURE) the rear end of the TT motor and its wheel sensor
-MOTOR_X1       = 65.0    # (MEASURE) the front end of the gearbox
-MOTOR_IN_Y     = 20.5    # (MEASURE) the inner face of each motor, as |Y|
-MOTOR_Z0       = 20.0    # (MEASURE) the lowest point of the motor body
+MOTOR_X0       = -18.0   # (MEASURED) the rear end of the TT motor
+MOTOR_X1       = 65.0    # (MEASURED) the front end of the motor (its wheel sensor)
+MOTOR_IN_Y     = 20.5    # (MEASURED) the innermost point of each motor, as |Y|
+MOTOR_Z0       = 20.0    # (MEASURED) the lowest point of the motor body
 ENC_COUNTS_PER_WHEEL_REV = 1440.0   # (MEASURE, then keep fixed) the counts per wheel turn, the way odometry.py counts them
 
 CHASSIS_TOP_Z = PLATE_TOP_Z          # the names that sim/gen_urdf.py and sim/gen_usd.py use
 CHASSIS_PLATE_THICKNESS = PLATE_T
 
+# The clear plate's outline seen from above (the same shape as outline() in kit_plate.scad): a front curve with rounded
+# corners, straight sides, and a wide rear skirt whose back is another curve with rounded ends.
+PLATE_FRONT_CX, PLATE_CORNER_R = -1.6, 12.7      # the front curve's centre on the X axis, and the corners' radius
+PLATE_STEP_X = -42.0                             # where the rear skirt starts
+PLATE_REAR_CX, PLATE_TIP_R = 41.0, 6.2           # the rear curve's centre on the X axis, and the skirt ends' radius
+
+
+def _arc(cx, cy, r, a0, a1, err):
+    """Points along a circular arc (degrees, a0 to a1), as a polygon that lies just OUTSIDE the arc (every edge
+    touches it), never more than err mm outside it. The ends are on the arc."""
+    span = a1 - a0
+    step = 2 * math.degrees(math.acos(1 / (1 + err / r)))
+    n = max(1, math.ceil(abs(span) / step))
+    d = span / n
+    pts = [(cx + r * math.cos(math.radians(a0)), cy + r * math.sin(math.radians(a0)))]
+    ro = r / math.cos(math.radians(d / 2))
+    pts += [(cx + ro * math.cos(math.radians(a0 + (i + 0.5) * d)), cy + ro * math.sin(math.radians(a0 + (i + 0.5) * d)))
+            for i in range(n)]
+    pts.append((cx + r * math.cos(math.radians(a1)), cy + r * math.sin(math.radians(a1))))
+    return pts
+
+
+def plate_outline(err=0.1):
+    """The clear plate's outline, counter-clockwise, as (x, y) points in mm. It lies outside the real shape by at
+    most err mm, so the simulated robot is never smaller than the real one."""
+    hw, x1, x0 = PLATE_HW_MID, PLATE_X1, PLATE_X0
+    rf = x1 - PLATE_FRONT_CX                         # the front curve's radius
+    rr = PLATE_REAR_CX - x0                          # the rear curve's radius
+    yc = hw - PLATE_CORNER_R                         # the front corner's centre
+    xc = PLATE_FRONT_CX + math.sqrt((rf - PLATE_CORNER_R) ** 2 - yc ** 2)
+    a_f = math.degrees(math.atan2(yc, xc - PLATE_FRONT_CX))   # where the front curve meets the corner
+    xt = PLATE_STEP_X - PLATE_TIP_R                  # the skirt end's centre
+    yt = math.sqrt((rr - PLATE_TIP_R) ** 2 - (xt - PLATE_REAR_CX) ** 2)
+    a_r = math.degrees(math.atan2(yt, xt - PLATE_REAR_CX))    # where the rear curve meets the skirt end (about 128 deg)
+    upper = (_arc(PLATE_FRONT_CX, 0.0, rf, 0.0, a_f, err)[:-1]          # the front curve, from the tip
+             + _arc(xc, yc, PLATE_CORNER_R, a_f, 90.0, err)            # the front corner
+             + [(PLATE_STEP_X, hw)]                                     # the straight side, to the step
+             + _arc(xt, yt, PLATE_TIP_R, 0.0, a_r, err)[:-1]           # the step line, then the skirt's end
+             + _arc(PLATE_REAR_CX, 0.0, rr, a_r, 180.0, err))           # the rear curve, to the rear tip
+    upper = [p for i, p in enumerate(upper) if i == 0 or math.dist(p, upper[i - 1]) > 1e-6]
+    lower = [(x, -y) for x, y in reversed(upper[1:-1])]
+    return [(round(x, 3), round(y, 3)) for x, y in upper + lower]
+
+
 # --------------------------------------------------------------------------- #
-# The deck (printed; it sits on the clear plate)
+# The body (printed; it sits on the clear plate and holds the power bank, with the Pi under its roof)
 # --------------------------------------------------------------------------- #
-DECK_X0, DECK_X1 = -112.0, 121.0   # the rear and front edges
-DECK_STEP_R, DECK_STEP_F = -37.0, 37.0   # where the deck narrows to pass the tyres (a tyre covers X from -35 to 35)
-DECK_HW_SHELF = 92.0     # half the width of the rear shelf (it carries the power bank)
-DECK_HW_MID   = 49.0     # half the width between the tyres: the same as the clear plate
-DECK_HW_FRONT = 75.0     # half the width of the front part (it carries the motor driver and the wiring socket)
-DECK_THICK   = 3.0
-DECK_TOP_Z   = PLATE_TOP_Z + DECK_THICK
-DECK_CX      = (DECK_X0 + DECK_X1) / 2          # the middle of the box around the deck, for the exports
+BODY_X0, BODY_X1 = -73.5, 128.5  # its rear and front ends
+BODY_HW      = 47.8      # half its width: it stays 1.5 inside the plate's edge
+ROOF_TOP_Z   = 95.5      # the top of the roof
+MODULE_PLATE_Z = 70.0    # the underside of a sensor module's plate, where it rests on the body
+# The names that sim/gen_urdf.py and sim/gen_usd.py use for the box round the body
+DECK_X0, DECK_X1 = BODY_X0, BODY_X1
+DECK_THICK   = ROOF_TOP_Z - PLATE_TOP_Z
+DECK_TOP_Z   = ROOF_TOP_Z
+DECK_CX      = (DECK_X0 + DECK_X1) / 2
 DECK_LEN_X   = DECK_X1 - DECK_X0
-DECK_WID_Y   = 2 * DECK_HW_SHELF      # the widest part, for the exports
+DECK_WID_Y   = 2 * BODY_HW
 
 # --------------------------------------------------------------------------- #
 # Sensors
 # --------------------------------------------------------------------------- #
-SENSOR_PLANE_Z = 98.0    # from the floor to the LiDAR's scanning level and the HC-SR04's sound axis
-SPIN_AXIS_X    = 88.0    # both sensors spin around this axis
+SENSOR_PLANE_Z = 101.0   # from the floor to the LiDAR's scanning level and the HC-SR04's sound axis
+SPIN_AXIS_X    = 83.5    # both sensors spin around this axis
 FRONT_MOUNT_CENTER_X = SPIN_AXIS_X
-SONAR_ARM_RADIUS = 42.1  # the distance from the spin axis to the faces of the HC-SR04's transducers
+SONAR_ARM_RADIUS = 40.0  # the distance from the spin axis to the faces of the HC-SR04's transducers
 
 HCSR04_PCB_L, HCSR04_PCB_W = 45.0, 20.0
 HCSR04_CAN_D     = 16.0
 HCSR04_CAN_H     = 12.0  # how far a transducer "can" sticks out from the board's front face
 HCSR04_CAN_PITCH = 26.0  # the distance between the centres of the two cans
-HCSR04_BOARD_FRONT_R = 30.1   # the distance from the spin axis to the board's front face (HC_PF in sensorbot.scad)
+HCSR04_BOARD_FRONT_R = SONAR_ARM_RADIUS - HCSR04_CAN_H   # 28.0: the distance from the spin axis to the board's front face
 # The outermost point of the turning head is the front rim of a can:
 SONAR_SWEPT_R = ((HCSR04_BOARD_FRONT_R + HCSR04_CAN_H) ** 2
-                 + (HCSR04_CAN_PITCH / 2 + HCSR04_CAN_D / 2) ** 2) ** 0.5    # 47.05
-SONAR_HEAD_Z0 = 87.2     # the lowest point of the turning head (Z_HEAD0 in sensorbot.scad)
+                 + (HCSR04_CAN_PITCH / 2 + HCSR04_CAN_D / 2) ** 2) ** 0.5    # 45.18
+SONAR_HEAD_Z0 = 90.2     # the lowest point of the turning head (Z_HEAD0 in sensorbot.scad)
 
 # The blind slice: the slice behind the ultrasonic head that is blocked by the neck of the
 # angle-sensor gantry. verify_fit.py measures it on the finished parts by casting rays. The code
@@ -81,24 +128,29 @@ LIDAR_BODY_L = LIDAR_BODY_W = 38.59     # (from the DATASHEET) the LD19
 LIDAR_BODY_H = 33.50
 
 # --------------------------------------------------------------------------- #
-# The collision outline, seen from above. Each entry is (x0, x1, y0, y1, z0): a box seen from above,
-# and the height of the lowest point of what it covers. A course cone is widest at the floor, so each
-# part meets a cone at its lowest point. src/robot/footprint.py holds the same table in metres.
-# verify_fit.py checks that every printed part lies inside entries that are no higher than the
-# part's own lowest point. The drive wheels, the circle the caster swivels through, and the circle
-# swept by the ultrasonic head are added separately, because they are not boxes.
+# The collision outline, seen from above. Each box is (x0, x1, y0, y1, z0): a box seen from above, and the
+# height of the lowest point of what it covers. A course cone is widest at the floor, so each part meets a cone
+# at its lowest point. OUTLINE_POLYS holds outlines that are not boxes: (points, z0). src/robot/footprint.py holds
+# the same, in metres. verify_fit.py checks that every printed part lies inside entries that are no higher than the
+# part's own lowest point. The drive wheels, the circle the caster swivels through, and the circle swept by the
+# ultrasonic head are added separately, because they are not boxes.
+# Everything on top of the plate stays inside the plate's outline, so the plate's outline covers it.
 # --------------------------------------------------------------------------- #
 _P = PLATE_TOP_Z - PLATE_T
 OUTLINE = {
-    "plate":         (PLATE_X0, PLATE_X1, -PLATE_HW_MID, PLATE_HW_MID, _P),
-    "deck_shelf":    (DECK_X0, DECK_STEP_R, -DECK_HW_SHELF, DECK_HW_SHELF, PLATE_TOP_Z),
-    "deck_mid":      (DECK_STEP_R, DECK_STEP_F, -DECK_HW_MID, DECK_HW_MID, PLATE_TOP_Z),
-    "deck_front":    (DECK_STEP_F, DECK_X1, -DECK_HW_FRONT, DECK_HW_FRONT, PLATE_TOP_Z),
-    "battery_cage":  (-74.3, -29.7, -47.8, 47.8, 23.0),
-    "ballast_tray":  (67.0, 83.0, -44.5, 44.5, 12.0),
-    "harness_plug":  (51.0, 72.0, 45.1, 58.7, 52.0),
-    "motor_left":    (MOTOR_X0, MOTOR_X1, MOTOR_IN_Y, TRACK_WIDTH / 2 - WHEEL_WIDTH / 2, MOTOR_Z0),
-    "motor_right":   (MOTOR_X0, MOTOR_X1, -(TRACK_WIDTH / 2 - WHEEL_WIDTH / 2), -MOTOR_IN_Y, MOTOR_Z0),
+    "undertray_cage":  (-66.9, -22.3, -39.8, 39.8, 23.5),    # the cage for the 18650 battery holder, under the plate
+    "undertray_tab_left":  (-38.8, -30.8, 39.8, 46.0, 42.5),     # its two side tabs
+    "undertray_tab_right": (-38.8, -30.8, -46.0, -39.8, 42.5),
+    "undertray_mid":   (-22.3, 28.0, -28.1, 28.1, 37.5),     # the spine, its front tabs and the turn sensor's pads
+    "undertray_front": (26.0, 90.6, -44.5, 44.5, 38.2),      # the motor driver's frame
+    "switch_clip":     (-76.0, -66.9, -11.6, 11.6, 30.9),    # the clip for the battery's on/off switch
+    "l298n":           (28.0, 71.5, -21.75, 21.75, 11.2),    # the motor driver, upside down under the frame
+    "gy521":           (-4.75, 10.75, -10.5, 10.5, 19.4),    # the turn sensor and the jumper housings on its pins
+    "motor_left":      (MOTOR_X0, MOTOR_X1, MOTOR_IN_Y, TRACK_WIDTH / 2 - WHEEL_WIDTH / 2, MOTOR_Z0),
+    "motor_right":     (MOTOR_X0, MOTOR_X1, -(TRACK_WIDTH / 2 - WHEEL_WIDTH / 2), -MOTOR_IN_Y, MOTOR_Z0),
+}
+OUTLINE_POLYS = {
+    "plate": (plate_outline(), _P),
 }
 
 # --------------------------------------------------------------------------- #
