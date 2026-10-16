@@ -98,7 +98,7 @@ class _Grid:
         self.blocked = bytearray(self.nx * self.ny)
         for cx, cy, cr in cones:
             # Use the outline's full radius around the turning centre, not half its width.
-            # As the robot turns, its farthest point (a corner of the deck, or the circle
+            # As the robot turns, its farthest point (the edge of the plate, or the circle
             # swept by the ultrasonic head) sweeps that whole radius. An earlier
             # measurement showed that using half the width, lined up with the axes, let a real
             # collision happen 2.4 cm inside the intended keep-out area.

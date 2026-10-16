@@ -16,8 +16,8 @@ experience. Order the LiDAR first, because it takes the longest to arrive.
 ## The experiment
 
 - **Only one thing changes: the sensor.** The robot, the program, the speed and the course
-  are the same for every run. A sensor module slides onto the front of the robot and is
-  held by one screw, so swapping it needs no tools.
+  are the same for every run. A sensor module drops onto the front of the robot and is
+  held by two clips, and its wiring plugs itself in, so swapping it needs no tools.
 - **One fixed course.** It is a walled area of 20 × 12 ft with 14 identical printed cones
   and a target circle at the far end ([`docs/procedure.md`](docs/procedure.md#the-course)).
 - **60 scored runs:** 30 for each sensor, switching sensor on every run. The runs are scored

@@ -2853,3 +2853,16 @@ Still to do:
 - The simulation results in the docs come from the old robot. They need a new run.
 - These docs still describe the old parts: `BUILD.md`, `hardware/README.md`, `docs/build-guide.md`, `docs/bill-of-materials.md`, `docs/how-it-works.md`, `docs/procedure.md` and `docs/simulation.md`.
 - The weights are estimates (the power bank is taken as 200 g). Weigh the real parts.
+
+### 2026-10-15: the docs follow the redesign; the simulator's build ranges are centred on the new robot
+
+- The docs now describe the new parts: `hardware/README.md` (rewritten: the parts, the test piece, every screw and nut, the building order, swapping modules), `BUILD.md`, `docs/build-guide.md`, `docs/bill-of-materials.md`, `docs/procedure.md`, `docs/experiment-design.md`, `docs/how-it-works.md`, `docs/simulation.md` and `README.md`. The sensor height is now 101 mm everywhere, nothing mentions drilling, and modules drop on with two clips.
+- `docs/robot_assembly.png` is new: OpenSCAD renders of both builds.
+- Code comments that still said "deck", 95 mm or 98 mm are fixed. `odometry.py` now says the gyro is upside down under the undertray. No code change is needed for that: the odometry calibration already sets `GYRO_SIGN`. The URDF's body material is renamed from "deck".
+- Fixed a wrong range in `docs/simulation.md`: the blind slice is randomised from 2.5° to 3.4°, not 3.2° to 4.3°.
+
+Decision: the simulator's build-tolerance ranges in `sim/domain_randomization.py` are now centred on the new robot. They were 93–103 mm (height), 83–93 mm (forward offset) and 39–45 mm (arm), centred on the old robot, so the new values sat at their edges. They are now 101 ± 5 mm, 83.5 ± 5 mm and 40 ± 3 mm. The controller is rule-based, so nothing has to be retrained. `verify_fit.py` used to check only that each range contained the built value. It now checks that each range is centred on it (within 0.5 mm), and passes 142 of 142. All 46 unit tests pass.
+
+The simulation re-run was stopped part-way, because the laptop ran short of memory. The runs that finished all succeeded: 43 LiDAR and 62 ultrasonic runs put down anywhere, and 24 LiDAR and 21 ultrasonic runs from the fixed start. The results tables in `docs/how-it-works.md` and `docs/simulation.md` say they come from the previous chassis until the full run is done.
+
+Not changed: the Gazebo and Isaac exports still use their old guess for the body's weight (1.15 kg). They are the unmaintained cross-check, and the simulation used for the results does not use the weight.

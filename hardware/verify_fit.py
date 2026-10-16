@@ -364,7 +364,8 @@ def main() -> None:
         pinned = [float(v) for v in re.findall(rf'"{key}":\s*([0-9.]+)\s*,', dr)]
         check(f"sim pinned {key} == params ({want:.4f} m)", len(pinned) == 1 and abs(pinned[0] - want) < 5e-5, f"found {pinned}")
         r = re.search(rf'"{key}":\s*\(([0-9.]+),\s*([0-9.]+)', dr)
-        check(f"sim randomised {key} range brackets params", r is not None and float(r.group(1)) <= want <= float(r.group(2)),
+        check(f"sim randomised {key} range is centred on params (within 0.5 mm)",
+              r is not None and abs((float(r.group(1)) + float(r.group(2))) / 2 - want) <= 5e-4,
               r.group(0) if r else "missing")
     env = (ROOT / "sim" / "rl" / "env.py").read_text(encoding="utf-8")
     fwd = [float(v) for v in re.findall(r"fwd_offset_m=([0-9.]+) if z", env)]

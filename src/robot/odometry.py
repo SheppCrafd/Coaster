@@ -17,9 +17,11 @@ whole counts and the gyro's 16-bit, 44 Hz-filtered output:
 THE HARDWARE (see hardware/params.py and hardware/README.md)
   Turn sensor (IMU)  An MPU-6050 board on the I2C bus (address 0x68). Only its Z gyro
             is used. Range +-250 degrees per second, filtered at about 44 Hz. It is
-            screwed flat to the deck under the Pi, chip up (Z axis vertical), on the
-            robot's centre line 7 mm ahead of the wheel axle. That position keeps the
-            sideways push of the robot's acceleration from leaking into the turn rate.
+            screwed flat under the undertray's spine, below the clear plate, chip down
+            (Z axis vertical), on the robot's centre line 3 mm ahead of the wheel axle.
+            That position keeps the sideways push of the robot's acceleration from
+            leaking into the turn rate. Upside down, it reads turns with the opposite
+            sign; calibration sets GYRO_SIGN to match.
   Wheel sensors (encoders)  Two Hall-effect sensors with two signal channels each, one on
             each drive motor, powered from 3.3 V. ENC_CPR is the counts per wheel
             turn. The direction signs below are also set by

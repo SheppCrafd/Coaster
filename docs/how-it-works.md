@@ -188,13 +188,14 @@ second copy that could drift apart from the first.
 **2. Every physical effect with a known value is modelled directly, not approximated.** For example:
 
 - **The cone shape.** The printed cones narrow from 101.6 mm across at the floor to 30 mm across at the top. The laser
-  sees each cone at the width it has at the height of the beam (about 71 mm across at 98 mm). The ultrasonic echo comes
+  sees each cone at the width it has at the height of the beam (about 70 mm across at 101 mm). The ultrasonic echo comes
   from the nearest point of the cone's surface inside its beam. Touching is tested part by part, at each part's own
   height. The caster and the wheels meet the cone near the floor, where it is widest.
-- **The robot's outline.** The deck, both drive wheels and the caster. With the ultrasonic sensor fitted, it also
-  includes the full circle that its spinning head sweeps.
-- **The sensor positions.** Both sensors spin around the same axis, 88 mm ahead of the rear axle. The ultrasonic
-  transducer circles 42 mm from that axis.
+- **The robot's outline.** The clear plate's real shape (everything on top of it stays inside it), the parts under the
+  plate, both drive wheels and the caster. With the ultrasonic sensor fitted, it also includes the full circle that its
+  spinning head sweeps.
+- **The sensor positions.** Both sensors spin around the same axis, 83.5 mm ahead of the rear axle, 101 mm above the
+  floor. The ultrasonic transducer circles 40 mm from that axis.
 - **The sensor resolution.** The wheel sensors report whole counts. The gyro reports whole 16-bit steps, through its
   own 44 Hz smoothing filter.
 - **The blind slices.** Each sensor's blind slice is measured from the 3D design and used the same way in the
@@ -211,6 +212,10 @@ clean world.
 ### Results
 
 All the figures come from the simulation running the robot's own code, with every random factor switched on.
+
+**These figures are from the previous chassis (run on 2026-10-12).** The printed parts were redesigned on 2026-10-15,
+and the full runs on the new design are still to be done. In a partial run on the new design (105 runs put down
+anywhere and 45 from the fixed start), every run succeeded.
 
 | Test | LiDAR | Ultrasonic | What it shows |
 |---|---|---|---|

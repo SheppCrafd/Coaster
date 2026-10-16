@@ -32,7 +32,7 @@ OOB_MARGIN_M = 0.10
 GOAL_XY = (5.842, 1.8288)   # fixed: the far end, centred across the width (length - 0.25, width / 2)
 GOAL_RADIUS_M = 0.4572      # the target circle is 3 ft across
 ROBOT_RADIUS_M = 0.16       # a circle around the whole robot, for path planning and for keeping the start spot clear
-# The robot's exact outline (deck, drive wheels, caster, and the circle swept by the
+# The robot's exact outline (the clear plate, drive wheels, caster, and the circle swept by the
 # ultrasonic head, if fitted) is in footprint.py, which the simulation shares.
 EPISODE_TIMEOUT_S = 80.0    # a run that has not succeeded by then counts as a time out (same as sim/rl/world2d.EP_LEN_S)
 HOLD_S = 10.0                # the whole robot must stay inside the target circle this long to succeed

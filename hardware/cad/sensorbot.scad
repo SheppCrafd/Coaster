@@ -104,7 +104,7 @@ W_CLR    = 1.5;          // the room left around every bundle
 // If a fit on it is too tight or too loose, change the matching number below, and print fit_test again.
 T_SLIDE  = 0.30;  // on each side: for parts that slide or drop in (the power bank, the battery holder)
 T_SNUG   = 0.15;  // on each side: for a snug fit that holds position (the locating pins, the jumper housings, the board channels)
-T_PRESS  = 0.10;  // on each side: for a press fit (the magnet, the ballast lid)
+T_PRESS  = 0.10;  // on each side: for a press fit (the magnet, the LiDAR module's lid)
 T_BEAR   = 0.30;  // on each side: for the turning head's bore on its stub (the "journal")
 GEAR_BL  = 0.20;  // the total play between the gear teeth, measured round the pitch circle and shared between both gears
 GEAR_CL  = 0.25;  // the room at the tooth tips, in "modules" (a unit of tooth size)

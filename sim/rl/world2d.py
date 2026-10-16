@@ -67,11 +67,12 @@ LIDAR_STREAM_SWEEP_DPS = 450.0   # the speed of the pretend single beam. This MU
 
 ROBOT_RADIUS = 0.16          # a circle around the whole robot, used to check the course can be crossed and to keep the start spot and target clear
 
-# The robot's outline seen from above (the deck, the drive wheels, the caster, and the circle
-# swept by the ultrasonic head if fitted) is defined in footprint.py in src/robot. The robot's
-# own course.py and navigator.py use the same file, so a touch here is a touch there too.
+# The robot's outline seen from above (the clear plate, the parts under it, the drive wheels, the
+# caster, and the circle swept by the ultrasonic head if fitted) is defined in footprint.py in
+# src/robot. The robot's own course.py and navigator.py use the same file, so a touch here is a
+# touch there too.
 # Cones narrow towards the top. The printed course cone is 101.6 mm across at the floor and
-# 30 mm across at the top (CONE_BASE_D and CONE_TOP_D in hardware/params.py). So at the 95 mm
+# 30 mm across at the top (CONE_BASE_D and CONE_TOP_D in hardware/params.py). So at the 101 mm
 # height of the sensors, they see a narrower circle than the base that the robot can bump.
 # The "cone" and "pylon" shapes are modelled as that tapered shape, and "barrel" as a straight cylinder.
 CONE_TOP_RATIO = 30.0 / 101.6
@@ -371,7 +372,7 @@ class World:
                 else:             px, py = xmin + r.uniform(-0.5, 0.15), r.uniform(ymin, ymax)
             bcx.append(px); bcy.append(py); byaw.append(r.uniform(-math.pi, math.pi))
             bhx.append(r.uniform(0.03, 0.20)); bhy.append(r.uniform(0.03, 0.20))
-            # Clutter comes in a mix of heights. Anything below the 95 mm beam is a real
+            # Clutter comes in a mix of heights. Anything below the 101 mm beam is a real
             # obstacle that the sensor cannot see (the robot can still drive into it).
             btall.append(r.uniform(0.02, 0.40) >= SCAN_PLANE_M)
         self._bcx = np.array(bcx); self._bcy = np.array(bcy)
@@ -758,7 +759,7 @@ class World:
     def _dists(self) -> tuple[float, float]:
         """The smallest gap between the robot's outline (footprint.py) and the cones, and
         between the outline and the clutter. A value of 0 or less means they touch. Cones are
-        tested against the full outline (the deck, the wheels, the caster, and the circle swept
+        tested against the full outline (the plate, the wheels, the caster, and the circle swept
         by the ultrasonic head if fitted), because in the real run, whatever part touches the cone
         counts (it is scored from the video). Clutter is tested against a circle around the whole
         outline (there is none on the standard course). It returns the two smallest gaps."""

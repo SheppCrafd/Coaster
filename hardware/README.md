@@ -1,19 +1,24 @@
 # Printed parts
 
-Fifteen 3D-printed parts hold the sensors and electronics on a 2-wheel chassis kit with a
-front caster wheel. Seven go on the chassis, six make up the ultrasonic module, and two make
-up the LiDAR module. Three more things are printed as well: a test piece for your printer
-and the course props (`cone` and `wall_corner`). Everything is printed in PLA plastic.
+Ten 3D-printed parts hold the sensors and electronics on a 2-wheel chassis kit with a front
+caster wheel. Three make up the base, five make up the ultrasonic module, and two make up the
+LiDAR module. Three more things are printed as well: one test piece for your printer, and the
+course props (`cone` and `wall_corner`). Everything is printed in PLA plastic.
+
+The only fasteners are M2, M2.5 and M3 screws and nuts, and 10 cm cable ties. Nothing needs
+drilling: the base is held on only through holes the kit's clear plate already has. Nothing
+reaches past the edge of the clear plate.
 
 ```
-cad/sensorbot.scad   The design file for every part. A number marked MEASURE depends on the kit
-                     and parts you have. Measure it and type it in before you print.
+cad/sensorbot.scad   The design file for every part. A number marked MEASURE depends on the parts
+                     you have. Measure it and type it in before you print.
+cad/kit_plate.scad   The kit's clear plate, every hole in it, and the motors, wheels and caster fixed to it.
 build_stl.py         Run it as python hardware/build_stl.py. It makes stl/*.stl and robot_assembled.glb.
 verify_fit.py        Run it as python hardware/verify_fit.py. It writes FIT_REPORT.md.
+verify_assembly.py   Run it as python hardware/verify_assembly.py. It writes ASSEMBLY_REPORT.md.
 params.py            The sizes the simulation and the exports use. verify_fit.py checks them against the design.
 stl/                 The finished printable parts, already turned the way they print. Do not edit by hand.
 robot_assembled.glb  Every printed part in its place (in metres, with +Z up). Opens in any 3D viewer.
-FIT_REPORT.md        The result of the latest check.
 ```
 
 ## How to make the parts
@@ -24,53 +29,63 @@ installed the packages and OpenSCAD yet, do step 0.2 in `BUILD.md` first.
 # OpenSCAD 2025 or later must be on the PATH, or give its full path:
 # $env:OPENSCAD = "C:\path\to\openscad.exe"
 pip install trimesh manifold3d shapely
-python hardware/build_stl.py --plate-top 49.0
+python hardware/build_stl.py
 python hardware/verify_fit.py        # every check must say PASS
+python hardware/verify_assembly.py   # every check must say PASS
 ```
 
 **Measure before you print.** Printing a part that does not fit wastes hours and plastic.
-Measure these first, then type them in as described.
 
-1. **The height of the chassis kit's clear plate.** Measure from the floor to the top of the
-   plate, in millimetres. This is the number after `--plate-top` (use your number in place of
-   `49.0`). The design accepts 40 to 52 mm. Only the spacer `turret_shim` (and whatever sits on
-   the deck) changes with it. The sensors stay at 98 mm. If your plate is higher than 52 mm,
-   cut a notch in the plate under the servo instead of changing the parts.
-2. **Every other `MEASURE` number** in `sensorbot.scad`. `BUILD.md` step 3.4 lists them. Change
-   each one in `sensorbot.scad` and in `params.py`, run `build_stl.py` again, and run
-   `verify_fit.py` again. Print only when every check says PASS.
+1. **The clear plate.** `kit_plate.scad` was measured from a ruler and three photos of the real
+   plate, to about ±0.5 mm. Check two numbers that the photos could not settle: the plate's
+   thickness (`plate_t`, taken as 3.0 mm), and the distance from the wheel axle to the front edge
+   (`x_front`, 130 mm; the photos suggest 128).
+2. **Every `MEASURE` number** in `sensorbot.scad`. `BUILD.md` step 3.4 lists them. Change each one
+   in the `.scad` file and in `params.py`. Then run `build_stl.py`, `verify_fit.py` and
+   `verify_assembly.py` again. Print only when every check says PASS.
 
 ## The parts
 
 | Part | What it does |
 |---|---|
-| **Chassis** | |
-| `deck` | The main plate that sits on the kit's clear plate. It carries the Pi, the motor driver (L298N), the turn sensor (flat, under the Pi, on the robot's centre line), the socket for the sensor wiring, and the clip for the battery holder's on/off switch. The deck is only as wide as the clear plate between the tyres. Behind the tyres it widens into a shelf that carries the power bank, on ribs, inside a low wall. Cable ties go over the bank and through slots in the shelf. M3 screws clamp the deck, the plate and the battery cage together, into nuts held in slots. |
-| `turret_shim` | A spacer between the deck and the rail. It is the only part whose height follows `--plate-top`. It is pinned to both. |
-| `turret_rail` | The fixed half of the sensor mount. It is a sliding joint (a "dovetail") with a spring strip, a stop, and a snap latch that holds the module in place. |
-| `harness_plug` | A plug on the end of the module's wires. It fits the socket on the deck one way round only. |
-| `ballast_tray` and `ballast_lid` | A closed box under the front of the clear plate, between the motors and the caster. You fill it with loose nuts and bolts to balance the robot. The lid is on the underside, held by two screws, so you can add or remove weight without taking anything else apart. |
-| `battery_cage` | Under the back of the clear plate, behind the motors. It holds the holder for two 18650 cells. The holder slides in from the rear. A strap across the open rear keeps it in. |
+| **The base** | |
+| `body` | Sits on the clear plate, 1.5 mm inside its edge all round. The power bank lies on its floor, between two low walls, and slides in through a slot in the rear panel. A wiring channel 9 mm wide runs along each side, outside those walls. The body also carries the jumper-wire dock (2 rows of 6 pins, on the right), the two pins that line up a sensor module, and the two clips that hold it down. The roof covers the rear part. The sensor module sits on the front part. |
+| `roof` | The flat lid over the rear of the body. The Pi hangs under it, upside down, on four posts. It has vents over the Pi's processor and a notch to reach the Pi's microSD card. |
+| `undertray` | Hangs under the clear plate. It has a cage behind the motors for the 18650 battery holder, a clip for the battery's on/off switch, a spine between the motors that carries the GY-521 turn sensor, and a frame in front that carries the L298N motor driver. Eight screws clamp the body and the undertray together through the plate. |
 | **Ultrasonic module** | |
-| `us_base` | The module's base plate. It has the matching half of the sliding joint, the towers for the servo, and the collar that the rotor turns on. |
-| `us_rotor` | The turning part. It spins on the collar, driven by the small gear, and carries the spinning end of the slip ring and the magnet. |
-| `us_head_carrier` | Holds the HC-SR04, with its two sound transducers (the round "eyes") 95 mm and 42 mm from the spin axis. |
-| `us_counterweight` | Balances the head. You adjust it with M3 nuts. |
-| `us_pinion` | A 28-tooth gear on the servo's arm. It drives the rotor's 34 teeth. |
+| `us_base` | The module's plate. It drops onto the body. It carries the collar and stub the head turns on, the slip ring (hanging inside the stub), the servo, the post for the gantry, and the socket for the jumper wires. |
+| `us_rotor` | The turning part. A disc rests on the collar, with a 33-tooth gear above it. The head clips onto its neck, and the angle sensor's magnet sits in the top of its hub. A small tube in it turns the slip ring's turning end. |
+| `us_head` | Clips onto the rotor. It holds the HC-SR04, whose two sound transducers (the round "eyes") face outward, 40 mm from the spin axis. A counterweight on the far side balances it, using nuts on four bolts. |
+| `us_pinion` | A 27-tooth gear that drops over the servo's arm. It drives the rotor's 33 teeth. |
 | `us_gantry` | Holds the AS5600 angle sensor over the magnet. Its narrow neck is the only part in the ultrasonic sensor's view (see "Parts that block the view"). |
 | **LiDAR module** | |
-| `lidar_base` | The module's base plate. It has the matching half of the sliding joint and a pedestal that puts the LD19's window at 98 mm. Behind it is a box for weights. |
-| `lidar_ballast_lid` | A press-fit lid for the weight box. |
+| `lidar_base` | The module's plate. The LD19 sits on it, with its window 101 mm above the floor. Behind the LD19 are wells for nuts that set the module's weight. |
+| `lidar_lid` | A press-fit lid over the weight wells. |
 | **Other** | |
-| `tol_coupon` | **Print two of these first.** It is a small test piece with a sliding joint, a nut pocket, small screw holes, and a press-fit peg. It shows you whether your printer's accuracy matches the design (the `T_*` numbers in `sensorbot.scad`) before you print the rest. |
+| `fit_test` | **Print this first.** One piece, 84 × 64 mm, smaller than two bank cards. It tests every fit on the robot before you print the rest (see "The test piece"). |
 | `cone` × 14 | The course cones (see "Course cones" below). |
 | `wall_corner` × 4 | Holds the paper wall at each corner. It is taped to the floor. |
 
 Every part prints in the position it is saved in, without supports.
 
-![The printed parts in place, ultrasonic and LiDAR builds](../docs/robot_assembly.png)
+![The robot with each sensor module, and the printed parts](../docs/robot_assembly.png)
 
 `FIT_REPORT.md` lists each part's size, volume and weight.
+
+## The test piece
+
+Snap the square coupon off `fit_test` (two thin sprues hold it). Then test each fit with the real
+parts. If a fit is wrong, change the number in brackets in `sensorbot.scad`, run `build_stl.py`
+again, and print a new test piece.
+
+1. Press the coupon down onto the clip on the tall block until it clicks. Push the clip's top to let it go. This is the same clip that holds a sensor module on (`T_SNUG`).
+2. Turn the coupon's big round hole on the round stub. It must turn freely, with little play (`T_BEAR`).
+3. Press an M2, an M2.5 and an M3 nut into the three six-sided pockets, and pass each screw through its hole (`T_SNUG`).
+4. Drive an M2, an M2.5 and an M3 screw into the three small holes. Each must cut its own thread and hold (`P_M2`, `P_M25`, `P_M3`).
+5. Slide a male jumper housing into one cell and a female one into the other. They must be snug, not loose (`T_SNUG`).
+6. Press the AS5600's magnet into its pocket (`T_PRESS`).
+7. Pass a cable tie through its slot.
+8. Slide an edge of the HC-SR04's board into the narrow slot. It must slide without wobbling (`T_SNUG`).
 
 ## Screws
 
@@ -81,75 +96,107 @@ goes through. It also checks that every screw is in the kit and long enough.
 
 | Screw | How many | Where |
 |---|--:|---|
-| M3 × 8 | 12 | turn sensor (2), motor driver (4), AS5600 (2), HC-SR04 carrier to rotor (2), ballast lid (2) |
-| M3 × 12 | 9 | battery cage (4), through the deck and the clear plate; shim and rail (3); gantry (2) |
-| M3 × 16 | 6 | ballast tray, through the deck and the clear plate (2); carrier top (2); counterweight (2) |
-| M3 × 20 | 4 | the counterweight's adjusting bolts |
-| M2.5 × 8 | 4 | Pi (4) |
-| M2.5 × 12 | 3 | LD19 (3) |
-| M2 × 8 | 2 | servo flange |
-| M2 × 6 | 2 | slip-ring flange |
-| M2 × 4 | 1 | servo arm (the screw that comes with the servo) |
+| M2 × 4 | 1 | the servo's arm (the screw that comes with the servo) |
+| M2 × 8 | 2 | the servo's flange, into nuts |
+| M2 × 12 | 1 | the base, through the plate behind the axle, into a nut |
+| M2.5 × 6 | 7 | the Pi (4) and the LD19 (3), into nuts |
+| M2.5 × 8 | 4 | the roof, into the body |
+| M2.5 × 12 | 5 | the base, through the plate, into nuts |
+| M3 × 8 | 11 | the motor driver (4), the turn sensor (2), the slip ring (3), the AS5600 (2) |
+| M3 × 12 | 2 | the base, through the plate beside the caster, into nuts |
+| M3 × 16 | 2 | the gantry, onto its post |
+| M3 × 20 | 4 | the head's counterweight bolts |
 
-You also need 11 M3 nuts: 9 sit in slots, and 2 go on the motor-driver screws under the deck. You need more nuts as weights in the LiDAR module.
+A screw that does not go into a nut cuts its own thread in a small hole in the plastic.
 
-**Holes in the clear plate.** Eleven M3 screws pass through the kit's clear plate. Each goes
-through a 3.4 mm hole. The table gives the positions in millimetres, measured from the middle of
-the rear axle, with +X pointing forward and +Y pointing left. Mark each position by pushing a pen
-through the printed part, and drill any hole the kit plate does not already have:
+**Nuts.** 3 M2 nuts, 12 M2.5 nuts and 2 M3 nuts hold the screws above. The head's counterweight
+also takes 4 to 20 M3 nuts, and the LiDAR module's weight wells take about 50 M3 and 40 M2.5 nuts.
+The screw kit has 100 nuts of each size, which is enough.
 
-- battery cage: (−66, ±43.8) and (−38, ±43.8)
-- ballast tray: (72.5, ±40)
-- turret: (56.5, 15), (109, −18) and (109, 16)
-- motor driver: (78.75, 31.75) and (116.25, 31.75). The other two screw holes of the motor driver are past the edge of the plate, so they need no hole in it.
+**Holes in the clear plate.** None need drilling. The eight base screws use holes the plate
+already has. The positions are in millimetres, measured from the middle of the wheel axle, with
++X pointing forward and +Y pointing left:
+
+- M2.5 × 12: (−20.5, ±24.1), (−34.8, ±42.5) and (16.3, 0)
+- M2 × 12: (−14.8, 0)
+- M3 × 12: (85.6, ±39.5), the middle slot of each set of three beside the caster
+
+**Cable ties.** Printed bars cross the wiring channels high up, so the wires lie under them. Each
+module has loops on its top for cable ties: four on the ultrasonic module and two on the LiDAR module.
 
 ## Building order
 
-The order matters. Some screws are hidden by parts that go on later.
+The order matters. Some screws and parts are hidden by parts that go on later.
+`verify_assembly.py` checks that every step in this order can really be done.
 
-1. Press M3 nuts into the slots under the deck (for the turret screws and the two inner motor-driver
-   screws), and into the battery cage.
-2. Put the deck on the clear plate, with the battery cage underneath. Screw them together with
-   the four battery-cage screws. Fit the two screws nearest the Pi before the Pi. Then fit the ballast tray
-   with its two M3 × 16 screws (it hangs under the front of the plate). Fill it with nuts and bolts later, during the balance check.
-3. Screw the GY-521 turn sensor flat onto its pads, chip up (2 screws, M3 × 8, which cut their own thread).
-4. Mount the Pi (4 screws, M2.5 × 8).
-5. Leave the motor driver for step 15. The harness plug (step 14) has to be pushed on first, because it moves through the space where the driver sits.
-6. Fit the shim and the rail (3 screws, M3 × 16). Do this before you fit either sensor module.
+The base:
+
+1. On the bench, screw the GY-521 turn sensor under the undertray's spine, chip facing down
+   (2 screws, M3 × 8).
+2. Screw the L298N motor driver under the undertray's front frame, upside down (4 screws, M3 × 8).
+3. Slide the 12 male jumper housings (2 rows of 6, pins up) into the body's dock from its rear
+   end, until they click past the small bumps.
+4. Press a nut into each six-sided pocket under the undertray: M2.5 at the five M2.5 holes, M2 at
+   (−14.8, 0), and M3 at the two holes beside the caster. Hold the undertray under the clear
+   plate and stand the body on top. Then drive the eight base screws down through the body and
+   the plate into the nuts. The grooves in the body's outer walls let the screwdriver reach.
+5. Push the 18650 holder up into its cage until it clicks past the small bumps. Push the
+   on/off switch up into its clip behind the cage until it clicks.
+6. Slide the power bank in through the slot in the body's rear panel, with its USB end towards
+   you. Lift it a little as it passes over the low ridge just inside the slot. Once it is all the
+   way in, it drops down behind the ridge, which keeps it in.
+7. On the bench, screw the Pi upside down onto the four posts under the roof, with its microSD
+   end at the rear (4 screws, M2.5 × 6, with nuts).
+8. Plug in the wires (see `docs/build-guide.md`). Lower the roof straight down onto the body, and
+   screw it on (4 screws, M2.5 × 8).
 
 The ultrasonic module (build it on the bench):
 
-7. Put the servo in its pocket (2 screws, M2 × 8).
-8. Fit the arm on the servo's splined shaft with the servo's own screw. Leave the small gear off for now: it goes on in step 10, after the rotor.
-9. Screw the slip ring onto the collar's rounded stub (2 screws, M2 × 6).
-10. The rotor: screw the head carrier to the rotor (2 screws, M3 × 8) before you drop in the HC-SR04.
-    Then fit the carrier top (2 screws, M3 × 16). Fit the counterweight through its slot (2 screws,
-    M3 × 16). Drop 1 to 5 M3 nuts into each small well, and drive the four M3 × 20 bolts up from below
-    through them. Then press the rotor onto the stub, with its boss in the slip ring's socket. Last, turn the head so that
-    it points to the side (about 90 degrees, to the robot's left or right), drop the small gear over the arm, and turn the gear
-    a little until its teeth mesh with the rotor's. The head's flange blocks the gear if it goes on earlier.
-11. Fit the AS5600 onto the gantry from below (2 screws, M3 × 8).
-12. Fit the gantry onto the base from below (2 screws, M3 × 12).
+9. Push the servo down into its opening in `us_base`, with its shaft pointing up and its flange on
+   the shelf (2 screws, M2 × 8, with nuts underneath).
+10. Trim the arms of the servo's cross-shaped arm to 19 mm from tip to tip. Press it onto the
+    shaft, and fix it with the servo's own screw.
+11. Drop the slip ring's body into the stub, with its flange on top (3 screws, M3 × 8). Lead its
+    fixed-side wires down through the stub and out of the slot at the back of the collar.
+12. Press the magnet into the pocket on top of `us_rotor`. Then lower the rotor onto the stub,
+    threading the slip ring's turning wires up through its middle.
+13. Drop `us_pinion` over the servo's arm, and turn it a little until its teeth mesh with the rotor's.
+14. Put 1 to 5 M3 nuts in each of the four wells in the head's counterweight, and drive the four
+    M3 × 20 bolts up through them from below. Then lower `us_head` over the rotor until its two
+    fingers click into the groove. The slot in the head fits over the key on the rotor.
+15. Drop the HC-SR04 into the head from the top, transducers facing outward, until the two snaps
+    click over its top corners. Connect it to the slip ring's turning wires.
+16. Screw the AS5600 under the gantry's arm, chip facing down (2 screws, M3 × 8).
+17. Screw the gantry onto its post (2 screws, M3 × 16).
+18. Slide the 12 female jumper housings into the module's socket from its rear end. Tie the wires
+    to the loops on top with cable ties.
 
-The LiDAR module (build it on the bench): fill the weight box (see below), press on its lid, and screw the
-LD19 to its pedestal (3 screws, M2.5 × 12).
+The LiDAR module (build it on the bench):
 
-13. Slide the module onto the rail (see "Swapping sensors").
-14. Push the harness plug onto its socket.
-15. Mount the motor driver (4 screws, M3 × 8).
+19. Press three M2.5 nuts into the pockets in the top of `lidar_base`. Stand the LD19 on them, with
+    its forward mark pointing ahead (3 screws, M2.5 × 6).
+20. Fill the weight wells (see below) and press on `lidar_lid`.
+21. Slide the 12 female jumper housings into the socket from its rear end, and tie the wires to
+    the loops.
+
+Turn the ultrasonic head by hand. It should spin freely, and the gears should not bind. If it
+spins unevenly once the wires are fitted, move nuts between the counterweight's wells.
 
 ## Swapping sensors
 
-Both modules use the same tool-free mount: a sliding joint along Y on `turret_rail`, and a matching
-socket in each module's base. **To fit a module,** slide it onto the rail from the robot's right-hand
-side (the −Y side) until it reaches the stop and the latch clicks. Then plug its wires into the socket.
-**To take it off,** unplug the wires, press the tip of the latch (the ribbed end sticking out past the
-right-hand edge of the rail), and slide the module off. A spring strip on the rail takes up any slack, so a
-module sits in exactly the same place every time.
+Both modules use the same mount, and need no tools.
 
-The two modules must weigh the same. The LiDAR module is lighter. So fill its weight box with spare nuts
-from the screw kit. Start with 60 M3 nuts and 40 M2.5 nuts (about 30 g; the box holds up to 55 g). Then add
-or remove nuts until the whole robot weighs the same within 10 g with either module on.
+- **To fit a module,** hold it over the body and lower it straight down, so the two pins go into
+  their holes. Press down until both clips click: one at the front, and one beside the wiring
+  dock. The wiring plugs itself in as the module goes down.
+- **To take it off,** push the tops of both clips forward, and lift the module straight up.
+
+The two pins and clips put a module in exactly the same place every time.
+
+The two modules must weigh the same. The LiDAR module is lighter, so fill its weight wells with
+spare nuts from the screw kit. Start with 50 M3 nuts and 40 M2.5 nuts (about 26 g; the wells hold
+up to 52 g). Then add or remove nuts until the whole robot weighs the same within 10 g with either
+module on.
 
 ## Parts that block the view
 
@@ -167,18 +214,22 @@ The simulation and the robot ignore readings inside the same slice, by the same 
 ## What verify_fit checks
 
 - Every part is one solid piece with no holes in its surface, sits flat on the print bed, and fits a 250 mm printer.
-- The design's reference points and kit sizes match `params.py`.
-- No two parts overlap in either build (except the spring strip on the joint and the press-fit ribs on the weight-box
-  lid, which are meant to overlap). The rotor and the small gear clear everything through a full turn.
-- The LD19's window sits at 98 mm, and nothing else reaches the sensors' level except the angle-sensor gantry.
+  The test piece is no bigger than two bank cards.
+- The design's reference points and the kit's sizes match `params.py`, and the plate's outline in `params.py`
+  matches the plate model.
+- No two parts overlap in either build, and nothing reaches past the edge of the clear plate. The head and the
+  small gear clear everything through a full turn.
+- The LD19's window sits at 101 mm, and nothing else reaches the sensors' level except the angle-sensor gantry.
 - The ultrasonic blind slice, measured on the real parts, matches the number the simulation uses.
-- The simulation's collision outline (`src/robot/footprint.py`) covers every printed part at its own height. Each part's
-  box matches its measured size, and the outline matches `params.OUTLINE`.
+- The simulation's collision outline (`src/robot/footprint.py`) covers every printed part at its own height. Each
+  part's box matches its measured size, and the outline matches `params.OUTLINE`.
+- The two builds can be brought to the same weight, and the caster stays on the floor at the simulation's hardest
+  start. (The weights of the bought parts are estimates. Weigh the real ones.)
 
 ## Material
 
 Use PLA, with 0.2 mm layers, at least 3 outer walls, and at least 25% infill. The printer needs to fit
-250 × 250 × 250 mm. The largest robot part is the deck, at 233 × 184 mm (a Bambu Lab P1S has 256 × 256 mm).
+250 × 250 × 250 mm. The largest robot part is the body, at 202 × 96 mm.
 
 ## Course cones
 
@@ -196,7 +247,7 @@ The course layout is in [`docs/procedure.md`](../docs/procedure.md#the-course).
 - A plain slope, with no flange wider than the base.
 
 The slope matters. The simulation models each cone as exactly this shape, so the sensors see the cone's width at their
-own height (about 71 mm at 98 mm). `hardware/verify_fit.py` checks that the simulation's slope matches `params.py`. If you
+own height (about 70 mm at 101 mm). `hardware/verify_fit.py` checks that the simulation's slope matches `params.py`. If you
 change any cone size, change it in `sensorbot.scad` and in `params.py`, redraw the course map
 (`python sim/render_course_map.py --hero --out docs/course_map.png`), and run the simulation again.
 

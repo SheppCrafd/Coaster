@@ -127,13 +127,13 @@
 | PASS | src/robot/sensors.py sonar blind half-angle == params (2.92) | found [2.92] |
 | PASS | randomised blind half-angle range brackets params | "sonar_blind_half_deg":    (2.5,   3.4 |
 | PASS | sim pinned sensor_mount_height_m == params (0.1010 m) | found [0.101] |
-| PASS | sim randomised sensor_mount_height_m range brackets params | "sensor_mount_height_m":   (0.093, 0.103 |
+| PASS | sim randomised sensor_mount_height_m range is centred on params (within 0.5 mm) | "sensor_mount_height_m":   (0.096, 0.106 |
 | PASS | sim pinned lidar_fwd_offset_m == params (0.0835 m) | found [0.0835] |
-| PASS | sim randomised lidar_fwd_offset_m range brackets params | "lidar_fwd_offset_m":      (0.083, 0.093 |
+| PASS | sim randomised lidar_fwd_offset_m range is centred on params (within 0.5 mm) | "lidar_fwd_offset_m":      (0.0785, 0.0885 |
 | PASS | sim pinned sonar_fwd_offset_m == params (0.0835 m) | found [0.0835] |
-| PASS | sim randomised sonar_fwd_offset_m range brackets params | "sonar_fwd_offset_m":      (0.083, 0.093 |
+| PASS | sim randomised sonar_fwd_offset_m range is centred on params (within 0.5 mm) | "sonar_fwd_offset_m":      (0.0785, 0.0885 |
 | PASS | sim pinned sonar_arm_m == params (0.0400 m) | found [0.04] |
-| PASS | sim randomised sonar_arm_m range brackets params | "sonar_arm_m":             (0.039, 0.045 |
+| PASS | sim randomised sonar_arm_m range is centred on params (within 0.5 mm) | "sonar_arm_m":             (0.037, 0.043 |
 | PASS | sim/rl/env.py fixed sensor offsets == params | forward [0.0835, 0.0835], arm [0.04] |
 | PASS | src/robot/obs_spec.py sensor offsets == params | {'LIDAR_FWD_M': 0.0835, 'SONAR_FWD_M': 0.0835, 'SONAR_ARM_M': 0.04} |
 | PASS | sim SCAN_PLANE_M == params SENSOR_PLANE_Z | SCAN_PLANE_M = 0.101 |

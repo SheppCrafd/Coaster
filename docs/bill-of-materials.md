@@ -90,7 +90,7 @@ Not bought (assumed to be owned already): super glue, electrical tape, and every
 - **The LD19 only.** Its newer relatives (the STL-19P and the D500) are close to it but not identical to the LD19 that the driver and the simulation
   model.
 - **Protected, name-brand 18650 cells from a battery specialist.** Cells with no brand name may be fakes (see `docs/procedure.md#safety`).
-- **Screws, not standoffs.** The deck prints its own posts for the Pi.
+- **Screws, not standoffs.** The roof prints its own posts for the Pi.
 - **Jumper wires with female ends.** The Pi's header and the sensors' headers both have male pins.
 
 ## Another choice: buy the LiDAR direct from the maker
@@ -112,7 +112,7 @@ Every option is at the link given, was in stock on 2026-09-30 at the price shown
 4. Amazon youyeetoo FHL-LD19 [B0H8YKPWLQ](https://www.amazon.com/dp/B0H8YKPWLQ) — $71.90
 5. Amazon Hiwonder LD19 "D500" dev kit [B0BMXFCDRZ](https://www.amazon.com/dp/B0BMXFCDRZ) — $109.99
 
-**2. Raspberry Pi:** all five share the 85 × 56 mm board size and the 58 × 49 mm pattern of M2.5 holes now in `params.py`
+**2. Raspberry Pi:** all five share the 85 × 56 mm board size and the 58 × 49 mm pattern of M2.5 holes in `sensorbot.scad`
 1. **Pi 4 1 GB — [PiShop](https://www.pishop.us/product/raspberry-pi-4-model-b-1gb/) $35.00**
 2. Pi 4 1 GB — [CanaKit](https://www.canakit.com/raspberry-pi-4.html) $38.15
 3. Pi 3 B+ — [PiShop](https://www.pishop.us/product/raspberry-pi-3-model-b-plus/) $40.00
@@ -164,7 +164,7 @@ The kit's own TT motors and slotted discs are not used. The motors with wheel se
 4. 5-pack [B09PG4HTT1](https://www.amazon.com/dp/B09PG4HTT1) — $9.99
 5. 5-pack + brackets [B0D6WBK52V](https://www.amazon.com/dp/B0D6WBK52V) — $9.99
 
-**9. FS90R continuous-turn servo** (it has the same footprint as an SG90; see `CRSERVO_*` in `params.py`)
+**9. FS90R continuous-turn servo** (it has the same footprint as an SG90; see the `sv_*` sizes in `sensorbot.scad`)
 1. **single [B0BZH7JK4N](https://www.amazon.com/dp/B0BZH7JK4N) — $8.99**
 2. 2-pack [B092VN3MTX](https://www.amazon.com/dp/B092VN3MTX) — $13.98
 3. 4-pack [B09K74X3MZ](https://www.amazon.com/dp/B09K74X3MZ) — $20.98
@@ -192,7 +192,7 @@ The kit's own TT motors and slotted discs are not used. The motors with wheel se
 4. SIXTHGU S03 5000 mAh 5 V / 3 A, 2-pack [B0FJ5LFDJR](https://www.amazon.com/dp/B0FJ5LFDJR) — $32.99
 5. INIU 10 000 mAh 45 W, built-in USB-C [B0F5BN891F](https://www.amazon.com/dp/B0F5BN891F) — $33.97
 
-**13. Holder for 2 × 18650 cells, in a row, 7.4 V** (see `BATT_*` in `params.py`)
+**13. Holder for 2 × 18650 cells, in a row, 7.4 V** (see `batt` in `sensorbot.scad`)
 1. **2-slot, leads + switch [B0F3NV69L1](https://www.amazon.com/dp/B0F3NV69L1) — $5.99** (6 left)
 2. 2-slot with switch, 2 pcs [B07Z7ZKVCZ](https://www.amazon.com/dp/B07Z7ZKVCZ) — $5.99
 3. 2-slot series, DC jack + switch [B0GY4D6FDQ](https://www.amazon.com/dp/B0GY4D6FDQ) — $7.99
@@ -222,7 +222,7 @@ Protected button-top cells are about 69 to 70 mm long. If a holder is tight, str
 4. 120 pcs 20 cm [B07GD1TFBR](https://www.amazon.com/dp/B07GD1TFBR) — $7.98
 5. 40 pcs M-F 20 cm [B0BRTHR2RL](https://www.amazon.com/dp/B0BRTHR2RL) — $3.99 (M-F only — pair with option 2 for F-F)
 
-**17. Screws + nuts, M2 / M2.5 / M3** (M2 is for the AS5600 · M2.5 is for the Pi, the turn sensor and the LD19 · M3 is for the L298N, the sliding joint, the angle-sensor post, the turn-sensor bracket and the deck)
+**17. Screws + nuts, M2 / M2.5 / M3** (M2 is for the servo and one base screw · M2.5 is for the Pi, the roof, the LD19 and most base screws · M3 is for the L298N, the turn sensor, the slip ring, the AS5600, the gantry, the head's counterweight and two base screws. `hardware/README.md` lists every screw.)
 1. **900 pcs M2 / M2.5 / M3 [B0FF4T2HMJ](https://www.amazon.com/dp/B0FF4T2HMJ) — $8.19**
 2. mxuteuk 888 pcs M2–M4 [B0G8F366MV](https://www.amazon.com/dp/B0G8F366MV) — $8.99
 3. 692 pcs M2–M4 [B0GHQGQKG4](https://www.amazon.com/dp/B0GHQGQKG4) — $8.99
@@ -270,22 +270,20 @@ Protected button-top cells are about 69 to 70 mm long. If a holder is tight, str
 - **You need to solder** (we assume you own a soldering iron). The GY-521 and AS5600 come with loose pin headers. The HC-SR04's four wires join the slip
   ring's leads. The LD19's cable and the motors' 20 cm PH2.0 tails (the listing does not say what plug is on the far end) may need to be cut and joined to jumper
   wires from row 16.
-- **The deck is fixed to the chassis** with M3 screws through the deck's slots (row 17). `hardware/README.md` also mentions VHB tape (a strong double-sided tape),
-  which is optional and not bought. Option 4 in row 6 comes with its pins already soldered, if you would rather skip one set of joints.
+- **The printed base is fixed to the chassis** with eight screws through holes the clear plate already has (row 17), so nothing needs drilling.
+  Option 4 in row 6 comes with its pins already soldered, if you would rather skip one set of joints.
 
 ## Notes for the printed parts
 
 The printed parts (`hardware/cad/sensorbot.scad`) are designed around the parts on this list: the Pi 4's 85 x 56 mm board with its 58 x 49 mm pattern of M2.5 holes, the LD19's three M2.5 holes, the FS90R's flange,
-the slip ring's 24 mm flange, the GY-521 (flat on the deck under the Pi), the L298N, the power bank and the 18650 holder. Sizes that the listings do not fix are marked MEASURE in the design file. Measure them on the real parts
-before the final print (`BUILD.md` section 3.4). The LiDAR module is lighter than the ultrasonic one, so its weight box takes M3 nuts (about 30 g) to bring the two builds within 10 g of each other.
+the slip ring's 24 mm flange, the GY-521 (upside down under the undertray), the L298N, the power bank and the 18650 holder. Sizes that the listings do not fix are marked MEASURE in the design file. Measure them on the real parts
+before the final print (`BUILD.md` section 3.4). The LiDAR module is lighter than the ultrasonic one, so its weight wells take spare nuts (about 26 g) to bring the two builds within 10 g of each other.
 
 ## The 3D-printed parts (made on the printer and filament listed under "What you already own")
 
-The chassis: `deck`, `turret_shim`, `turret_rail`, `battery_cage`,
-`ballast_tray`, `ballast_lid`, `harness_plug`. The ultrasonic module: `us_base`, `us_rotor`,
-`us_head_carrier`, `us_counterweight`, `us_pinion`, `us_gantry`. The LiDAR module:
-`lidar_base`, `lidar_ballast_lid`. A check of your printer: `tol_coupon` × 2. The course:
-`cone` × 14, `wall_corner` × 4. All of them are made from `hardware/cad/sensorbot.scad` by `python hardware/build_stl.py`, and checked for fit by `python hardware/verify_fit.py` (see `hardware/README.md`).
+The base: `body`, `roof`, `undertray`. The ultrasonic module: `us_base`, `us_gantry`,
+`us_rotor`, `us_head`, `us_pinion`. The LiDAR module: `lidar_base`, `lidar_lid`. A check of
+your printer: `fit_test`. The course: `cone` × 14, `wall_corner` × 4. All of them are made from `hardware/cad/sensorbot.scad` by `python hardware/build_stl.py`, and checked for fit by `python hardware/verify_fit.py` (see `hardware/README.md`).
 
 ## The arena walls ($0)
 
@@ -303,7 +301,7 @@ If you do not own something, buy or borrow it before you start.
 
 | Item | What we use | What it is for |
 |---|---|---|
-| 3D printer | **Bambu Lab P1S.** Its build space is 256 × 256 × 256 mm. The biggest part, the `deck`, is 230 × 184 mm and fits. | Every printed part, the cones and the wall corners |
+| 3D printer | **Bambu Lab P1S.** Its build space is 256 × 256 × 256 mm. The biggest part, the `body`, is 202 × 96 mm and fits. | Every printed part, the cones and the wall corners |
 | Filament | **2 rolls of PLA, 1.75 mm.** PLA is the only plastic used. If every part were printed solid, they would weigh about 1.2 kg. With normal infill the real use is well below that, so 2 rolls of 1 kg leave room for failed prints. | The same |
 | Laptop | **Windows 11, Intel Core i7-1355U, 16 GB of memory.** Windows PowerShell 5.1 and OpenSSH, which come with Windows. | The slicer, OpenSCAD, the simulation, the analysis, setting up the Pi |
 | Phone and tripod | Any phone that films in full HD. The tripod holds it above the course. | Filming every run from above, and the light-meter app |
@@ -318,10 +316,9 @@ If you do not own something, buy or borrow it before you start.
 | Small Phillips (cross-head) screwdriver, size #1, and hex (Allen) keys | Every screw |
 | Wire strippers and side cutters | Preparing and trimming wires and zip ties |
 | Soldering iron and solder | The pin headers on two small boards, and the slip ring's joints |
-| Drill (a hand drill or a power drill) with a 3.4 mm bit | The holes in the clear plate that the kit does not already have (11 of them) |
 | Callipers | Measuring your parts, for the `MEASURE` numbers in `sensorbot.scad` |
 | 30 cm ruler and a long tape measure | Measuring, and the ruler in the video |
-| Pen, and a permanent marker | Marking the plate holes and the cone positions |
+| Pen, and a permanent marker | Marking the cone positions |
 | Wooden dowel (a pencil works) | Calibrating the LiDAR's forward direction |
 
 ### Materials you use up
@@ -330,10 +327,8 @@ If you do not own something, buy or borrow it before you start.
 |---|---|
 | Painter's tape | Marking the arena outline, the goal circle and the cone positions on the floor |
 | A roll of paper | The arena walls (about 64 ft of wall). Test one sheet first. |
-| Super glue | The magnet, and the drive tube on the sensor head |
+| Super glue | The magnet, only if its press fit is loose |
 | Electrical tape | Wiring |
-| Spare nuts and bolts | Balance weights: the LiDAR module's weight box (about 30 g of nuts from the screw kit) and the front ballast tray (about 100 g of loose nuts and bolts) |
-| A strap or zip tie | The strap across the open rear of the battery cage. Zip ties are in the order (row 18). Velcro also works. |
 
 ### Software (all free)
 

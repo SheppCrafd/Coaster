@@ -103,10 +103,11 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "latency_tail_prob":       (0.02,  0.10,  "run",   "the chance that a loop step is 2 to 4 times slower (the Linux scheduler)"),
 
     # ---- set-up tolerances (fixed for each build) ----
-    "sensor_mount_height_m":   (0.093, 0.103, "build", "the real height of the sensor level (metres); the usual value is 0.101, and it varies with printing and assembly"),
-    "lidar_fwd_offset_m":      (0.083, 0.093, "build", "how far ahead of the driven axle the LiDAR scan starts (FRONT_MOUNT_CENTER_X = 83.5 mm; MEASURE this)"),
-    "sonar_fwd_offset_m":      (0.083, 0.093, "build", "how far ahead of the driven axle the ultrasonic head's spin axis is. It uses the same front mount as the LiDAR (FRONT_MOUNT_CENTER_X = 83.5 mm)"),
-    "sonar_arm_m":             (0.039, 0.045, "build", "how far the HC-SR04 transducer is from the spin axis (SONAR_ARM_RADIUS = 40.0 mm). The ping starts from a point that travels round this circle"),
+    # (each of these four ranges is centred on the built value in hardware/params.py; verify_fit.py checks it)
+    "sensor_mount_height_m":   (0.096, 0.106, "build", "the real height of the sensor level (metres); the usual value is 0.101, and it varies with printing and assembly"),
+    "lidar_fwd_offset_m":      (0.0785, 0.0885, "build", "how far ahead of the driven axle the LiDAR scan starts (FRONT_MOUNT_CENTER_X = 83.5 mm; MEASURE this)"),
+    "sonar_fwd_offset_m":      (0.0785, 0.0885, "build", "how far ahead of the driven axle the ultrasonic head's spin axis is. It uses the same front mount as the LiDAR (FRONT_MOUNT_CENTER_X = 83.5 mm)"),
+    "sonar_arm_m":             (0.037, 0.043, "build", "how far the HC-SR04 transducer is from the spin axis (SONAR_ARM_RADIUS = 40.0 mm). The ping starts from a point that travels round this circle"),
     "start_yaw_noise_deg":     (0.0,   2.0,   "run",   "the error in the start direction when the robot is put down (degrees)"),
     "mass_delta_g":            (-10.0, 10.0,  "build", "the leftover weight difference between the LiDAR build and the ultrasonic build, within the +-10 g limit"),
 

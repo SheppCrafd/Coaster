@@ -28,10 +28,10 @@ cross-check. It has not yet been updated for the current robot program. See
 | The shape of a cone | Each printed cone narrows towards the top: 101.6 mm across at the floor, 30 mm across at the top, and 228.6 mm tall. |
 | The LiDAR's return off a cone | The cone's width at the height where the beam arrives: the sensor height, plus any tilt of the scanning level over the distance travelled. |
 | The ultrasonic return off a cone | The nearest point of the cone's surface inside the beam, which on a smooth surface is also the point where the sound reflects straight back. If that point is below the beam's lower edge, the echo comes from where the lower edge meets the surface. |
-| The robot's outline | The deck, both drive wheels, the caster, and (with the ultrasonic sensor fitted) the full circle swept by its spinning head (`src/robot/footprint.py`). |
-| Touching a cone | Each part is tested at its own height against the cone's width there: the deck and caster at their lowest point, each wheel slice by slice round its circular side, and the ultrasonic head at its lowest point. |
+| The robot's outline | The clear plate's real shape (everything on top of it stays inside it), the parts under the plate, both drive wheels, the caster, and (with the ultrasonic sensor fitted) the full circle swept by its spinning head (`src/robot/footprint.py`). |
+| Touching a cone | Each part is tested at its own height against the cone's width there: the plate, the parts under it and the caster at their lowest points, each wheel slice by slice round its circular side, and the ultrasonic head at its lowest point. |
 | Touching a wall | The full reach of the outline, at the current direction. |
-| The sensor positions | Both sensors spin round the same axis, 88 mm ahead of the rear axle. The ultrasonic transducer circles 42 mm from that axis. |
+| The sensor positions | Both sensors spin round the same axis, 83.5 mm ahead of the rear axle and 101 mm above the floor. The ultrasonic transducer circles 40 mm from that axis. |
 | The blind slices | Each sensor's blind slice, measured from the 3D design by `hardware/verify_fit.py`, is blanked out in the same way in the simulation and in `src/robot/sensors.py`. |
 | The wheel sensors | Whole counts per wheel, at the robot's calibrated counts per wheel turn, decoded the way `odometry.py` decodes them. |
 | The gyro | 16-bit output (131 counts per degree per second), stopping at ±250 degrees per second, behind the MPU-6050's own 44 Hz smoothing filter. |
@@ -52,12 +52,12 @@ prints the whole table.)
 | Group | What varies |
 |---|---|
 | LiDAR | distance noise (5 to 30 mm), missed returns (0.5 to 4%), readings that look falsely close because of a bounce (0.5 to 3%), faint returns off a cone's curved face (0 to 6%), angle shake (0.2 to 2°), head speed (7 to 12 turns a second), tilt of the scanning level (±1.5°), and the blind slice where the cable leaves it (0 to 3° to each side) |
-| Ultrasonic | beam half-width (11 to 18°), echoes that bounce off two surfaces (2 to 12%), the dead zone close to the sensor (3 to 6 cm), head speed (0.9 to 1.6 turns a second) and its change from turn to turn (0 to 15%), error in the head's angle (0.3 to 3°), the speed of sound changing with the room temperature (±1.8%), and the blind slice behind the angle-sensor post (3.2 to 4.3° to each side) |
+| Ultrasonic | beam half-width (11 to 18°), echoes that bounce off two surfaces (2 to 12%), the dead zone close to the sensor (3 to 6 cm), head speed (0.9 to 1.6 turns a second) and its change from turn to turn (0 to 15%), error in the head's angle (0.3 to 3°), the speed of sound changing with the room temperature (±1.8%), and the blind slice behind the angle-sensor post (2.5 to 3.4° to each side) |
 | Vibration | angle shake that grows with speed and turning, extra distance noise (0 to 10 mm), and wobble in where the sensor points (0 to 1.5°) |
 | The drive | motor strength (0.93 to 1.08 after calibration), motor delay, the leftover sideways pull (±0.6° per second after trimming), floor grip and slipping, and the motor dead band |
 | Position tracking | gyro scale error (±0.4%), leftover constant gyro offset, gyro noise, wheel-sensor scale error from the wheel-radius tolerance (±0.8%), and jitter at the wheel-sensor signal edges |
 | Timing | delay of the control loop (20 to 90 ms), with occasional steps that are 2 to 4 times slower, and a loop rate of 40 to 50 steps a second |
-| Build tolerances | sensor height (98 ± 5 mm), how far forward the sensor sits (± 5 mm), the radius of the turning head (± 3 mm), error in the starting direction, and the ±10 g weight difference between the builds |
+| Build tolerances | sensor height (101 ± 5 mm), how far forward the sensor sits (83.5 ± 5 mm), the radius of the turning head (40 ± 3 mm), error in the starting direction, and the ±10 g weight difference between the builds |
 | The course | error in where each cone is placed (±3 cm), and the wall position relative to the tape (0 to 3 cm) |
 | Within a session | battery sag (the motors weaken by up to 10%) and floor dust (grip changes by up to 8%) |
 
@@ -74,6 +74,10 @@ separate), electrical interference from a bad ground, loose connectors, a dead s
 forbids it). The fix for any of these is to repair the robot.
 
 ## Results
+
+**These figures are from the previous chassis (run on 2026-10-12).** The printed parts were redesigned on 2026-10-15,
+and the full runs on the new design are still to be done. In a partial run on the new design (105 runs put down
+anywhere and 45 from the fixed start), every run succeeded.
 
 | Test | LiDAR | Ultrasonic | What it shows |
 |---|---|---|---|

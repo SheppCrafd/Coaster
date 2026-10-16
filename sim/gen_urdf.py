@@ -121,7 +121,7 @@ def main() -> None:
     <visual>
       <origin xyz="{m(P.DECK_CX):.4f} 0 {DECK_CZ:.4f}"/>
       <geometry><box size="{m(P.DECK_LEN_X):.4f} {m(P.DECK_WID_Y):.4f} {m(P.DECK_THICK):.4f}"/></geometry>
-      <material name="deck"><color rgba="0.85 0.85 0.88 1"/></material>
+      <material name="printed_body"><color rgba="0.85 0.85 0.88 1"/></material>
     </visual>
     <collision>
       <origin xyz="{BODY_CX:.4f} 0 {BODY_CZ:.4f}"/>

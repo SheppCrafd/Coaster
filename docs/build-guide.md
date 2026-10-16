@@ -197,11 +197,11 @@ the exact speed and corrects any pull to one side. The target speed is 0.25 m/s,
 
 ## 4. The ultrasonic head
 
-The HC-SR04 sound sensor sits on a turning part called `us_rotor`, inside `us_head_carrier`. A
-small servo motor (the FS90R) turns the rotor through two gears, with `us_pinion` on the
-servo's arm. The sensor's four wires pass through a slip ring, a connector that lets wires
-enter a spinning part without twisting. The AS5600 angle sensor sits on `us_gantry`. It
-reads a small magnet in the top of the rotor and tells the Pi the rotor's angle.
+The HC-SR04 sound sensor sits in `us_head`, which clips onto a turning part called
+`us_rotor`. A small servo motor (the FS90R) turns the rotor through two gears, with
+`us_pinion` on the servo's arm. The sensor's four wires pass through a slip ring, a connector
+that lets wires enter a spinning part without twisting. The AS5600 angle sensor sits on
+`us_gantry`. It reads a small magnet in the top of the rotor and tells the Pi the rotor's angle.
 
 ### HC-SR04 (through the slip ring)
 
@@ -240,28 +240,32 @@ AS5600 answering.
 
 ### Assembly
 
-Build this module on the bench first, then slide it onto the robot. Every screw is listed in
-`hardware/README.md` ("Screws" and "Assembly order", steps 7 to 12).
+Build this module on the bench first, then put it on the robot. Every screw is listed in
+`hardware/README.md` ("Screws", and "Building order" steps 9 to 18).
 
-1. Screw the servo into its pocket in `us_base`, with its shaft pointing up (2 screws, M2 × 8).
-2. Fit the servo's arm with the screw that comes with it. Leave `us_pinion` off for now.
-3. Screw the slip ring's flange onto the collar's rounded stub (2 screws, M2 × 6).
-4. Work on `us_rotor`:
-   - Screw on `us_head_carrier` (2 screws, M3 × 8).
-   - Drop the HC-SR04 in from the top and hold it with two short pieces of 1.75 mm filament.
-   - Fit the carrier top (2 screws, M3 × 16).
-   - Fit `us_counterweight` through its slot (2 screws, M3 × 16).
-   - Put M3 nuts in the small wells and drive the four M3 × 20 bolts up from below. This balances the rotor.
-   - Glue the round magnet into the top of the hub.
-5. Press the rotor onto the stub so that its boss sits in the slip ring's socket. A dab of dry
-   PTFE lubricant on the graphite face helps. Now turn the head so that it points to the side (about 90 degrees),
-   drop `us_pinion` over the arm, and turn it a little until its teeth mesh. Turn the head by hand. It should spin freely and the gears
-   should not bind. If it spins unevenly once the wires are fitted, move nuts between the wells.
-6. Screw the AS5600 onto `us_gantry` (2 screws, M3 × 8), then screw the gantry onto the base from
-   below (2 screws, M3 × 12). The chip should sit about 2 mm above the magnet. `i2cdetect`
-   should still show `36` while you turn the rotor.
-7. Slide the module onto the rail from the robot's right side until the latch clicks. Then push
-   the harness plug onto the dock (see "Swapping sensors" in `hardware/README.md`).
+1. Push the servo down into its opening in `us_base`, with its shaft pointing up and its flange
+   on the shelf (2 screws, M2 × 8, with nuts underneath).
+2. Trim the arms of the servo's cross-shaped arm to 19 mm from tip to tip. Fit it with the screw
+   that comes with the servo.
+3. Drop the slip ring's body into the stub, with its flange on top (3 screws, M3 × 8). Lead its
+   fixed-side wires down through the stub and out of the slot at the back of the collar.
+4. Press the round magnet into the pocket on top of `us_rotor`. Lower the rotor onto the stub,
+   threading the slip ring's turning wires up through its middle.
+5. Drop `us_pinion` over the servo's arm, and turn it a little until its teeth mesh with the rotor's.
+6. Put 1 to 5 M3 nuts in each of the four wells in the counterweight of `us_head`, and drive the
+   four M3 × 20 bolts up through them from below. Lower the head over the rotor until its two
+   fingers click into the groove.
+7. Drop the HC-SR04 into the head from the top, with its transducers facing outward, until the two
+   snaps click. Connect it to the slip ring's turning wires.
+8. Turn the head by hand. It should spin freely, and the gears should not bind. If it spins
+   unevenly once the wires are fitted, move nuts between the wells.
+9. Screw the AS5600 under the arm of `us_gantry`, chip facing down (2 screws, M3 × 8). Then screw
+   the gantry onto its post (2 screws, M3 × 16). The chip should sit about 2 mm above the magnet.
+   `i2cdetect` should still show `36` while you turn the head.
+10. Slide the 12 female jumper housings into the module's socket from its rear end, and tie the
+    wires to the loops on top with cable ties.
+11. Lower the module straight down onto the robot's body until both clips click (see "Swapping
+    sensors" in `hardware/README.md`). The wiring plugs itself in.
 
 ### Calibrate and test
 
@@ -306,9 +310,10 @@ comes with it.
    - checks each packet for damage (the "CRC-8" check)
    - turns each angle into the robot's anticlockwise convention
    - keeps the newest reading at each angle
-4. Screw the LD19 onto the pedestal on `lidar_base` (3 screws, M2.5 × 12), with its forward mark
-   pointing ahead. Fill the weight box and press on its lid. Slide the module onto the rail from the
-   robot's right side until the latch clicks, then push the harness plug onto the dock.
+4. Press three M2.5 nuts into the pockets in the top of `lidar_base`, and screw the LD19 onto them
+   (3 screws, M2.5 × 6), with its forward mark pointing ahead. Fill the weight wells and press on
+   `lidar_lid`. Slide the jumper housings into the socket. Then lower the module straight down
+   onto the robot's body until both clips click.
 5. Run `python -m src.robot.calibrate lidar`. It asks you to hold a dowel straight ahead and measures
    the remaining angle error (`LIDAR_FORWARD_OFFSET_DEG`). Then it asks you to hold the dowel on the
    robot's left and checks it reads +90°. The LD19 counts angles clockwise and the robot counts
@@ -329,8 +334,10 @@ These give the robot its own idea of how it is moving (`src/robot/odometry.py`).
 
 ### MPU-6050 turn sensor
 
-Screw the board flat to its pads on the deck, under the Pi, with the chip facing up (2 screws,
-M3 × 8). Its Z axis must point straight up, because the robot reads its turning from that axis.
+Screw the board flat to its pads under the undertray's spine, with the chip facing down (2 screws,
+M3 × 8). Its Z axis must be vertical, because the robot reads its turning from that axis. Upside
+down, the sensor counts turns the opposite way. The odometry calibration below finds this and sets
+`GYRO_SIGN` to match.
 
 | MPU-6050 | Pi |
 |---|---|
@@ -369,12 +376,12 @@ the turn sensor count. Paste those numbers into `odometry.py` and `hardware/para
 ## 7. Check the build
 
 - [ ] `python hardware/verify_fit.py` passes (run it on your laptop)
-- [ ] The LiDAR's scanning level and the HC-SR04's centre line are both 98 mm above the floor, within 3 mm
+- [ ] The LiDAR's scanning level and the HC-SR04's centre line are both 101 mm above the floor, within 3 mm
 - [ ] Both sensors point straight ahead when at rest, on the robot's centre line
-- [ ] Nothing except the sensor reaches the 98 mm level, and the wires run low
-- [ ] Everything on the deck is fastened and does not shift between runs
+- [ ] Nothing except the sensor reaches the 101 mm level, and the wires run low
+- [ ] Everything on the robot is fastened and does not shift between runs
 - [ ] You can reach the kill switch without chasing the robot
-- [ ] The robot weighs the same, within 10 g, with either module. Use spare nuts in the LiDAR module's weight box to match them. Write both weights down.
+- [ ] The robot weighs the same, within 10 g, with either module. Use spare nuts in the LiDAR module's weight wells to match them. Write both weights down.
 
 ---
 
@@ -477,16 +484,15 @@ map, so it is expected to fail there; it is a stress test only.
 ### Check the build geometry
 
 ```powershell
-python hardware/build_stl.py --plate-top 49.0   # render the parts from hardware/cad/sensorbot.scad
-python hardware/verify_fit.py                   # fit, clearance, and sim-vs-CAD checks -> hardware/FIT_REPORT.md
-python hardware/verify_assembly.py              # can it be put together in the build order? -> hardware/ASSEMBLY_REPORT.md
+python hardware/build_stl.py         # make the parts from hardware/cad/sensorbot.scad
+python hardware/verify_fit.py        # fit, clearance, and sim-vs-CAD checks -> hardware/FIT_REPORT.md
+python hardware/verify_assembly.py   # can it be put together in the build order? -> hardware/ASSEMBLY_REPORT.md
 ```
 
-`--plate-top` is the measured height of the chassis kit's acrylic plate (floor to
-top face, 40-52 mm); it changes the turret shim. `build_stl.py` needs OpenSCAD
-2025 or later on the PATH (or set `OPENSCAD`); `verify_fit.py` needs
-`pip install trimesh manifold3d shapely`. Every check must pass before printing,
-and after any change to `sensorbot.scad` or `params.py`.
+`build_stl.py` needs OpenSCAD 2025 or later on the PATH (or set `OPENSCAD`).
+`verify_fit.py` needs `pip install trimesh manifold3d shapely`. Every check must
+pass before printing, and after any change to `sensorbot.scad`, `kit_plate.scad`
+or `params.py`.
 
 ### Watch simulated runs
 

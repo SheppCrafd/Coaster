@@ -14,7 +14,7 @@ changes is the sensor module on the front of the robot. Build the course once an
   **Y** is the distance across the 12 ft width. The point `(0, 0)` is the start-end corner on the
   low-Y side.
 - **Walls.** Put a wall on all four sides, standing on the tape line. Each wall must be at least
-  20 cm tall, so it reaches the 98 mm height at which the sensors look. The robot works out where
+  20 cm tall, so it reaches the 101 mm height at which the sensors look. The robot works out where
   it is by looking at these walls, and the simulation assumes walls on every side with no gaps.
   Nothing else may stand in the arena.
   - The planned wall material is a roll of paper, held at each corner by a printed
@@ -57,7 +57,7 @@ There are 14 identical cones. You print them from `hardware/stl/cone.stl`, which
 
 - Each cone is **101.6 mm (4 in) across at the bottom, 30 mm across at the open top, and 228.6 mm
   (9 in) tall.**
-- The slope matters. At the 98 mm height of the sensors, a cone is about 71 mm across, and the
+- The slope matters. At the 101 mm height of the sensors, a cone is about 70 mm across, and the
   simulation treats the sensors as seeing exactly that.
 - Print all cones in one colour. The colours on the map are only labels.
 
@@ -101,7 +101,8 @@ drive. The simulation chooses its start spots by the same rule.
 - **Time out.** The robot has not succeeded after 80 seconds of driving. The 80 seconds start
   after the robot has worked out where it is.
 
-The robot's outline for these rules is the deck, both drive wheels, the caster, and, when the
+The robot's outline for these rules is the clear plate (everything on top of it stays inside its
+edge), the parts under it, both drive wheels, the caster, and, when the
 ultrasonic sensor is fitted, the circle that its spinning head sweeps out
 (`src/robot/footprint.py`). On the real robot, you decide whether it touched something by
 watching the video from above.
@@ -123,7 +124,7 @@ Gazebo world `sim/ros2_ws/src/lekiwi_sim/worlds/arena.sdf` is made from the same
 2. **Battery.** Check the motor battery reads **7.2 to 8.0 V**. If it is lower, swap in the charged
    pair and charge the other pair.
 3. **Sensor.** Check the right module for this run is on the front mount (see "The order of the
-   runs" below), that the latch clicked, and that the harness plug is pushed in.
+   runs" below), and that both of its clips clicked.
 4. **Weight.** At the first run of each session, and after every sensor swap, weigh the robot. It
    must match the recorded target within 10 g. Add or remove nuts in the LiDAR module's weight box
    to adjust it.
@@ -157,8 +158,8 @@ which sensor starts each session:
 | 6 | U L U L U L U L U L |
 
 Switching every run stops battery level, floor dust and time of day from lining up with one sensor.
-A swap needs no tools: unplug the harness, press the latch, and slide one module off and the other
-on. Then do the weight check (step 4).
+A swap needs no tools: push the tops of both clips forward, lift one module off, and press the other
+straight down until both clips click. Its wiring plugs itself in. Then do the weight check (step 4).
 
 ---
 
