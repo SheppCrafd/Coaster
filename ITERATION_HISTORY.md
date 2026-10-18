@@ -2866,3 +2866,11 @@ Decision: the simulator's build-tolerance ranges in `sim/domain_randomization.py
 The simulation re-run was stopped part-way, because the laptop ran short of memory. The runs that finished all succeeded: 43 LiDAR and 62 ultrasonic runs put down anywhere, and 24 LiDAR and 21 ultrasonic runs from the fixed start. The results tables in `docs/how-it-works.md` and `docs/simulation.md` say they come from the previous chassis until the full run is done.
 
 Not changed: the Gazebo and Isaac exports still use their old guess for the body's weight (1.15 kg). They are the unmaintained cross-check, and the simulation used for the results does not use the weight.
+
+### 2026-10-18: the "put down anywhere" run is done on the new design
+
+- The full "put down anywhere" run was done on 2026-10-16, after the printed parts were redesigned and the simulator's build ranges were centred on the new robot (200 runs per sensor, written to `sim/results/rl_eval.csv` and the ten `shard_*.csv` files).
+- LiDAR cleared 197 of 200 (98.5%), with 0 cone touches, 1 wall touch and 2 time outs. Ultrasonic cleared 199 of 200 (99.5%), with 0 cone touches, 0 wall touches and 1 time out. The average closest approach to a cone is 17.8 cm (LiDAR) and 18.7 cm (ultrasonic). The success counts are the same as the run on the previous chassis (2026-10-12); the closest approaches are about 1.2 cm larger.
+- `docs/how-it-works.md` and `docs/simulation.md` now say the "put down anywhere" row is from the new design, with the new closest-approach figures.
+- Still to run on the new design: the full fixed-start run (only 45 runs, all succeeded) and the different-cone-layout check. Those rows still come from the previous chassis.
+- Nothing was retrained: the controller is rule-based.

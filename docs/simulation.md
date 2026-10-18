@@ -75,13 +75,14 @@ forbids it). The fix for any of these is to repair the robot.
 
 ## Results
 
-**These figures are from the previous chassis (run on 2026-10-12).** The printed parts were redesigned on 2026-10-15,
-and the full runs on the new design are still to be done. In a partial run on the new design (105 runs put down
-anywhere and 45 from the fixed start), every run succeeded.
+**The "put down anywhere" row is from the new design (run on 2026-10-16, after the printed parts were redesigned on
+2026-10-15 and the simulator's build ranges were centred on the new robot).** The other rows are from the previous
+chassis (run on 2026-10-12) and are still to be re-run on the new design. In a partial run on the new design (45 runs
+from the fixed start), every run succeeded.
 
 | Test | LiDAR | Ultrasonic | What it shows |
 |---|---|---|---|
-| **Put down anywhere** (`--course random`) | **197 of 200 succeeded (98.5%)**: 0 cone touches, 1 wall touch, 2 time outs (average closest approach 16.6 cm) | **199 of 200 succeeded (99.5%)**: 0 cone touches, 0 wall touches, 1 time out (average closest approach 17.4 cm) | The real procedure: started anywhere by the placement rule, facing any direction. This is the prediction for the 60 real runs. |
+| **Put down anywhere** (`--course random`) | **197 of 200 succeeded (98.5%)**: 0 cone touches, 1 wall touch, 2 time outs (average closest approach 17.8 cm) | **199 of 200 succeeded (99.5%)**: 0 cone touches, 0 wall touches, 1 time out (average closest approach 18.7 cm) | The real procedure: started anywhere by the placement rule, facing any direction. This is the prediction for the 60 real runs. |
 | **One fixed start** (`--course hero`) | **60 of 60 succeeded** (average closest approach 16.7 cm) | **60 of 60 succeeded** (average closest approach 16.9 cm) | One fixed start position, as a reference. |
 | **A different cone layout** (`--course heldout`) | about 5% | about 5% | A layout the robot was not given. Measured earlier, before the latest corrections. |
 
