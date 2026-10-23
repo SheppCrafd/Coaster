@@ -105,7 +105,7 @@ Links, prices and backups are in `docs/bill-of-materials.md`.
 
 ### 1.3 Make the 3D designs and check them (on the laptop)
 **Measure first.** The printed parts are made to fit your exact chassis kit. Before you print the base, measure everything in the first three rows of the table in step 3.4 and type the numbers in as that step says. Printing before you do may give you parts that do not fit.
-- [ ] Run `python hardware/build_stl.py`. It should make 13 parts without an error.
+- [ ] Run `python hardware/build_stl.py`. It should make 14 parts without an error.
 - [ ] Run `python hardware/verify_fit.py` and `python hardware/verify_assembly.py`. **Every check must say PASS.** If one fails, stop. Fix the design file `hardware/cad/sensorbot.scad`, and fix the matching number in `hardware/params.py`.
 - [ ] Run `python sim/gen_urdf.py`. It should print `XML OK`. Then run `python sim/gen_usd.py`. It should print `USD opens clean`.
 
@@ -114,7 +114,7 @@ What each part does is in `hardware/README.md`. Print in PLA plastic, with 0.2 m
 least 3 walls and at least 25% infill. Every part prints without supports, lying the way its
 file is already turned.
 - [ ] **Print the `fit_test` piece first.** Test each of its eight fits with your real parts, as "The test piece" in `hardware/README.md` describes. If anything is too tight or too loose, change the number it names in `hardware/cad/sensorbot.scad`, run `build_stl.py` again, and print a new test piece.
-- [ ] Parts for the base: `body`, `roof`, `undertray`.
+- [ ] Parts for the base: `body`, `roof`, `undertray`, `driver_tray`.
 - [ ] Parts for the ultrasonic module: `us_base`, `us_gantry`, `us_rotor`, `us_head`, `us_pinion`.
 - [ ] Parts for the LiDAR module: `lidar_base`, `lidar_lid`.
 - [ ] 14 `cone` parts and 4 `wall_corner` parts. Before you print the wall corners, set `paper_gap` in `sensorbot.scad` to the thickness of your paper plus a little room.
@@ -145,7 +145,7 @@ ultrasonic results would be unfair, and the experiment would be testing the wall
 
 Follow the building order in `hardware/README.md`. It lists every screw and its size.
 - [ ] Put the chassis together using the motors with wheel-turn sensors (not the plain motors from the kit), the two rear wheels, and the front caster wheel.
-- [ ] Build the base in the order in `hardware/README.md` (steps 1 to 8). The turn sensor and the motor driver go under the undertray first. Then the body and the undertray are screwed together through holes the plate already has, so nothing needs drilling. The battery holder then clicks up into its cage, the power bank slides into the body from the rear, and the roof goes on last, with the Pi under it.
+- [ ] Build the base in the order in `hardware/README.md` (steps 1 to 8). The turn sensor goes under the undertray and the motor driver goes on its tray first. Then the body and the undertray are screwed together through holes the plate already has, so nothing needs drilling. The battery holder then clicks up into its cage, the power bank slides into the body from the rear, the driver tray (with the motor driver on it) lowers onto the power bank, and the roof goes on last, with the Pi under it.
 - [ ] **Balance check, before the first drive.** Put the robot on a table with the wheels and the front caster down. Fit the sensor module you plan to use. Push the robot forward sharply by hand, then pull it back. The front caster must stay on the table. If it lifts, stop: weigh the bought parts and type the real weights into `MASS_G` in `hardware/verify_fit.py`, then run `verify_fit.py` again to see why. Do the check again with the other module.
 - [ ] Build the arena: tape the outline of the floor area, stand the walls on the tape, and tape a ruler flat in one corner.
 - [ ] Place the 14 cones where `docs/procedure.md` ("The course") says. Draw around each base so a cone can go back to the same spot. Tape the circle for the goal.

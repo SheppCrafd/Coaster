@@ -315,7 +315,7 @@ def main() -> None:
               f"{outside:.1f} mm^2 outside")
     # each box fits its part exactly: the part, cut to the box, reaches all four sides, and its lowest point is z0
     owners = {"undertray_cage": "undertray", "undertray_tab_left": "undertray", "undertray_tab_right": "undertray", "undertray_mid": "undertray",
-              "undertray_front": "undertray", "switch_clip": "undertray", "l298n": "l298n", "gy521": "gy521"}
+              "undertray_front": "undertray", "switch_clip": "undertray", "gy521": "gy521"}
     for name, owner in owners.items():
         x0, x1, y0, y1, z0 = P.OUTLINE[name]
         m = asm[owner] if owner in asm else kit[owner]

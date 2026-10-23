@@ -1,7 +1,7 @@
 # Printed parts
 
-Ten 3D-printed parts hold the sensors and electronics on a 2-wheel chassis kit with a front
-caster wheel. Three make up the base, five make up the ultrasonic module, and two make up the
+Eleven 3D-printed parts hold the sensors and electronics on a 2-wheel chassis kit with a front
+caster wheel. Four make up the base, five make up the ultrasonic module, and two make up the
 LiDAR module. Three more things are printed as well: one test piece for your printer, and the
 course props (`cone` and `wall_corner`). Everything is printed in PLA plastic.
 
@@ -51,7 +51,8 @@ python hardware/verify_assembly.py   # every check must say PASS
 | **The base** | |
 | `body` | Sits on the clear plate, 1.5 mm inside its edge all round. The power bank lies on its floor, between two low walls, and slides in through a slot in the rear panel. A wiring channel 9 mm wide runs along each side, outside those walls. The body also carries the jumper-wire dock (2 rows of 6 pins, on the right), the two pins that line up a sensor module, and the two clips that hold it down. The roof covers the rear part. The sensor module sits on the front part. |
 | `roof` | The flat lid over the rear of the body. The Pi hangs under it, upside down, on four posts. It has vents over the Pi's processor and a notch to reach the Pi's microSD card. |
-| `undertray` | Hangs under the clear plate. It has a cage behind the motors for the 18650 battery holder, a clip for the battery's on/off switch, a spine between the motors that carries the GY-521 turn sensor, and a frame in front that carries the L298N motor driver. Eight screws clamp the body and the undertray together through the plate. |
+| `undertray` | Hangs under the clear plate. It has a cage behind the motors for the 18650 battery holder, a clip for the battery's on/off switch, a spine between the motors that carries the GY-521 turn sensor, and two arms in front that reach the screws beside the caster. Eight screws clamp the body and the undertray together through the plate. |
+| `driver_tray` | Carries the L298N motor driver. A ring rests on top of the power bank, round the board, with four posts that hold it by its screw holes. The board's parts face down, its parts hang through the ring onto the bank, and its heat sink hangs behind the bank. Behind the bank the ring's −Y side rests on the wall beside it. It sits under the Pi's microSD end, toward the −Y side. |
 | **Ultrasonic module** | |
 | `us_base` | The module's plate. It drops onto the body. It carries the collar and stub the head turns on, the slip ring (hanging inside the stub), the servo, the post for the gantry, and the socket for the jumper wires. |
 | `us_rotor` | The turning part. A disc rests on the collar, with a 33-tooth gear above it. The head clips onto its neck, and the angle sensor's magnet sits in the top of its hub. A small tube in it turns the slip ring's turning end. |
@@ -133,7 +134,7 @@ The base:
 
 1. On the bench, screw the GY-521 turn sensor under the undertray's spine, chip facing down
    (2 screws, M3 × 8).
-2. Screw the L298N motor driver under the undertray's front frame, upside down (4 screws, M3 × 8).
+2. On the bench, screw the L298N motor driver onto the four posts of the `driver_tray`, from above, with its parts facing down and its heat sink at the end nearer the tray's rear edge (4 screws, M3 × 8).
 3. Slide the 12 male jumper housings (2 rows of 6, pins up) into the body's dock from its rear
    end, until they click past the small bumps.
 4. Press a nut into each six-sided pocket under the undertray: M2.5 at the five M2.5 holes, M2 at
@@ -144,7 +145,8 @@ The base:
    on/off switch up into its clip behind the cage until it clicks.
 6. Slide the power bank in through the slot in the body's rear panel, with its USB end towards
    you. Lift it a little as it passes over the low ridge just inside the slot. Once it is all the
-   way in, it drops down behind the ridge, which keeps it in.
+   way in, it drops down behind the ridge, which keeps it in. Then lower the driver tray, with the
+   motor driver on it, straight down onto the power bank. The heat sink goes down behind the bank.
 7. On the bench, screw the Pi upside down onto the four posts under the roof, with its microSD
    end at the rear (4 screws, M2.5 × 6, with nuts).
 8. Plug in the wires (see `docs/build-guide.md`). Lower the roof straight down onto the body, and

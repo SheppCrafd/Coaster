@@ -75,7 +75,9 @@ imu_pcb = [21.0, 15.5]; imu_hole_sp = 15.0; imu_hole_off = 5.6;   // MEASURED: t
 imu_hole_d = 3.0;       // MEASURED: the diameter of its holes (M3)
 // The L298N motor driver
 l298_sq = 43.5; l298_hole = 36.5; l298_hole_d = 3.0;   // MEASURED: the board, the distance between its holes, and their diameter (M3)
-l298_h = 27.0;          // NOT MEASURED: from the solder side of the board to the bottom of the heat sink
+l298_h = 26.1;          // from the solder side of the board to the bottom of the heat sink (ls_h + the board)
+ls_w = 16.0; ls_d = 25.0; ls_h = 24.5;   // MEASURED from a photo (about +-2): the heat sink's length along the board, its depth (ls_d is a guess), its height
+l298_low = 16.0;        // MEASURED from a photo (about +-2): the tallest part on the board other than the heat sink (the screw terminals)
 // The Raspberry Pi 4 (from its mechanical drawing)
 pi_pcb = [85, 56]; PI_PCB = 1.5;   // MEASURED: the thickness of the board
 pi_tall = 16.0;         // the tallest part on the board (the USB and network sockets)
@@ -146,6 +148,7 @@ FLOOR_TOP = 53.5;                               // the top of the floor, where t
 BANK_X1 = 101.5;  BANK_X0 = BANK_X1 - BANK[0] - 2*T_SLIDE;   // the bank's space: from -42.1 to 101.5. Its USB end faces the rear,
                                                 // where its cable has room under the Pi (it slides in from the rear)
 BANK_HY = BANK[1]/2 + T_SLIDE;                  // 34.3
+BANK_PORT_Y0 = 8.0;                             // the bank's USB port is on its +Y side: the cable needs the room from here to the bank's edge
 BANK_Z0 = FLOOR_TOP;  BANK_Z1 = BANK_Z0 + BANK[2];   // 53.5 to 68.5
 IN_W = 2.0;  IN_Y1 = BANK_HY + IN_W;            // the walls each side of the bank, from 34.3 to 36.3
 GUIDE_TOP = 67.0;                               // the top of those walls
@@ -258,10 +261,15 @@ CG_HYi = batt[1]/2 + T_SLIDE;  CG_W = 2.0;
 CG_Z0 = UT_Z1 - 0.5 - batt[2] - 2.0;            // 23.5: the bottom of the cage, with the snap bumps under the holder
 BATT_Z0 = CG_Z0 + 2.0;                          // 25.5: the underside of the holder
 SPINE_Z0 = UT_Z1 - 6;                           // the spine is 6 deep
-L298_X0 = 28.0;                                 // the rear edge of the L298N board
-L298_HOLES = [for(i=[0,1]) for(j=[-1,1]) [L298_X0 + (l298_sq - l298_hole)/2 + i*l298_hole, j*l298_hole/2]];
-FR_Z0 = UT_Z1 - 4;                              // the motor driver's frame is 4 deep
-L298_Z1 = FR_Z0 - 3.8;  L298_Z0 = L298_Z1 - 1.6;   // the L298N board, upside down under the frame: 36.6 to 38.2
+FR_Z0 = UT_Z1 - 4;                              // the two arms at the front of the undertray are 4 deep
+// The L298N motor driver lies over the rear of the power bank, parts down, with its heat sink hanging behind the bank. It sits on
+// four posts on a ring tray that rests on the bank. The tray is its own printed part, and the body and roof are not changed for it.
+LB_X0 = -65.5;  LB_Y0 = -34.0;                  // the board's rear corner on the -Y side: its heat sink end is toward the rear
+L298_Z0 = BANK_Z1 + l298_low;                   // 84.5: the underside of the board; its parts hang 16 below it, down onto the bank
+L298_Z1 = L298_Z0 + 1.6;                        // the board's top face, where the screw heads are
+L298_HOLES = [for(i=[0,1]) for(j=[0,1]) [LB_X0 + (l298_sq - l298_hole)/2 + i*l298_hole, LB_Y0 + (l298_sq - l298_hole)/2 + j*l298_hole]];
+LT_Z0 = GUIDE_TOP;  LT_Z1 = BANK_Z1 + 2.0;  LT_T = LT_Z1 - LT_Z0;   // the ring tray: its top is 2 above the bank; it is 3.5 thick, with a recess in its underside over the bank
+LT_R = 5.0;                                     // the ring is this wide outside the board's edge
 IMU_X = 3.0;                                    // the GY-521, upside down under the spine, near the axle
 IMU_PAD_Z0 = SPINE_Z0 - 2.5;
 IMU_HX = IMU_X - imu_pcb[1]/2 + imu_hole_off;
@@ -425,14 +433,9 @@ module roof(){
 
 // ================= THE UNDERTRAY =================
 // It hangs under the clear plate: the battery cage behind the motors, a spine between them, and the motor driver's frame in front.
+UT_ARM_X = 67.5;                                // where the spine ends and the two front arms start
 module ut_frame2d(){
-  difference(){
-    union(){
-      rr(L298_X0-2, L298_X0+l298_sq+2, -l298_sq/2-2, l298_sq/2+2, 3);
-      for(s=[1,-1]) hull(){ translate([L298_X0+l298_sq-4, s*12]) circle(r=4); translate([SB[6][0], s*abs(SB[6][1])]) circle(r=5); }
-    }
-    rr(L298_X0+6, L298_X0+l298_sq-6, -12, 12, 3);
-  }
+  for(s=[1,-1]) hull(){ translate([UT_ARM_X, s*12]) circle(r=4); translate([SB[6][0], s*abs(SB[6][1])]) circle(r=5); }
 }
 module undertray(){
   difference(){
@@ -446,13 +449,12 @@ module undertray(){
       // the tabs for the K6 and K7 screws
       for(s=[1,-1]) slab(CG_X1i+CG_W-E, SB[0][0]+4, s*SB[0][1]-4, s*SB[0][1]+4, UT_Z1-3.5, UT_Z1, 2, 0);
       for(s=[1,-1]) slab(SB[2][0]-4, SB[2][0]+4, s>0 ? CG_HYi+CG_W-E : -abs(SB[2][1])-3.5, s>0 ? abs(SB[2][1])+3.5 : -CG_HYi-CG_W+E, UT_Z1-3.5, UT_Z1, 2, 0);
-      // the spine, from the cage forward between the motors to the driver's frame
-      slab(CG_X1i+CG_W-E, L298_X0+E, -9, 9, SPINE_Z0, UT_Z1, 2, 0);
+      // the spine, from the cage forward between the motors to the two front arms
+      slab(CG_X1i+CG_W-E, UT_ARM_X+E, -9, 9, SPINE_Z0, UT_Z1, 2, 0);
       // the pads that hold the GY-521 turn sensor
       for(s=[1,-1]) cyl(IMU_HX, s*imu_hole_sp/2, IMU_PAD_Z0, SPINE_Z0+E, 6);
-      // the motor driver's frame and its four posts
+      // the two front arms, out to the screws beside the caster
       translate([0,0,FR_Z0]) linear_extrude(UT_Z1-FR_Z0) ut_frame2d();
-      for(p=L298_HOLES) cyl(p[0],p[1],L298_Z1,FR_Z0+E,7);
       // the clip for the battery's on/off switch, behind the cage
       difference(){ box(SW_X[0]-1.6, CG_X0i-CG_W+E, -isw[0]/2-1.6, isw[0]/2+1.6, UT_Z1-isw[1]-2.1, UT_Z1);
                     box(SW_X[0], SW_X[1], -isw[0]/2-0.15, isw[0]/2+0.15, UT_Z1-isw[1]-2.1-O, UT_Z1-0.5);
@@ -466,9 +468,29 @@ module undertray(){
                 nutp(b[0],b[1],nz0-O,nt(b[2])+0.2+O,b[2]); }
     // notches for the battery leads, open at the bottom, in the front and rear walls of the cage
     for(x=[CG_X1i-O, CG_X0i-CG_W-O]) box(x, x+CG_W+2*O, -6, 6, CG_Z0-O, UT_Z1-6);
-    // small holes for the L298N and GY-521 screws (they cut their own thread)
-    for(p=L298_HOLES) hole(p[0],p[1],L298_Z1-O,UT_Z1-1.0,P_M3);
+    // small holes for the GY-521 screws (they cut their own thread)
     for(s=[1,-1]) hole(IMU_HX,s*imu_hole_sp/2,IMU_PAD_Z0-O,UT_Z1-1.5,P_M3);
+  }
+}
+
+// ================= THE DRIVER TRAY =================
+// A ring that rests on the power bank, round the L298N's edge, with four posts that carry the board by its screw holes.
+// The board's parts hang down through the ring (they are 16 tall, so the posts lift it that high); the heat sink hangs behind
+// the bank. Behind the bank the ring's -Y side rests on the wall beside it (the ring is thick enough to reach it, and has a 1.5
+// deep recess underneath where it lies on the bank).
+module lt_outer2d(){ rr(LB_X0-LT_R, LB_X0+l298_sq+LT_R, LB_Y0-LT_R, LB_Y0+l298_sq+LT_R, 3); }
+module lt_window2d(){ rr(LB_X0-0.5, LB_X0+l298_sq+0.5, LB_Y0-0.5, LB_Y0+l298_sq+0.5, 2); }
+module driver_tray(){
+  difference(){
+    union(){
+      translate([0,0,LT_Z0]) linear_extrude(LT_T) intersection(){ offset(delta=-WALL-0.6) body2d(); union(){ difference(){ lt_outer2d(); lt_window2d(); } for(p=L298_HOLES) hull(){ translate(p) circle(d=7); translate([p[0] + (p[0] < LB_X0+l298_sq/2 ? -6 : 6), p[1] + (p[1] < LB_Y0+l298_sq/2 ? -6 : 6)]) circle(d=2); } } }
+      // the posts under the board's four screw holes
+      for(p=L298_HOLES) cyl(p[0],p[1],LT_Z0,L298_Z0,7.0,48);
+    }
+    // the recess in the underside, where the ring lies on the power bank
+    box(LB_X0-LT_R-1, BANK_X1, -BANK_HY+0.3, BANK_HY, LT_Z0-O, BANK_Z1+0.05);
+    // the small holes for the screws: they cut their own thread in the posts
+    for(p=L298_HOLES) hole(p[0],p[1],L298_Z0-6.4-1.0,L298_Z0+O,P_M3);
   }
 }
 
@@ -724,7 +746,7 @@ module wall_corner(){
 
 // ================= THE PARTS YOU BUY, as simple blocks (for the assemblies and the checks) =================
 module b_bank(){ box(BANK_X0+T_SLIDE, BANK_X1-T_SLIDE, -BANK[1]/2, BANK[1]/2, BANK_Z0, BANK_Z1); }
-module b_bank_plug(){ box(BANK_X0-bank_plug_l, BANK_X0, -BANK[1]/2+4, BANK[1]/2-4, BANK_Z0+1, BANK_Z1); }   // the room the bank's cable needs (a port is at least 4 in from its sides)
+module b_bank_plug(){ box(BANK_X0-bank_plug_l, BANK_X0, BANK_PORT_Y0, BANK[1]/2-4, BANK_Z0+1, BANK_Z1); }   // the room the bank's cable needs: its port is on the +Y side (measured from a photo, about +-5)
 module b_batt(){ box(CG_X0i+T_SLIDE, CG_X1i-T_SLIDE, -batt[1]/2, batt[1]/2, BATT_Z0, BATT_Z0+batt[2]); }
 module b_switch(){ box(SW_X[0]+0.15, SW_X[1]-0.15, -isw[0]/2, isw[0]/2, UT_Z1-0.5-isw[1], UT_Z1-0.5); }
 module b_pi(){
@@ -732,10 +754,13 @@ module b_pi(){
   box(PI_X0+3, PI_X0+pi_pcb[0]-24, PI_Y_GPIO+6, PI_Y_USBC-3, PI_Z0-3, PI_Z0);              // the small parts under it
   box(PI_X0+pi_pcb[0]-23, PI_X0+pi_pcb[0]+2, PI_Y_GPIO+2, PI_Y_USBC-2, PI_Z0-pi_tall, PI_Z0);   // the USB and network sockets
   box(PI_HDR[0], PI_HDR[1], PI_HDR[2], PI_HDR[3], PI_Z0-2.5-dp_len, PI_Z0);                // the jumper housings on its pins
-  box(PI_USBC_X-usbc_w/2, PI_USBC_X+usbc_w/2, PI_Y_USBC-7, PI_Y_USBC+usbc_l, PI_Z0-usbc_h, PI_Z0);   // the USB-C plug
+  box(PI_USBC_X-4.5, PI_USBC_X+4.5, PI_Y_USBC-7.35, PI_Y_USBC, PI_Z0-3.3, PI_Z0);                  // the USB-C socket, 7.35 deep and 3.3 tall (the Pi 4's drawing)
+  box(PI_USBC_X-usbc_w/2, PI_USBC_X+usbc_w/2, PI_Y_USBC, PI_Y_USBC+usbc_l, PI_Z0-usbc_h, PI_Z0);   // the USB-C plug, outside the board's edge
 }
-module b_l298(){ box(L298_X0, L298_X0+l298_sq, -l298_sq/2, l298_sq/2, L298_Z0, L298_Z1);
-                 box(L298_X0+1, L298_X0+l298_sq-1, -l298_sq/2+1, l298_sq/2-1, L298_Z1-l298_h, L298_Z0); }
+module b_l298(){ box(LB_X0, LB_X0+l298_sq, LB_Y0, LB_Y0+l298_sq, L298_Z0, L298_Z1);                                  // the board
+                 difference(){ box(LB_X0+1, LB_X0+l298_sq-1, LB_Y0+1, LB_Y0+l298_sq-1, L298_Z0-l298_low, L298_Z0);       // its parts, all as tall as the tallest,
+                   for(p=L298_HOLES) box(p[0]-5.5, p[0]+5.5, p[1]-5.5, p[1]+5.5, L298_Z0-l298_low-O, L298_Z0+O); }          // but not round its four screw holes
+                 box(LB_X0+1.5, LB_X0+1.5+ls_w, LB_Y0+l298_sq/2-ls_d/2, LB_Y0+l298_sq/2+ls_d/2, L298_Z0-ls_h, L298_Z0); }   // the heat sink, at the rear end
 module b_imu(){ box(IMU_X-imu_pcb[1]/2, IMU_X+imu_pcb[1]/2, -imu_pcb[0]/2, imu_pcb[0]/2, IMU_Z0, IMU_Z1);
                 box(IMU_X-imu_pcb[1]/2, IMU_X-imu_pcb[1]/2+2.6, -imu_pcb[0]/2+0.5, imu_pcb[0]/2-0.5, IMU_Z0-2.5-dp_len, IMU_Z0); }
 module b_ld19(){ box(AXIS_X-ld_body/2, AXIS_X+ld_body/2, -ld_body/2, ld_body/2, MOD_Z1, MOD_Z1+ld_h);
@@ -763,7 +788,7 @@ FASTENERS = concat(
  [for(i=[0:3]) [str("RF",i+1),"M2.5",8,"pan",[ROOF_SCR[i][0],ROOF_SCR[i][1],ROOF_Z1-CB_M25_H+CB_ADD_H],[0,0,-1],[["roof","clearance"],["body","pilot"]]]],
  [for(i=[0:3]) [str("PI",i+1),"M2.5",6,"pan",[PI_HOLES[i][0],PI_HOLES[i][1],ROOF_Z1-CB_M25_H+CB_ADD_H],[0,0,-1],
    [["roof","clearance"],["RPi4","bought:Raspberry Pi 4 PCB"],["loose_nut","nut"]]]],
- [for(i=[0:3]) [str("LN",i+1),"M3",8,"pan",[L298_HOLES[i][0],L298_HOLES[i][1],L298_Z0],[0,0,1],[["L298N","bought:L298N module PCB"],["undertray","pilot"]]]],
+ [for(i=[0:3]) [str("LN",i+1),"M3",8,"pan",[L298_HOLES[i][0],L298_HOLES[i][1],L298_Z1],[0,0,-1],[["L298N","bought:L298N module PCB"],["driver_tray","pilot"]]]],
  [for(i=[0:1]) let(s=i==0?-1:1) [str("IMU",i+1),"M3",8,"pan",[IMU_HX,s*imu_hole_sp/2,IMU_Z0],[0,0,1],[["GY521","bought:GY-521 PCB"],["undertray","pilot"]]]],
  [for(i=[0:1]) let(s=i==0?-1:1) [str("US_SV",i+1),"M2",8,"pan",[SV_X,SV_YC+s*sv_hole_sp/2,SV_FL_Z+sv_flange_t],[0,0,-1],
    [["FS90R","bought:FS90R mounting flange"],["us_base","clearance"],["loose_nut","nut"]]]],
@@ -796,7 +821,10 @@ assert(FLOOR_TOP - cbh("M2.5") + CB_ADD_H - 12 <= UT_Z1 - 3.5 - NUT_M25_T, "SB M
 assert(FLOOR_TOP - cbh("M2.5") + CB_ADD_H - 12 <= SPINE_Z0, "SB C1 does not pass its nut");
 assert(FLOOR_TOP - cbh("M2") + CB_ADD_H - 12 <= SPINE_Z0, "SB C3 does not pass its nut");
 assert(FLOOR_TOP - cbh("M3") + CB_ADD_H - 12 <= FR_Z0, "SB M3 x 12 does not pass its nut");
-assert(L298_Z0 + 8 <= PB - 1.0 && eng_ok(PB, L298_Z1, 3), "LN M3 x 8");
+assert(L298_Z1 - 8 >= LT_Z1 + 1.0 && eng_ok(L298_Z0, L298_Z1 - 8, 3), "LN M3 x 8");
+assert(L298_Z0 - l298_low >= BANK_Z1, "the L298N's parts rest on the power bank");
+assert(L298_Z0 - ls_h >= FLOOR_TOP + 1.0, "the L298N's heat sink reaches the floor");
+assert(LB_X0 + 1.5 + ls_w <= BANK_X0 - 1.0, "the L298N's heat sink is not behind the power bank");
 assert(IMU_Z0 + 8 <= PB - 1.0 && (IMU_Z0 + 8) - IMU_Z1 >= 6, "IMU M3 x 8");
 assert(ROOF_Z1 - CB_M25_H + CB_ADD_H - 6 <= PI_Z0 - NUT_M25_T, "PI M2.5 x 6 does not pass its nut");
 assert((ROOF_Z1 - CB_M25_H + CB_ADD_H - 8) <= ROOF_BOSS_Z - 5 && ROOF_BOSS_Z - 8 < ROOF_Z1 - CB_M25_H + CB_ADD_H - 8 - 0.5, "RF M2.5 x 8");
@@ -823,7 +851,7 @@ assert(BAL_TOP <= Z_PLANE - 5 - 0.5, "the LiDAR's weight box reaches the band th
 assert(AXIS_X + SONAR_SWEPT_R <= x_front - 1.0, "the ultrasonic head reaches past the front of the plate");
 
 // ================= ASSEMBLIES, AND CHOOSING WHICH PART TO MAKE =================
-module asm_base(){ color("Gainsboro") body(); color("WhiteSmoke") roof(); color("Silver") undertray(); }
+module asm_base(){ color("Gainsboro") body(); color("WhiteSmoke") roof(); color("Silver") undertray(); color("Khaki") driver_tray(); }
 module asm_bought(){ color("DarkSlateGray") b_bank(); color("DimGray") b_batt(); color("Green") b_pi(); color("Red") b_l298(); color("Blue") b_imu(); }
 module asm_us(){ asm_base(); asm_bought(); color("Orange"){ us_base(); us_gantry();
   translate([SV_X,0,0]) rotate([0,0,PIN_PHASE - rot_a*Z_ROTOR/Z_PINION]) translate([-SV_X,0,0]) us_pinion();
@@ -837,6 +865,7 @@ else if (part=="asm_lidar") asm_lidar();
 else if (part=="body") on_bed(PT) body();
 else if (part=="roof") rotate([180,0,0]) translate([0,0,-ROOF_Z1]) roof();                 // printed with its flat top on the bed
 else if (part=="undertray") rotate([180,0,0]) translate([0,0,-UT_Z1]) undertray();         // printed with its top face on the bed
+else if (part=="driver_tray") on_bed(LT_Z0) driver_tray();                               // printed with the ring flat on the bed, the posts up
 else if (part=="us_base") on_bed(MOD_Z0) us_base();
 else if (part=="us_gantry") rotate([90,0,0]) translate([0,-GT_Y0,0]) us_gantry();
 else if (part=="us_rotor") on_bed(Z_THRUST) us_rotor();

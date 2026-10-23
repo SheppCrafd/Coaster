@@ -142,9 +142,8 @@ OUTLINE = {
     "undertray_tab_left":  (-38.8, -30.8, 39.8, 46.0, 42.5),     # its two side tabs
     "undertray_tab_right": (-38.8, -30.8, -46.0, -39.8, 42.5),
     "undertray_mid":   (-22.3, 28.0, -28.1, 28.1, 37.5),     # the spine, its front tabs and the turn sensor's pads
-    "undertray_front": (26.0, 90.6, -44.5, 44.5, 38.2),      # the motor driver's frame
+    "undertray_front": (26.0, 90.5, -44.5, 44.5, 40.0),      # the spine's front part and the two arms to the caster screws
     "switch_clip":     (-76.0, -66.9, -11.6, 11.6, 30.9),    # the clip for the battery's on/off switch
-    "l298n":           (28.0, 71.5, -21.75, 21.75, 11.2),    # the motor driver, upside down under the frame
     "gy521":           (-4.75, 10.75, -10.5, 10.5, 19.4),    # the turn sensor and the jumper housings on its pins
     "motor_left":      (MOTOR_X0, MOTOR_X1, MOTOR_IN_Y, TRACK_WIDTH / 2 - WHEEL_WIDTH / 2, MOTOR_Z0),
     "motor_right":     (MOTOR_X0, MOTOR_X1, -(TRACK_WIDTH / 2 - WHEEL_WIDTH / 2), -MOTOR_IN_Y, MOTOR_Z0),

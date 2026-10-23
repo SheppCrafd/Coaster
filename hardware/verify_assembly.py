@@ -49,10 +49,10 @@ KIT = ["plate", "motor_left", "motor_right", "wheel_left", "wheel_right", "caste
 # "kit" = the clear plate, the motors, the wheels and the caster.
 STAGES = {
     "IMU": ["undertray"],                                                   # on the bench
-    "LN": ["undertray", "gy521"],                                           # on the bench
-    "SB": ["kit", "undertray", "gy521", "l298n", "body", "battery_holder", "dock_housings"],
+    "LN": ["driver_tray", "l298n"],                                         # on the bench: the board is screwed to the tray
+    "SB": ["kit", "undertray", "gy521", "body", "battery_holder", "dock_housings"],
     "PI": ["roof"],                                                         # on the bench, the roof upside down
-    "RF": ["kit", "undertray", "gy521", "l298n", "body", "battery_holder", "dock_housings", "bank", "roof", "pi"],
+    "RF": ["kit", "undertray", "gy521", "body", "battery_holder", "dock_housings", "bank", "driver_tray", "l298n", "roof", "pi"],
     "US_SV": ["us_base"],
     "US_HORN": ["us_base", "servo"],
     "US_SR": ["us_base", "servo"],
@@ -94,7 +94,7 @@ def stage_of(fid: str) -> str:
 
 def main() -> None:
     cad = json.loads(VALUES.read_text(encoding="utf-8"))
-    names = ["body", "roof", "undertray", "us_base", "us_gantry", "us_rotor", "us_head", "us_pinion", "lidar_base", "lidar_lid"]
+    names = ["body", "roof", "undertray", "driver_tray", "us_base", "us_gantry", "us_rotor", "us_head", "us_pinion", "lidar_base", "lidar_lid"]
     parts = {p: manifold(trimesh.load(ASM / f"{p}.stl")) for p in names}
     kits = {k.stem: manifold(trimesh.load(k)) for k in KITD.glob("*.stl")}
     every = dict(parts, **kits)
@@ -149,14 +149,18 @@ def main() -> None:
 
     kit = {n: every[n] for n in KIT}
     sweep("the battery holder pushes up into its cage, past its snap bumps", every["battery_holder"], (0, 0, 1), 40, 1.0,
-          dict(kit, undertray=parts["undertray"], l298n=every["l298n"], gy521=every["gy521"]),
+          dict(kit, undertray=parts["undertray"], gy521=every["gy521"]),
           "the bumps spring aside", allow={"undertray": 40.0})
-    base = dict(kit, undertray=parts["undertray"], body=parts["body"], l298n=every["l298n"], gy521=every["gy521"],
+    base = dict(kit, undertray=parts["undertray"], body=parts["body"], gy521=every["gy521"],
                 battery_holder=every["battery_holder"], dock_housings=every["dock_housings"])
     bank = every["bank"]
     sweep("the power bank slides in from the rear (lifted 1 mm over the ridge that keeps it in)",
           bank.translate((0, 0, 1.0)), (1, 0, 0), 180, 2.0, base)
     sweep("the power bank drops the last 1 mm behind the ridge", bank, (0, 0, -1), 1.0, 0.25, base)
+    tray_board = parts["driver_tray"] + every["l298n"]
+    sweep("the driver tray, with the L298N already screwed to it, goes straight down onto the power bank", tray_board, (0, 0, -1), 40, 0.5,
+          dict(base, bank=bank), "its ring comes to rest on the bank and on the wall beside it")
+    base = dict(base, driver_tray=parts["driver_tray"], l298n=every["l298n"])
     roof_pi = parts["roof"] + every["pi"]
     sweep("the roof, with the Pi under it, goes straight down onto the body", roof_pi, (0, 0, -1), 50, 1.0,
           dict(base, bank=bank))

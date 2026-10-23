@@ -39,7 +39,7 @@ PRINT_PARTS = [
     # print this first: one piece that tests every fit
     "fit_test",
     # the base, shared by both sensor modules
-    "body", "roof", "undertray",
+    "body", "roof", "undertray", "driver_tray",
     # the ultrasonic module
     "us_base", "us_gantry", "us_rotor", "us_head", "us_pinion",
     # the LiDAR module
@@ -47,7 +47,7 @@ PRINT_PARTS = [
     # props for the course
     "cone", "wall_corner",
 ]
-BASE = ["body", "roof", "undertray"]
+BASE = ["body", "roof", "undertray", "driver_tray"]
 US_STATIC = ["us_base", "us_gantry"]
 US_ROTOR = ["us_rotor", "us_head"]          # the turning parts, around the spin axis, with rot_a = 0
 LIDAR = ["lidar_base", "lidar_lid"]

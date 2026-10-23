@@ -1,6 +1,6 @@
 # Assembly check
 
-Made by `python hardware/verify_assembly.py`. **PASS**: 15 of 15 checks.
+Made by `python hardware/verify_assembly.py`. **PASS**: 16 of 16 checks.
 
 | Result | Check | Detail |
 |---|---|---|
@@ -9,6 +9,7 @@ Made by `python hardware/verify_assembly.py`. **PASS**: 15 of 15 checks.
 | PASS | the battery holder pushes up into its cage, past its snap bumps | clear (the bumps spring aside) |
 | PASS | the power bank slides in from the rear (lifted 1 mm over the ridge that keeps it in) | clear |
 | PASS | the power bank drops the last 1 mm behind the ridge | clear |
+| PASS | the driver tray, with the L298N already screwed to it, goes straight down onto the power bank | clear (its ring comes to rest on the bank and on the wall beside it) |
 | PASS | the roof, with the Pi under it, goes straight down onto the body | clear |
 | PASS | the dock's jumper housings slide in from the rear, past the small bumps | clear |
 | PASS | the ultrasonic module goes straight down onto the body; its two clips spring aside and click over it | clear (each clip's hook passes the edge it holds) |

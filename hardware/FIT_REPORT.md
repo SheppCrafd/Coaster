@@ -1,6 +1,6 @@
 # Fit verification report
 
-**142/142 checks passed** (ALL PASS)
+**145/145 checks passed** (ALL PASS)
 
 | ok | check | detail |
 |:--:|---|---|
@@ -16,6 +16,9 @@
 | PASS | [undertray] one watertight solid | watertight=True, 1 bodies |
 | PASS | [undertray] sits on the bed (z min = 0) | z min 0.00 |
 | PASS | [undertray] fits the 250 mm bed | 22 x 92 x 167 mm |
+| PASS | [driver_tray] one watertight solid | watertight=True, 1 bodies |
+| PASS | [driver_tray] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [driver_tray] fits the 250 mm bed | 18 x 53 x 54 mm |
 | PASS | [us_base] one watertight solid | watertight=True, 1 bodies |
 | PASS | [us_base] sits on the bed (z min = 0) | z min 0.00 |
 | PASS | [us_base] fits the 250 mm bed | 32 x 95 x 104 mm |
@@ -90,6 +93,7 @@
 | PASS | [body] inside the collision outline at every height (lowest 49.0) | 0.0 mm^2 outside |
 | PASS | [roof] inside the collision outline at every height (lowest 91.0) | 0.0 mm^2 outside |
 | PASS | [undertray] inside the collision outline at every height (lowest 23.5) | 0.0 mm^2 outside |
+| PASS | [driver_tray] inside the collision outline at every height (lowest 67.0) | 0.0 mm^2 outside |
 | PASS | [us_base] inside the collision outline at every height (lowest 70.0) | 0.0 mm^2 outside |
 | PASS | [us_gantry] inside the collision outline at every height (lowest 80.0) | 0.0 mm^2 outside |
 | PASS | [us_rotor] inside the collision outline at every height (lowest 81.0) | 0.0 mm^2 outside |
@@ -97,7 +101,7 @@
 | PASS | [us_pinion] inside the collision outline at every height (lowest 85.2) | 0.0 mm^2 outside |
 | PASS | [lidar_base] inside the collision outline at every height (lowest 70.0) | 0.0 mm^2 outside |
 | PASS | [lidar_lid] inside the collision outline at every height (lowest 87.0) | 0.0 mm^2 outside |
-| PASS | [l298n] inside the collision outline at every height (lowest 11.2) | 0.0 mm^2 outside |
+| PASS | [l298n] inside the collision outline at every height (lowest 60.0) | 0.0 mm^2 outside |
 | PASS | [gy521] inside the collision outline at every height (lowest 19.4) | 0.0 mm^2 outside |
 | PASS | [battery_holder] inside the collision outline at every height (lowest 25.5) | 0.0 mm^2 outside |
 | PASS | [battery_switch] inside the collision outline at every height (lowest 32.5) | 0.0 mm^2 outside |
@@ -113,11 +117,10 @@
 | PASS | outline undertray_tab_left fits undertray exactly | measured (-38.8, -30.9, 39.8, 46.0, 42.5) vs (-38.8, -30.8, 39.8, 46.0, 42.5) |
 | PASS | outline undertray_tab_right fits undertray exactly | measured (-38.8, -30.9, -46.0, -39.8, 42.5) vs (-38.8, -30.8, -46.0, -39.8, 42.5) |
 | PASS | outline undertray_mid fits undertray exactly | measured (-22.2, 28.0, -28.1, 28.1, 37.5) vs (-22.3, 28.0, -28.1, 28.1, 37.5) |
-| PASS | outline undertray_front fits undertray exactly | measured (26.0, 90.5, -44.5, 44.5, 38.2) vs (26.0, 90.6, -44.5, 44.5, 38.2) |
-| PASS | outline switch_clip fits undertray exactly | measured (-76.0, -67.0, -11.5, 11.5, 30.9) vs (-76.0, -66.9, -11.6, 11.6, 30.9) |
-| PASS | outline l298n fits l298n exactly | measured (28.0, 71.5, -21.7, 21.7, 11.2) vs (28.0, 71.5, -21.75, 21.75, 11.2) |
+| PASS | outline undertray_front fits undertray exactly | measured (26.0, 90.5, -44.5, 44.5, 40.0) vs (26.0, 90.5, -44.5, 44.5, 40.0) |
+| PASS | outline switch_clip fits undertray exactly | measured (-76.0, -67.0, -11.5, 11.6, 30.9) vs (-76.0, -66.9, -11.6, 11.6, 30.9) |
 | PASS | outline gy521 fits gy521 exactly | measured (-4.7, 10.7, -10.4, 10.4, 19.4) vs (-4.75, 10.75, -10.5, 10.5, 19.4) |
-| PASS | footprint.BOXES == params.OUTLINE | 10 boxes vs 10 |
+| PASS | footprint.BOXES == params.OUTLINE | 9 boxes vs 9 |
 | PASS | footprint.POLYS == params.OUTLINE_POLYS | [66] points |
 | PASS | footprint WHEEL_LEFT == params | (0.0, 0.066, 0.035, 0.0125) vs (0.0, 0.066, 0.035, 0.0125) |
 | PASS | footprint WHEEL_RIGHT == params | (0.0, -0.066, 0.035, 0.0125) vs (0.0, -0.066, 0.035, 0.0125) |
@@ -144,8 +147,8 @@
 | PASS | sim/rl/world2d.py wheel base == params TRACK_WIDTH | found [0.132] vs 0.132 |
 | PASS | sim/rl/world2d.py wheel base == params TRACK_WIDTH | found [0.132] vs 0.132 |
 | PASS | the LiDAR module's weight box can take enough nuts to match the ultrasonic module (within the 10 g the sim allows) | at 60% plastic: ultrasonic 114 g, LiDAR 89 g; at 100% plastic: ultrasonic 160 g, LiDAR 115 g; the box takes up to 52 g of M3 nuts (planned fill 26 g) |
-| PASS | ultrasonic build: the caster stays down at the simulation's hardest start (2.5 m/s^2) | 60%: 810 g, centre of mass X 19.4 Y -0.6 Z 55.4 mm, caster lifts above 3.43 m/s^2; 100%: 927 g, centre of mass X 21.1 Y -0.5 Z 57.9 mm, caster lifts above 3.57 m/s^2 (estimated from the part weights in verify_fit.py) |
-| PASS | LiDAR build: the caster stays down at the simulation's hardest start (2.5 m/s^2) | 60%: 822 g, centre of mass X 17.9 Y -0.6 Z 54.7 mm, caster lifts above 3.22 m/s^2; 100%: 939 g, centre of mass X 18.7 Y -0.5 Z 56.5 mm, caster lifts above 3.24 m/s^2 (estimated from the part weights in verify_fit.py) |
+| PASS | ultrasonic build: the caster stays down at the simulation's hardest start (2.5 m/s^2) | 60%: 813 g, centre of mass X 16.1 Y -1.1 Z 57.1 mm, caster lifts above 2.77 m/s^2; 100%: 931 g, centre of mass X 18.1 Y -0.9 Z 59.3 mm, caster lifts above 2.99 m/s^2 (estimated from the part weights in verify_fit.py) |
+| PASS | LiDAR build: the caster stays down at the simulation's hardest start (2.5 m/s^2) | 60%: 824 g, centre of mass X 14.7 Y -1.0 Z 56.3 mm, caster lifts above 2.56 m/s^2; 100%: 942 g, centre of mass X 15.7 Y -0.9 Z 57.9 mm, caster lifts above 2.66 m/s^2 (estimated from the part weights in verify_fit.py) |
 
 ## Printed parts
 
@@ -156,7 +159,8 @@ Every part prints in the orientation it is exported in, without supports.
 | fit_test | 84 x 64 x 17 | 18.4 cm³ | 22.9 g |
 | body | 202 x 96 x 44 | 95.4 cm³ | 118.3 g |
 | roof | 98 x 96 x 4 | 21.4 cm³ | 26.5 g |
-| undertray | 167 x 92 x 22 | 24.6 cm³ | 30.6 g |
+| undertray | 167 x 92 x 22 | 23.4 cm³ | 29.1 g |
+| driver_tray | 53 x 54 x 18 | 4.4 cm³ | 5.4 g |
 | us_base | 104 x 95 x 32 | 45.3 cm³ | 56.2 g |
 | us_gantry | 72 x 68 x 22 | 11.4 cm³ | 14.2 g |
 | us_rotor | 40 x 40 x 48 | 15.8 cm³ | 19.6 g |

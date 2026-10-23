@@ -2874,3 +2874,14 @@ Not changed: the Gazebo and Isaac exports still use their old guess for the body
 - `docs/how-it-works.md` and `docs/simulation.md` now say the "put down anywhere" row is from the new design, with the new closest-approach figures.
 - Still to run on the new design: the full fixed-start run (only 45 runs, all succeeded) and the different-cone-layout check. Those rows still come from the previous chassis.
 - Nothing was retrained: the controller is rule-based.
+
+### 2026-10-23: the motor driver moves to a tray over the power bank; the undertray loses its frame
+
+- The L298N motor driver was under the plate, in the way of the motor wires and the hull. It now sits on a new printed part, `driver_tray`: a ring that rests on the power bank, round the board, with four posts that carry the board by its screw holes. The board's parts face down and hang through the ring onto the bank; its heat sink hangs behind the bank. It is on the −Y side, under the Pi's microSD end.
+- The undertray lost its square frame and the four posts. It keeps the spine and two arms out to the screws beside the caster. The body and roof are unchanged.
+- Sizes came from the user's photos (accurate to about 2 mm): heat sink 16 mm long and 24.5 mm tall, other parts up to 16 mm. The heat sink's depth (25 mm) is a guess. The new numbers are `ls_w`, `ls_d`, `ls_h` and `l298_low` in `hardware/cad/sensorbot.scad`; measure the real board and correct them if they are off.
+- The bank's USB port is on its +Y side (also from a photo), so the cable room in `b_bank_plug` now starts at Y = 8, not at the middle. The Pi's USB-C socket is modelled as the real 7.35 × 3.3 mm socket, with the plug outside the board's edge.
+- Checks: `verify_fit.py` 145 of 145, `verify_assembly.py` 16 of 16 (the tray drops straight down onto the bank). The tray's parts are at 0 mm from the bank, and the board's top is 0.4 mm under the Pi's small parts. The four screw heads (2.4 mm) are not checked against the Pi.
+- Not checked: the heights are tight (the board's parts rest on the bank, 0.1 mm under the Pi's USB-C socket), so print the tray and fit it with the Pi and roof in place before trusting it.
+- The robot's outline in the simulator (`params.OUTLINE`, `src/robot/footprint.py`) lost the driver's box (it was at 11.2 mm) and the undertray's front box now starts at 40.0 mm, not 38.2 mm. The simulation does not need re-running: both boxes were wholly inside the plate's outline (27.5 mm and 4.8 mm from its edge), and a cone is slimmer at the plate than at the floor by only about 5 mm, so the plate always touches a cone before either box could. The 2026-10-16 results stand.
+- The print plates now put `driver_tray` on plate 1 (`hardware/build_plates.py`). `docs/robot_assembly.png` was drawn again. The wall corner is the version from before the redesign.

@@ -276,12 +276,12 @@ Protected button-top cells are about 69 to 70 mm long. If a holder is tight, str
 ## Notes for the printed parts
 
 The printed parts (`hardware/cad/sensorbot.scad`) are designed around the parts on this list: the Pi 4's 85 x 56 mm board with its 58 x 49 mm pattern of M2.5 holes, the LD19's three M2.5 holes, the FS90R's flange,
-the slip ring's 24 mm flange, the GY-521 (upside down under the undertray), the L298N, the power bank and the 18650 holder. Sizes that the listings do not fix are marked MEASURE in the design file. Measure them on the real parts
+the slip ring's 24 mm flange, the GY-521 (upside down under the undertray), the L298N (on its own tray, over the power bank), the power bank and the 18650 holder. Sizes that the listings do not fix are marked MEASURE in the design file. Measure them on the real parts
 before the final print (`BUILD.md` section 3.4). The LiDAR module is lighter than the ultrasonic one, so its weight wells take spare nuts (about 26 g) to bring the two builds within 10 g of each other.
 
 ## The 3D-printed parts (made on the printer and filament listed under "What you already own")
 
-The base: `body`, `roof`, `undertray`. The ultrasonic module: `us_base`, `us_gantry`,
+The base: `body`, `roof`, `undertray`, `driver_tray`. The ultrasonic module: `us_base`, `us_gantry`,
 `us_rotor`, `us_head`, `us_pinion`. The LiDAR module: `lidar_base`, `lidar_lid`. A check of
 your printer: `fit_test`. The course: `cone` × 14, `wall_corner` × 4. All of them are made from `hardware/cad/sensorbot.scad` by `python hardware/build_stl.py`, and checked for fit by `python hardware/verify_fit.py` (see `hardware/README.md`).
 
