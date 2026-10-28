@@ -168,7 +168,7 @@ Run the wires along the two channels at the sides of the body. Plug the Pi's wir
 - [ ] **MPU-6050 turn sensor.** SDA to GPIO2, SCL to GPIO3, then 3V3 and GND. It is screwed under the undertray, with the chip facing down. Calibration (step 3.2) finds which way it counts.
 - [ ] **HC-SR04 ultrasonic sensor** (through the slip ring). VCC to 5 V. TRIG to GPIO23. ECHO goes through the 1 kΩ and 2 kΩ resistor pair (a "voltage divider") to GPIO24. Then GND.
 - [ ] **Servo and angle sensor.** Servo signal to GPIO25, then 5 V and GND. AS5600: SDA to GPIO2, SCL to GPIO3, then 3V3 and GND.
-- [ ] **LD19 LiDAR** to the Pi's serial port. LiDAR TX to GPIO15, LiDAR RX to GPIO14, then 5 V and GND.
+- [ ] **LD19 LiDAR** to the Pi's serial port. LiDAR TX to GPIO15, LiDAR PWM to GND (the LD19 has no RX wire), then 5 V and GND.
 
 ### 3.2 Test each part by itself
 Run these on the Pi, from the `~/robot` folder, with its Python workspace switched on

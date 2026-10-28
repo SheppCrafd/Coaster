@@ -299,9 +299,12 @@ comes with it.
    - the 5 V wire to **5 V**
    - GND to **GND**
    - the LiDAR's TX (transmit) wire to **GPIO 15** (the Pi's receive pin)
-   - the LiDAR's RX (receive) wire to **GPIO 14** (the Pi's transmit pin; the program does not use it)
+   - the LiDAR's PWM wire to **GND**
 
-   The LD19's signal is 3.3 V, so it connects straight to the Pi.
+   The LD19 has no RX wire: its four wires are TX, PWM, GND and 5 V (the pin names are printed on the plug). The
+   PWM wire sets the motor's speed from outside. Ground it, as the LD19's manual says, and the LD19 spins at its
+   own steady speed of about 10 turns a second. The Pi never sends the LD19 anything, so GPIO 14 stays unused.
+   The LD19's signal is 3.3 V, so its TX connects straight to the Pi.
 2. The program reads it from `/dev/serial0`, set by `LIDAR_PORT` in `src/robot/sensors.py`. The Pi setup in
    section 1 already switched this on.
 3. The file `src/robot/lidar_ld19.py` is the driver. On every update it:

@@ -255,7 +255,7 @@
     </table>
   </div>
   <h3>9  LD19 LIDAR  --  straight to the Pi&#x27;s UART, not the bundled USB adapter</h3>
-  <p style="font-size:.88rem;color:var(--muted);margin-top:4px">230400 baud, 8N1, on /dev/serial0. The LD19&#x27;s TX is 3.3 V logic, so it connects directly. Cable colours differ between kits: match the pin names printed on the LD19 plug.</p>
+  <p style="font-size:.88rem;color:var(--muted);margin-top:4px">230400 baud, 8N1, on /dev/serial0. The LD19&#x27;s TX is 3.3 V logic, so it connects directly. The LD19 has no RX wire: its four wires are TX, PWM, GND and 5 V. PWM goes to GND, which keeps the LD19&#x27;s own speed control (about 10 turns a second). Cable colours differ between kits: match the pin names printed on the LD19 plug.</p>
   <div class="tbl-scroll">
     <table>
       <thead><tr><th>Wire</th><th>From</th><th>Colour</th><th>To</th></tr></thead>
@@ -263,7 +263,7 @@
         <tr><td class="wid">W45</td><td><b>LD19</b><br>VCC</td><td><span class="sw" style="background:#d62839"></span>red</td><td><b>Breadboard</b><br>+5V rail</td></tr>
         <tr><td class="wid">W46</td><td><b>LD19</b><br>GND</td><td><span class="sw" style="background:#151515"></span>black</td><td><b>Breadboard</b><br>GND rail</td></tr>
         <tr><td class="wid">W47</td><td><b>LD19</b><br>TX</td><td><span class="sw" style="background:#f2d024"></span>yellow</td><td><b>Raspberry Pi 4</b><br>header pin 10  (GPIO 15)  RX</td></tr>
-        <tr><td class="wid">W48</td><td><b>LD19</b><br>RX</td><td><span class="sw" style="background:#7b4a2b"></span>brown</td><td><b>Raspberry Pi 4</b><br>header pin 8  (GPIO 14)  TX</td></tr>
+        <tr><td class="wid">W48</td><td><b>LD19</b><br>PWM</td><td><span class="sw" style="background:#151515"></span>black</td><td><b>Breadboard</b><br>GND rail</td></tr>
       </tbody>
     </table>
   </div>

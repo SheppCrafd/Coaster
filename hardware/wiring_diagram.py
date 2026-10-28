@@ -148,13 +148,14 @@ SECTIONS = [
          ("W41a", ("Divider", "2 kOhm bottom"), None, ("Breadboard", "GND rail"), "black", False),
      ]),
     ("9  LD19 LIDAR  --  straight to the Pi's UART, not the bundled USB adapter",
-     "230400 baud, 8N1, on /dev/serial0. The LD19's TX is 3.3 V logic, so it connects directly. Cable "
-     "colours differ between kits: match the pin names printed on the LD19 plug.",
+     "230400 baud, 8N1, on /dev/serial0. The LD19's TX is 3.3 V logic, so it connects directly. The LD19 has "
+     "no RX wire: its four wires are TX, PWM, GND and 5 V. PWM goes to GND, which keeps the LD19's own speed "
+     "control (about 10 turns a second). Cable colours differ between kits: match the pin names printed on the LD19 plug.",
      [
          ("W42a", ("LD19", "VCC"), None, ("Breadboard", "+5V rail"), "red", False),
          ("W43a", ("LD19", "GND"), None, ("Breadboard", "GND rail"), "black", False),
          ("W44a", ("LD19", "TX"), None, (Pi, pin(10, 15) + "  RX"), "yellow", False),
-         ("W45a", ("LD19", "RX"), None, (Pi, pin(8, 14) + "  TX"), "brown", False),
+         ("W45a", ("LD19", "PWM"), None, ("Breadboard", "GND rail"), "black", False),
      ]),
 ]
 
