@@ -32,8 +32,26 @@ class Drive:
         self.simulate = simulate
         self._robot = None
         if not simulate:
-            from gpiozero import Robot
-            self._robot = Robot(left=LEFT, right=RIGHT, pwm=True)
+            from gpiozero import Robot, Motor
+
+            left_motor = Motor(
+                forward=LEFT[0],
+                backward=LEFT[1],
+                enable=LEFT[2],
+                pwm=True
+            )
+
+            right_motor = Motor(
+                forward=RIGHT[0],
+                backward=RIGHT[1],
+                enable=RIGHT[2],
+                pwm=True
+            )
+
+            self._robot = Robot(
+                left=left_motor,
+                right=right_motor
+            )
 
     def forward(self, speed: float = DRIVE_SPEED) -> None:
         ls = max(0.0, min(1.0, speed * LEFT_TRIM))

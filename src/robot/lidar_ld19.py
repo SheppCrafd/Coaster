@@ -70,11 +70,18 @@ def robot_bearing(raw_deg: float, offset_deg: float = 0.0) -> float:
 
 
 def crc8(data: bytes) -> int:
-    c = 0
-    for b in data:
-        c = _CRC[(c ^ b) & 0xFF]
-    return c
+    crc = 0
 
+    for byte in data:
+        crc ^= byte
+
+        for _ in range(8):
+            if crc & 0x80:
+                crc = ((crc << 1) ^ 0x4D) & 0xFF
+            else:
+                crc = (crc << 1) & 0xFF
+
+    return crc
 
 class LD19:
     def __init__(self, port: str = "/dev/serial0", baud: int = 230400,
