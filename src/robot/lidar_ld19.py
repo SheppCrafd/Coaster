@@ -107,10 +107,15 @@ class LD19:
                 continue
             p = bytes(b[i:i + PACKET_LEN])
             if crc8(p[:46]) == p[46]:
-                out.append(p)
-                i += PACKET_LEN
-            else:
-                i += 1              # these two bytes only looked like a packet start; try the next byte
+                start = struct.unpack_from("<H", p, 4)[0]
+                end = struct.unpack_from("<H", p, 42)[0]
+
+                if start < 36000 and end < 36000:
+                    out.append(p)
+                    i += PACKET_LEN
+                    continue
+
+            i += 1
         del b[:i]
         return out
 

@@ -88,6 +88,24 @@ class Framing(unittest.TestCase):
         d.poll(max_ms=20)
         self.assertEqual(len(d._cloud), 12)
 
+    def test_impossible_angle_packet_does_not_swallow_next_packet(self):
+        d = device()
+
+        false_packet = bytearray(packet(0, 11, [800] * 12))
+        struct.pack_into("<H", false_packet, 4, 64420)
+        false_packet[46] = L.crc8(false_packet[:46])
+
+        d._ser.data += false_packet + packet(20, 31, [900] * 12)
+
+        got = list(d._packets(time.monotonic() + 0.01))
+
+        self.assertEqual(len(got), 1)
+        self.assertEqual(
+            struct.unpack_from("<H", got[0], 4)[0],
+            2000
+        )
+
+
     def test_noise_never_loses_a_valid_packet(self):
         rnd = random.Random(7)
         for _ in range(300):
