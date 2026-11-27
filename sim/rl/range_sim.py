@@ -132,7 +132,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--sensor", choices=["lidar", "ultrasonic"], default="lidar")
     ap.add_argument("--seed", type=int, default=10000, help="the first run's course; NEW EVAL picks a fresh one")
-    ap.add_argument("--course", choices=["hero", "random", "heldout"], default="random")
+    ap.add_argument("--course", choices=["hero", "random", "heldout"], default="hero")   # hero: the designated start spot
     ap.add_argument("--speed", type=float, default=1.0, help="playback speed (2 = twice as fast)")
     ap.add_argument("--port", type=int, default=8080)
     args = ap.parse_args()
