@@ -41,7 +41,7 @@ AS5600_ADDR = 0x36
 AS5600_I2C_BUS = 1
 
 # ---- values set by calibration (src/robot/calibrate.py) ---------------- #
-LIDAR_FORWARD_OFFSET_DEG = -55.03
+LIDAR_FORWARD_OFFSET_DEG = -90.0
 SONAR_FORWARD_OFFSET_DEG = 0.0
 SONAR_SPIN_VALUE = -0.50    # the servo setting. Its sign makes the head turn anticlockwise
 SONAR_SPIN_SIGN = +1        # which way the AS5600's raw count must be read so that anticlockwise is positive
