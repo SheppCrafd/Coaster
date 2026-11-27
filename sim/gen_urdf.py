@@ -106,6 +106,7 @@ def caster(name, x, y):
 
 def main() -> None:
     bxx, byy, bzz = box_inertia(1.15, BODY_L, BODY_W, BODY_H)
+    ex = box_inertia(P.EXPANDER_MASS_G / 1000, m(P.REAR_ROOF_X1 - P.REAR_ROOF_X0), m(2 * P.BODY_HW), m(P.EXPANDER_H))
     half = P.SENSOR_PLANE_Z  # used in the comments below
 
     urdf = f"""<?xml version="1.0"?>
@@ -136,6 +137,24 @@ def main() -> None:
 {wheel("wheel_l", 0.0, +P.TRACK_WIDTH / 2)}
 {wheel("wheel_r", 0.0, -P.TRACK_WIDTH / 2)}
 {caster("caster", P.CASTER_X, 0.0)}
+
+  <!-- The tub expander (2026-11-27): a 40 mm ring wall on the tub's top lip, under the rear roof -->
+  <link name="tub_expander_link">
+    <visual>
+      <geometry><box size="{m(P.REAR_ROOF_X1 - P.REAR_ROOF_X0):.4f} {m(2 * P.BODY_HW):.4f} {m(P.EXPANDER_H):.4f}"/></geometry>
+      <material name="expander"><color rgba="0.85 0.85 0.85 1"/></material>
+    </visual>
+    <collision>
+      <geometry><box size="{m(P.REAR_ROOF_X1 - P.REAR_ROOF_X0):.4f} {m(2 * P.BODY_HW):.4f} {m(P.EXPANDER_H):.4f}"/></geometry>
+    </collision>
+    <inertial><mass value="{P.EXPANDER_MASS_G / 1000:.4f}"/>
+      <inertia ixx="{ex[0]:.7f}" iyy="{ex[1]:.7f}" izz="{ex[2]:.7f}" ixy="0" ixz="0" iyz="0"/></inertial>
+  </link>
+  <joint name="tub_expander_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="tub_expander_link"/>
+    <origin xyz="{m((P.REAR_ROOF_X0 + P.REAR_ROOF_X1) / 2):.4f} 0 {m(P.EXPANDER_Z0 + P.EXPANDER_H / 2):.4f}"/>
+  </joint>
 
   <!-- LiDAR: the scanning level is {half:.0f} mm above the floor -->
   <link name="lidar_link">

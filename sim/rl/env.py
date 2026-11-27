@@ -37,7 +37,7 @@ sys.path.insert(0, str(_ROOT / "src" / "robot"))              # shared obs_spec
 import domain_randomization as dr                              # noqa: E402
 from course_generator import (CourseGeneratorCfg, CourseLayout,   # noqa: E402
                               ConeSpec, validate_layout)
-from world2d import (World, Dynamics, SensorModel, hero_layout,   # noqa: E402
+from world2d import (World, Dynamics, SensorModel, hero_layout, ROBOT_MASS_KG,   # noqa: E402
                      V_MAX, W_MAX, BEAM_MAX_M, EP_LEN_S, HOLD_S, DT_NOM,
                      LIDAR_BEAM_HALFWIDTH_DEG, WHEEL_BASE_M,
                      LIDAR_STREAM_SWEEP_DPS)
@@ -298,7 +298,9 @@ class AvoidEnv(gym.Env):
             motor_gain=cfg.motor_gain,
             motor_tau=0.12 if z else 0.10 + 0.05 * r.random(),   # from 0.10 to 0.15; the robot's position tracking assumes 0.12
             heading_bias=np.deg2rad(cfg.heading_bias_deg_per_s),
-            friction_slip=0.0 if z else max(0.0, (1.0 - cfg.floor_friction) * 0.35),
+            friction_slip=0.0,                   # replaced by the physics: grip = floor friction x weight on the wheel
+            mu=0.9 if z else cfg.floor_friction,
+            mass_kg=ROBOT_MASS_KG + (0.0 if z else cfg.mass_delta_g / 1000.0),
             ctrl_hz=50.0 if z else (r.uniform(40.0, 50.0) if son else r.uniform(47.0, 50.0)),
             ctrl_hz_jitter=0.0 if z else 0.10,
             act_delay_steps=max(1, round(cfg.control_latency_ms / 1000.0 * (44 if son else 49))),
@@ -359,7 +361,7 @@ class AvoidEnv(gym.Env):
                               # so it stays on in pinned mode. The simulation must match the robot exactly:
                               # src/robot/sensors.py blanks out the identical angles, and hardware/verify_fit.py
                               # checks that the half-angle equals the shadow in the 3D design.
-                              blind_half_deg=cfg.sonar_blind_half_deg,
+                              blind_half_deg=max(cfg.sonar_blind_half_deg, dr.ROOF_BLIND_HALF_DEG_SONAR),   # the gantry or the raised rear roof
                               blind_center_deg=dr.SONAR_BLIND_CENTER_DEG,
                               jitter_v_ref=0.2, **common)
         else:
@@ -381,7 +383,7 @@ class AvoidEnv(gym.Env):
                               # obstacles that reflect little light. The 14-cone course has none.
                               dark_dropout=0.0 if z else r.uniform(0.0, 0.06),
                               jitter_moving_deg=0.1 if z else r.uniform(0.3, 1.3),
-                              blind_half_deg=cfg.lidar_blind_half_deg,   # the small slice where the LD19's cable leaves it
+                              blind_half_deg=max(cfg.lidar_blind_half_deg, dr.LIDAR_ROOF_BLANK_DEG),   # the cable exit or the raised rear roof
                               blind_center_deg=dr.LIDAR_BLIND_CENTER_DEG,
                               jitter_v_ref=0.2, **common)
 

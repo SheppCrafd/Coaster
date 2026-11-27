@@ -31,3 +31,13 @@ If the Pi packages have not been installed yet, run this once from `~/robot`:
 source .venv/bin/activate
 python -m pip install -r src/robot/requirements-pi.txt
 ```
+
+**RANGE 3D.** Open <http://10.0.0.177:8080/3d> (or click **OPEN IN 3D** on the map) for the same
+answer in 3D: the arena with its paper walls, corners, cones and target, the robot model where it
+thinks it is, and each reading as a beam that fades as it ages. The red wedge behind the robot is
+the arc its own raised roof blocks; readings there are thrown away. Drag to orbit, or use
+**follow** / **top**. During a real run, start the trial with `--view`
+(`python -m src.robot.run_trial --sensor lidar --session S1 --run 1 --view`) and open the same
+address: it shows the robot's live position, its beams and the cones it has mapped (rings).
+If you rebuild the robot's parts, run `.venv-rl/Scripts/python.exe hardware/build_view_model.py`
+on the laptop to refresh the model the view draws.

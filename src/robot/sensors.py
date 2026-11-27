@@ -28,7 +28,7 @@ import time
 from dataclasses import dataclass
 
 from . import lidar_ld19
-from .sensor_timing import (SONAR_MAX_DISTANCE_M, SONAR_PING_PERIOD_S, SONAR_NO_ECHO_PULSE_S,
+from .sensor_timing import (LD19_WINDOW_DEG, SONAR_MAX_DISTANCE_M, SONAR_PING_PERIOD_S, SONAR_NO_ECHO_PULSE_S,
                             SPEED_OF_SOUND_MPS)
 from .avoidance import FRONT_ARC, SIDE_MIN, SIDE_MAX
 
@@ -68,6 +68,16 @@ SONAR_BLIND_HALF_DEG = 2.92
 SONAR_BLIND_CENTER_DEG = 180.0      # straight behind, in the raw AS5600 frame (the head relative to the base)
 LIDAR_BLIND_HALF_DEG = 0.0
 LIDAR_BLIND_CENTER_DEG = 180.0
+# The raised rear roof (2026-11-27: 4 cm taller, for the wiring). It rises above the sensor
+# plane behind the head, so both sensors see their own robot over a wide arc straight behind.
+# The robot and the simulation blank out that arc (no reading), exactly like the gantry slice.
+# hardware/params.rear_roof_shadow_half_deg() works these out; tests/test_rear_roof.py checks them.
+ROOF_BLIND_HALF_DEG_LIDAR = 41.0
+ROOF_BLIND_HALF_DEG_SONAR = 57.0
+SONAR_BLIND_EFF_DEG = max(SONAR_BLIND_HALF_DEG, ROOF_BLIND_HALF_DEG_SONAR)   # what is blanked
+# LD19.sample takes the nearest return within +-LD19_WINDOW_DEG, so near the arc's edge it would
+# pick up the tub's back wall (6 to 8 cm away): the thrown-away arc is widened by that window.
+LIDAR_BLIND_EFF_DEG = max(LIDAR_BLIND_HALF_DEG, ROOF_BLIND_HALF_DEG_LIDAR + LD19_WINDOW_DEG)
 
 
 def sonar_bearing(raw_counts: int, sign: int = None, offset_deg: float = None) -> float:
@@ -120,7 +130,7 @@ class LidarSensor:
         self.last_scan_latency_ms = (time.perf_counter() - t0) * 1000.0
         # The LD19 can see its own cable exit at one angle, so it gets no return there.
         # The simulation (sim/rl/world2d.beam_reading) blanks out the same angles.
-        if _in_blind_arc(self._vbear, LIDAR_BLIND_CENTER_DEG, LIDAR_BLIND_HALF_DEG):
+        if _in_blind_arc(self._vbear, LIDAR_BLIND_CENTER_DEG, LIDAR_BLIND_EFF_DEG):
             return self._vbear, BIG_CM
         r = self._dev.sample(self._vbear)
         return self._vbear, (BIG_CM if r >= BIG_CM else r)
@@ -196,7 +206,7 @@ class UltrasonicSensor:
         unwrapped = 0.0
         while abs(unwrapped) < 362.0 and (time.perf_counter() - t0) < 3.0:
             a, d_cm, _sampled_at = self.latest_reading()
-            if d_cm < BIG_CM and not _in_blind_arc(a, SONAR_BLIND_CENTER_DEG, SONAR_BLIND_HALF_DEG):
+            if d_cm < BIG_CM and not _in_blind_arc(a, SONAR_BLIND_CENTER_DEG, SONAR_BLIND_EFF_DEG):
                 if -FRONT_ARC <= a <= FRONT_ARC:
                     f = min(f, d_cm)
                 elif SIDE_MIN <= a <= SIDE_MAX:
@@ -217,7 +227,7 @@ class UltrasonicSensor:
         self.last_scan_latency_ms = (time.perf_counter() - t0) * 1000.0
         # The AS5600 gantry blocks the view at one fixed angle behind the robot, so there
         # is no echo there. The simulation (sim/rl/world2d.beam_reading) blanks out the same angles.
-        if _in_blind_arc(a, SONAR_BLIND_CENTER_DEG, SONAR_BLIND_HALF_DEG):
+        if _in_blind_arc(a, SONAR_BLIND_CENTER_DEG, SONAR_BLIND_EFF_DEG):
             return a, BIG_CM
         return a, d_cm
 

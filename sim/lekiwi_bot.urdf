@@ -88,6 +88,24 @@
     <origin xyz="0.1130 0.0000 0.0110"/>
   </joint>
 
+  <!-- The tub expander (2026-11-27): a 40 mm ring wall on the tub's top lip, under the rear roof -->
+  <link name="tub_expander_link">
+    <visual>
+      <geometry><box size="0.0975 0.0956 0.0400"/></geometry>
+      <material name="expander"><color rgba="0.85 0.85 0.85 1"/></material>
+    </visual>
+    <collision>
+      <geometry><box size="0.0975 0.0956 0.0400"/></geometry>
+    </collision>
+    <inertial><mass value="0.0440"/>
+      <inertia ixx="0.0000394" iyy="0.0000407" izz="0.0000684" ixy="0" ixz="0" iyz="0"/></inertial>
+  </link>
+  <joint name="tub_expander_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="tub_expander_link"/>
+    <origin xyz="-0.0248 0 0.1130"/>
+  </joint>
+
   <!-- LiDAR: the scanning level is 101 mm above the floor -->
   <link name="lidar_link">
     <visual>
@@ -196,7 +214,7 @@
   </gazebo>
 
   <!-- The ultrasonic head: a continuous joint controlled by SPEED. The command, in rad/s
-       (a Gazebo Double), goes to /spin_cmd. 1.25 turns a second is about 7.85 rad/s. -->
+       (a Gazebo Double), goes to /spin_cmd. 1.0 turns a second is about 6.28 rad/s. -->
   <gazebo>
     <plugin filename="gz-sim-joint-controller-system"
             name="gz::sim::systems::JointController">

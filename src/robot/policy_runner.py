@@ -195,7 +195,7 @@ def _resolve_startup_pose(sensor, drive, odo, sensor_name):
     return best
 
 
-def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S, on_step=None) -> dict:
+def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S, on_step=None, view=None) -> dict:
     from .sensors import make_sensor
 
     _boost_priority()
@@ -277,6 +277,14 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
             hold =hold + 1 if course.in_goal(cx, cy, cyaw, sensor_name) else max(0, hold - 1)
             if on_step:
                 on_step((b_deg, r_cm), (v_cmd, w_cmd), (x, y, yaw))
+            if view is not None:                           # the RANGE 3D view (src/robot/range_view.py)
+                if steps == 0:
+                    view.status("driving")
+                view.pose(cx, cy, cyaw, tracker.conf)
+                view.beam(b_deg, r_cm)
+                view.drive(v_cmd, w_cmd)
+                if steps % 25 == 0:
+                    view.cones_seen(cone_map.as_list())
             steps += 1
 
             if hold >= hold_req:

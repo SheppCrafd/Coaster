@@ -79,6 +79,12 @@ SONAR_BEAM_HALFWIDTH_DEG = 15.0
 
 # -- values copied straight from the real robot's code, so the simulation matches the robot -- #
 V_REF = 0.25                 # metres per second that the robot reaches at full wheel power (src/robot/motors.V_REF)
+# The body, for the physics (2026-11-27, with the tub expander). From sim/lekiwi_bot.urdf, which
+# gen_urdf.py builds from hardware/params.py; tests/test_physics.py checks they still agree.
+ROBOT_MASS_KG = 1.381        # the whole robot
+ROBOT_IZ_AXLE = 0.007794     # its turning inertia about the middle of the driven axle (kg m^2)
+DRIVE_LOAD_FRAC = 0.687      # the share of its weight on the two drive wheels (the caster takes the rest)
+GRAVITY = 9.81
 WHEEL_BASE_M = 0.132         # distance between the wheel centres, in metres (src/robot/motors.WHEEL_BASE)
 MOTOR_TAU_ODO = 0.12         # the fixed motor delay that the robot's own position tracking assumes (src/robot/policy_runner.MOTOR_TAU)
 DT_NOM = 1.0 / 50.0         # the usual time per step (the target rate); see HZ in src/robot/policy_runner.py
@@ -131,6 +137,13 @@ class Dynamics:
     latency_spike_prob: float = 0.0    # the chance that this step takes 2 to 4 times as long
     gain_sag: float = 0.0             # motor strength gets multiplied by (1 - gain_sag * t/T) over the run (battery sag)
     motor_deadband: float = 0.0       # the motor power (0 to 1) that gearbox friction swallows, per wheel
+    # The physics. Each wheel's motor pushes with a force that falls as the wheel speeds up (a DC
+    # motor), capped by grip: the weight on that wheel times the floor's friction. The pushes move
+    # the robot's mass and turn its inertia. Push beyond grip and the wheel spins (the encoder sees it).
+    mass_kg: float = ROBOT_MASS_KG
+    inertia_z: float = ROBOT_IZ_AXLE
+    drive_load_frac: float = DRIVE_LOAD_FRAC
+    mu: float = 0.9                   # wheel-on-floor friction (the floor_friction setting)
     # There are no terms for tyres scrubbing sideways. This robot has two driven wheels and a
     # free front caster, so it turns about the driven axle without scrubbing the tyres.
     # Turn sensor (the MPU-6050 gyro): the robot's own heading adds up the MEASURED turn rate,
@@ -353,6 +366,7 @@ class World:
         self.y = L.spawn_y + r.uniform(-pj, pj)
         self.yaw = _wrap(L.spawn_heading_rad + math.radians(r.uniform(-yj, yj)))
         self.v = self.w = 0.0
+        self._wheel_l = self._wheel_r = 0.0
         # The robot's own position counter starts with NO knowledge of where it is: (0, 0, 0) at
         # power-on, with no known start position. (We tried having the operator supply a heading and
         # then undid it; see ITERATION_HISTORY.md.) The start-up position finder
@@ -451,11 +465,26 @@ class World:
         # The TRUE movement. The motors do not reach the asked-for speed at once: each step they
         # close a share (dt / motor_tau) of the gap. Then the heading turns, and the robot
         # moves forward along its new heading.
-        v_tgt = v_eff * gain
-        w_tgt = w_eff * gain * (1.0 - d.friction_slip)
-        a = dt / max(d.motor_tau, 1e-3)
-        self.v += a * (v_tgt - self.v)
-        self.w += a * (w_tgt - self.w)
+        # Each motor's force: F = F_stall * (power - wheel speed / no-load speed). F_stall is set so
+        # that the robot's mass reaches the commanded speed with the measured lag (motor_tau),
+        # exactly as before when nothing slips; turning then lags by its own inertia.
+        del v_eff, w_eff
+        half_b = d.wheel_base / 2.0
+        f_stall = ROBOT_MASS_KG * V_REF / (2.0 * max(d.motor_tau, 1e-3))   # the motors, sized on the NOMINAL robot
+        grip = d.mu * d.mass_kg * GRAVITY * d.drive_load_frac / 2.0      # the most force one wheel can pass to the floor
+        forces, spins = [], []
+        for pw, ground in ((lw, self.v - self.w * half_b), (rw, self.v + self.w * half_b)):
+            f = f_stall * (pw * gain - ground / V_REF)
+            if abs(f) > grip:                       # it slips: the floor takes only the grip, and the wheel spins
+                f = math.copysign(grip, f)          # at the speed where the motor's force equals that grip
+                spins.append(V_REF * (pw * gain - f / f_stall))
+            else:
+                spins.append(ground)
+            forces.append(f)
+        fl, fr = forces
+        self.v += (fl + fr) / d.mass_kg * dt
+        self.w += (fr - fl) * half_b / d.inertia_z * dt
+        self._wheel_l, self._wheel_r = spins        # how fast each wheel's rim turns (what the encoders count)
         yaw = self.yaw + (self.w + d.heading_bias) * dt
         self.x += self.v * math.cos(yaw) * dt
         self.y += self.v * math.sin(yaw) * dt
@@ -483,15 +512,15 @@ class World:
             gyro_w = math.radians(raw / d.gyro_lsb_dps)
         if d.enc_m_per_count:                       # whole counts for each wheel, as odometry.update sees them
             half_b = d.wheel_base / 2.0
-            self._enc_sl += (self.v - self.w * half_b) * d.enc_scale * dt
-            self._enc_sr += (self.v + self.w * half_b) * d.enc_scale * dt
+            self._enc_sl += self._wheel_l * d.enc_scale * dt
+            self._enc_sr += self._wheel_r * d.enc_scale * dt
             cl = math.floor(self._enc_sl / d.enc_m_per_count)
             cr = math.floor(self._enc_sr / d.enc_m_per_count)
             dl, dr = cl - self._enc_cl, cr - self._enc_cr
             self._enc_cl, self._enc_cr = cl, cr
             self.ov = 0.5 * (dl + dr) * d.enc_m_per_count / max(dt, 1e-4)
         else:
-            self.ov = self.v * d.enc_scale
+            self.ov = 0.5 * (self._wheel_l + self._wheel_r) * d.enc_scale
         if d.enc_noise:
             self.ov += self.rng.gauss(0.0, d.enc_noise)
         self.oyaw = _wrap(self.oyaw + gyro_w * dt)
@@ -595,7 +624,10 @@ class World:
             self._ping_next_t = max(t_done, t_fire + SONAR_PING_PERIOD_S)   # the same as the robot's loop
         if self._ping_pending is None and self.t >= self._ping_next_t:
             bearing = self._noisy_bearing()
-            r_m = BEAM_MAX_M if self._blind(bearing) else self._echo_m(
+            # In the blind arc the ping echoes off the robot's own raised roof, a few cm away, so it
+            # comes back almost at once (the robot's ping thread sees exactly this). The reading is
+            # then thrown away in beam_reading, as src/robot/sensors.py does.
+            r_m = self._roof_echo_m(bearing) if self._blind(bearing) else self._echo_m(
                 bearing, self.sen.beam_half_deg, self.x, self.y, self.yaw)
             if r_m < SONAR_MAX_DISTANCE_M:
                 pulse = 2.0 * r_m / SPEED_OF_SOUND_MPS
@@ -639,6 +671,30 @@ class World:
         if rng_m > s.max_range_m:                # beyond this sensor's real reach, so there is no echo
             rng_m = BEAM_MAX_M
         return min(rng_m, BEAM_MAX_M)
+
+    def _roof_echo_m(self, bearing_deg: float) -> float:
+        """How far the sonar's beam (its full cone) runs before it meets the raised rear roof, in m,
+        or BEAM_MAX_M if it misses. Worked out in the robot's own frame."""
+        from domain_randomization import ROOF_X0_M, ROOF_X1_M, ROOF_HW_M
+        s = self.sen
+        b = math.radians(bearing_deg)
+        ox, oy = s.fwd_offset_m + s.arm_m * math.cos(b), s.arm_m * math.sin(b)
+        best = BEAM_MAX_M
+        steps = max(1, int(s.beam_half_deg))
+        for k in range(-steps, steps + 1):
+            a = b + math.radians(k * s.beam_half_deg / steps)
+            dx, dy = math.cos(a), math.sin(a)
+            t0, t1 = 0.0, BEAM_MAX_M
+            for o, d, lo, hi in ((ox, dx, ROOF_X0_M, ROOF_X1_M), (oy, dy, -ROOF_HW_M, ROOF_HW_M)):
+                if abs(d) < 1e-9:
+                    if not lo <= o <= hi:
+                        t0, t1 = 1.0, 0.0
+                    continue
+                ta, tb = sorted(((lo - o) / d, (hi - o) / d))
+                t0, t1 = max(t0, ta), min(t1, tb)
+            if t0 <= t1:
+                best = min(best, max(t0, 0.02))
+        return best
 
     def _scan_origin(self, bearing_deg: float, x: float = None, y: float = None,
                      yaw: float = None) -> tuple[float, float]:

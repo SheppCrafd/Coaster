@@ -160,3 +160,40 @@ BED_X = BED_Y = BED_Z = 250.0
 CONE_BASE_D = 101.6      # a course cone is 4 in across at the floor (see src/robot/course.py)
 CONE_TOP_D  = 30.0
 CONE_HEIGHT = 228.6      # 9 in
+
+
+# --------------------------------------------------------------------------- #
+# The raised rear roof (2026-11-27): the whole roof behind the sensor head is 4 cm taller, for
+# the wiring. It rises above SENSOR_PLANE_Z, so it blocks a wide arc behind both sensors.
+# --------------------------------------------------------------------------- #
+REAR_ROOF_TOP_Z = ROOF_TOP_Z + 40.0
+# tub_expander.stl (40 mm tall) sits under roof.stl, whose front edge is at x = 24.0 (from the STLs).
+REAR_ROOF_X1 = 24.0
+
+
+def rear_roof_shadow_half_deg(arm_r: float, can_offsets: tuple, beam_half_deg: int) -> float:
+    """The half-width (degrees, centred straight behind) of the arc in which some ray of the
+    sensor's beam runs into the raised rear roof. arm_r is how far the emitter sits from the
+    spin axis; can_offsets are its sideways offsets; beam_half_deg is the beam's spread."""
+    import math
+
+    def hits(ox, oy, a):
+        dx, dy = math.cos(a), math.sin(a)
+        if dx >= 0 or (REAR_ROOF_X1 - ox) / dx < 0:
+            return False
+        return abs(oy + (REAR_ROOF_X1 - ox) / dx * dy) <= BODY_HW
+
+    worst = 0.0
+    for k in range(1801):
+        phi = k / 10.0
+        th = math.radians(180.0 - phi)
+        for s in can_offsets:
+            ox = SPIN_AXIS_X + arm_r * math.cos(th) - s * math.sin(th)
+            oy = arm_r * math.sin(th) + s * math.cos(th)
+            if any(hits(ox, oy, th + math.radians(b)) for b in range(-beam_half_deg, beam_half_deg + 1)):
+                worst = phi
+    return worst
+REAR_ROOF_X0 = BODY_X0
+EXPANDER_Z0 = 93.0        # it stands on the tub's top lip; the roof sits on it
+EXPANDER_H = 40.0
+EXPANDER_MASS_G = 44.0    # tub_expander.stl: 35.8 cm^3 of thin wall, printed solid, PLA 1.24 g/cm^3

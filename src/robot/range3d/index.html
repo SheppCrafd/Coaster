@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RANGE 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Saira+Semi+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ground: #070b10; --panel: #0d141c; --grat: #1c2b33; --text: #8fa3ad; --alarm: #ff5470;
+    --lidar: #38f0cc; --sonar: #ffb648; --ch: var(--lidar);
+  }
+  html, body { margin: 0; height: 100%; background: var(--ground); color: var(--text); overflow: hidden; }
+  body { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 13px; }
+  #view { position: fixed; inset: 0; }
+  .stamp { font-family: "Saira Semi Condensed", "Arial Narrow", sans-serif; font-weight: 700;
+           letter-spacing: .16em; text-transform: uppercase; }
+  header { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 16px; align-items: baseline;
+           padding: 12px 16px; background: linear-gradient(var(--ground), transparent); pointer-events: none; }
+  header h1 { margin: 0; font-size: 16px; color: var(--ch); }
+  header .sub { font-size: 11px; }
+  #clock { margin-left: auto; }
+  #hud { position: fixed; left: 16px; bottom: 16px; background: color-mix(in srgb, var(--panel) 88%, transparent);
+         border: 1px solid var(--grat); padding: 10px 12px; min-width: 250px; max-width: calc(100vw - 56px); }
+  #hud .row { display: flex; justify-content: space-between; gap: 18px; line-height: 1.7; white-space: pre; }
+  #hud .k { font-size: 10px; }
+  #hud .v { color: #d7e3e8; }
+  #status { color: var(--ch); margin-bottom: 4px; font-size: 11px; }
+  #status.alarm { color: var(--alarm); }
+  #status.unsure { color: var(--sonar); }
+  #views { position: fixed; right: 16px; bottom: 16px; display: flex; gap: 6px; }
+  button { background: var(--panel); color: var(--text); border: 1px solid var(--grat); padding: 8px 10px;
+           font: inherit; font-size: 10px; cursor: pointer; }
+  button.on { color: var(--ch); border-color: var(--ch); }
+  @media (max-width: 560px) { header .sub { display: none; } #views { bottom: auto; top: 44px; } }
+</style>
+<script type="importmap">
+  { "imports": { "three": "/range3d/vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<div id="view"></div>
+<header>
+  <h1 class="stamp" id="title">RANGE 3D</h1>
+  <span class="sub stamp">where it thinks it is · what it sees</span>
+  <span id="modes" style="pointer-events:auto; display:none"><button data-s="lidar">lidar</button> <button data-s="ultrasonic">ultrasonic</button>
+    &nbsp;<button data-c="new">new eval</button> <button data-c="replay">replay</button></span>
+  <span id="clock">0:00:00 on the clock</span>
+</header>
+<div id="hud">
+  <div id="status" class="stamp">connecting</div>
+  <div class="row"><span class="k stamp">position</span><span class="v" id="r-pos">  --</span></div>
+  <div class="row"><span class="k stamp">facing</span><span class="v" id="r-yaw">  --</span></div>
+  <div class="row"><span class="k stamp">confidence</span><span class="v" id="r-conf">  --</span></div>
+  <div class="row"><span class="k stamp">driving</span><span class="v" id="r-cmd">  --</span></div>
+  <div class="row"><span class="k stamp">readings shown</span><span class="v" id="r-n">  --</span></div>
+</div>
+<div id="views">
+  <button data-v="orbit" class="on">orbit</button>
+  <button data-v="follow">follow</button>
+  <button data-v="top">top</button>
+</div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "/range3d/vendor/jsm/controls/OrbitControls.js";
+import { GLTFLoader } from "/range3d/vendor/jsm/loaders/GLTFLoader.js";
+import { STLLoader } from "/range3d/vendor/jsm/loaders/STLLoader.js";
+
+THREE.Object3D.DEFAULT_UP.set(0, 0, 1);                       // Z up, metres, like the robot's own numbers
+const css = getComputedStyle(document.documentElement);
+let CH = new THREE.Color(css.getPropertyValue("--lidar").trim());
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+renderer.setClearColor(0x070b10);
+document.getElementById("view").appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x070b10, 9, 18);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.01, 60);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xdfe8ee, 0x0d141c, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+sun.position.set(2, -3, 6);
+scene.add(sun);
+
+// ---- the arena -------------------------------------------------------------------------
+function paperTexture() {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = "#e8e3d6"; g.fillRect(0, 0, c.width, c.height);
+  const img = g.getImageData(0, 0, c.width, c.height);
+  for (let i = 0; i < img.data.length; i += 4) {              // grain
+    const n = (Math.random() - 0.5) * 18;
+    img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n * 0.9;
+  }
+  g.putImageData(img, 0, 0);
+  g.globalAlpha = 0.07; g.strokeStyle = "#8a7f68";
+  for (let k = 0; k < 900; k++) {                              // fibres
+    const x = Math.random() * c.width, y = Math.random() * c.height, a = Math.random() * Math.PI, l = 3 + Math.random() * 10;
+    g.lineWidth = Math.random() < 0.8 ? 0.6 : 1.2;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  g.globalAlpha = 0.05; g.fillStyle = "#6b6250";               // soft creases
+  for (let k = 0; k < 6; k++) g.fillRect(Math.random() * c.width, 0, 1 + Math.random() * 2, c.height);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+let built = false, robot = null, spin = null, sensorGroups = {}, wheels = {};
+const arena = new THREE.Group(); scene.add(arena);
+const seenGroup = new THREE.Group(); scene.add(seenGroup);
+
+let arenaId = null;
+function buildArena(s) {
+  arena.clear(); arenaId = s.arena_id;
+  const [L, W] = s.room, H = s.wall_h;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(L, W),
+    new THREE.MeshStandardMaterial({ color: 0x0b1117, roughness: 1 }));
+  floor.position.set(L / 2, W / 2, 0); arena.add(floor);
+  const grid = [];
+  for (let x = 0; x <= L + 1e-6; x += 0.5) grid.push(x, 0, 0.001, x, W, 0.001);
+  for (let y = 0; y <= W + 1e-6; y += 0.5) grid.push(0, y, 0.001, L, y, 0.001);
+  const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.Float32BufferAttribute(grid, 3));
+  arena.add(new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: 0x1c2b33 })));
+
+  const paper = paperTexture();
+  const walls = [[L / 2, 0, L, 0], [L / 2, W, L, Math.PI], [0, W / 2, W, -Math.PI / 2], [L, W / 2, W, Math.PI / 2]];
+  for (const [x, y, len, rot] of walls) {
+    const tex = paper.clone(); tex.needsUpdate = true; tex.repeat.set(len / 1.2, 1);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, H),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, side: THREE.DoubleSide }));
+    m.rotation.set(Math.PI / 2, 0, 0);                         // stand the sheet up
+    const holder = new THREE.Group(); holder.add(m); m.position.z = 0;
+    holder.position.set(x, y, H / 2); holder.rotation.z = rot; arena.add(holder);
+  }
+  const goal = new THREE.Mesh(new THREE.RingGeometry(s.goal[2] - 0.012, s.goal[2], 96),
+    new THREE.MeshBasicMaterial({ color: CH, transparent: true, opacity: 0.55 }));
+  goal.position.set(s.goal[0], s.goal[1], 0.003); arena.add(goal);
+
+  const stl = new STLLoader();
+  stl.load("/range3d/cone.stl", (geo) => {
+    geo.scale(0.001, 0.001, 0.001); geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.6 });
+    for (const [cx, cy] of s.cones) { const m = new THREE.Mesh(geo, mat); m.position.set(cx, cy, 0); arena.add(m); }
+  });
+  stl.load("/range3d/wall_corner.stl", (geo) => {
+    geo.scale(0.001, 0.001, 0.001); geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ color: 0xcfd3d6, roughness: 0.7 });
+    for (const [x, y, r] of [[0, 0, 0], [L, 0, Math.PI / 2], [L, W, Math.PI], [0, W, -Math.PI / 2]]) {
+      const m = new THREE.Mesh(geo, mat); m.position.set(x, y, 0); m.rotation.z = r; arena.add(m);
+    }
+  });
+
+  if (!built) loadRobot(s);
+  built = true;
+  setView(new URLSearchParams(location.search).get("view") || "orbit", s);
+}
+
+// where the robot REALLY is (sim only): a faint outline next to where it thinks it is
+const ghost = new THREE.Group(); ghost.visible = false; scene.add(ghost);
+{
+  const pts = []; for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2; pts.push(new THREE.Vector3(0.13 * Math.cos(a), 0.13 * Math.sin(a), 0.005)); }
+  pts.push(new THREE.Vector3(0.13, 0, 0.005), new THREE.Vector3(0.24, 0, 0.005));
+  ghost.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x8fa3ad })));
+}
+
+function loadRobot(s) {
+  new GLTFLoader().load("/range3d/robot.glb", (g) => {
+    robot = new THREE.Group();
+    const model = g.scene;
+    // build_view_model.py names every part "<group>/<part>"; the loader drops the "/", so match the start
+    const GROUPS = ["us_spin", "ultrasonic", "lidar", "chassis", "wheel_l", "wheel_r", "kit"];
+    const groupOf = (o) => { for (let n = o; n; n = n.parent) { const g0 = GROUPS.find((g) => (n.name || "").startsWith(g)); if (g0) return g0; } return "kit"; };
+    spin = new THREE.Group(); spin.position.set(s.spin_axis_x, 0, 0);
+    const toSpin = [];
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of [].concat(o.material)) { m.metalness = 0; m.roughness = 0.75; }   // glTF defaults to metal, which renders black here
+      const g0 = groupOf(o);
+      (sensorGroups[g0] ||= []).push(o);
+      if (g0 === "us_spin") toSpin.push(o);
+    });
+    for (const o of toSpin) { o.parent.remove(o); o.position.x -= s.spin_axis_x; spin.add(o); }
+    for (const side of ["wheel_l", "wheel_r"]) {                 // each wheel turns about its own axle
+      const m = (sensorGroups[side] || [])[0]; if (!m) continue;
+      m.geometry.computeBoundingBox(); const c = new THREE.Vector3(); m.geometry.boundingBox.getCenter(c);
+      const pivot = new THREE.Group(); pivot.position.copy(c);
+      m.parent.remove(m); m.position.sub(c); pivot.add(m); model.add(pivot);
+      wheels[side] = { pivot, r: (m.geometry.boundingBox.max.z - m.geometry.boundingBox.min.z) / 2 };
+    }
+    robot.add(model); robot.add(spin);
+    const other = s.sensor === "lidar" ? ["ultrasonic", "us_spin"] : ["lidar"];
+    for (const k of other) for (const o of sensorGroups[k] || []) o.visible = false;
+    spin.visible = s.sensor !== "lidar";
+    scene.add(robot);
+  });
+}
+
+// ---- the beams: a bright newest ray, older ones fading, a bloom where each one hit ----------
+const MAXB = 400;
+const rayPos = new Float32Array(MAXB * 6), rayCol = new Float32Array(MAXB * 6);
+const rayGeo = new THREE.BufferGeometry();
+rayGeo.setAttribute("position", new THREE.BufferAttribute(rayPos, 3));
+rayGeo.setAttribute("color", new THREE.BufferAttribute(rayCol, 3));
+const rays = new THREE.LineSegments(rayGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true,
+  blending: THREE.AdditiveBlending, depthWrite: false }));
+rays.frustumCulled = false; scene.add(rays);
+const hitPos = new Float32Array(MAXB * 3), hitCol = new Float32Array(MAXB * 3);
+const hitGeo = new THREE.BufferGeometry();
+hitGeo.setAttribute("position", new THREE.BufferAttribute(hitPos, 3));
+hitGeo.setAttribute("color", new THREE.BufferAttribute(hitCol, 3));
+function dotTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d"), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, "rgba(255,255,255,1)"); grad.addColorStop(0.35, "rgba(255,255,255,0.8)"); grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+const hits = new THREE.Points(hitGeo, new THREE.PointsMaterial({ size: 0.03, map: dotTexture(), vertexColors: true, transparent: true,
+  blending: THREE.AdditiveBlending, depthWrite: false }));
+hits.frustumCulled = false; scene.add(hits);
+let blindHalf = -1;
+const blind = new THREE.Mesh(new THREE.CircleGeometry(0.6, 32, 0, 1),
+  new THREE.MeshBasicMaterial({ color: 0xff5470, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
+scene.add(blind);
+
+const ALARM = new THREE.Color(0xff5470);
+function roofHit(s, b) {               // how far a beam at bearing b runs before it meets the raised roof
+  const [x0, x1, hw] = s.roof, a = b * Math.PI / 180;
+  const ox = s.spin_axis_x + s.arm * Math.cos(a), oy = s.arm * Math.sin(a), dx = Math.cos(a), dy = Math.sin(a);
+  let t0 = 0, t1 = 1;
+  for (const [o, d, lo, hi] of [[ox, dx, x0, x1], [oy, dy, -hw, hw]]) {
+    if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) return 0.06; continue; }
+    const ta = (lo - o) / d, tb = (hi - o) / d;
+    t0 = Math.max(t0, Math.min(ta, tb)); t1 = Math.min(t1, Math.max(ta, tb));
+  }
+  return t0 <= t1 ? Math.max(t0, 0.02) : 0.06;
+}
+function drawBeams(s) {
+  // before it knows where it is, the sim draws its start-up scans from the TRUE spot
+  const p = s.pose || (s.truth && { x: s.truth[0], y: s.truth[1], yaw: s.truth[2] }); let nr = 0, nh = 0;
+  if (p) {
+    const c = Math.cos(p.yaw), sn = Math.sin(p.yaw);
+    const ax = p.x + s.spin_axis_x * c, ay = p.y + s.spin_axis_x * sn, z = s.plane_z;
+    for (const [b, d, age, bx = p.x, by = p.y, byaw = p.yaw] of s.beams) {   // each beam from where the robot was then
+      const blindHere = Math.abs(((b - 180 + 540) % 360) - 180) <= s.blind_half_deg;
+      const bc = Math.cos(byaw), bs = Math.sin(byaw);
+      const a = byaw + b * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+      const ox = bx + s.spin_axis_x * bc + s.arm * ca, oy = by + s.spin_axis_x * bs + s.arm * sa;
+      // In the blind arc the sensor still reads: the back of its own tub, a few cm away. The robot
+      // throws that reading away, so it is drawn dim red, ending at the tub.
+      const r = blindHere ? roofHit(s, b) : (d == null ? 0.35 : d);    // no echo: a short dim stub
+      const k = Math.exp(-age / 0.6) * (blindHere ? 0.5 : d == null ? 0.18 : 1.0);   // the afterglow
+      const col = blindHere ? ALARM : CH;
+      rayPos.set([ox, oy, z, ox + r * ca, oy + r * sa, z], nr * 6);
+      rayCol.set([col.r * k, col.g * k, col.b * k, col.r * k * 0.5, col.g * k * 0.5, col.b * k * 0.5], nr * 6);
+      nr++;
+      if (d != null && !blindHere) {
+        const kh = Math.exp(-age / 0.9);
+        hitPos.set([ox + r * ca, oy + r * sa, z], nh * 3);
+        hitCol.set([0.5 + CH.r * 0.5 * kh, 0.5 * kh + CH.g * 0.5 * kh, CH.b * kh], nh * 3);
+        nh++;
+      }
+    }
+    const h = s.blind_half_deg * Math.PI / 180;                      // the blind arc behind the robot
+    blind.visible = h > 0.01;
+    if (h !== blindHalf) { blind.geometry.dispose(); blind.geometry = new THREE.CircleGeometry(0.6, 32, Math.PI - h, 2 * h); blindHalf = h; }
+    blind.rotation.z = p.yaw;
+    blind.position.set(ax, ay, z - 0.002);
+  } else blind.visible = false;
+  rayGeo.setDrawRange(0, nr * 2); rayGeo.attributes.position.needsUpdate = rayGeo.attributes.color.needsUpdate = true;
+  hitGeo.setDrawRange(0, nh); hitGeo.attributes.position.needsUpdate = hitGeo.attributes.color.needsUpdate = true;
+  return nr;
+}
+
+let ringGeo = null, ringMat = null;
+function drawSeen(s) {
+  const list = s.cones_seen || [];
+  if (!ringGeo) { ringGeo = new THREE.RingGeometry(s.cone_radius + 0.02, s.cone_radius + 0.035, 40);
+    ringMat = new THREE.MeshBasicMaterial({ color: CH, transparent: true, opacity: 0.8 }); }
+  while (seenGroup.children.length < list.length) seenGroup.add(new THREE.Mesh(ringGeo, ringMat));
+  seenGroup.children.forEach((m, i) => { m.visible = i < list.length; if (m.visible) m.position.set(list[i][0], list[i][1], 0.004); });
+}
+
+// ---- the sonar head: turns smoothly at the rate its own readings show (sim or real) ----------
+let headDeg = 0, headRate = 0, headRef = null;          // degrees, degrees per second, [bearing, at time]
+function trackHead(s) {
+  const bs = s.beams.slice(-12);
+  if (s.sensor !== "ultrasonic" || bs.length < 2) return;
+  let turn = 0, dt = 0;
+  for (let i = 1; i < bs.length; i++) {
+    turn += ((bs[i][0] - bs[i - 1][0] + 540) % 360) - 180; dt += bs[i - 1][2] - bs[i][2];
+  }
+  if (dt > 0.05) headRate = turn / dt;
+  const last = bs[bs.length - 1];
+  headRef = [last[0] + headRate * last[2], performance.now()];   // where the head is NOW, from the newest reading
+}
+const HALF_TRACK = 0.066;                // half the distance between the wheels (m)
+let wheelPrev = null, wheelRate = { wheel_l: 0, wheel_r: 0 };
+function trackWheels(at) {
+  const now = performance.now() / 1000;
+  if (wheelPrev && now > wheelPrev.t) {
+    const dt = now - wheelPrev.t, c = Math.cos(wheelPrev.yaw), sn = Math.sin(wheelPrev.yaw);
+    const fwd = (at.x - wheelPrev.x) * c + (at.y - wheelPrev.y) * sn;            // metres forward
+    const turn = ((at.yaw - wheelPrev.yaw + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+    if (Math.abs(fwd) < 0.5) {                                                  // ignore a jump (a new run)
+      for (const [side, sg] of [["wheel_l", -1], ["wheel_r", 1]]) {
+        const w = wheels[side]; if (w) wheelRate[side] = (fwd + sg * turn * HALF_TRACK) / w.r / dt;
+      }
+    }
+  }
+  wheelPrev = { x: at.x, y: at.y, yaw: at.yaw, t: now };
+}
+let lastFrame = performance.now();
+function stepWheels() {
+  const now = performance.now(), dt = Math.min((now - lastFrame) / 1000, 0.1); lastFrame = now;
+  for (const side of ["wheel_l", "wheel_r"]) if (wheels[side]) wheels[side].pivot.rotation.y += wheelRate[side] * dt;
+}
+
+function stepHead() {
+  if (!spin || !headRef) return;
+  const target = headRef[0] + headRate * (performance.now() - headRef[1]) / 1000;
+  headDeg += (((target - headDeg + 540) % 360) - 180) * 0.25;     // follow it without jumps
+  spin.rotation.z = headDeg * Math.PI / 180;
+}
+
+// ---- camera views ----------------------------------------------------------------------
+let mode = "orbit", last = null;
+function setView(v, s = last) {
+  mode = v;
+  document.querySelectorAll("#views button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+  if (!s) return;
+  const [L, W] = s.room;
+  if (v === "top") { camera.position.set(L / 2, W / 2 - 0.01, 7.5); controls.target.set(L / 2, W / 2, 0); }
+  if (v === "orbit") { camera.position.set(L / 2, -3.6, 4.2); controls.target.set(L / 2, W / 2, 0); }
+  controls.update();
+}
+document.querySelectorAll("#views button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.v)));
+
+// ---- the readout -----------------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+const sg = (v, d = 2) => (v < 0 ? "-" : " ") + Math.abs(v).toFixed(d);     // a sign column, so numbers do not jump
+function readout(s, nr) {
+  const p = s.pose, st = $("status");
+  st.className = "stamp";
+  if (!p) { st.textContent = s.status || "finding its position"; }
+  else if (p.conf != null && p.conf < 0.5) { st.textContent = "unsure where it is"; st.classList.add("unsure"); }
+  else { st.textContent = s.status || "live"; }
+  $("r-pos").textContent = p ? `x${sg(p.x)} m  y${sg(p.y)} m` : "  --";
+  $("r-yaw").textContent = p ? `${sg(((p.yaw * 180 / Math.PI) % 360 + 360) % 360, 0)}°` : "  --";
+  $("r-conf").textContent = p && p.conf != null ? `${sg(p.conf)}  (${p.age_s} s ago)` : "  --";
+  $("r-cmd").textContent = s.cmd ? `${sg(s.cmd[0])} m/s ${sg(s.cmd[1])} rad/s` : "  --";
+  $("r-n").textContent = ` ${nr}`;
+}
+
+const t0 = performance.now();
+function clock() {
+  const t = Math.floor((performance.now() - t0) / 1000);
+  $("clock").textContent = `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, "0")}:${String(t % 60).padStart(2, "0")} on the clock`;
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/state", { cache: "no-store" });
+    const s = await r.json(); last = s;
+    if (built && s.arena_id !== arenaId) buildArena(s);
+    if (s.truth) { ghost.visible = true; ghost.position.set(s.truth[0], s.truth[1], 0); ghost.rotation.z = s.truth[2]; }
+    if (!built) {
+      const modes = $("modes");
+      modes.style.display = s.can_switch ? "inline" : "none";
+      modes.querySelectorAll("button[data-s]").forEach((b) => {
+        b.classList.toggle("on", b.dataset.s === s.sensor);
+        b.onclick = () => fetch("/mode?sensor=" + b.dataset.s).then(() => setTimeout(() => location.reload(), 400));
+      });
+      modes.querySelectorAll("button[data-c]").forEach((b) => { b.onclick = () => {
+        $("status").textContent = b.dataset.c === "new" ? "starting a new run…" : "replaying…";   // answer the click at once
+        b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 400);
+        fetch("/cmd?do=" + b.dataset.c);
+      }; });
+      if (s.sensor === "ultrasonic") { document.documentElement.style.setProperty("--ch", "var(--sonar)");
+        CH = new THREE.Color(css.getPropertyValue("--sonar").trim()); }
+      $("title").textContent = `RANGE 3D · ${s.sensor}`;
+      buildArena(s);
+    }
+    const at = s.pose || (s.truth && { x: s.truth[0], y: s.truth[1], yaw: s.truth[2] });   // the sim knows the start spot
+    if (robot && at) {
+      robot.position.set(at.x, at.y, 0); robot.rotation.z = at.yaw;
+      robot.visible = true;
+      trackWheels(at);
+      trackHead(s);
+      if (mode === "follow") {
+        const c = Math.cos(at.yaw), sn = Math.sin(at.yaw);
+        camera.position.set(at.x - 0.9 * c, at.y - 0.9 * sn, 0.55);
+        controls.target.set(at.x + 0.6 * c, at.y + 0.6 * sn, 0.08);
+      }
+    }                                                    // no position yet on a real robot: keep the last one shown
+    readout(s, drawBeams(s));
+    drawSeen(s);
+  } catch (e) {
+    $("status").textContent = "no connection to the robot"; $("status").className = "stamp alarm";
+  }
+  setTimeout(poll, 100);
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize); resize();
+renderer.setAnimationLoop(() => { stepHead(); stepWheels(); controls.update(); renderer.render(scene, camera); clock(); });
+poll();
+</script>
+</body>
+</html>

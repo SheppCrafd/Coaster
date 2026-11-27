@@ -80,7 +80,7 @@ SPIN_SECONDS = 1.6          # the robot stands STILL; the LD19 makes about 2 tur
 # value the robot stays still and keeps adding sweeps to the same match, up to
 # STARTUP_MAX_WINDOWS spins.
 STARTUP_CONF_MIN = 0.5
-STARTUP_MAX_WINDOWS = 4
+STARTUP_MAX_WINDOWS = 20
 # If extra sweeps from one direction still leave the match below STARTUP_CONF_MIN, the
 # robot turns on the spot by STARTUP_TURN_DEG (measured by the gyro), settles, and scans
 # again. That way the sensor sees the room along a fresh set of directions. The rule for

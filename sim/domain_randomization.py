@@ -155,6 +155,17 @@ PINNED = SimpleNamespace(**_PINNED)
 # robot, so there is no gap between the simulation and the robot.
 SONAR_BLIND_CENTER_DEG = 180.0
 LIDAR_BLIND_CENTER_DEG = 180.0
+# The raised rear roof (2026-11-27: 4 cm taller, for the wiring). It rises above the sensor
+# plane behind the head, so both sensors see their own robot over a wide arc straight behind.
+# The robot and the simulation blank out that arc (no reading), exactly like the gantry slice.
+# hardware/params.rear_roof_shadow_half_deg() works these out; tests/test_rear_roof.py checks them.
+ROOF_BLIND_HALF_DEG_LIDAR = 41.0
+ROOF_BLIND_HALF_DEG_SONAR = 57.0
+LD19_WINDOW_DEG = 4               # src/robot/sensor_timing.LD19_WINDOW_DEG (tests check they match)
+LIDAR_ROOF_BLANK_DEG = ROOF_BLIND_HALF_DEG_LIDAR + LD19_WINDOW_DEG   # = sensors.LIDAR_BLIND_EFF_DEG
+# The raised rear roof, in the robot's frame (m, origin at the middle of the driven axle). The
+# sonar's pings in the blind arc echo off it, quickly, exactly as on the robot (hardware/params.py).
+ROOF_X0_M, ROOF_X1_M, ROOF_HW_M = -0.0735, 0.024, 0.0478
 
 
 def sample(seed: int | None = None, run_idx: int = 0, n_runs: int = 10,
@@ -216,7 +227,7 @@ def lidar_postprocess(pairs, cfg, moving: bool, rng: random.Random,
     LiDAR. It returns a new list with realistic noise, dropouts and shake applied."""
     out = []
     pitch = math.radians(cfg.lidar_pitch_err_deg)
-    blind = getattr(cfg, "lidar_blind_half_deg", 0.0)
+    blind = max(getattr(cfg, "lidar_blind_half_deg", 0.0), LIDAR_ROOF_BLANK_DEG)
     for a, d in pairs:
         # The LD19 sees its own cable exit in this slice, so there is no return
         if blind and abs((a - LIDAR_BLIND_CENTER_DEG + 180) % 360 - 180) <= blind:
@@ -260,7 +271,7 @@ def sonar_postprocess(angle_meas_deg: float, dist_m, cfg, moving: bool,
     if moving:
         eff_angle += _g(rng, cfg.vib_angle_noise_deg)
 
-    _blind = getattr(cfg, "sonar_blind_half_deg", 0.0)
+    _blind = max(getattr(cfg, "sonar_blind_half_deg", 0.0), ROOF_BLIND_HALF_DEG_SONAR)
     lost = (no_echo or dist_m is None or dist_m >= 3.99
             or (hard_angled and rng.random() < getattr(cfg, "sonar_specular_dropout", 0.0))
             or (soft and rng.random() < cfg.sonar_absorb_dropout)

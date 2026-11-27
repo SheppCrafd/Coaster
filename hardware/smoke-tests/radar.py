@@ -18,6 +18,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from robot import course, sensors
+from robot.range_view import RangeView, send
 from robot.localize import SpinLocalizer, SPIN_SECONDS, STARTUP_CONF_MIN, STARTUP_MAX_WINDOWS
 
 LIDAR_FRESHNESS_S = 0.25
@@ -63,6 +64,8 @@ class Radar:
         self._loc_thread = None
         self._stream = []                   # (bearing, distance) readings waiting for the position finder
         self._pose = None                   # the last answer, see get_pose()
+        self.view = RangeView(sensor_name)  # the 3D view at /3d
+        self.view.status("sensor test · standing still")
         self._windows = 0
 
         if sensor_name == "lidar":
@@ -99,6 +102,9 @@ class Radar:
         bearing, distance = self.sensor.read_stream(dt)
         with self._lock:
             self._stream.append((bearing, distance))
+        view = getattr(self, "view", None)
+        if view is not None:
+            view.beam(bearing, distance)
         return now
 
     def _scan_loop(self) -> None:
@@ -158,6 +164,8 @@ class Radar:
         if finished:
             with self._lock:
                 self._pose = (best, len(readings), self._windows, time.monotonic())
+                if best is not None and getattr(self, "view", None) is not None:
+                    self.view.pose(*best)
             self._windows = 0
         return best, finished
 
@@ -309,7 +317,7 @@ canvas.dragging { cursor: grabbing; }
             <span>Scroll to zoom · drag to rotate</span>
         </div>
         <canvas id="radar"></canvas>
-        <h2>ROOM / WHERE IT THINKS IT IS</h2>
+        <h2>ROOM / WHERE IT THINKS IT IS · <a href="/3d" style="color:inherit">OPEN IN 3D</a></h2>
         <div id="pose-text">Collecting the first window of readings (keep the robot still)...</div>
         <canvas id="room"></canvas>
     </div>
@@ -641,7 +649,8 @@ class Handler(BaseHTTPRequestHandler):
             body = page.encode()
             content_type = "text/html; charset=utf-8"
         else:
-            self.send_error(404)
+            view = getattr(radar, "view", None)
+            send(self, view.respond(self.path) if view is not None else None)   # /3d, /state and its files
             return
 
         self.send_response(200)

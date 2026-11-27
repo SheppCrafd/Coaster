@@ -54,6 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--lighting-lux", type=int, default=0)
     ap.add_argument("--timeout", type=float, default=course.EPISODE_TIMEOUT_S)
     ap.add_argument("--controller", choices=["reflex", "policy"], default="policy")
+    ap.add_argument("--view", action="store_true", help="serve the RANGE 3D view on port 8080 during the run")
     return ap
 
 
@@ -95,7 +96,17 @@ def main() -> None:
         from src.robot.policy_runner import run_policy
         # The robot never has a known start position. SpinLocalizer works it out from the
         # stored map of the room and the cones (see docs/how-it-works.md). Nothing to pass in.
-        tele = run_policy(args.sensor, timeout_s=args.timeout)
+        view = None
+        if getattr(args, "view", False):
+            from .range_view import RangeView
+            view = RangeView(args.sensor)
+            view.status("finding its position")
+            view.serve(8080)
+        try:
+            tele = run_policy(args.sensor, timeout_s=args.timeout, view=view)
+        finally:
+            if view is not None:
+                view.close()
         print(f"  controller ran at {tele.get('hz', '?')} Hz  ->  {tele.get('outcome', '?')}  "
               f"(odometry pose {tele.get('pose_est')}, goal dist {tele.get('goal_dist_m')} m)")
     else:

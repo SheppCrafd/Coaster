@@ -110,6 +110,7 @@ class LidarSampleAge(unittest.TestCase):
         from sensor_timing import LD19_WINDOW_DEG
         _env, w = make_world("lidar")
         silence_sensor_noise(w)
+        w.sen.blind_half_deg = 0.0                         # this test is about age, not the blind arc
         for _ in range(25):
             w.step(0.0, 0.0)
         differs = 0
