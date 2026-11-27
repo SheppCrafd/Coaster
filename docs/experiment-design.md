@@ -170,8 +170,8 @@ of the beam. That is deliberate. The shape of the beam **is the mechanism throug
 | The data given to the program | one `(direction, distance)` reading every 1/50 s | one `(direction, distance)` reading every 1/50 s | **Yes (kept the same)** |
 | The program | the frozen rule-based program: seeing, position finding, navigating; identical code; nothing trained for each sensor | the frozen rule-based program: seeing, position finding, navigating; identical code; nothing trained for each sensor | **Yes: identical code** |
 | The beam for each reading | a thin pencil of about 0.1 to 0.5° | a cone of about ±15° | No: this *is* the variable |
-| Angle between readings | about 1° (about 450 points a turn) | about 18 to 36° (about 16 points a turn: 20 pings a second divided by 1.25 turns a second) | No: this *is* the variable |
-| Time for one full scan | about 0.1 s (10 Hz) | about 0.8 s (1.25 turns a second) | No: part of the sensor |
+| Angle between readings | about 1° (about 450 points a turn) | about 18 to 36° (about 20 points a turn: 20 pings a second divided by 1.0 turns a second) | No: this *is* the variable |
+| Time for one full scan | about 0.1 s (10 Hz) | about 1.0 s (1.0 turns a second, measured) | No: part of the sensor |
 | Up-and-down view | about 0° (one level) | a cone of about ±15° | No: part of the sensor |
 
 The spinning head makes the two sensors the same in design: the same spinning-scanner robot, with a laser or an ultrasonic transducer. The beam width,
@@ -201,7 +201,7 @@ could change it.
 
 | Threat | How it is handled |
 |---|---|
-| The ultrasonic head turns more slowly (about 1.25 turns a second) than the LiDAR (10 Hz) | Measure and report the scan delay for both, and discuss it as a trade-off that comes with the sensor |
+| The ultrasonic head turns more slowly (about 1.0 turns a second) than the LiDAR (10 Hz) | Measure and report the scan delay for both, and discuss it as a trade-off that comes with the sensor |
 | The LiDAR's blind zone (about 2 cm) against the HC-SR04's shortest range (about 2 cm) | The stopping distance (30 cm) is far above both |
 | Battery voltage changes the motor speed | The voltage is checked on every run, the allowed band is narrow, and the speed is checked again every session |
 | The experimenter unconsciously "helps" the better sensor | A fixed way of putting the robot down, the same operator, scoring the videos without knowing the sensor, and alternating the sensor order |

@@ -31,6 +31,30 @@ THE HARDWARE (see hardware/params.py and hardware/README.md)
 BENCH MODE  Odometry(simulate=True) uses no I2C and no GPIO pins. The turn rate and
 speed come from the motor-delay model of the commands. This lets
 run_trial.py --controller policy run with nothing wired up.
+
+IN SHORT (two paragraphs)
+-------------------------
+Between the moments when the robot checks its position against the room, it keeps track of
+where it is the way you would with your eyes shut: "I was here, I turned this much, I went
+this far forward, so now I'm about here." ("Dead reckoning" is the old sailors' name for
+this.) Two sensors measure the movement. The gyro on the MPU-6050 chip measures how fast the
+robot is turning. Each drive wheel has an encoder, a magnet and sensor that tick about 1440 times
+per wheel turn (calibration sets the exact number, ENC_CPR), so counting ticks gives how
+far each wheel rolled. The forward speed is the average of the two wheels. On every control step, policy_runner adds "turn rate x time" to
+the heading, then moves the position forward along that heading by "speed x time".
+
+Every small error in those measurements adds up, so the estimate slowly drifts from the
+truth. That is why localize.TrackingLocalizer keeps correcting it. Measuring the movement
+keeps the drift small: about 1 to 3 degrees and 10 cm over a trip, against 20 to 30 degrees
+and 70 cm when guessing from the motor commands alone. The biggest error source is the
+gyro's offset: it reads a tiny turn even when standing still. So calibrate() measures that
+offset at power-on, while the robot is perfectly still, and subtracts it from every reading.
+
+THE WIRING WORDS
+  * I2C: a two-wire connection the Pi uses to talk to small chips like the MPU-6050.
+  * GPIO pins: the Pi's general-purpose pins; here they read the encoders' on/off signals.
+  * Two channels (A and B) per encoder: A says "a tick happened"; B, which is a quarter
+    tick behind, says which way the wheel was turning.
 """
 
 from __future__ import annotations
@@ -95,6 +119,16 @@ class Odometry:
             self._pi.callback(ENC_LEFT_A, pigpio.EITHER_EDGE, self._cb_l)
             self._pi.callback(ENC_RIGHT_A, pigpio.EITHER_EDGE, self._cb_r)
 
+    def close(self) -> None:
+        try:
+            if self._pi is not None:
+                self._pi.stop()
+                self._pi = None
+        finally:
+            if self._bus is not None:
+                self._bus.close()
+                self._bus = None
+
     # -- wheel sensor callbacks: count every edge of channel A; channel B gives the direction -- #
     def _cb_l(self, gpio, level, tick):
         self._lcnt += ENC_LEFT_SIGN if self._pi.read(ENC_LEFT_B) == level else -ENC_LEFT_SIGN
@@ -104,11 +138,15 @@ class Odometry:
 
     # -- the turn rate from the gyro's Z axis (rad/s), with the constant offset removed -- #
     def _gyro_z(self) -> float:
+        # The chip sends the reading as two bytes. Join them into one 16-bit number; numbers
+        # from 0x8000 up stand for negatives (turning the other way).
         hi = self._bus.read_byte_data(MPU_ADDR, MPU_GYRO_ZOUT_H)
         lo = self._bus.read_byte_data(MPU_ADDR, MPU_GYRO_ZOUT_H + 1)
         raw = (hi << 8) | lo
         if raw >= 0x8000:
             raw -= 0x10000
+        # 131 units = 1 degree per second. Convert to radians per second, fix the sign for
+        # how the chip is mounted, and take off the offset measured by calibrate().
         return GYRO_SIGN * (raw / _GYRO_LSB_250DPS) * _DEG2RAD - self._bias_z
 
     def calibrate(self, seconds: float = GYRO_BIAS_CAL_S) -> None:
@@ -133,6 +171,8 @@ class Odometry:
             self._v_lag += (dt / MOTOR_TAU) * (v_cmd - self._v_lag)
             return self._w_est, self._v_lag, self._w_est
         yaw_rate = self._gyro_z()
+        # Ticks counted on each wheel since the last step. Ticks x distance per tick, averaged
+        # over the two wheels, divided by the time, is the forward speed.
         dl, self._lprev = self._lcnt - self._lprev, self._lcnt
         dr, self._rprev = self._rcnt - self._rprev, self._rcnt
         fwd_speed = 0.5 * (dl + dr) * _WHEEL_M_PER_COUNT / max(dt, 1e-4)

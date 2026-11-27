@@ -29,6 +29,36 @@ settles the tie.
 
 Nothing here is a black box. It is one scan match against numbers that were measured, taped
 down, and are identical in the simulation and on the real robot (see course.py).
+
+IN SHORT (two paragraphs)
+-------------------------
+The robot is put down somewhere in the room with no idea where it is. But it does know the
+room exactly: how big the rectangle is and where all 14 cones stand. So it stands still for
+1.6 s and collects distance readings in every direction. Then it plays a guessing game. For
+each guess of "I am standing here, facing this way", it works out what the sensor SHOULD have
+read from there in each direction, by tracing a straight line out to the first wall or cone
+it would hit. A guess whose predicted distances match the real readings well scores high.
+It tries about 12,000 guesses spread over the whole room (every 28 cm, every 5 degrees),
+keeps the best, then searches finer and finer around it (5 cm and 1 degree, then 2 cm and
+0.3 degrees). Short readings count 6 times more, because they are usually cones, and the
+cones are what tell the two ends of the room apart: the walls alone look the same after a
+half-turn.
+
+The confidence it reports has two parts: how many readings agree with the best guess, and
+how far ahead that guess is of the best guess somewhere else in the room. A near tie means
+"I can't tell which end I'm at", so it reports almost zero rather than a confident wrong
+answer, and the robot scans again or turns to look from a new angle. While driving,
+TrackingLocalizer keeps playing the same game, but only in a small area (20 cm, 3 degrees)
+around where the robot already thinks it is. That small area can correct the slow drift
+of the wheel and turn sensors, but it can never jump to the wrong end of the room.
+
+WORDS USED BELOW
+  * "odom frame" / "own counting frame": where the robot's wheel and turn sensors THINK it
+    is, counted from wherever it was switched on (which it calls (0, 0, facing 0)).
+  * "room frame": real positions in the room, measured from its corner.
+  * The correction T = (Tx, Ty, Td): the shift and turn that carry the first onto the second.
+  * "scan matching": the guessing game described above.
+  * "ray casting": tracing a straight line out from a point until it hits a wall or a cone.
 """
 
 from __future__ import annotations
@@ -156,13 +186,18 @@ class SpinLocalizer:
         values saying which readings to give extra weight (the cone-like ones, which settle the
         tie). OX and OY are the robot's own-frame positions at each reading. It returns the
         score of each guess (P values) and the share of agreeing readings for each guess (P values)."""
+        # This works on every guess and every reading at once: each array below is a table
+        # with one row per guess and one column per reading.
         f32 = np.float32
         INF = f32(1.0e9)
-        base = (A[None, :].astype(f32) + D[:, None].astype(f32))
+        # The direction of each reading in the room, if the guess's heading were right.
+        base =(A[None, :].astype(f32) + D[:, None].astype(f32))
         if OX is None or (not np.any(OX) and not np.any(OY)):
             xs = X[:, None].astype(f32)
             ys = Y[:, None].astype(f32)
         else:
+            # The robot moved a little while collecting readings: shift each reading's start
+            # point by how far the robot had moved at that moment (turned by the guess's heading).
             cd = np.cos(D)[:, None].astype(f32)
             sd = np.sin(D)[:, None].astype(f32)
             oxr = OX[None, :].astype(f32) * cd - OY[None, :].astype(f32) * sd
@@ -170,16 +205,23 @@ class SpinLocalizer:
             xs = X[:, None].astype(f32) + oxr
             ys = Y[:, None].astype(f32) + oyr
         pred = None
+        # A wide beam (the ultrasonic) is traced as 9 thin lines across its width, and the
+        # nearest hit is kept, just as the real sensor reports the nearest echo in its beam.
         for off in self._fan:
             ang = base + f32(off)
             c = np.cos(ang)
             s = np.sin(ang)
+            # How far along the line until it meets each of the four walls. The nearest wall
+            # in front (a positive distance) is where the line stops.
             with np.errstate(divide="ignore", invalid="ignore"):
                 tx = np.where(c > 1e-6, (_L - xs) / c,
                               np.where(c < -1e-6, (0.0 - xs) / c, INF))
                 ty = np.where(s > 1e-6, (_W - ys) / s,
                               np.where(s < -1e-6, (0.0 - ys) / s, INF))
             best = np.minimum(np.where(tx > 0, tx, INF), np.where(ty > 0, ty, INF))
+            # Then check every cone: does the line hit its circle, and is that closer than the
+            # wall? (This is the school formula for where a line crosses a circle; `disc` below
+            # zero means it misses.)
             for j in range(self._mcx.shape[0]):
                 ocx = xs - f32(self._mcx[j])
                 ocy = ys - f32(self._mcy[j])
@@ -189,6 +231,10 @@ class SpinLocalizer:
                 t = -b - np.sqrt(np.where(disc > 0.0, disc, 0.0))
                 np.minimum(best, np.where((disc > 0.0) & (t > 0.0), t, INF), out=best)
             pred = best if pred is None else np.minimum(pred, best)
+        # Score each guess. For each reading: predicted minus measured. A perfect match adds
+        # 1 to the score, a miss of about 16 cm adds about 0.6, and a big miss adds about 0.
+        # Short readings (likely cones) add 6 times as much. `inl` is the share of readings
+        # within 22 cm, used for the confidence.
         resid = pred - R[None, :].astype(f32)
         w = np.where(Rshort[None, :], f32(_SHORT_W), f32(1.0))
         score = (w * np.exp(-(resid * resid) / f32(2.0 * self._sigma * self._sigma))).sum(axis=1)
@@ -210,20 +256,26 @@ class SpinLocalizer:
         R = np.asarray(self._rng, dtype=float)
         OX = np.asarray(self._ox, dtype=float)
         OY = np.asarray(self._oy, dtype=float)
+        # More than 120 readings adds time but little information, so spread 120 evenly.
         if A.shape[0] > 120:
-            sel = np.linspace(0, A.shape[0] - 1, 120).astype(int)
+            sel =np.linspace(0, A.shape[0] - 1, 120).astype(int)
             A, R, OX, OY = A[sel], R[sel], OX[sel], OY[sel]
         Rshort = R < _SHORT_M
 
+        # Round 1: score all ~12,000 coarse guesses over the whole room and keep the best.
         X, Y, D = _MX, _MY, _MD
         score, _inl = self._predict(X, Y, D, A, R, Rshort, OX, OY)
         i = int(np.argmax(score))
         bx, by, bd = X[i], Y[i], D[i]
         s1 = float(score[i])
+        # The best rival: the best guess more than 70 cm away from the winner. If the two
+        # score about the same, the robot cannot tell which spot it is at.
         far = (np.hypot(X - bx, Y - by) > 0.7)
         s2 = float(score[far].max()) if far.any() else 0.0
         margin = s1 / (s2 + 1e-6)
 
+        # Rounds 2 and 3: search a small area around the winner, finer each time
+        # (±30 cm in 5 cm steps and ±6° in 1° steps, then ±8 cm in 2 cm and ±1.5° in 0.3°).
         for span_xy, step_xy, span_d, step_d in ((0.30, 0.05, 6.0, 1.0),
                                                  (0.08, 0.02, 1.5, 0.3)):
             rx = np.clip(np.arange(bx - span_xy, bx + span_xy + 1e-6, step_xy), 0.05, _L - 0.05)
@@ -236,6 +288,8 @@ class SpinLocalizer:
             i = int(np.argmax(score))
             bx, by, bd = X[i], Y[i], D[i]
 
+        # Confidence = share of readings that agree, times a penalty when the winner is not
+        # clearly ahead of its rival (winning by 3% or less gives 0; by 15% or more, no penalty).
         best_inl = float(inl[i])
         conf = best_inl
         conf *= min(1.0, max(0.0, (margin - 1.03) / 0.12))     # a near tie gives a confidence of about 0
@@ -303,6 +357,10 @@ class TrackingLocalizer(SpinLocalizer):
         X, Y, D = RX.ravel(), RY.ravel(), RD.ravel()
         score, inl = self._predict(X, Y, D, A, R, Rshort, OX, OY)
         i = int(np.argmax(score))
+        # If under 45% of readings agree even with the best nearby guess, do not trust it:
+        # make no correction, and let the confidence sink toward 0.30. Otherwise let the
+        # confidence move part of the way toward the new value (a running average, so one
+        # odd result does not swing it).
         conf = float(inl[i])
         if conf < _TRACK_CONF_FLOOR:
             self.conf += _TRACK_CONF_EMA * (0.30 - self.conf)
@@ -346,6 +404,9 @@ def track_step(tracker: "TrackingLocalizer", T, beam, odom, step: int,
     b_deg, r_cm = beam
     ox, oy, oyaw = odom
     tracker.feed(b_deg, r_cm, oyaw, ox, oy)
+    # Wait 80 steps (about 1.6 s) so the window is full, then check every 14 steps. Move the
+    # correction only HALF way toward each new answer (gain 0.5), so one noisy check cannot
+    # jerk the position estimate.
     if step >= warmup_steps and step % every == 0:
         out = tracker.refine(*T)
         if out is not None:

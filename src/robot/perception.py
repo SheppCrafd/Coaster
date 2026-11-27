@@ -19,6 +19,28 @@ It sorts each unbroken run of readings into one of three kinds:
 This uses plain geometry only. It uses no true positions and nothing the robot
 could not know. It behaves the same in the simulation and on the robot, because the
 readings have the same shape in both: (direction in degrees, distance in cm).
+
+IN SHORT (two paragraphs)
+-------------------------
+The sensor gives one reading at a time: "in this direction, something is this far away".
+Turn each reading into a dot on the floor around the robot and you get a rough picture of
+the room: long straight rows of dots where the walls are, and small curved clumps where the
+cones are. This file sorts the dots. First it splits them into groups wherever there is a
+gap in direction or a sudden jump in distance, because a jump means the beam has moved from
+one object to another. Then it asks two questions of each group: how well does a straight
+line fit it, and how well does a circle fit it? A group that is flat, or very wide, is a
+wall. A group that is a small arc, about as wide as a real cone, and fits a circle better
+than a line, is a cone, and the circle gives its centre and size. Anything else is left
+unlabelled rather than guessed at.
+
+ConeMap keeps the cones found during a run. It collects the latest 25 readings, sorts them as
+above, and turns each cone it finds into a position in the room. A brand-new cone has to be
+found 3 times before the planner is told about it, so one noisy blip does not become a fake
+obstacle that the robot detours around for the rest of the run. Cones from the known course
+map are trusted from the start, and their positions are locked: later sightings only make
+the robot more sure of them, never move them. A sighting right next to a wall is thrown
+away, because real cones are never placed that close and wall corners often look like
+cones.
 """
 from __future__ import annotations
 
@@ -73,7 +95,14 @@ def _to_xy(bearing_deg: float, range_m: float) -> tuple[float, float]:
 
 def _line_fit_resid(pts) -> float:
     """Fits a straight line to the points (total least squares) and returns how far the
-    points sit from it, as a root-mean-square distance across the line."""
+    points sit from it, as a root-mean-square distance across the line.
+
+    In plain words: it lays the best possible straight ruler through the dots and returns
+    the typical distance from a dot to the ruler. A small number (about 2 cm or less) means
+    the dots really lie on a line, which is what a wall looks like. "Total" means it measures
+    the distance straight across the line, so a wall at any angle is treated the same."""
+    # Find the middle of the dots, then the direction in which they are most spread out.
+    # That direction is the line. (theta is that direction; nx, ny point straight across it.)
     n = len(pts)
     mx = sum(p[0] for p in pts) / n
     my = sum(p[1] for p in pts) / n
@@ -82,13 +111,23 @@ def _line_fit_resid(pts) -> float:
     sxy = sum((p[0] - mx) * (p[1] - my) for p in pts)
     theta = 0.5 * math.atan2(2.0 * sxy, sxx - syy)
     nx, ny = -math.sin(theta), math.cos(theta)
-    resid2 = sum(((p[0] - mx) * nx + (p[1] - my) * ny) ** 2 for p in pts)
+    # Average the squared distance of each dot across the line, then take the square root.
+    resid2 =sum(((p[0] - mx) * nx + (p[1] - my) * ny) ** 2 for p in pts)
     return math.sqrt(resid2 / n)
 
 
 def _circle_fit(pts):
     """Fits a circle to the points (the Kasa method). Returns (centre_x, centre_y, radius,
-    root-mean-square error), or None if the points cannot define a circle."""
+    root-mean-square error), or None if the points cannot define a circle.
+
+    In plain words: it finds the circle that passes as close as possible to all the dots,
+    and returns its centre, its radius, and the typical distance from a dot to the circle.
+    The sensor only sees the near side of a cone, a short arc, but that arc is enough to
+    work out where the whole circle's centre is. The "Kasa method" is one quick way to do
+    this with a small fixed sum, no trial and error. It returns None when the dots lie on a
+    perfect straight line, because no circle fits that."""
+    # Measure every dot from the middle of the group (u, v), add up a few products of those
+    # numbers, and solve two equations for the centre's offset (uc, vc).
     n = len(pts)
     mx = sum(p[0] for p in pts) / n
     my = sum(p[1] for p in pts) / n
@@ -109,6 +148,8 @@ def _circle_fit(pts):
     uc = (rhs_u * svv - rhs_v * suv) / det
     vc = (suu * rhs_v - suv * rhs_u) / det
     cx, cy = mx + uc, my + vc
+    # The radius is the typical distance from the centre to the dots; the error is how far
+    # the dots stray from that radius.
     r = math.sqrt(sum((p[0] - cx) ** 2 + (p[1] - cy) ** 2 for p in pts) / n)
     resid2 = sum((math.hypot(p[0] - cx, p[1] - cy) - r) ** 2 for p in pts)
     return cx, cy, r, math.sqrt(resid2 / n)
@@ -128,6 +169,7 @@ def cluster(samples):
     that cut, every pair of neighbours in the list really is neighbours in space. So a plain
     forward pass, looking for gaps bigger than _BEARING_GAP_DEG, finds every real group
     boundary with no special case for the 0/360 line."""
+    # Throw out "no echo" readings, then sort the rest by direction around the circle.
     valid = [i for i in range(len(samples)) if samples[i][1] < _NO_ECHO_CM]
     order = sorted(valid, key=lambda i: samples[i][0] % 360.0)
     pts = [(samples[i][0] % 360.0, samples[i][1] / 100.0, i) for i in order]
@@ -141,6 +183,9 @@ def cluster(samples):
     cut = max(range(n), key=lambda i: gaps[i])            # the biggest gap ends right after `cut`
     rot = pts[cut + 1:] + pts[:cut + 1]
 
+    # Walk around the circle once. Start a new group whenever the direction jumps by more
+    # than 8 degrees (a gap with nothing in it) or the distance jumps by more than 25 cm (the
+    # beam moved from one object to another, such as from a cone to the wall behind it).
     clusters, cur = [], [rot[0]]
     prev_mod = rot[0][0]
     for i in range(1, len(rot)):
@@ -182,12 +227,17 @@ def classify_scan(samples):
         for k in range(1, len(cl)):
             unwrapped += _angdiff_deg(cl[k][0], cl[k - 1][0])
         arc_deg = abs(unwrapped - cl[0][0])
+        # How well does a straight line fit, and how well does a circle fit?
         line_resid = _line_fit_resid(pts)
         circ = _circle_fit(pts)
+        # How wide is the group, in metres, across the robot's view? (distance x angle)
         mean_r = sum(r for _, r, _ in cl) / len(cl)
         arc_len = mean_r * math.radians(arc_deg)
+        # A cone is a small slice of the view, about as wide as a real cone.
         is_cone_shaped = (arc_deg <= _MAX_CONE_ARC_DEG
                           and CONE_DIAM_MIN_M <= arc_len <= CONE_DIAM_MAX_M)
+        # It is a CONE if it is cone-sized, fits a circle well (2 cm or less), and fits the
+        # circle better than a line. It is a WALL if it is flat, or too wide to be a cone.
         if (circ is not None and is_cone_shaped
                 and circ[3] <= _CIRCLE_RESID_MAX and circ[3] < line_resid):
             cx, cy, r, _ = circ
@@ -263,10 +313,13 @@ class ConeMap:
         pyaw is added into the stored direction (see the class description). px and py set the
         origin of the window. They are refreshed on every call, so a slow drift in position
         does not build up across the window either."""
+        # Store the reading with its direction turned into the room's frame (see above).
         self._buf.append((math.degrees(pyaw) + bearing_deg, range_cm))
         self._origin = (px, py)
+        # Wait until the window is at least half full before looking for cones in it.
         if len(self._buf) < max(6, self._buf.maxlen // 2):
             return
+        # Sort the window into walls and cones, and add each cone found to the map.
         _walls, cones, _labels = classify_scan(list(self._buf))
         ox, oy = self._origin
         for cn in cones:
@@ -296,6 +349,11 @@ class ConeMap:
         about 0.6 m apart. So snapping any detection to its NEAREST locked entry (within a
         generous limit, not `_merge`) is unambiguous. It fixes this error without ever
         mixing up two real cones."""
+        # The checks below run in this order:
+        #   1. Outside the room, or (if not from the known map) too close to a wall? Ignore it.
+        #   2. Close to a known, locked cone? Count it as another sighting of that cone.
+        #   3. Close to any other entry? Merge into it (average the position if not locked).
+        #   4. Otherwise it is a new entry, which starts as an unconfirmed candidate.
         if self._bounds is not None:
             xmin, xmax, ymin, ymax = self._bounds
             if not (xmin <= x <= xmax and ymin <= y <= ymax):

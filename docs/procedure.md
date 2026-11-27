@@ -188,7 +188,7 @@ Check every box before you start collecting the real data:
       second on the Pi.
 - [ ] 5 clean trial runs for each sensor, with no code changes needed.
 - [ ] You have measured how long one scan takes for each sensor (the LiDAR about 0.1 s per turn, the
-      ultrasonic head about 0.8 s), and checked the head turns at about 1.25 turns a second.
+      ultrasonic head about 1.0 s), and checked the head turns at about 1.0 turns a second.
 - [ ] The robot's speed repeats to within 0.3 s over 1 m.
 - [ ] Two people have each scored the same 3 trial videos, and their clearance numbers agree within 2 cm.
 - [ ] `perception.py`, `localize.py`, `navigator.py` and `avoidance.py` are committed and tagged

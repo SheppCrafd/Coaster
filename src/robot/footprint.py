@@ -11,7 +11,7 @@ origin is the middle of the driven axle, which is the point the robot turns arou
 All distances are in metres. The outline is made of the clear plate's real shape (a
 polygon), rectangles lined up with the axes for the parts under the plate, the two drive
 wheels, the circle the caster wheel sweeps as it swivels, and, when the ultrasonic module
-is fitted, the circle its spinning head sweeps. The head turns about 1.25 times a second,
+is fitted, the circle its spinning head sweeps. The head turns about once a second,
 so anything inside that circle at head height gets hit within one turn. So the whole circle
 counts as part of the robot's outline. Everything on top of the plate stays inside the
 plate's shape, so the plate's shape covers it.

@@ -177,6 +177,7 @@ Run these on the Pi, from the `~/robot` folder, with its Python workspace switch
 - [ ] `python -m src.robot.sensors --selftest lidar`. It should show a clear low distance towards a box 50 cm in front.
 - [ ] `python -m src.robot.sensors --selftest ultrasonic`. It should show a clear low distance near 0°, refreshing about once a second.
 - [ ] `python -m src.robot.calibrate`. Work through every step. It prints numbers; paste them into `odometry.py`, `motors.py`, `sensors.py` and `hardware/params.py`.
+- [ ] Run the additional live component checks in `hardware/smoke-tests/README.md` for the radar views, servo, encoders, motors, and power supplies.
 
 ### 3.3 Fit the sensors
 - [ ] Build the ultrasonic module on the bench (`hardware/README.md`, building steps 9 to 18). Build the LiDAR module as well (steps 19 to 21).

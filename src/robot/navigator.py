@@ -21,6 +21,29 @@ both call Navigator.action(x, y, yaw, cones, beam) with the SAME output from per
 and position-finding. So the robot works out exactly what the simulation scores.
 
 It returns (v_norm, w_norm), each between -1 and 1: the forward speed and the turn speed.
+
+IN SHORT (two paragraphs)
+-------------------------
+This file is the robot's driver. On every control step it is given three things: where the
+robot thinks it is, the cones it has seen so far, and one fresh reading from the distance
+sensor. It hands back how fast to drive forward and how fast to turn. It does this in three
+layers. First it draws a map: the room is cut into 7 cm squares, and squares too close to a
+seen cone or to a wall are marked blocked. Second it finds the shortest route to the goal
+through the open squares (the A* search, explained in plain words above _astar below) and
+steers toward a point 30 cm along that route, slowing down when it has to turn hard or is
+close to the goal.
+
+Third, a safety reflex can overrule the plan. It ignores the map and the position estimate
+and only looks at what the sensor has measured in the last moment. If something is close in
+front, the robot slows, and stops when it is very close; if something is close at the side,
+it steers away. This catches anything the map got wrong: a cone the robot has not
+recognised yet, or a position estimate that has drifted. The whole plan is thrown away and
+made again from scratch on every step, so a newly seen cone is planned around straight away.
+Every safety distance in this file was widened after a real measured collision, and the
+comments next to each number say which one.
+
+A NOTE ON THE OUTPUT: v_norm is not a signed speed. -1 means "stopped" and +1 means "full
+speed forward" (see the last line of action()). The robot never asks to reverse.
 """
 from __future__ import annotations
 
@@ -77,6 +100,9 @@ _WALL_MARGIN = 0.11      # the planner keeps the robot this far away from every 
 
 _XMAX, _YMAX = course.COURSE_LEN_X, course.COURSE_WID_Y
 _GX, _GY = course.GOAL_XY
+# The 8 moves the path search may make from a square: (step across, step up, cost).
+# A straight step costs 1. A diagonal step costs 1.41 (the square root of 2), because the
+# diagonal of a square really is that much longer than its side.
 _NB = ((1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0),
        (1, 1, 1.4142), (1, -1, 1.4142), (-1, 1, 1.4142), (-1, -1, 1.4142))
 
@@ -135,6 +161,12 @@ class _Grid:
 
 
 def _nearest_free(g, c):
+    """Finds an open square near square `c`. It is used when the robot's own square (or the
+    goal's) is blocked. That happens when the position estimate drifts a few cm into a
+    cone's keep-out area: with no open square to start from, the search could not begin.
+    It looks in growing squares around `c` (1 square out, then 2, up to 13) and returns the
+    first open one it meets. That is close to the nearest, but not always exactly the
+    nearest; with 7 cm squares the difference is at most one square."""
     ci, cj = c
     for rad in range(1, 14):
         for di in range(-rad, rad + 1):
@@ -144,19 +176,140 @@ def _nearest_free(g, c):
     return None
 
 
+# =========================================================================== #
+#  HOW THE PATH IS FOUND (the "A*" search), IN PLAIN WORDS
+# =========================================================================== #
+#
+#  IN TWO PARAGRAPHS
+#  The planner lays a grid of 7 cm squares over the room. Each square is either open, or
+#  blocked because it is too close to a cone or a wall. From any square the robot can step
+#  to its 8 neighbours. A straight step costs 1 and a diagonal step costs 1.41, because a
+#  diagonal is that much longer. A diagonal step is not allowed if it would clip the corner
+#  of a blocked square. To find the shortest route, the planner keeps a to-do list of
+#  squares and gives each one a score: the distance already walked to reach it, plus the
+#  straight-line distance still left to the goal. Each round it takes the lowest-scoring
+#  square and checks its neighbours. If it finds a cheaper way to reach a neighbour, it
+#  records that cost and leaves a breadcrumb saying "I came from here". The straight-line
+#  part pulls the search toward the goal instead of spreading out in every direction. That
+#  guess can never be longer than the real route, so the first path that reaches the goal is
+#  guaranteed to be the shortest.
+#
+#  When the goal comes off the list, the planner follows the breadcrumbs backward from the
+#  goal to the robot, then flips that list to get the path. Two cases are handled
+#  separately. If position drift puts the robot (or the goal) on a blocked square, the
+#  planner first moves it to a nearby open one. If cones block every route, the robot aims
+#  straight at the goal and relies on its close-range reflex not to hit anything. The grid is
+#  only about 4,700 squares (88 x 53), so a full search is cheap. That lets the robot throw the old path
+#  away and plan from scratch every control step, so any newly spotted cone or shifted
+#  position estimate is part of the very next plan.
+#
+#  THE LONGER VERSION
+#
+#  The setup. The grid is like graph paper laid over the room (88 squares long and 53
+#  wide). The robot stands on one square and the goal is on another. The job is to find the
+#  shortest chain of open squares between them.
+#
+#  The moves. From any square the robot can step to any of the 8 squares around it:
+#
+#       ↖ ↑ ↗
+#       ←   →
+#       ↙ ↓ ↘
+#
+#  A straight step costs 1; a diagonal step costs 1.41 (see _NB above). One rule about
+#  diagonals: a diagonal step is only allowed if BOTH squares beside it are open. Say the
+#  robot R wants to step up-right, but the square above it is blocked:
+#
+#       ■ ?
+#       R ·
+#
+#  The step is refused. The robot is not a dot: going corner to corner, its body would clip
+#  the blocked square.
+#
+#  The main idea: explore the most promising square first. The planner keeps a to-do list
+#  of squares it could explore next. Each square on the list gets a score:
+#
+#       score = distance walked to get here + straight-line distance still to go
+#
+#  The first part is known exactly: it is the sum of the steps taken to reach the square.
+#  The second part is a guess: the distance to the goal as the crow flies, ignoring cones.
+#  It is always an UNDER-guess, because no real path can be shorter than a straight line.
+#  Why add the two together? Look at what each one does alone:
+#    * Only "distance walked so far": the search spreads out evenly in every direction, like
+#      a ripple in a pond. It is correct, but it wastes time exploring behind the robot.
+#    * Only "distance still to go": it rushes straight at the goal. That is fast, but it can
+#      get tricked into a dead end and give back a path that is not the shortest.
+#  Adding them gets both: the search leans toward the goal, but it still takes a longer route
+#  when the short one is blocked. Because the guess never overestimates, the first time the
+#  goal comes off the list, the path to it is guaranteed to be the shortest.
+#
+#  One round, step by step:
+#    1. Take the lowest-scoring square off the to-do list.
+#    2. Is it the goal? If yes, stop: the path has been found.
+#    3. If not, check each of its 8 neighbours:
+#         - blocked, or off the edge of the grid? Skip it.
+#         - a diagonal that clips a blocked square? Skip it.
+#         - otherwise work out the walking cost to that neighbour THROUGH the current square.
+#           If that is cheaper than any route found to it before, write down two things:
+#           its new, cheaper walking cost, and a breadcrumb: "I got here from the current
+#           square". Then put the neighbour on the to-do list with its score.
+#    4. Repeat.
+#
+#  Getting the path out at the end. When the goal comes off the list, each square only knows
+#  which square it came from, a single breadcrumb. So the planner starts at the goal and
+#  follows the breadcrumbs backward: goal -> the square before it -> the one before that ->
+#  ... -> the robot's square. Flip that list around and it is the path from robot to goal.
+#
+#  A tiny example (R = robot, G = goal, ■ = blocked):
+#
+#       · · · · ·
+#       · ■ ■ ■ ·
+#       R ■ · ■ G
+#       · ■ · ■ ·
+#       · · · · ·
+#
+#  The straight-line guess pulls the search toward G, so it first pushes right, into the
+#  wall of blocks. Those squares are blocked, so nothing gets added there. The squares going
+#  up and around, or down and around, now have the lowest scores, so the search spreads that
+#  way. Going over the top and going under the bottom cost the same, and whichever reaches G
+#  first wins. The pocket in the middle never gets explored past its edge, because it is a
+#  dead end with nothing better to offer.
+#
+#  Two practical extras:
+#    * If the robot or the goal is on a blocked square (drift can put the position estimate a
+#      few cm inside a cone's keep-out area), the search would have nowhere to start. So
+#      _nearest_free first moves it to an open square nearby.
+#    * If no path exists at all (cones seal off the goal), this returns None. Navigator.action
+#      then just aims straight at the goal, and the close-range reflex keeps it from hitting
+#      anything.
+#
+#  Why it can afford to redo this every step: the grid is only about 4,700 squares (88 x 53), and the
+#  score keeps the search heading toward the goal, so a full search takes a tiny fraction of
+#  a control step.
+# =========================================================================== #
 def _astar(g, s, t):
+    """Finds the shortest chain of open squares from square `s` (the robot) to square `t`
+    (the goal). Returns a list of (x, y) points in metres, robot first, or None if no route
+    exists. See the plain-words explanation just above."""
+    # If the robot's or the goal's square is blocked (usually position drift), move it to a
+    # nearby open square first, so the search has somewhere to start and finish.
     if not g.free(*s):
         s = _nearest_free(g, s)
     if not g.free(*t):
         t = _nearest_free(g, t)
     if s is None or t is None:
         return None
+    # The to-do list. Each entry is (score, square). heapq keeps it arranged so that
+    # heappop always hands back the entry with the LOWEST score.
     openq = [(0.0, s)]
+    # The breadcrumbs: for each square, the square it was reached from. The start has none.
     came = {s: None}
+    # The cheapest walking distance found so far to each square (in squares, not metres).
     gsc = {s: 0.0}
     while openq:
+        # Take the most promising square off the to-do list.
         _, cur = heapq.heappop(openq)
         if cur == t:
+            # Reached the goal: follow the breadcrumbs back to the start, then flip the list.
             path = []
             while cur is not None:
                 path.append(g.xy(*cur))
@@ -165,15 +318,23 @@ def _astar(g, s, t):
         ci, cj = cur
         for di, dj, cost in _NB:
             ni, nj = ci + di, cj + dj
+            # Skip a neighbour that is blocked or off the grid.
             if not g.free(ni, nj):
                 continue
+            # Skip a diagonal step that would clip the corner of a blocked square: both
+            # squares beside the diagonal must be open.
             if di and dj and (not g.free(ci + di, cj) or not g.free(ci, cj + dj)):
                 continue
+            # The walking distance to the neighbour if we go through the current square.
             ng = gsc[cur] + cost
+            # Only keep it if it beats every earlier route to that neighbour (1e18 stands for
+            # "no route found yet").
             if ng < gsc.get((ni, nj), 1e18):
                 gsc[(ni, nj)] = ng
-                came[(ni, nj)] = cur
+                came[(ni, nj)] = cur          # the breadcrumb: "I came from cur"
+                # Score = distance walked + straight-line distance still to go.
                 heapq.heappush(openq, (ng + math.hypot(ni - t[0], nj - t[1]), (ni, nj)))
+    # The to-do list ran out without reaching the goal: no route exists.
     return None
 
 
@@ -213,18 +374,26 @@ class Navigator:
         self._relocalized = True
 
     def _feed_beam(self, b_deg, r_cm):
+        """The reflex's short memory. The circle around the robot is cut into 36 slices of 10
+        degrees. Each slice remembers the latest distance seen in that direction, and how
+        many steps ago it was seen. A slice not refreshed for _REACT_AGE steps is forgotten
+        (treated as "nothing there"), so an old reading cannot keep the robot frozen."""
+        # Every slice gets one step older; slices that are too old are cleared.
         for i in range(_REACT_BINS):
             self._age[i] += 1
             if self._age[i] > _REACT_AGE:
                 self._clr[i] = _BEAM_MAX_M
         r_m = min(r_cm / 100.0, _BEAM_MAX_M)
         if r_m >= _BEAM_MAX_M - 0.05:
-            return
-        idx = int((_wrap(math.radians(b_deg)) + math.pi) / (2.0 * math.pi) * _REACT_BINS) % _REACT_BINS
+            return                       # "no echo": nothing to remember
+        # Work out which 10-degree slice this direction falls in, and store the reading there.
+        idx =int((_wrap(math.radians(b_deg)) + math.pi) / (2.0 * math.pi) * _REACT_BINS) % _REACT_BINS
         self._clr[idx] = r_m
         self._age[idx] = 0
 
     def _arc_min(self, lo, hi):
+        """The closest fresh reading in the directions from `lo` to `hi` (radians, 0 = straight
+        ahead, positive = left). Returns _BEAM_MAX_M if nothing fresh was seen there."""
         best = _BEAM_MAX_M
         for i in range(_REACT_BINS):
             br = -math.pi + (i + 0.5) * (2.0 * math.pi / _REACT_BINS)
@@ -242,9 +411,11 @@ class Navigator:
 
         # Rebuild the grid of blocked squares only when the set of detected cones has really
         # changed (a cheap check). Re-plan the path from the CURRENT position on every step
-        # regardless. The grid is small (about 87 x 52 squares), so a fresh plan every step
+        # regardless. The grid is small (88 x 53 squares), so a fresh plan every step
         # costs almost nothing. The point of the promise is to plan against the newest set of
         # obstacles, not an old saved one.
+        # `key` is a short fingerprint of the cone list (positions rounded to the cm). If it
+        # matches last step's, the map of blocked squares is reused.
         key = tuple(sorted((round(cx, 2), round(cy, 2), round(cr, 2)) for cx, cy, cr in cones))
         if key != self._grid_key or self._grid is None:
             self._grid = _Grid(cones, self._sensor)
@@ -252,25 +423,42 @@ class Navigator:
         self._path = _astar(self._grid, self._grid.cell(x, y), self._grid.cell(_GX, _GY)) \
             or [(_GX, _GY)]
 
-        dg = math.hypot(_GX - x, _GY - y)
-        carrot = (_GX, _GY)
+        # --- Steering along the path ("pure pursuit"). In plain words: pick a point a little
+        # way ahead on the path, like a carrot held in front of a donkey, and turn toward it.
+        # Chasing a point 30 cm ahead, instead of the very next square, smooths out the
+        # grid's zig-zags and stops the robot from wobbling.
+        dg = math.hypot(_GX - x, _GY - y)          # straight-line distance to the goal
+        carrot = (_GX, _GY)                        # close to the goal, just aim at the goal itself
         if dg >= _LOOKAHEAD:
+            # Walk along the path from the robot and take the first point 30 cm or more away.
             for px, py in self._path:
                 if math.hypot(px - x, py - y) >= _LOOKAHEAD:
                     carrot = (px, py)
                     break
 
+        # How far off the robot's heading is from the direction of the carrot (radians;
+        # positive means the carrot is to the left).
         err = _wrap(math.atan2(carrot[1] - y, carrot[0] - x) - yaw)
+        # Turn rate: bigger error, harder turn, capped at full turn.
         w_norm = max(-1.0, min(1.0, _W_GAIN * err))
+        # Forward speed: full when facing the carrot, down to 22% when facing well away from
+        # it. So the robot turns first instead of driving off in a wide circle.
         align = max(0.0, math.cos(err)) ** 1.5
         v = _V_MAX * _V_CAP * (0.22 + 0.78 * align)
+        # Ease off inside 0.55 m of the goal so it does not overshoot.
         if dg < 0.55:
             v *= max(0.12, dg / 0.55)
+        # Slow down a little when the position estimate is less certain (never below 85%).
         v *= max(_SPEED_CAP_FLOOR, min(1.0, speed_cap))
 
         # --- the close-range safety layer overrides the plan. It uses the real beam
         # geometry, so position drift cannot fool it, and neither can a cone that perception
         # missed or recognised late. --- #
+        #   * Something within 40 cm ahead (within 30 degrees of straight on): slow down,
+        #     reaching a full stop at 20 cm.
+        #   * Something within 42 cm at a side (10 to 80 degrees left or right): steer away
+        #     from the closer side, harder the closer it is.
+        #   * Something within 20 cm ahead: stop and turn on the spot toward the more open side.
         d_ahead = self._arc_min(-_REACT_FWD_ARC, _REACT_FWD_ARC)
         if d_ahead < _REACT_SLOW_D:
             v *= max(0.0, (d_ahead - _REACT_STOP_D) / (_REACT_SLOW_D - _REACT_STOP_D))
@@ -284,5 +472,7 @@ class Navigator:
             v = 0.0
             w_norm = 1.0 if d_left >= d_right else -1.0
 
+        # Turn the speed (0 to _V_MAX m/s) into the -1..+1 range the motors code expects:
+        # -1 = stopped, +1 = full speed. (policy_runner turns it back with (a + 1) / 2 * V_MAX.)
         v_norm = max(-1.0, min(1.0, (v / _V_MAX) * 2.0 - 1.0))
         return float(v_norm), float(w_norm)

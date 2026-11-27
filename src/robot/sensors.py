@@ -43,8 +43,14 @@ AS5600_I2C_BUS = 1
 # ---- values set by calibration (src/robot/calibrate.py) ---------------- #
 LIDAR_FORWARD_OFFSET_DEG = -55.03
 SONAR_FORWARD_OFFSET_DEG = 0.0
-SONAR_SPIN_VALUE = 0.35     # the servo setting. Its sign makes the head turn anticlockwise
+SONAR_SPIN_VALUE = -0.50    # the servo setting. Its sign makes the head turn anticlockwise
 SONAR_SPIN_SIGN = +1        # which way the AS5600's raw count must be read so that anticlockwise is positive
+# How fast the head turns, in turns a second. MEASURED on the real FS90R (calibrate spin,
+# 2026-11-22): about 1.0 anticlockwise, and it barely changes between settings -0.35 and -1.00
+# (0.91 to 1.13), because the servo is already near its top speed. So 1.0 is the target, and
+# -0.50 sits in the middle of that flat stretch, where small changes don't change the speed.
+# The simulation uses this same number (sim/domain_randomization.py, sonar_spin_hz).
+SONAR_SPIN_HZ = 1.0
 
 BIG_CM = 1200.0     # at least world2d.BEAM_MAX_M*100. It means "no echo" (the LD19 reaches 12 m)
 STREAM_SWEEP_DPS = 450.0     # the speed of the pretend single beam, in degrees per second. That is 9 degrees per step at 50 Hz.
@@ -77,6 +83,17 @@ def sonar_bearing(raw_counts: int, sign: int = None, offset_deg: float = None) -
 
 def _in_blind_arc(deg: float, center: float, half: float) -> bool:
     return half > 0.0 and abs((deg - center + 180.0) % 360.0 - 180.0) <= half
+
+
+def _echo_distance_cm(rise: int | None, fall: int | None) -> float:
+    if rise is None or fall is None:
+        return BIG_CM
+
+    dt_us = (fall - rise) & 0xFFFFFFFF
+    distance_cm = dt_us * 1e-6 * SPEED_OF_SOUND_MPS / 2.0 * 100.0
+    if 2.0 < distance_cm < SONAR_MAX_DISTANCE_M * 100.0 - 5.0:
+        return distance_cm
+    return BIG_CM
 
 
 # --------------------------------------------------------------------------- #
@@ -126,7 +143,9 @@ class UltrasonicSensor:
         self._rise = None
         self._fall = None
         self._echo_cb = self._pi.callback(ECHO_PIN, pigpio.EITHER_EDGE, self._on_echo_edge)
+        self._latest_lock = threading.Lock()
         self._latest = (0.0, BIG_CM)          # (the head's direction when pinged, the distance in cm)
+        self._latest_at = time.monotonic()
         self._running = True
         self._servo.value = SONAR_SPIN_VALUE
         self.last_scan_latency_ms = 0.0
@@ -155,13 +174,15 @@ class UltrasonicSensor:
             while self._fall is None and time.perf_counter() < t_end:
                 time.sleep(0.0005)
             rise, fall = self._rise, self._fall
-            if rise is not None and fall is not None:
-                dt_us = (fall - rise) & 0xFFFFFFFF
-                d_cm = dt_us * 1e-6 * SPEED_OF_SOUND_MPS / 2.0 * 100.0
-            else:
-                d_cm = BIG_CM
-            self._latest = (angle, d_cm if 2.0 < d_cm < SONAR_MAX_DISTANCE_M * 100.0 - 5.0 else BIG_CM)
+            with self._latest_lock:
+                self._latest = (angle, _echo_distance_cm(rise, fall))
+                self._latest_at = time.monotonic()
             time.sleep(max(0.0, t_fire + SONAR_PING_PERIOD_S - time.perf_counter()))
+
+    def latest_reading(self) -> tuple[float, float, float]:
+        """Return the newest completed ping as (bearing, distance_cm, monotonic_time)."""
+        with self._latest_lock:
+            return self._latest[0], self._latest[1], self._latest_at
 
     def angle_deg(self) -> float:
         hi = self._bus.read_byte_data(AS5600_ADDR, 0x0C)
@@ -174,7 +195,7 @@ class UltrasonicSensor:
         prev = self.angle_deg()
         unwrapped = 0.0
         while abs(unwrapped) < 362.0 and (time.perf_counter() - t0) < 3.0:
-            a, d_cm = self._latest
+            a, d_cm, _sampled_at = self.latest_reading()
             if d_cm < BIG_CM and not _in_blind_arc(a, SONAR_BLIND_CENTER_DEG, SONAR_BLIND_HALF_DEG):
                 if -FRONT_ARC <= a <= FRONT_ARC:
                     f = min(f, d_cm)
@@ -192,7 +213,7 @@ class UltrasonicSensor:
         distance in cm), for the 50-times-a-second controller. It never waits: the ping
         thread does the waiting."""
         t0 = time.perf_counter()
-        a, d_cm = self._latest
+        a, d_cm, _sampled_at = self.latest_reading()
         self.last_scan_latency_ms = (time.perf_counter() - t0) * 1000.0
         # The AS5600 gantry blocks the view at one fixed angle behind the robot, so there
         # is no echo there. The simulation (sim/rl/world2d.beam_reading) blanks out the same angles.
@@ -206,6 +227,7 @@ class UltrasonicSensor:
             self._servo.value = 0.0
             self._servo.detach()
         finally:
+            self._thread.join(timeout=1.0)
             self._echo_cb.cancel()
             self._pi.stop()
             self._bus.close()

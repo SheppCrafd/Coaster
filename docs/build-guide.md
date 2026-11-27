@@ -277,7 +277,7 @@ you what to do.
    program which way is which, so that +90° is to the left, the same as in the simulation, no
    matter how the magnet was glued.
 2. `python -m src.robot.calibrate spin`. This finds the servo setting that turns the rotor at
-   about 1.25 turns a second, anticlockwise. If the rotor turns the other way, the step reverses it itself.
+   about once a second (1.0 turns a second, measured), anticlockwise. If the rotor turns the other way, the step reverses it itself.
 3. `python -m src.robot.calibrate sonar-offset`. With the HC-SR04 pointing straight ahead, this
    sets the angle so that straight ahead reads 0°.
 

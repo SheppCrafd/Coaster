@@ -135,10 +135,13 @@ def cal_spin() -> None:
         lo = bus.read_byte_data(S.AS5600_ADDR, 0x0D)
         return (((hi & 0x0F) << 8) | lo) * 360.0 / 4096.0
 
+    target = S.SONAR_SPIN_HZ
     val = S.SONAR_SPIN_VALUE
     flipped = False
+    tries = 0
     try:
         while True:
+            tries += 1
             servo.value = val
             time.sleep(1.0)
             a0, t0, unwrapped, prev = raw(), time.perf_counter(), 0.0, raw()
@@ -150,7 +153,7 @@ def cal_spin() -> None:
             hz = abs(unwrapped) / 360.0 / dt_s
             ccw = S.SONAR_SPIN_SIGN * unwrapped > 0       # True if it turns anticlockwise, seen from above
             print(f"  value={val:+.2f} -> {hz:.2f} rev/s {'counter-clockwise' if ccw else 'CLOCKWISE'}"
-                  "  target 1.25 counter-clockwise")
+                  f"  target {target:.2f} counter-clockwise")
             if not ccw:
                 if flipped:
                     print("  !! the rotor reads clockwise both ways -- run `sonar-dir` again, "
@@ -158,9 +161,18 @@ def cal_spin() -> None:
                     return
                 val, flipped = -val, True                   # same speed, the other direction
                 continue
-            if abs(hz - 1.25) < 0.1:
+            if abs(hz - target) < 0.1:
                 break
-            val = max(-1.0, min(1.0, val * 1.25 / max(hz, 0.2)))
+            # Already at full power and still too slow: the servo can't go faster, so stop
+            # here instead of measuring the same top speed forever. Fix the target instead.
+            if abs(val) >= 1.0 and hz < target:
+                print(f"  !! full power only reaches {hz:.2f} rev/s. Set SONAR_SPIN_HZ in sensors.py "
+                      f"(and sonar_spin_hz in sim/domain_randomization.py) to about {hz:.2f}, then run this again.")
+                return
+            if tries >= 12:
+                print("  !! the speed didn't settle after 12 tries -- check the servo and the battery")
+                return
+            val = max(-1.0, min(1.0, val * target / max(hz, 0.2)))
     finally:
         servo.value = 0.0
         servo.detach()
@@ -191,39 +203,42 @@ def cal_odometry() -> None:
     from . import odometry as O
     print("\n== ODOMETRY: ENCODERS + GYRO ==")
     odo = O.Odometry()
-    print("Motors OFF (battery switch off). Put the robot's axle on the start of the 1 m line.")
-    input("  ENTER, then PUSH it straight forward by hand exactly 1.00 m ... ")
-    l0, r0 = odo._lcnt, odo._rcnt
-    input("  ENTER when the axle is on the 1.00 m mark ")
-    dl, dr = odo._lcnt - l0, odo._rcnt - r0
-    if dl == 0 or dr == 0:
-        print(f"  !! left {dl} / right {dr} counts -- an encoder isn't wired (GPIO16/20, 21/26) or pigpiod is off")
-        return
-    sl = O.ENC_LEFT_SIGN * (1 if dl > 0 else -1)
-    sr = O.ENC_RIGHT_SIGN * (1 if dr > 0 else -1)
-    per_m = (abs(dl) + abs(dr)) / 2.0
-    cpr = per_m * 2.0 * math.pi * O.WHEEL_RADIUS_M
-    print(f"  left {dl:+d} counts, right {dr:+d} counts over 1.00 m  ({abs(dl - dr) / per_m:.1%} apart)")
-    input("\n  Hold the robot dead still for the gyro bias, ENTER ")
-    odo.calibrate()
-    print("  You now have 8 s: turn the robot ONE full turn COUNTER-CLOCKWISE (seen from above), in place.")
-    input("  ENTER to start ")
-    ang, t_prev, t_end = 0.0, time.perf_counter(), time.perf_counter() + 8.0
-    while time.perf_counter() < t_end:
-        time.sleep(0.005)
-        now = time.perf_counter()
-        ang += odo._gyro_z() * (now - t_prev)
-        t_prev = now
-    deg = math.degrees(ang)
-    gs = O.GYRO_SIGN * (1 if deg > 0 else -1)
-    print(f"  gyro integrated {deg:+.0f} deg (expect +360; {abs(deg) / 360.0:.1%} of a turn)")
-    print("\n  # --> odometry.py")
-    print(f"  ENC_CPR = {cpr:.1f}")
-    print(f"  ENC_LEFT_SIGN = {sl:+d}")
-    print(f"  ENC_RIGHT_SIGN = {sr:+d}")
-    print(f"  GYRO_SIGN = {gs:+d}")
-    print("  # --> hardware/params.py")
-    print(f"  ENC_COUNTS_PER_WHEEL_REV = {cpr:.1f}")
+    try:
+        print("Motors OFF (battery switch off). Put the robot's axle on the start of the 1 m line.")
+        input("  ENTER, then PUSH it straight forward by hand exactly 1.00 m ... ")
+        l0, r0 = odo._lcnt, odo._rcnt
+        input("  ENTER when the axle is on the 1.00 m mark ")
+        dl, dr = odo._lcnt - l0, odo._rcnt - r0
+        if dl == 0 or dr == 0:
+            print(f"  !! left {dl} / right {dr} counts -- an encoder isn't wired (GPIO16/20, 21/26) or pigpiod is off")
+            return
+        sl = O.ENC_LEFT_SIGN * (1 if dl > 0 else -1)
+        sr = O.ENC_RIGHT_SIGN * (1 if dr > 0 else -1)
+        per_m = (abs(dl) + abs(dr)) / 2.0
+        cpr = per_m * 2.0 * math.pi * O.WHEEL_RADIUS_M
+        print(f"  left {dl:+d} counts, right {dr:+d} counts over 1.00 m  ({abs(dl - dr) / per_m:.1%} apart)")
+        input("\n  Hold the robot dead still for the gyro bias, ENTER ")
+        odo.calibrate()
+        print("  You now have 8 s: turn the robot ONE full turn COUNTER-CLOCKWISE (seen from above), in place.")
+        input("  ENTER to start ")
+        ang, t_prev, t_end = 0.0, time.perf_counter(), time.perf_counter() + 8.0
+        while time.perf_counter() < t_end:
+            time.sleep(0.005)
+            now = time.perf_counter()
+            ang += odo._gyro_z() * (now - t_prev)
+            t_prev = now
+        deg = math.degrees(ang)
+        gs = O.GYRO_SIGN * (1 if deg > 0 else -1)
+        print(f"  gyro integrated {deg:+.0f} deg (expect +360; {abs(deg) / 360.0:.1%} of a turn)")
+        print("\n  # --> odometry.py")
+        print(f"  ENC_CPR = {cpr:.1f}")
+        print(f"  ENC_LEFT_SIGN = {sl:+d}")
+        print(f"  ENC_RIGHT_SIGN = {sr:+d}")
+        print(f"  GYRO_SIGN = {gs:+d}")
+        print("  # --> hardware/params.py")
+        print(f"  ENC_COUNTS_PER_WHEEL_REV = {cpr:.1f}")
+    finally:
+        odo.close()
 
 
 STEPS = {"odometry": cal_odometry, "motors": cal_motors, "lidar": cal_lidar_offset,

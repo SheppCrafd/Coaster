@@ -245,7 +245,7 @@ def main() -> None:
   </gazebo>
 
   <!-- The ultrasonic head: a continuous joint controlled by SPEED. The command, in rad/s
-       (a Gazebo Double), goes to /spin_cmd. 1.25 turns a second is about 7.85 rad/s. -->
+       (a Gazebo Double), goes to /spin_cmd. 1.0 turns a second is about 6.28 rad/s. -->
   <gazebo>
     <plugin filename="gz-sim-joint-controller-system"
             name="gz::sim::systems::JointController">

@@ -24,6 +24,24 @@ extra object put there as a test, or a cone that sits a little off because of bu
 placing it (the real procedure). --course hero: one fixed start position. --course heldout:
 layouts the robot has not seen, as a stress test.
 Output: sim/results/rl_eval.csv  (rows are added at the end; the sensor column says lidar or ultrasonic)
+
+IN SHORT (two paragraphs)
+-------------------------
+This is the test bench. It runs the robot's real program, the same navigator.py,
+perception.py and localize.py files the Pi runs, against the simulated world in world2d.py,
+over and over, hundreds of runs without ever carrying the robot back to the start. Each run uses a different random seed, so the simulated robot gets a
+different start spot, slightly different motors, sensor noise and so on (see env.py). The
+loop is a mirror of policy_runner.run_policy: find the position at the start, then read,
+correct, map, plan and drive, one step at a time.
+
+The only difference from the real robot is where the numbers come from: here the sensor
+reading and the wheel and gyro measurements come from the simulation instead of real
+hardware. The simulation also knows the TRUE position, which the robot never sees; it is
+used only for scoring (did it touch a cone, how close did it get, did it park in the goal).
+Each run's result is written as one row in the same format as the real trials'
+data/runs.csv, so analysis/analyze.py can compare sim and real side by side. "seed" below
+means the number that sets up a run's random choices; the same seed always gives the
+same run.
 """
 from __future__ import annotations
 
@@ -264,6 +282,8 @@ def main() -> None:
         reaction = ""
         info = {}
         _step = 0
+        # The main loop: the same steps, in the same order, as policy_runner.run_policy.
+        #   read -> correct the position -> update the cone map -> plan -> drive.
         while not done:
             b_deg, r_cm = w.beam_reading()
             _T = track_step(tracker, _T, (b_deg, r_cm), (x, y, yaw), _step)
@@ -281,6 +301,8 @@ def main() -> None:
             _step += 1
             if _step % 100 == 0:
                 _wait_for_memory()
+            # Scoring only, from the simulation's TRUE position: the closest the robot ever got
+            # to a cone, and how close it was the first time something came within 60 cm.
             min_clear = min(min_clear, info["min_clearance_cm"])
             if reaction == "" and w.v > 0.02 and info["min_clearance_cm"] < 60:
                 reaction = round(info["min_clearance_cm"], 1)

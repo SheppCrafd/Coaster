@@ -41,6 +41,31 @@ a "real-time" system. Two things stop a late step from quietly spoiling the run:
     run_policy("lidar")   # put the robot down anywhere, facing any direction
 
 This needs only numpy (onnxruntime is no longer needed; see requirements-pi.txt).
+
+IN SHORT (two paragraphs)
+-------------------------
+This is the program the real robot runs from switch-on to the end of a run. It starts by
+working out where it is: it stands still, sweeps its sensor round, and matches what it sees
+against the known room and cone map (localize.py). If it is not sure enough, it sweeps again,
+and if that still fails it turns 70 degrees on the spot and tries from a new angle. Once it
+knows where it is, it starts the clock and enters its main loop, which aims to run 50 times a
+second. Each time round it reads one distance, corrects its position estimate slightly
+against the walls and cones, updates its map of cones, asks the navigator for a speed and a
+turn, sends those to the motors, and adds the measured movement (gyro and wheel ticks) to
+its position.
+
+The run ends when the robot has stayed inside the goal circle long enough, when it touches
+the edge of the arena, or when time runs out. Every step uses the real time that has passed
+since the last one, not an assumed 1/50 s, so a late step on the Pi (which is not built
+for exact timing) does not throw the position out. The simulation (sim/rl/eval.py) runs
+exactly the same steps with the same shared code, which is how the sim's results carry
+over to the real robot.
+
+WORDS USED BELOW
+  * "pose": position and heading together, (x, y, yaw).
+  * "yaw": heading, the direction the robot faces, in radians (0 = along the room's x axis).
+  * "dead reckoning": adding up measured turns and distances to keep track of the position.
+  * "SCHED_FIFO": a Linux setting that lets this program jump ahead of others for CPU time.
 """
 from __future__ import annotations
 
@@ -146,7 +171,12 @@ def _turn_in_place(sensor, drive, odo):
 
 
 def _resolve_startup_pose(sensor, drive, odo, sensor_name):
-    """Returns (x, y, yaw, confidence), or None if the robot could not find where it is."""
+    """Returns (x, y, yaw, confidence), or None if the robot could not find where it is.
+
+    The start-up routine in plain words: measure the gyro's offset while still; sweep and
+    match (up to 4 sweeps from this spot); if still unsure, turn 70 degrees and try again (up
+    to 2 turns). After each turn, the best answer so far is moved by how far the robot turned,
+    so it is not lost. The most confident answer wins."""
     # Measure the gyro's constant offset ONCE, while the robot is perfectly still from being
     # put down. Measuring it again after a start-up turn would build the motors' coasting to a
     # stop into the offset for the whole run. (The simulation's gyro offset is also fixed for the whole run.)
@@ -175,8 +205,13 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
 
     resolved = _resolve_startup_pose(sensor, drive, odo, sensor_name)
     if resolved is None:
-        drive.stop()
-        sensor.close()
+        try:
+            drive.stop()
+        finally:
+            try:
+                sensor.close()
+            finally:
+                odo.close()
         return {"outcome": "localization_failed", "elapsed_s": 0.0, "hz": 0.0,
                 "scan_latency_ms": 0.0, "turns": 0}
     x, y, yaw, loc_conf = resolved
@@ -203,18 +238,24 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
     outcome = "timeout"
     try:
         while time.perf_counter() - t0 < timeout_s:
+            # How much real time passed since the last step (kept between 1 ms and 100 ms).
             now0 = time.perf_counter()
             dt = min(max(now0 - prev_t, DT_MIN), DT_MAX)
             prev_t = now0
 
+            # 1. Read one (direction, distance) from the sensor.
             b_deg, r_cm = sensor.read_stream(dt)
             lat.append(sensor.last_scan_latency_ms)
 
+            # 2. Nudge the position correction toward what the walls and cones say, then add
+            #    the reading to the cone map.
             _T = track_step(tracker, _T, (b_deg, r_cm), (x, y, yaw), steps)
             px, py, pyaw = apply_T(x, y, yaw, _T)          # the position in the room, with drift corrected
             cone_map.feed(b_deg, r_cm, px, py, pyaw)
             _cap = speed_cap_from_conf(tracker.conf)       # a speed limit that depends on how sure we are of the position
 
+            # 3. Ask the navigator what to do, and send it to the motors. The navigator's -1..+1
+            #    speed becomes 0..V_MAX m/s (-1 = stopped), and its turn becomes ±W_MAX rad/s.
             a = nav.action(px, py, pyaw, cones=cone_map.as_list(),
                           beam=(b_deg, r_cm), speed_cap=_cap)
 
@@ -222,7 +263,7 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
             w_cmd = a[1] * W_MAX
             drive.velocity(float(v_cmd), float(w_cmd))
 
-            # Add up the MEASURED turn rate (gyro) and wheel speed. These are exactly the same
+            # 4. Add up the MEASURED turn rate (gyro) and wheel speed. These are exactly the same
             # steps as sim/rl/world2d.World.step: the heading first, then x and y with the new heading.
             gyro_w, enc_v, w_est = odo.update(dt, v_cmd, w_cmd)
             v_est = enc_v
@@ -230,8 +271,10 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
             x += enc_v * math.cos(yaw) * dt
             y += enc_v * math.sin(yaw) * dt
 
+            # 5. Check how the run is going. `hold` counts up while the robot is fully inside
+            #    the goal and down while it is outside; it succeeds when it reaches HOLD_S.
             cx, cy, cyaw = apply_T(x, y, yaw, _T)          # the corrected position
-            hold = hold + 1 if course.in_goal(cx, cy, cyaw, sensor_name) else max(0, hold - 1)
+            hold =hold + 1 if course.in_goal(cx, cy, cyaw, sensor_name) else max(0, hold - 1)
             if on_step:
                 on_step((b_deg, r_cm), (v_cmd, w_cmd), (x, y, yaw))
             steps += 1
@@ -241,6 +284,7 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
             if course.out_of_bounds(cx, cy, cyaw, sensor_name):
                 outcome = "out_of_bounds"; break
 
+            # 6. Wait out the rest of this 1/50 s before the next step.
             nxt += DT_NOM
             now = time.perf_counter()
             # A delay in the system can leave `nxt` far in the past. Catching up on all of it
@@ -254,8 +298,13 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
     except KeyboardInterrupt:
         outcome = "interrupted"
     finally:
-        drive.stop()
-        sensor.close()
+        try:
+            drive.stop()
+        finally:
+            try:
+                sensor.close()
+            finally:
+                odo.close()
 
     elapsed = time.perf_counter() - t0
     return {

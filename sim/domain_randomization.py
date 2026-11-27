@@ -76,7 +76,7 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "sonar_absorb_dropout":    (0.10,  0.70,  "run",   "the chance of no echo off the foam block  [LEGACY: the 3-obstacle course only]"),
     "sonar_multipath_prob":    (0.02,  0.12,  "run",   "the chance of a ghost echo: the reading comes out 1.3 to 2.2 times too long (sometimes too short)"),
     "sonar_ring_min_cm":       (3.0,   6.0,   "run",   "the transducer keeps ringing just after a ping (a dead zone); anything closer than this is unreliable"),
-    "sonar_spin_hz":           (0.9,   1.6,   "run",   "the head's turn speed (turns per second); continuous-turn servos hold their speed poorly"),
+    "sonar_spin_hz":           (0.85,  1.20,  "run",   "the head's turn speed (turns per second); MEASURED 0.91 to 1.13 on the real FS90R (it speeds up a little as it warms). Centred on sensors.SONAR_SPIN_HZ"),
     "sonar_spin_wobble":       (0.00,  0.15,  "run",   "how much the time for one turn varies from turn to turn, as a fraction (the continuous-turn servo)"),
     "encoder_angle_err_deg":   (0.3,   3.0,   "run",   "the error in the head's angle, from reading the AS5600, wobble in the slip ring, and delay"),
     "sos_temp_scale":          (0.982, 1.018, "build", "how the speed of sound changes with room temperature (10 to 28 C); the HC-SR04 assumes 20 C"),
@@ -130,7 +130,7 @@ _PINNED = {
     "lidar_angle_jitter_deg": 0.0, "lidar_scan_hz": 10.0, "lidar_pitch_err_deg": 0.0,
     "sonar_half_angle_deg": 14.0, "sonar_absorb_dropout": 0.0,
     "sonar_multipath_prob": 0.0, "sonar_ring_min_cm": 2.0,
-    "sonar_spin_hz": 1.25, "sonar_spin_wobble": 0.0, "encoder_angle_err_deg": 0.0,
+    "sonar_spin_hz": 1.0, "sonar_spin_wobble": 0.0, "encoder_angle_err_deg": 0.0,
     "sos_temp_scale": 1.0,
     # The blind slice is part of the BUILD, not noise. So the usual shadow stays ON even
     # in the "perfect simulation" baseline (the angle-sensor gantry is physically there in every run).

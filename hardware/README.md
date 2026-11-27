@@ -73,6 +73,9 @@ Every part prints in the position it is saved in, without supports.
 
 `FIT_REPORT.md` lists each part's size, volume and weight.
 
+For live checks of the electronics and a map of their automated tests, see
+[smoke-tests/README.md](smoke-tests/README.md).
+
 ## The test piece
 
 Snap the square coupon off `fit_test` (two thin sprues hold it). Then test each fit with the real

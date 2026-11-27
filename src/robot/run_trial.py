@@ -23,6 +23,12 @@ CSV_PATH = Path(__file__).resolve().parents[2] / "data" / "runs.csv"
 FIELDS = ["run_id", "date", "session", "sensor", "controller", "lighting_lux",
           "battery_v_start", "robot_mass_g", "outcome", "robot_outcome", "collision",
           "min_clearance_cm", "reaction_dist_cm", "time_s", "scan_latency_ms", "notes"]
+BATTERY_MIN_V = 7.2
+BATTERY_MAX_V = 8.0
+
+
+def battery_voltage_in_range(voltage: float) -> bool:
+    return BATTERY_MIN_V <= voltage <= BATTERY_MAX_V
 
 
 def header_problem(path: Path) -> str | None:
@@ -61,7 +67,7 @@ def main() -> None:
 
     batt = input("motor-pack voltage now (must be 7.2-8.0): ").strip()
     try:
-        if not (7.2 <= float(batt) <= 8.0):
+        if not battery_voltage_in_range(float(batt)):
             print("  !! outside protocol band — charge/swap the pack, then re-run")
             return
     except ValueError:

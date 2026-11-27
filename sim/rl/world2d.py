@@ -23,6 +23,26 @@ sag. The sensors vary too: mount angle error, distance noise, dropouts, angle sh
 speed, rounding of readings, echoes that bounce off two surfaces, and faint LiDAR readings.
 
 Units: metres, seconds, radians. The robot's own frame: +x is forward, +y is left.
+
+IN SHORT (two paragraphs)
+-------------------------
+This is a pretend world for testing the robot's program on a computer, seen from above as
+a flat 2-D map. It keeps track of two positions for the robot. The TRUE position is where the
+robot really is; it moves each step according to the motor commands, with the real
+robot's limits and imperfections added (motors slower to respond than asked, one side a
+bit stronger, wheels slipping, the battery fading). The ESTIMATED position (ox, oy, oyaw) is
+what the robot itself would believe: it is built only from pretend gyro and wheel-tick
+readings, with their real errors and rounding, exactly as odometry.py does on the robot. The
+gap between the two is the drift the robot's program has to cope with.
+
+For the sensor, it traces a line from the sensor out into the map until it hits a wall, a
+cone or a piece of clutter, and reports that distance, again with real-world faults added:
+noise, missed echoes, false echoes, a blind spot where the sensor sees its own mount, and
+the delay between a reading being taken and arriving. The LiDAR is a thin beam; the
+ultrasonic sensor is a wide one that reports the nearest thing anywhere inside it. Cones are
+modelled as the real tapered shape, so the beam sees them narrower than the base the robot
+can bump. A run fails if any part of the robot's real outline touches a cone or a wall, and
+succeeds if the whole robot stays parked in the goal circle for HOLD_S seconds.
 """
 
 from __future__ import annotations
@@ -428,6 +448,9 @@ class World:
         # from friction (a freely rolling caster does not fight a turn the way a tracked or
         # four-wheel skid-steer robot does).
 
+        # The TRUE movement. The motors do not reach the asked-for speed at once: each step they
+        # close a share (dt / motor_tau) of the gap. Then the heading turns, and the robot
+        # moves forward along its new heading.
         v_tgt = v_eff * gain
         w_tgt = w_eff * gain * (1.0 - d.friction_slip)
         a = dt / max(d.motor_tau, 1e-3)
@@ -475,6 +498,9 @@ class World:
         self.ox += self.ov * math.cos(self.oyaw) * dt
         self.oy += self.ov * math.sin(self.oyaw) * dt
 
+        # Move the clock and the sensor's sweep on, remember the true position (the LiDAR's
+        # stored readings need where the robot WAS when each was taken), fire the ultrasonic
+        # ping cycle, and update the scoring.
         self.t += dt
         adv = self.sen.sweep_dps * dt
         if self.sen.sweep_wobble:
@@ -583,6 +609,10 @@ class World:
         """The distance (m) of one echo along the direction `bearing` (in the robot's frame), from
         the position (x, y, yaw), with every sensor effect that applies to a single reading.
         BEAM_MAX_M means no echo."""
+        # First the perfect answer (trace the beam to the nearest thing it hits), then the
+        # real-world faults, one at a time: lost echoes, false close or long readings, a
+        # scale and offset error, random noise, the dead zone right in front of the
+        # ultrasonic sensor, and rounding to the sensor's step size.
         s = self.sen
         sox, soy = self._scan_origin(bearing, x, y, yaw)
         rng_m = self._cast_cone(sox, soy, bearing, half_deg, yaw)
@@ -689,6 +719,9 @@ class World:
             else:
                 slant = sqrt(gap * gap + (zs - pz) ** 2)
             eff.append(D - slant)
+        # Trace each thin line of the beam's fan. For each line, find where it first meets a
+        # cone (where a line crosses a circle), a piece of clutter (where a line enters a
+        # box), and a wall, and keep the nearest of all of them.
         for off in offs:
             ang = yaw + rad(bearing_deg + off)
             dx, dy = cos(ang), sin(ang)

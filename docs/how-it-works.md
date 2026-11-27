@@ -4,6 +4,9 @@ This document explains the project in layers. Each layer adds detail to the one 
 whichever layer gives you enough. Layers 0 to 4 use plain language. Layer 5, at the end, is the
 technical reference, and it uses the names of the files and the methods.
 
+For a step-by-step walk from one sensor reading to the next wheel command, with pictures drawn by the real
+code, see [one-step-explained.md](one-step-explained.md).
+
 ---
 
 ## Layer 0: one sentence
@@ -108,7 +111,7 @@ Together they give a running estimate of where the robot is and which way it fac
 Both report one number at a time: the distance to the nearest object in the direction they currently face.
 
 - **Laser:** a beam about 1° wide, accurate to a few centimetres, sweeping round about ten times a second.
-- **Ultrasonic:** a cone of sound about 15° to each side, sweeping round about 1.25 times a second. On the
+- **Ultrasonic:** a cone of sound about 15° to each side, sweeping round about once a second. On the
   slanted side of a cone, the echo comes back from the point where the surface faces the sensor squarely. That
   point can be lower on the cone than the sensor itself.
 
