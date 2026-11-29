@@ -59,7 +59,7 @@ def feet_inches(meters: float) -> str:
 
 def build_hero_course(seed: int = 0) -> tuple[CourseLayout, CourseGeneratorCfg]:
     """
-    A fixed course that can really be built: 12 ft by 20 ft (3.6576 m by 6.096 m, well above the
+    A fixed course that can really be built: 20 ft long by 12 ft wide (6.096 m by 3.6576 m, well above the
     minimum of 100 sq ft or 9.29 sq m), with 14 identical cones and a target circle 3 ft across.
     (This is bigger than the simulation's usual 0.7 m or 27 in target. It is easier to mark, and
     to see when you walk the course.) Using one shape and size keeps the build simple. The start
@@ -88,7 +88,7 @@ def build_hero_course(seed: int = 0) -> tuple[CourseLayout, CourseGeneratorCfg]:
     # Use only real traffic-cone shapes, all one fixed size, for the physical build. Do NOT use
     # the simulation's wide size range (0.25 to 2 ft tall, 0.125 to 1 ft across; see CONE_SIZE_RANGE_M
     # in course_generator.py). The standard course is one fixed real build, and all its cones stay
-    # identical as was asked for earlier. It is not affected by the wider range used in the simulation.
+    # identical and are not affected by the wider range used in the simulation.
     import course_generator as _cg
 
     original_shapes = _cg.CONE_SHAPES
@@ -317,10 +317,10 @@ def main() -> None:
 
     if args.mini:
         layout = build_mini_course()
-        title = f"Cone course: mini build (6 ft x 10 ft, {len(layout.cones)} cones)"
+        title = f"Cone course: mini build (10 ft x 6 ft, {len(layout.cones)} cones)"
     elif args.hero:
         layout, _cfg = build_hero_course(seed=args.seed)
-        title = f"Cone course: the standard build (12 ft x 20 ft, {len(layout.cones)} cones)"
+        title = f"Cone course: standard build (20 ft x 12 ft, {len(layout.cones)} cones)"
     else:
         layout = generate_course(args.seed, CourseGeneratorCfg())
         title = f"Cone course: number {args.seed}"

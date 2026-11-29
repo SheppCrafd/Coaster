@@ -1,6 +1,20 @@
-# LiDAR vs. ultrasonic: which sensor helps a robot avoid obstacles better?
+<p align="center">
+  <img src="docs/coaster-banner.svg" alt="Coaster — a small robot with a LiDAR module" width="960">
+</p>
 
-This project tests two kinds of distance sensor on the same small robot:
+<p align="center">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.11%2B-111111?logo=python&logoColor=white">
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Raspberry%20Pi-111111?logo=raspberrypi&logoColor=white">
+  <img alt="Sensor support" src="https://img.shields.io/badge/sensors-LiDAR%20%2B%20ultrasonic-111111">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-111111">
+</p>
+
+# Coaster
+
+An open, reproducible mobile-robotics platform for comparing two rotating distance sensors on
+the same obstacle-avoidance task:
+
+**Tags:** `robotics` · `raspberry-pi` · `lidar` · `ultrasonic` · `simulation` · `computer-vision`
 
 - **LiDAR** measures distance with a spinning laser. The model here is the LDROBOT LD19.
 - **Ultrasonic** measures distance with sound, like a bat. The model here is the HC-SR04,
@@ -9,25 +23,25 @@ This project tests two kinds of distance sensor on the same small robot:
 Both sensors spin and measure one direction at a time. So the only thing that differs
 between the two test conditions is how the sensor measures distance.
 
-**Start here:** open [`BUILD.md`](BUILD.md) and work through it from Phase 0. It is a
-checklist that takes you from ordering parts to a finished write-up, and it assumes no
-experience. Order the LiDAR first, because it takes the longest to arrive.
+**Start here:** follow [`BUILD.md`](BUILD.md) from Phase 0. It covers parts, assembly,
+calibration, evaluation, and data analysis.
 
-## The experiment
+## Evaluation
 
 - **Only one thing changes: the sensor.** The robot, the program, the speed and the course
   are the same for every run. A sensor module drops onto the front of the robot and is
   held by two clips, and its wiring plugs itself in, so swapping it needs no tools.
-- **One fixed course.** Before scored data, choose and freeze either the 20 × 12 ft, 14-cone
-  course or the 10 × 6 ft, 7-cone mini course. Both sensor conditions use the same one
+- **One fixed course.** Before collecting benchmark data, choose and document either the 20 × 12 ft,
+  14-cone course or the 10 × 6 ft, 7-cone mini course. Both sensor conditions use the same one
   ([course procedure](docs/procedure.md#the-course), [mini-course guide](docs/mini-course.md)).
-- **60 scored runs:** 30 for each sensor, switching sensor on every run. The runs are scored
-  from video by someone who does not know which sensor was used
+- **60 benchmark runs:** 30 for each sensor, switching sensor on every run. Score runs from
+  video without revealing which sensor was used
   ([`docs/procedure.md`](docs/procedure.md)).
-- **The robot starts anywhere.** You put it down at any spot and any direction. It has to
-  work out where it is before it drives.
+- **Start policy matches the course.** On the standard course, place the robot anywhere in the
+  permitted area at any heading. On the mini course, use its marked fixed start. In both cases,
+  the robot localizes before driving.
 
-The full plan, the maths for comparing the results, and the weak points of the design are in
+The full protocol, comparison methods, and known limitations are in
 [`docs/experiment-design.md`](docs/experiment-design.md).
 
 ## How the robot drives
@@ -59,27 +73,26 @@ random value from a realistic range for each run. You narrow those ranges once t
 measured. The script `hardware/verify_fit.py` checks that the simulation's sizes match the
 3D design.
 
-Results and how to repeat them: [`docs/simulation.md`](docs/simulation.md) and
+Simulation setup and reproducibility: [`docs/simulation.md`](docs/simulation.md) and
 [`docs/build-guide.md`](docs/build-guide.md), section 9.
 
-## Budget
+## Bill of materials
 
-The parts cost **$297.05 delivered, against a limit of $300**. That covers the robot, both
-sensors, and the arena. The parts list, with checked links and backup choices, is in
+The parts list, prices, and alternatives for the robot, both sensors, and the arena are in
 [`docs/bill-of-materials.md`](docs/bill-of-materials.md).
 
 ## What is in this folder
 
 ```
-BUILD.md                  the checklist: from ordering parts to a finished experiment
+BUILD.md                  end-to-end build, calibration, evaluation, and analysis guide
 docs/
-  experiment-design.md    the question, what is controlled, how the results are compared
-  bill-of-materials.md    the parts, their prices, and checked links
+  experiment-design.md    evaluation protocol, controls, and comparison methods
+  bill-of-materials.md    required parts, reference prices, and supplier links
   build-guide.md          setting up the Pi, wiring, testing each part, and the laptop commands
   wiring.html             the wiring diagram, with a table of connections for each part
   procedure.md            the arena and course, what to do on each run, scoring, and safety
   how-it-works.md         a plain-English explanation, then the technical detail
-  simulation.md           what the simulation models, and its results
+  simulation.md           simulation model and reproducible evaluation workflow
 hardware/
   cad/sensorbot.scad      the design file for every printed part
   build_stl.py            turns the design file into printable parts (needs OpenSCAD)
@@ -105,7 +118,7 @@ sim/
   rl/eval.py              runs the robot's program through many simulated attempts
   rl/view_web.py          turns simulated attempts into a web page you can watch
   domain_randomization.py the random factors and their ranges
-  ros2_ws/                an optional Gazebo check on Ubuntu (not yet updated for the current program)
+  ros2_ws/                experimental Gazebo integration for Ubuntu
 analysis/analyze.py       the statistics and charts from data/runs.csv
 data/runs.csv             the log of real runs
 tests/                    checks that the code still works: python -m unittest discover -s tests

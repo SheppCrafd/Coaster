@@ -27,7 +27,7 @@ sweeps. localize.SpinLocalizer compares that sweep with the known room rectangle
 degrees), and NO movement the robot makes by itself can settle which is which. We proved that,
 not just measured it (see the description at the top of localize.py). The known cone layout is not
 symmetric, so putting it into the same match settles the direction straight away. This
-rule-based method replaces the older neural-network classifier. See docs/how-it-works.md.
+The implementation is rule-based; see docs/how-it-works.md.
 
 50 per second is a TARGET, not a guarantee. A standard Linux system on the Pi is not
 a "real-time" system. Two things stop a late step from quietly spoiling the run:

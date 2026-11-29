@@ -110,7 +110,7 @@ function paperTexture() {
   return t;
 }
 
-let built = false, robot = null, spin = null, sensorGroups = {}, wheels = {};
+let built = false, robot = null, spin = null, sensorGroups = {}, wheels = {}, googlyEyes = [];
 const arena = new THREE.Group(); scene.add(arena);
 const seenGroup = new THREE.Group(); scene.add(seenGroup);
 
@@ -201,12 +201,48 @@ function loadRobot(s) {
       m.parent.remove(m); m.position.sub(c); pivot.add(m); model.add(pivot);
       wheels[side] = { pivot, r: (m.geometry.boundingBox.max.z - m.geometry.boundingBox.min.z) / 2 };
     }
-    robot.add(model); robot.add(spin);
+    robot.add(model); robot.add(spin); addGooglyEyes(robot);
     const other = s.sensor === "lidar" ? ["ultrasonic", "us_spin"] : ["lidar"];
     for (const k of other) for (const o of sensorGroups[k] || []) o.visible = false;
     spin.visible = s.sensor !== "lidar";
     scene.add(robot);
   });
+}
+
+// Two 10 mm adhesive googly eyes sit on the nose, outside the 12 mm-wide front module clip.
+// Their 6.5 mm pupils remain attached to the robot and lag slightly while it moves.
+function addGooglyEyes(parent) {
+  const white = new THREE.MeshStandardMaterial({ color: 0xf7f7f2, roughness: 0.28 });
+  const black = new THREE.MeshStandardMaterial({ color: 0x08090a, roughness: 0.38 });
+  const eyeGeometry = new THREE.SphereGeometry(0.005, 20, 14);
+  const pupilGeometry = new THREE.SphereGeometry(0.00325, 16, 12);
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Group();
+    // +X faces forward; Y=+/-27 mm is midway between the clip edge and body edge.
+    eye.position.set(0.132, side * 0.027, 0.070);
+    eye.add(new THREE.Mesh(eyeGeometry, white));
+    const pupil = new THREE.Mesh(pupilGeometry, black);
+    pupil.position.set(0.0039, 0, 0);
+    eye.add(pupil); parent.add(eye);
+    googlyEyes.push({ pupil, phase: side * 1.7, y: 0, z: 0 });
+  }
+}
+
+function stepGooglyEyes() {
+  if (!googlyEyes.length) return;
+  const left = wheels.wheel_l ? wheelRate.wheel_l * wheels.wheel_l.r : 0;
+  const right = wheels.wheel_r ? wheelRate.wheel_r * wheels.wheel_r.r : 0;
+  const speed = (left + right) / 2;
+  const turn = right - left;
+  const t = performance.now() / 1000;
+  for (const eye of googlyEyes) {
+    // A lightly damped pupil: drive direction and turning deflect it, vibration adds a tiny wobble.
+    const targetY = THREE.MathUtils.clamp(-turn * 0.012 + Math.sin(t * 13 + eye.phase) * 0.00045, -0.0013, 0.0013);
+    const targetZ = THREE.MathUtils.clamp(-speed * 0.004 + Math.cos(t * 11 + eye.phase) * 0.00045, -0.0013, 0.0013);
+    eye.y += (targetY - eye.y) * 0.16; eye.z += (targetZ - eye.z) * 0.16;
+    const x = Math.sqrt(Math.max(0, 0.0039 ** 2 - eye.y ** 2 - eye.z ** 2));
+    eye.pupil.position.set(x, eye.y, eye.z);
+  }
 }
 
 // ---- the beams: a bright newest ray, older ones fading, a bloom where each one hit ----------
@@ -425,7 +461,7 @@ function resize() {
   renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize); resize();
-renderer.setAnimationLoop(() => { stepHead(); stepWheels(); controls.update(); renderer.render(scene, camera); clock(); });
+renderer.setAnimationLoop(() => { stepHead(); stepWheels(); stepGooglyEyes(); controls.update(); renderer.render(scene, camera); clock(); });
 poll();
 </script>
 </body>

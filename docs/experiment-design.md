@@ -1,7 +1,12 @@
 # The design of the experiment
 
-The robot's program follows fixed rules, is the same for both sensors, and is frozen for all 60 runs
-(see [`how-it-works.md`](how-it-works.md)).
+The robot's program follows fixed rules and is identical for both sensors. Record the exact Git
+revision for every benchmark set (see [`how-it-works.md`](how-it-works.md)).
+
+Select one course profile before evaluation: the standard 20 by 12 ft course with 14 cones, or
+the mini 10 by 6 ft course with 7 cones. Do not mix profiles in a result table. Unless a section
+explicitly says otherwise, the details below describe the standard course; the mini dimensions,
+coordinates, and marked start are in [`mini-course.md`](mini-course.md).
 
 ## 1. The question
 
@@ -60,7 +65,7 @@ if there is less than a 5% chance of seeing it when nothing is really different.
 | The chassis, wheels and motors | One robot (two driven wheels and a front caster). The sensor module swaps on a shared mount (press it straight down until both clips click; the wiring plugs itself in; no tools). Nothing else is touched. |
 | The robot's weight | Weighed after each swap. Nuts in the LiDAR module's weight wells make the two builds weigh the same within ±10 g. |
 | The driving speed | A fixed motor power gives a target of **0.25 m/s**. It is checked again over a 1 m taped line at the start of every session. |
-| The program | One **fully rule-based** program (seeing, finding the position, and navigating; section 7, and `docs/how-it-works.md`; no neural network). It receives the same stream of 2 numbers (direction, distance) at 50 per second, and sends out the speed and the turn rate 50 times a second. The code is identical for both sensors and is frozen at the trial tag. Only the sensor driver in `sensors.py` differs between the two conditions. A frozen, hand-written simple program (`avoidance.py`, which stops at 30 cm) is kept as an optional reference, scored separately. |
+| The program | One **fully rule-based** program (seeing, finding the position, and navigating; section 7, and `docs/how-it-works.md`; no neural network). It receives the same stream of 2 numbers (direction, distance) at 50 per second, and sends out the speed and the turn rate 50 times a second. The code is identical for both sensors; record the evaluated revision with the results. Only the sensor driver in `sensors.py` differs between the two conditions. `avoidance.py`, which stops at 30 cm, is an optional simple reference controller and is scored separately. |
 | The sensor height and aim | The LiDAR's scanning level **and** the HC-SR04's sound axis are both **101 mm** above the floor (set by the printed mounts; see `hardware/`), on the robot's centre line, facing straight ahead when at rest. |
 | **The obstacle course** | **ONE fixed layout**, the standard cone course: a 20 × 12 ft area, **14 identical traffic cones** at generated positions, and a fixed 3 ft target circle at the far end. It is built once, taped down, and never moved. The full description is in `docs/procedure.md#the-course`, and the copy the computer reads is `src/robot/course.py`. |
 | The arena | 20 × 12 ft (6.10 × 3.66 m), a smooth hard matte floor, with a **solid wall on all four sides** along the tape line, in the same room with the same tape marks. The walls are paper held by printed corner brackets ($0, the main plan) or coroplast (the tested fallback); see `docs/bill-of-materials.md`. |
@@ -80,7 +85,7 @@ One cone course, built once and taped down, is used for **every** run. The full 
   each base on the tape, so it goes back exactly.
 - **The target circle** is fixed at the far end, in the middle: X = 5.84 m, Y = 1.83 m, 3 ft across. It never moves.
 - **Success** means the whole outline of the robot is inside the target circle, **held for 10 s**. **Failure** means touching any cone or wall.
-  There is a **time out** at 80 s of driving: a normal trip of 30 s, plus the 10 s hold, plus extra room for the careful approaches that the
+   There is a **time out** at 120 s of driving: a normal trip of 30 s, plus the 10 s hold, plus extra room for the careful approaches that the
   close-range safety layer causes.
 
 Every cone is the same object, so **the type of cone is not a variable**. It is a fixed property of the one course. The mechanism being tested
@@ -108,7 +113,7 @@ restarting, bad grounds, a dead sensor) are deliberately not modelled.
 - **Scoring without knowing the sensor.** Save each run's video as `run_<id>.mp4`, with the sensor *not* in the file name. A helper (or a lookup table
   that you do not look at until scoring is finished) holds the list of which sensor went with which run number. Score every video for collision,
   gap and reaction distance, *then* join the sensor labels.
-- **Frozen code.** After the trial runs (Phase 5), tag the project (`git tag pilot-frozen`) and do not touch `avoidance.py`, `perception.py`, `localize.py`
+- **Frozen code.** Before collecting benchmark data, tag the project (`git tag release-eval`) and do not modify `avoidance.py`, `perception.py`, `localize.py`
   or `navigator.py` again. Any change means starting the data collection again.
 - **Analysis decided in advance.** The statistics in section 8 are decided now, before any data exists, so the results cannot be bent afterwards to look
   significant.
@@ -155,7 +160,7 @@ if front > 30 cm:  go forward
 else:              turn towards the side with more room
 ```
 
-It is frozen at the trial tag like everything else. It is used for only a handful of reference runs (to see how much the full program adds over three
+Record the evaluated revision alongside its results. It is used for only a handful of reference runs (to see how much the full program adds over three
 comparisons), logged separately from the 60 scored runs.
 
 ### 7a. The same design, but NOT the same field of view

@@ -45,11 +45,8 @@ LIDAR_FORWARD_OFFSET_DEG = -90.0
 SONAR_FORWARD_OFFSET_DEG = 0.0
 SONAR_SPIN_VALUE = -0.50    # the servo setting. Its sign makes the head turn anticlockwise
 SONAR_SPIN_SIGN = +1        # which way the AS5600's raw count must be read so that anticlockwise is positive
-# How fast the head turns, in turns a second. MEASURED on the real FS90R (calibrate spin,
-# 2026-11-22): about 1.0 anticlockwise, and it barely changes between settings -0.35 and -1.00
-# (0.91 to 1.13), because the servo is already near its top speed. So 1.0 is the target, and
-# -0.50 sits in the middle of that flat stretch, where small changes don't change the speed.
-# The simulation uses this same number (sim/domain_randomization.py, sonar_spin_hz).
+# Nominal head speed in turns per second. Verify it with `calibrate spin` on the assembled
+# robot. The simulation uses the same nominal value through `sonar_spin_hz`.
 SONAR_SPIN_HZ = 1.0
 
 BIG_CM = 1200.0     # at least world2d.BEAM_MAX_M*100. It means "no echo" (the LD19 reaches 12 m)
@@ -68,8 +65,8 @@ SONAR_BLIND_HALF_DEG = 2.92
 SONAR_BLIND_CENTER_DEG = 180.0      # straight behind, in the raw AS5600 frame (the head relative to the base)
 LIDAR_BLIND_HALF_DEG = 0.0
 LIDAR_BLIND_CENTER_DEG = 180.0
-# The raised rear roof (2026-11-27: 4 cm taller, for the wiring). It rises above the sensor
-# plane behind the head, so both sensors see their own robot over a wide arc straight behind.
+# The rear roof rises above the sensor plane behind the head, so both sensors see the robot
+# over a wide arc straight behind.
 # The robot and the simulation blank out that arc (no reading), exactly like the gantry slice.
 # hardware/params.rear_roof_shadow_half_deg() works these out; tests/test_rear_roof.py checks them.
 ROOF_BLIND_HALF_DEG_LIDAR = 41.0

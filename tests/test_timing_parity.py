@@ -11,7 +11,7 @@ from support import make_world, quiet, silence_sensor_noise
 
 class EpisodeClock(unittest.TestCase):
     def test_sim_timeout_counts_from_start_clock(self):
-        """Time spent on the start-up, before start_clock() is called, must not shorten the 80 s of driving."""
+        """Start-up time before start_clock() must not shorten the 120 s driving limit."""
         from world2d import EP_LEN_S
         env, w = make_world("lidar")
         for _ in range(500):                      # 10 s of start-up sweeps and turns

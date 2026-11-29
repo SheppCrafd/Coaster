@@ -2,9 +2,8 @@
 arena.launch.py -- starts Gazebo Harmonic with the standard 14-cone course, the robot, the
 ROS 2 bridge, and the avoider node.
 
-STATUS: The avoider node was written for an older controller based on a neural network (it
-loads an ONNX file), and it has not been run in a live session. Before you use it, it must be
-changed to call the current perception, localize and navigator modules; see docs/simulation.md.
+Compatibility notice: the avoider node expects an ONNX policy and is not the active rule-based
+navigation stack. Do not use this launch path for performance claims; see docs/simulation.md.
 
     ros2 launch lekiwi_sim arena.launch.py sensor:=lidar episodes:=50
     ros2 launch lekiwi_sim arena.launch.py sensor:=ultrasonic episodes:=50

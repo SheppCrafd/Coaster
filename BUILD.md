@@ -79,7 +79,7 @@ Cut things in this order. First, skip the optional Gazebo check. Second, do 20 r
 sensor (40 in total) and say in your write-up that the result is less certain. Third, do
 15 runs per sensor, which is the least that gives a believable result.
 
-**Never cut:** the one fixed course, the pilot test, scoring the videos without knowing
+**Never cut:** the one fixed course, the validation check, scoring the videos without knowing
 which sensor was used, the battery and weight checks, or freezing the code.
 
 **Done when:** `setup-laptop.ps1` ended with `DONE`, and `python hardware/build_stl.py` makes the parts (with `(.venv-rl)` showing).
@@ -126,7 +126,8 @@ Full instructions, with what you should see at each step: `docs/build-guide.md`,
 - [ ] Optional, once you have logged in with the key: turn off password login (build-guide 1.3)
 
 ### 1.6 Get the supplies for the arena
-The arena and the cones are described in `docs/procedure.md`, in the section "The course".
+Choose either the standard or mini course before building the arena. Their dimensions, cone
+counts, maps, and start rules are in `docs/procedure.md` and `docs/mini-course.md`.
 - [ ] A flat, smooth, hard floor with a clear area of 20 ft by 12 ft (carpet is not suitable)
 - [ ] A roll of paper for the walls (see "Arena" in `docs/bill-of-materials.md`)
 
@@ -148,7 +149,8 @@ Follow the building order in `hardware/README.md`. It lists every screw and its 
 - [ ] Build the base in the order in `hardware/README.md` (steps 1 to 8). The turn sensor goes under the undertray and the motor driver goes on its tray first. Then the body and the undertray are screwed together through holes the plate already has, so nothing needs drilling. The battery holder then clicks up into its cage, the power bank slides into the body from the rear, the driver tray (with the motor driver on it) lowers onto the power bank, and the roof goes on last, with the Pi under it.
 - [ ] **Balance check, before the first drive.** Put the robot on a table with the wheels and the front caster down. Fit the sensor module you plan to use. Push the robot forward sharply by hand, then pull it back. The front caster must stay on the table. If it lifts, stop: weigh the bought parts and type the real weights into `MASS_G` in `hardware/verify_fit.py`, then run `verify_fit.py` again to see why. Do the check again with the other module.
 - [ ] Build the arena: tape the outline of the floor area, stand the walls on the tape, and tape a ruler flat in one corner.
-- [ ] Place the 14 cones where `docs/procedure.md` ("The course") says. Draw around each base so a cone can go back to the same spot. Tape the circle for the goal.
+- [ ] Place the selected course's cones where `docs/procedure.md` says: 14 for standard or 7 for
+      mini. Draw around each base so a cone can go back to the same spot. Tape the target circle.
 - [ ] Set up the camera so the whole course is in view, and mark where the tripod legs stand.
 
 **Done when:** the robot rolls freely when you push it, nothing is loose, and the arena is marked out and photographed (put the photos in `docs/photos/`).
@@ -217,6 +219,8 @@ every measurement above is entered.
 More detail is in `docs/simulation.md`. Run these from the top folder with `(.venv-rl)` on.
 - [ ] `python sim/rl/eval.py --sensor lidar --course random --episodes 200`, then the same line with `--sensor ultrasonic`
 - [ ] `python sim/rl/eval.py --sensor lidar --course hero --episodes 60`, then the same line with `--sensor ultrasonic` (these are only a reference)
+- [ ] For the mini course, run `python sim/rl/eval.py --sensor lidar --mini-course --episodes 30 --pinned`,
+      then the same line with `--sensor ultrasonic`.
 - [ ] `python hardware/verify_fit.py` (every check must pass)
 - [ ] `python hardware/verify_assembly.py` (every check must pass: it shows that the robot can be put together in the build order)
 - [ ] `python analysis/analyze.py sim/results/rl_eval.csv`. Write the results in your notebook as your prediction, **before you do any real runs**. That way you cannot change the prediction to fit the results.
@@ -229,11 +233,11 @@ More detail is in `docs/simulation.md`. Run these from the top folder with `(.ve
 
 ## Phase 5: a trial and then lock the code
 
-- [ ] Do 5 trial runs per sensor on the real course, without needing to change any code
+- [ ] Do 5 validation runs per sensor on the selected course, without needing to change any code
 - [ ] Check the speed and weight again after swapping a sensor module
 - [ ] Two people each score the same 3 trial videos on their own. Their clearance measurements must agree within 2 cm.
 - [ ] Tick every box in "The trial-run checklist" in `docs/procedure.md`
-- [ ] Run `git commit -am "Freeze for data collection"` and then `git tag pilot-frozen`
+- [ ] Commit the validated configuration and create an evaluation tag, for example `git tag release-eval`
 - [ ] From now on, do not change `perception.py`, `localize.py`, `navigator.py` or `avoidance.py`. If you do change one, start the data collection again from the beginning.
 - [ ] Print the table of run order from `docs/procedure.md`
 
@@ -270,7 +274,7 @@ Follow the checklist for each run in `docs/procedure.md`, every time.
 ## Final check
 
 - [ ] `hardware/verify_fit.py` passes and the printed parts fit together
-- [ ] The robot finishes the course with both sensors, and the code is tagged `pilot-frozen`
+- [ ] The robot finishes the course with both sensors, and the evaluated revision is tagged
 - [ ] Both sensor heights were measured at 101 mm within 3 mm, and both builds weigh within 10 g of each other
 - [ ] `data/runs.csv` has 60 real rows, and every battery reading was between 7.2 and 8.0 V
 - [ ] All videos were scored without knowing the sensor, and only then labelled

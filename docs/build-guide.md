@@ -439,7 +439,7 @@ the project's self-check. In each new PowerShell window, switch the workspace on
 Results are appended to `sim/results/rl_eval.csv` unless `--out` is given.
 
 ```bash
-# the real protocol: placed anywhere, any heading -- the pre-registered prediction
+# standard evaluation: placed anywhere, any heading
 python sim/rl/eval.py --sensor lidar      --course random --episodes 200
 python sim/rl/eval.py --sensor ultrasonic --course random --episodes 200
 
@@ -447,7 +447,11 @@ python sim/rl/eval.py --sensor ultrasonic --course random --episodes 200
 python sim/rl/eval.py --sensor lidar      --course hero --episodes 60
 python sim/rl/eval.py --sensor ultrasonic --course hero --episodes 60
 
-# one mini-course run (10 by 6 ft, seven cones); use this mode for every scored run if mini is your frozen course
+# mini course (10 by 6 ft, seven cones); use this mode for every benchmark run when mini is selected
+python sim/rl/eval.py --sensor lidar      --mini-course --episodes 30 --pinned
+python sim/rl/eval.py --sensor ultrasonic --mini-course --episodes 30 --pinned
+
+# inspect either selected course in RANGE 3D
 python sim/rl/eval.py --sensor lidar --mini-course --episodes 1 --pinned --view
 
 python analysis/analyze.py sim/results/rl_eval.csv

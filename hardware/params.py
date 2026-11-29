@@ -105,6 +105,10 @@ DECK_WID_Y   = 2 * BODY_HW
 SENSOR_PLANE_Z = 101.0   # from the floor to the LiDAR's scanning level and the HC-SR04's sound axis
 SPIN_AXIS_X    = 83.5    # both sensors spin around this axis
 FRONT_MOUNT_CENTER_X = SPIN_AXIS_X
+GOOGLY_EYE_DIAMETER = 10.0       # mm, adhesive accessory on each side of the front module clip
+GOOGLY_PUPIL_DIAMETER = 6.5      # mm, free-moving pupil inside each eye
+GOOGLY_EYE_CENTER_Y = 27.0       # mm, midpoint between the front clip edge and body edge
+GOOGLY_EYE_CENTER_Z = 70.0       # mm, centred on the module-plate level
 SONAR_ARM_RADIUS = 40.0  # the distance from the spin axis to the faces of the HC-SR04's transducers
 
 HCSR04_PCB_L, HCSR04_PCB_W = 45.0, 20.0
@@ -163,7 +167,7 @@ CONE_HEIGHT = 228.6      # 9 in
 
 
 # --------------------------------------------------------------------------- #
-# The raised rear roof (2026-11-27): the whole roof behind the sensor head is 4 cm taller, for
+# The raised rear roof: the whole roof behind the sensor head is 4 cm taller, for
 # the wiring. It rises above SENSOR_PLANE_Z, so it blocks a wide arc behind both sensors.
 # --------------------------------------------------------------------------- #
 REAR_ROOF_TOP_Z = ROOF_TOP_Z + 40.0

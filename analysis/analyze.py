@@ -47,19 +47,6 @@ DEMO_BANNER = (
     "> exercise the pipeline. Delete this file once real runs are scored.\n"
 )
 
-# The simulation results, from docs/simulation.md ("Results"). They come from the rule-based
-# controller with all the random variations switched on. They are used for the panel that compares
-# the simulation with the real runs, when no --sim-baseline file is given. The folder `sim/results/` is
-# not saved in git, so to update these numbers, make the results file again and read the new numbers from it.
-SIM_BASELINE = {
-    "note": "stored simulator results, not a fresh run: deterministic controller, full domain randomisation (docs/simulation.md)",
-    "clear_pct": {
-        "hero":   {"lidar": 100.0, "ultrasonic": 100.0},  # 60 runs each, 2026-10-04
-        "random": {"lidar": 98.5,  "ultrasonic": 99.5},   # 200 runs each, 2026-10-04
-    },
-}
-
-
 def md_table(df: pd.DataFrame, index: bool = True) -> str:
     """Makes a simple Markdown table, so that the optional `tabulate` package is not needed."""
     d = df.reset_index() if index else df.copy()
@@ -218,16 +205,14 @@ def _sim_clear_from_csv(path: Path) -> dict:
 
 def sim_baseline_block(df: pd.DataFrame, sim_path: str | None, lines: list) -> None:
     """Adds a panel that compares the simulation with the real runs: the simulated success percentage next to the real one."""
-    if sim_path:
-        p = Path(sim_path)
-        if not p.exists():
-            print(f"--sim-baseline: {p} not found; skipping the sim-vs-real panel\n")
-            return
-        sim = _sim_clear_from_csv(p)
-        src = f"`{p.name}`"
-    else:
-        sim = SIM_BASELINE["clear_pct"]
-        src = SIM_BASELINE["note"]
+    if not sim_path:
+        return
+    p = Path(sim_path)
+    if not p.exists():
+        print(f"--sim-baseline: {p} not found; skipping the sim-vs-real panel\n")
+        return
+    sim = _sim_clear_from_csv(p)
+    src = f"`{p.name}`"
 
     real = {s: 100.0 * (g["outcome"] == "cleared").mean()
             for s, g in df.groupby("sensor")}

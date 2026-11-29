@@ -88,7 +88,7 @@
     <origin xyz="0.1130 0.0000 0.0110"/>
   </joint>
 
-  <!-- The tub expander (2026-11-27): a 40 mm ring wall on the tub's top lip, under the rear roof -->
+  <!-- The tub expander: a 40 mm ring wall on the tub's top lip, under the rear roof -->
   <link name="tub_expander_link">
     <visual>
       <geometry><box size="0.0975 0.0956 0.0400"/></geometry>

@@ -1,9 +1,9 @@
-# Mini course: build and trial guide
+# Mini Course Guide
 
 The mini course is a 10 by 6 ft (3.048 by 1.8288 m) alternative arena. It uses the same robot,
-walls, cone type, target, control code, scoring, and sensor swap as the full course. It is valid
-validated comparison data **only if every scored LiDAR and ultrasonic run uses this same mini layout**.
-Never combine it with 20 by 12 ft course data in one result table.
+walls, cone type, target, control code, scoring procedure, and sensor interchange as the standard
+course. It supports a valid sensor comparison **only when every benchmark run uses this same mini
+layout**. Do not combine mini-course and standard-course data in one result table.
 
 ![Mini course map](mini_course_map.png)
 
@@ -21,8 +21,8 @@ python sim/render_course_map.py --mini --out docs/mini_course_map.png
 ## Run it fairly
 
 Keep the battery range, lighting, robot mass, overhead camera, alternating sensor order, and blind
-video scoring from the main procedure. The smaller arena means the conclusion applies to this mini
-course, not automatically to bigger or different obstacle layouts.
+video scoring from the main procedure. The smaller arena means results apply to this mini course,
+not automatically to larger or different obstacle layouts.
 
 ## Simulate and drive
 

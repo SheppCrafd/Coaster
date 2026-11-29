@@ -1,8 +1,8 @@
 # Procedure: setting up the course and doing each run
 
-This document tells you how to build the test area, what to do on every run, how to score the
-videos, and how to stay safe. Do each run the same way every time, so that the only thing that
-changes is the sensor module on the front of the robot. Build the course once and never move it.
+This document describes the arena, run procedure, video scoring, and safety requirements. Keep
+the procedure consistent so that the sensor module is the only changing condition. Build the
+selected course once and keep its geometry fixed.
 
 ---
 
@@ -79,7 +79,7 @@ the metric value in brackets (metres):
 
 - Photograph the course from a corner and from above, with the ruler in view. Save the photos in
   `docs/photos/` (create the folder). Take new photos if anything moves.
-- **Do not change the course after the trial runs.** If a cone is damaged, print an identical
+- **Do not change the course after data collection begins.** If a cone is damaged, print an identical
   one, swap it in, and record it with the run data.
 
 ### Where the robot starts
@@ -165,7 +165,8 @@ and the real robot model when `--mini-course` is active.
 
 ## What to do on every run
 
-1. **Course.** Check that all 14 cones are on their outlines.
+1. **Course.** Check that every cone is on its marked outline: 14 for the standard course or 7
+   for the mini course.
 2. **Battery.** Check the motor battery reads **7.2 to 8.0 V**. If it is lower, swap in the charged
    pair and charge the other pair.
 3. **Sensor.** Check the right module for this run is on the front mount (see "The order of the
@@ -182,7 +183,7 @@ and the real robot model when `--mini-course` is active.
    program leave out `--controller policy` and are recorded separately.
 9. **Watch.** The robot stays still for about 1.6 s while it works out where it is, and then drives.
    The run ends when it (a) stays in the target for 10 s, (b) touches a cone, (c) touches a wall, or
-   (d) reaches the 80 s limit. In any other situation, stop it with the kill switch.
+   (d) reaches the 120 s limit. In any other situation, stop it with the kill switch.
 10. **Answer the questions** that `run_trial.py` asks. It adds the run to `data/runs.csv`.
 11. **Stop the video,** and pick the robot up for the next run.
 
@@ -231,13 +232,13 @@ Check every box before you start collecting the real data:
 - [ ] The simulation's predictions for both sensors are recorded with the evaluation data
       ([`simulation.md`](simulation.md)), and `run_trial --controller policy` holds about 50 updates a
       second on the Pi.
-- [ ] 5 clean trial runs for each sensor, with no code changes needed.
+- [ ] 5 clean validation runs for each sensor, with no code changes needed.
 - [ ] You have measured how long one scan takes for each sensor (the LiDAR about 0.1 s per turn, the
       ultrasonic head about 1.0 s), and checked the head turns at about 1.0 turns a second.
 - [ ] The robot's speed repeats to within 0.3 s over 1 m.
 - [ ] Two people have each scored the same 3 trial videos, and their clearance numbers agree within 2 cm.
-- [ ] `perception.py`, `localize.py`, `navigator.py` and `avoidance.py` are committed and tagged
-      `pilot-frozen`.
+- [ ] `perception.py`, `localize.py`, `navigator.py`, and `avoidance.py` are committed and tagged
+      with the evaluation revision (for example, `release-eval`).
 
 Fix anything that is not ticked before you collect data. Otherwise you may have to throw the data away.
 

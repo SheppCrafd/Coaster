@@ -1,11 +1,10 @@
 """
 avoider_node.py -- the Gazebo Harmonic companion for the LiDAR-versus-ultrasonic study.
 
-STATUS: It was written for an older controller based on a neural network, and that
-controller has been retired. The file loads sim/rl/checkpoints/policy_<sensor>.onnx, which no longer
-exists. It has never been run in a live ROS 2 and Gazebo session. Before you use it, it must be
-changed to call the current src/robot/perception.py, localize.py and navigator.py, the way
-sim/rl/eval.py does. See docs/simulation.md.
+Compatibility notice: this module expects an ONNX policy at
+`sim/rl/checkpoints/policy_<sensor>.onnx`. The active evaluation stack is rule-based and uses
+`src/robot/perception.py`, `localize.py`, and `navigator.py`; therefore this module is not a
+validation target. See `docs/simulation.md`.
 
 As written, it runs one simulated run at a time, each with random variations, on the standard
 14-cone course (worlds/arena.sdf, made by sim/gen_arena_sdf.py). It adds one row per run to
@@ -22,8 +21,7 @@ Settings:
 
 It needs numpy and onnxruntime in the ROS 2 Python environment (pip install onnxruntime).
 
-It has NOT yet been run in a live ROS 2 and Gazebo session. The places that depend on versions
-are marked  # VERIFY ON UBUNTU. The main ones are the /odom frame (this assumes it is measured
+The places that depend on versions are marked  # VERIFY ON UBUNTU. The main ones are the /odom frame (this assumes it is measured
 from the middle of the course; if the drive plugin publishes it relative to the start, add
 self.spawn_world back in) and the call to the Gazebo set_pose service.
 """

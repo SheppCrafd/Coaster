@@ -2,19 +2,12 @@
 domain_randomization.py -- the random variations that close the gap between the
 simulation and the real robot.
 
-STATUS (2026-09-01): The table of single-number factors, sample(), PINNED, and the helper
-functions (lidar_postprocess, sonar_postprocess, latency_ms, scan_period_s, sonar_period_s)
-are CURRENT. sim/rl/env.py uses the factors directly, and the Gazebo companion
-(sim/ros2_ws/.../avoider_node.py) calls the helper functions on its live readings. The
-helpers for the 3-obstacle COURSE further down (randomized_course, beam_obstacle, COURSE,
-SOFT_OBSTACLE, ANGLED_OBSTACLE, and the sonar_absorb_dropout factor) are LEGACY. Only the
-older Webots controller (sim/controllers/avoider/avoider.py), which has not been updated,
-still calls them. The standard course is 14 identical cones, with no soft or angled targets, so
-absorb_dropout is 0.
+`sim/rl/env.py` uses the parameter table directly. The helper functions are also available to
+other simulators that need the same sensor and timing models. The active standard course uses
+identical cones, so soft-target absorption is disabled for that configuration.
 
-The aim (set by the project owner): model **everything that a correctly built, low-cost
-robot really experiences**, and model NOTHING that would only happen on a broken or badly
-wired robot.
+The model covers normal operating variation, not faults caused by damaged hardware or incorrect
+wiring.
 
 MODELLED (the normal physics of $200 of hardware):
   - LiDAR: distance noise, missed returns, angle error, variation in the head's turn speed
@@ -155,8 +148,8 @@ PINNED = SimpleNamespace(**_PINNED)
 # robot, so there is no gap between the simulation and the robot.
 SONAR_BLIND_CENTER_DEG = 180.0
 LIDAR_BLIND_CENTER_DEG = 180.0
-# The raised rear roof (2026-11-27: 4 cm taller, for the wiring). It rises above the sensor
-# plane behind the head, so both sensors see their own robot over a wide arc straight behind.
+# The rear roof rises above the sensor plane behind the head, so both sensors see the robot
+# over a wide arc straight behind.
 # The robot and the simulation blank out that arc (no reading), exactly like the gantry slice.
 # hardware/params.rear_roof_shadow_half_deg() works these out; tests/test_rear_roof.py checks them.
 ROOF_BLIND_HALF_DEG_LIDAR = 41.0

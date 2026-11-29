@@ -4,10 +4,9 @@
   <name>lekiwi_sim</name>
   <version>0.1.0</version>
   <description>
-    A study of LiDAR versus ultrasonic obstacle avoidance, in Gazebo Harmonic and ROS 2.
-    It holds the robot and the fixed course. The avoider node was meant to run an older
-    trained network against /scan (LiDAR) or /sonar (ultrasonic), and to log each run.
-    See ../../README.md and ../../docs/simulation.md for the current status.
+    Gazebo Harmonic and ROS 2 integration for LiDAR and ultrasonic obstacle avoidance.
+    It contains the robot, fixed course, and an experimental ONNX-policy controller for
+    /scan (LiDAR) or /sonar (ultrasonic). See ../../docs/simulation.md for compatibility notes.
   </description>
   <maintainer email="maintainers@example.com">Lidar Robot Maintainers</maintainer>
   <license>MIT</license>

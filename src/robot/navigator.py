@@ -126,9 +126,8 @@ class _Grid:
         for cx, cy, cr in cones:
             # Use the outline's full radius around the turning centre, not half its width.
             # As the robot turns, its farthest point (the edge of the plate, or the circle
-            # swept by the ultrasonic head) sweeps that whole radius. An earlier
-            # measurement showed that using half the width, lined up with the axes, let a real
-            # collision happen 2.4 cm inside the intended keep-out area.
+            # swept by the ultrasonic head) sweeps that whole radius. Using the full bounding
+            # radius keeps the complete outline outside the intended keep-out area.
             rad = cr + footprint.bounding_radius(sensor) + _MARGIN
             r2 = rad * rad
             i0 = max(0, int((cx - rad) / _CELL)); i1 = min(self.nx - 1, int((cx + rad) / _CELL))
@@ -348,7 +347,7 @@ class Navigator:
     `want_relocalize` is kept as an attribute that is always False, with an
     empty relocalize_done(), only so that older code that uses it needs no changes. A
     whole new position search part-way through a run was measured to make things WORSE
-    (see the old iteration history). Drift is handled instead by the _WALL_MARGIN band,
+    Drift is handled by the _WALL_MARGIN band,
     the close-range safety layer, and the continuous TrackingLocalizer."""
 
     def __init__(self, sensor: str, room_size=None, goal_xy=None):

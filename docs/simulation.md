@@ -1,20 +1,27 @@
-# The simulation
+# Simulation
 
-The experiment's predictions come from a 2-D computer simulation of this robot and arena. The simulation is in
+This repository includes a 2-D simulation of the robot and arena. The simulation is in
 `sim/rl/world2d.py`, and `sim/rl/eval.py` runs it. It runs the robot's own code for seeing, finding its position, and
 planning (`src/robot/`). So the only thing that is simulated is the physical world: how the robot moves, how its sensors
 work, and the course.
 
-A second simulation, a Gazebo Harmonic and ROS 2 package (`sim/ros2_ws/`), models the same robot in 3-D, as an independent
-cross-check. It has not yet been updated for the current robot program. See
-[the Gazebo cross-check](#gazebo-cross-check-not-up-to-date) below.
+An experimental Gazebo Harmonic and ROS 2 package (`sim/ros2_ws/`) provides a separate 3-D
+integration path. It does not use the active navigation stack and is not a validation target.
 
-## What the simulation is for
+## Purpose
 
-1. **Prediction.** Before any real runs, you write down the simulation's success rate, collision rate and clearances for each
-   sensor. This is your prediction, made in advance so that you cannot change it later to fit the results.
-2. **The gap between simulation and reality.** After the real runs, you compare the real results with the range of simulated
-   results. That shows how far reality lands from the model, and which modelled factor best explains the difference.
+1. **Evaluate the active control stack.** Run the same perception, localization, and navigation
+   modules against repeatable physical conditions.
+2. **Characterize model-to-hardware differences.** Compare recorded hardware metrics with the
+   corresponding simulated distributions to identify model assumptions that need calibration.
+
+## Course profiles
+
+Choose one profile before collecting a benchmark set and use it for both sensors. The **standard
+course** is 20 by 12 ft with 14 cones and randomized valid start poses. The **mini course** is
+10 by 6 ft with 7 cones and a marked fixed start pose. Both use the same 3 ft target, 120 s
+driving limit, 10 s target hold, control stack, and sensor models. Use `--mini-course` for the
+mini profile; otherwise `eval.py` uses the standard course.
 
 ## Rules of the design
 
@@ -39,8 +46,8 @@ cross-check. It has not yet been updated for the current robot program. See
 | Timing | The simulation adds up the robot's movement and the sensor sweep over the same real loop time that the robot measures. |
 | How often the ultrasonic data arrives | The ping thread in `sensors.py` sends a ping at least 30 ms after the last one, then waits for the echo's round trip (or the HC-SR04's time-out when there is no echo). Each distance is stored with the head's angle at the moment the ping was sent. The program reads the newest finished pair on every step, exactly as `sensors.py` does (see `src/robot/sensor_timing.py`). |
 | How old the LiDAR data is | The LD19's head turns clockwise at its randomly varied speed. Each whole-degree slot holds the newest return caught there, taken from the robot's position at that moment, up to 0.3 s old, as `lidar_ld19.py` keeps them. |
-| The limits of a run | The same 80 s time limit and 10 s hold in the target as the robot (`src/robot/course.py`). On both, the time limit starts when the robot starts to drive, after it has found its position. |
-| Where the robot starts | Anywhere in the arena, with the rear axle at least 20 cm from every cone edge, every wall, and the edge of the target circle, facing any direction, as in `docs/procedure.md`. |
+| The limits of a run | The same 120 s time limit and 10 s hold in the target as the robot (`src/robot/course.py`). On both, the time limit starts when the robot starts to drive, after it has found its position. |
+| Where the robot starts | Standard course: anywhere in the arena with the rear axle at least 20 cm from every cone edge, wall, and target edge, facing any direction. Mini course: its marked fixed start pose. See `docs/procedure.md`. |
 
 `hardware/verify_fit.py` checks that the outline, the sensor positions, the part heights, the cone shape and the wheel-sensor
 resolution in the simulation equal the 3D design's numbers in `hardware/params.py`. It fails if any of them drift apart.
@@ -73,39 +80,20 @@ These are faults that mean the robot is broken, not just imperfect: the Pi resta
 separate), electrical interference from a bad ground, loose connectors, a dead sensor, and a battery run below 7.2 V (the procedure
 forbids it). The fix for any of these is to repair the robot.
 
-## Results
+## Evaluation workflow
 
-**The "put down anywhere" row is from the new design (run on 2026-10-16, after the printed parts were redesigned on
-2026-10-15 and the simulator's build ranges were centred on the new robot).** The other rows are from the previous
-chassis (run on 2026-10-12) and are still to be re-run on the new design. In a partial run on the new design (45 runs
-from the fixed start), every run succeeded.
+Run setup, evaluation, replay, and test commands from
+[`build-guide.md`](build-guide.md#9-laptop-commands-simulator-cad-checks-tests). Save generated
+CSV files with the configuration, seed range, and Git revision that produced them. The repository
+does not present unversioned local outputs as benchmark results.
 
-| Test | LiDAR | Ultrasonic | What it shows |
-|---|---|---|---|
-| **Put down anywhere** (`--course random`) | **197 of 200 succeeded (98.5%)**: 0 cone touches, 1 wall touch, 2 time outs (average closest approach 17.8 cm) | **199 of 200 succeeded (99.5%)**: 0 cone touches, 0 wall touches, 1 time out (average closest approach 18.7 cm) | The real procedure: started anywhere by the placement rule, facing any direction. This is the prediction for the 60 real runs. |
-| **One fixed start** (`--course hero`) | **60 of 60 succeeded** (average closest approach 16.7 cm) | **60 of 60 succeeded** (average closest approach 16.9 cm) | One fixed start position, as a reference. |
-| **A different cone layout** (`--course heldout`) | about 5% | about 5% | A layout the robot was not given. Measured earlier, before the latest corrections. |
+## Experimental Gazebo integration
 
-These results were made using the printed parts' real outline (`OUTLINE` in `hardware/params.py`, checked against the 3D design by
-`verify_fit.py`) and each sensor's real timing for when its data arrives: the HC-SR04's ping cycle and the LD19's reading age
-(`src/robot/sensor_timing.py`). The "put down anywhere" runs use course numbers 10000 to 10199. The fixed-start runs use course numbers
-10000 to 10059. The ultrasonic sensor's own ping thread stamps each distance with the head's direction at the moment of the ping, and
-pings every 30 ms (or when the last echo ends, if that is later). So every distance is paired with the direction it was measured in.
-Record these numbers as the prediction before any real runs.
-
-## How to run it
-
-The commands for setting up, evaluating, replaying and testing are in
-[`build-guide.md`](build-guide.md#9-laptop-commands-simulator-cad-checks-tests). Write the numbers from the evaluation in the lab
-notebook before any real runs. That is the prediction made in advance.
-
-## Gazebo cross-check (not up to date)
-
-`sim/ros2_ws/src/lekiwi_sim` is a Gazebo Harmonic and ROS 2 package with the same robot (made from `hardware/params.py` by
-`sim/gen_urdf.py`) and the 14-cone course (`sim/gen_arena_sdf.py`). Its controller node, `avoider_node.py`, was written for an older
-controller that used a neural network, and it has not been run in a live session. Before you use it, it needs to be changed to call the
-current perception, position-finding and navigation modules the way `sim/rl/eval.py` does. The places that depend on versions are marked
-`# VERIFY ON UBUNTU` in the node.
+`sim/ros2_ws/src/lekiwi_sim` is a Gazebo Harmonic and ROS 2 package with the same robot (made
+from `hardware/params.py` by `sim/gen_urdf.py`) and the 14-cone course
+(`sim/gen_arena_sdf.py`). Its controller node currently depends on an ONNX policy interface,
+whereas the active evaluation stack is rule-based. Do not use this package for performance
+claims until its controller has been brought onto the active interface.
 
 This cross-check is optional and works only on Linux. Everything above runs on Windows. It needs Ubuntu 24.04 with ROS 2 Jazzy
 (`ros-jazzy-ros-gz`), or Ubuntu 22.04 with ROS 2 Humble (`ros-humble-ros-gzharmonic`), with Gazebo Harmonic.
@@ -119,5 +107,5 @@ ros2 launch lekiwi_sim arena.launch.py sensor:=lidar episodes:=200 gz_extra:='-s
 
 The results are added to `sim/results/sim_runs.csv`, with the same columns as `data/runs.csv`.
 
-`sim/worlds/arena.wbt` and `sim/controllers/` are an earlier Webots model of an older course with three obstacles. They are kept for
-reference only. `sim/lekiwi_bot.usda` is an OpenUSD model of the robot, for Isaac Sim.
+`sim/worlds/arena.wbt` and `sim/controllers/` are archived Webots assets and are outside the
+active evaluation path. `sim/lekiwi_bot.usda` is an OpenUSD model of the robot for Isaac Sim.

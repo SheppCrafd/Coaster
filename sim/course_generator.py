@@ -226,12 +226,9 @@ def _goal_reachable(layout: CourseLayout, cfg: CourseGeneratorCfg) -> bool:
     moving the cones around at random can block the only path to the target, even when the
     standard, unmoved arrangement could be solved.
 
-    The grid axes follow the same convention as ConeSpec and CourseLayout. Index `u` runs along
-    the length, the direction of travel (cone.x, spawn_x, goal_x). Index `v` runs across the width
-    (cone.y, spawn_y, goal_y). It matters to keep u and v strictly paired with x and y here. An
-    earlier version of this function built the grid with the width and length swapped relative to
-    cone.x and cone.y. It then quietly checked the path against the wrong sizes whenever the width
-    and length were different. It was caught by testing it on real generated layouts, not by reading the code.
+    The grid axes follow the course coordinate system: `u` runs along the length (X), while
+    `v` runs across the width (Y). Keep those axes paired with the corresponding dimensions when
+    converting positions to grid cells.
     """
     res = cfg.reachability_grid_resolution_m
     clearance = cfg.robot_radius_m + cfg.robot_clearance_margin_m

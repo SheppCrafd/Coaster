@@ -21,7 +21,7 @@ DRIVE_SPEED = 0.55    # motor power from 0 to 1. Calibration sets it; then it st
 LEFT_TRIM = 1.00     # multiplies the left speed (go below 1.0 if the robot pulls to the right)
 RIGHT_TRIM = 1.00    # multiplies the right speed (go below 1.0 if the robot pulls to the left)
 PIVOT_SPEED = 0.60
-PIVOT_MS = 350        # the length of one turn step, in milliseconds. It stays fixed after the pilot runs
+PIVOT_MS = 350        # duration of one turn step in milliseconds; record any change with the evaluated revision
 
 V_REF = 0.25          # metres per second that the robot really travels at DRIVE_SPEED (from calibrate.py)
 WHEEL_BASE = 0.132    # metres between the centres of the two wheels (measured: 132 mm; hardware/params.py TRACK_WIDTH)

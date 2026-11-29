@@ -71,7 +71,7 @@ HARD_STEP_CAP = int(EP_LEN_S * 50 * 1.5)   # a safety limit only; the real end i
 #      exactly, leaving W_APPROACH * (starting distance - final distance), which is the net
 #      progress towards the target. That is limited by W_APPROACH * the starting distance. A
 #      closed loop adds up to 0, so circling cannot earn points. And a real success is worth far
-#      more (W_SUCCESS). It is NEVER refunded on any ending. An earlier version gave a refund
+#      more (W_SUCCESS). It is never refunded on any ending.
 #      after a collision. That made the learning method spread the big refund back onto the
 #      approach steps, and it taught the controller that approaching the target is a trap.
 #      The controller collapsed to standing still. Do not bring that back.
@@ -118,11 +118,9 @@ W_FAR = 0.03           # A STEADY cost for distance to the target that does NOT 
                        #   The most it can cost in one run is W_FAR * HARD_STEP_CAP (about -67), about the same as W_IDLE and well
                        #   below W_SUCCESS.
 FAR_D0 = 6.0           # metres. It scales the distance to the target (about the room's diagonal). gd/FAR_D0 is capped at 1.0.
-W_IDLE = 0.10          # a cost on every step while NEARLY STOPPED and not in the target circle. Every earlier training run
-                       #   fell into a "freeze for 30 s" trap: a time-out at about -15 beat moving and maybe crashing. And once
-                       #   frozen, the beam sweep stops giving the change in viewpoint that the position finding needs, so
-                       #   position finding got worse and never recovered. This makes freezing the WORST outcome (about -45
-                       #   for a full time-out). That forces the movement that both exploring and position finding need.
+W_IDLE = 0.10          # Cost for every near-stationary step outside the target. It makes a stalled
+                        #   policy less rewarding than useful progress and preserves viewpoint changes needed
+                        #   for localization.
 W_INGOAL = 0.40        # the ratchet bonus for each new highest hold step (capped at hold_req times this)
 W_ENTER = 12.0         # paid once, on the first step when the outline is in the target circle during this run
 W_HOLD = 0.15          # a bonus on every step while the WHOLE outline is in the target circle: W_HOLD*(1 - d_centre/goal_r).
@@ -623,7 +621,7 @@ class AvoidEnv(gym.Env):
         # earn points. "Dive at the target, then crash" scores about
         # net progress minus W_COLLIDE minus time, which is still far below a real success (about +116)
         # and below just timing out there. So there is no reason to crash. An
-        # earlier version that refunded the shaping after a collision taught the controller that
+        # Refunding the shaping after a collision would reward a controller that
         # APPROACHING is a trap (the learning method spread the big negative spike back onto the
         # approach steps), and it collapsed to standing still. Do not bring that back.
         oc = info.get("outcome")

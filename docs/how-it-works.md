@@ -12,10 +12,9 @@ code, see [one-step-explained.md](one-step-explained.md).
 ## Layer 0: one sentence
 
 A small wheeled robot is put down anywhere in a walled arena full of traffic cones, facing any
-direction, without being told where it is. It works out where it is, and then drives between the cones
-to a target circle without touching anything. The experiment runs it first with a spinning laser
-distance sensor and then with a spinning ultrasonic (sound) sensor, to measure which sensor does the job
-better.
+direction, without being told where it is. It works out where it is, then drives between the cones
+to a target circle without touching anything. The platform supports the same task with either a
+spinning laser distance sensor or a spinning ultrasonic sensor.
 
 ---
 
@@ -37,7 +36,7 @@ The robot starts without knowing where it is. It stands still for about a second
 sweeps round. It compares the sweep with a floor plan of the arena that it was given in advance. From that, it
 works out where it is and which way it is facing. Then it drives to the target.
 
-The experiment counts how often each version reaches the target without touching a cone or a wall.
+The evaluation records whether each configuration reaches the target without touching a cone or wall.
 
 ---
 
@@ -212,29 +211,13 @@ moment: sensor noise and dropouts, motor strength, delays, battery sag, floor gr
 These are drawn at random for every simulated run, across ranges from datasheets or from estimates. The robot never sees a
 clean world.
 
-### Results
+### Evaluation modes
 
-All the figures come from the simulation running the robot's own code, with every random factor switched on.
-
-**The "put down anywhere" row is from the new design (run on 2026-10-16, after the printed parts were redesigned on
-2026-10-15 and the simulator's build ranges were centred on the new robot).** The other rows are from the previous
-chassis (run on 2026-10-12) and are still to be re-run on the new design. In a partial run on the new design (45 runs
-from the fixed start), every run succeeded.
-
-| Test | LiDAR | Ultrasonic | What it shows |
-|---|---|---|---|
-| **Put down anywhere** (`--course random`) | **197 of 200 succeeded (98.5%)**: 0 cone touches, 1 wall touch, 2 time outs (average closest approach 17.8 cm) | **199 of 200 succeeded (99.5%)**: 0 cone touches, 0 wall touches, 1 time out (average closest approach 18.7 cm) | The real procedure: started anywhere by the placement rule, facing any direction. This is the prediction for the 60 real runs. |
-| **One fixed start** (`--course hero`) | **60 of 60 succeeded** (average closest approach 16.7 cm) | **60 of 60 succeeded** (average closest approach 16.9 cm) | One fixed start position, as a reference. |
-| **A different cone layout** (`--course heldout`) | about 5% | about 5% | A layout the robot was not given. Measured earlier, before the latest corrections. |
-
-These were made using the printed parts' real outline and each sensor's real timing for when its data
-arrives (the rules in Layer 4 above). Both sensors succeed from the fixed start every time. When put down anywhere, they
-finish within 1 point of each other. The ultrasonic sensor's ping thread pairs each distance with the direction the head
-pointed at the moment of the ping. So the timing does not blur the map.
-
-The "different cone layout" test uses a cone arrangement that the robot was not given. It fails almost every time, because
-both the planner and the position finder depend on the known, taped-down cone positions. Given the wrong map, they work from
-false information. The real arena has one fixed layout, so this is a deliberate limit on what the project covers, not a fault.
+The evaluator supports three standard-course modes. `--course random` samples valid unknown
+starts on the mapped course; `--course hero` uses one fixed reference start; and `--course
+heldout` exercises generated layouts as a stress test. The active navigation stack receives the
+mapped course geometry, so held-out layouts are not a generalization benchmark. Use
+[`simulation.md`](simulation.md) for the reproducible evaluation workflow.
 
 ### Limits
 
@@ -251,7 +234,6 @@ false information. The real arena has one fixed layout, so this is a deliberate 
 
 ---
 
-Further reading: every approach that was tried, including a neural-network stage that was dropped, is in
 The physical build is in [`../BUILD.md`](../BUILD.md).
 
 ## Layer 5: technical reference

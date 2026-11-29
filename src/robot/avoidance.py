@@ -5,8 +5,8 @@ Both sensors give it three numbers, in cm: the nearest thing straight ahead, to 
 left, and to the right. It answers with one of "forward", "left" or "right". It does
 three comparisons, uses no lists, and could run on a tiny chip.
 
->>> FREEZE THIS FILE after the pilot runs (tag it with: git tag pilot-frozen). <<<
-Any change here makes every run collected before it unusable.
+Use this module as a simple, deterministic reference controller. Record its revision when
+comparing results across runs.
 
 The three zones (used by sensors.py and by sectors() below):
     FRONT : |angle| <= 20 degrees

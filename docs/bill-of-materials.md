@@ -1,15 +1,19 @@
 # The parts list (bill of materials)
 
-**The budget is $300.00 delivered.** That covers the robot, both sensors, the power, every small item you use up, and
-the arena walls, including shipping and sales tax. It does not cover things we assume you already have: a laptop, a 3D printer
-and filament, and the tools and materials listed under "What you already own", below.
+## Essential Coaster accessory
 
-Every link, price and stock level below was checked on 2026-09-30. Each part was also checked against what the code and the 3D
+| Item | Quantity | Specification | Placement |
+|---|---:|---|---|
+| Googly eyes | 2 | **10 mm diameter** with **6.5 mm black pupils** | Affix to the front of the body, one on each side of the front module clip. Their centres are 27 mm from the centre line and 70 mm above the floor. |
+
+The googly eyes are a required Coaster assembly item. They are cosmetic and do not participate in
+collision geometry or sensor measurements.
+
+The links and prices below are reference values, not live inventory data. Verify availability,
+price, and part revisions with the supplier before ordering. Each part was checked against what the code and the 3D
 design assume (`hardware/params.py`, `src/robot/`, `sim/`). The shipping prices for the shops other than Amazon are quotes from each
 shop's cart. Prices and stock change, so check each link again when you buy. If your first choice is not available, use the next option
 listed for it. Every option meets the same requirements.
-
-**The total for the order below is $297.05, which is $2.95 under the limit.**
 
 ---
 
@@ -18,12 +22,9 @@ listed for it. Every option meets the same requirements.
 There are three orders. The LiDAR comes from Amazon, for fast delivery. Super glue and electrical tape (rows 20 and 21 in the list of
 options) are assumed to be on hand, so they are not ordered.
 
-**The delivered total is $297.05, which is $2.95 under the $300 limit.** Tax is estimated at 8 %. Above about 9 % the total goes over the limit.
-If it would, swap in the cheapest backup on any line before you check out.
-
 ### Order 1 — Amazon (one cart, free shipping) · $232.08 incl. ~8 % tax
 
-| # | Item | Buy | Price | Stock (re-verified) | Backups (same checks passed) |
+| # | Item | Buy | Reference price | Listing note | Compatible alternatives |
 |--:|---|---|--:|---|---|
 | 1 | LD19 LiDAR — WayPonDEV FHL-LD19 | [B0B1V8D36H](https://www.amazon.com/dp/B0B1V8D36H) | $69.99 | In Stock | [B0B1QCV4XR](https://www.amazon.com/dp/B0B1QCV4XR) $71.90 · [B0H8YKPWLQ](https://www.amazon.com/dp/B0H8YKPWLQ) $71.90 · [B0BMXFCDRZ](https://www.amazon.com/dp/B0BMXFCDRZ) $109.99 |
 | 3 | microSD 16 GB — Patriot LX | [B08KSTKGVX](https://www.amazon.com/dp/B08KSTKGVX) | $10.49 | In Stock | [B08KSSXKYR](https://www.amazon.com/dp/B08KSSXKYR) $12.29 · [B0CYT2DVSQ](https://www.amazon.com/dp/B0CYT2DVSQ) $16.99 · [B07YLYX4NL](https://www.amazon.com/dp/B07YLYX4NL) $17.99 · [B08GY9NYRM](https://www.amazon.com/dp/B08GY9NYRM) $25.21 |
@@ -48,7 +49,7 @@ If it would, swap in the cheapest backup on any line before you check out.
 
 ### Order 2 — PiShop.us · $49.31
 
-| # | Item | Buy | Price | Stock (re-verified) | Shipping (real cart quote) |
+| # | Item | Buy | Reference price | Listing note | Shipping reference |
 |--:|---|---|--:|---|--:|
 | 2 | Raspberry Pi 4 Model B, 1 GB | [PiShop](https://www.pishop.us/product/raspberry-pi-4-model-b-1gb/) | $35.00 | IN STOCK | $11.51 USPS Priority |
 
@@ -56,23 +57,11 @@ Backup choices: Pi 4 1 GB [CanaKit](https://www.canakit.com/raspberry-pi-4.html)
 
 ### Order 3 — IMR Batteries · $15.66
 
-| # | Item | Buy | Price | Stock (re-verified) | Shipping (real cart quote) |
+| # | Item | Buy | Reference price | Listing note | Shipping reference |
 |--:|---|---|--:|---|--:|
 | 19 | 2 × LG MJ1 3500 mAh, **protected button-top** | [IMR](https://imrbatteries.com/products/lg-mj1-18650-3500mah-10a-battery-protected-button-top) | 2 × $3.99 (sale) | Available | $7.04 UPS Ground Saver |
 
 Backup choices: [XTAR 2600 mAh](https://imrbatteries.com/products/xtar-18650-2600mah-5a-battery-protected-button-top) $7.99 · [EVE 35V PRO](https://imrbatteries.com/products/eve-18650-3500mah-protected-button-top) $9.99 · [Samsung 35E](https://imrbatteries.com/products/samsung-35e-18650-3500mah-8a-battery-protected-button-top) $11.99 · [Panasonic NCR18650B](https://imrbatteries.com/products/panasonic-ncr18650b-3350mah-4-87a-battery-protected-button-top) $11.99.
-**If the MJ1 sale has ended, the order goes over the limit.** The XTAR cells add $8.64, which makes the total $305.69.
-
-### Total
-
-| Order | Delivered |
-|---|--:|
-| Amazon ($214.89 + approx. $17.19 tax) | $232.08 |
-| PiShop ($35.00 + $11.51 ship + approx. $2.80 tax) | $49.31 |
-| IMR ($7.98 + $7.04 ship + approx. $0.64 tax) | $15.66 |
-| Arena walls (owned paper + 4 printed brackets) | $0.00 |
-| **Total** | **$297.05** |
-
 Not bought (assumed to be owned already): super glue, electrical tape, and everything under
 "What you already own", below.
 
@@ -102,7 +91,8 @@ and takes one to three weeks. With that change, and with super glue and electric
 
 ## The options for each part
 
-Every option is at the link given, was in stock on 2026-09-30 at the price shown, and meets the requirement stated for its part. **Bold** marks the first choice.
+Each option is listed at the linked supplier and is intended to meet the stated requirement.
+Verify availability and current price before ordering. **Bold** marks the first choice.
 
 **1. LiDAR: it must be an LD19 or D300** (it uses the LD19 data format at 230400 baud, read by
 `src/robot/lidar_ld19.py`; a body 38.59 mm across and 3 mounting ears for M2.5 screws, as in `params.py`)
@@ -288,7 +278,8 @@ your printer: `fit_test`. The course: `cone` × 14, `wall_corner` × 4. All of t
 ## The arena walls ($0)
 
 A roll of paper that you already own, run round the 64 ft edge of the 20 × 12 ft course and held at each corner by a printed `wall_corner`. **Test one sheet of paper against the HC-SR04 before you commit to the whole arena.** If the echo is weak or uneven, the walls would
-bias the comparison. The fallback, coroplast (from Home Depot, $10.78 for a 24 × 36 in sheet, about $93 to $128 for the whole arena) does **not** fit under the limit.
+bias the comparison. Coroplast is a workable fallback, but its cost varies substantially by
+supplier and arena size; obtain a current quote before selecting it.
 
 We assume you already have a floor (hard and flat, with about 240 sq ft clear).
 

@@ -138,7 +138,7 @@ def main() -> None:
 {wheel("wheel_r", 0.0, -P.TRACK_WIDTH / 2)}
 {caster("caster", P.CASTER_X, 0.0)}
 
-  <!-- The tub expander (2026-11-27): a 40 mm ring wall on the tub's top lip, under the rear roof -->
+  <!-- The tub expander: a 40 mm ring wall on the tub's top lip, under the rear roof -->
   <link name="tub_expander_link">
     <visual>
       <geometry><box size="{m(P.REAR_ROOF_X1 - P.REAR_ROOF_X0):.4f} {m(2 * P.BODY_HW):.4f} {m(P.EXPANDER_H):.4f}"/></geometry>
