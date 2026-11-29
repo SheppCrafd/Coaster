@@ -481,7 +481,7 @@ done; wait
 ```
 
 Each run prints the share of episodes that cleared, collided, left the arena,
-timed out, or failed to localise. Record the numbers in the lab notebook before
+timed out, or failed to localise. Record the numbers in the evaluation record before
 any real runs.
 
 `--course heldout` uses unseen cone layouts. The robot is given this course's

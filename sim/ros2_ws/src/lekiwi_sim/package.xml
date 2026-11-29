@@ -9,7 +9,7 @@
     trained network against /scan (LiDAR) or /sonar (ultrasonic), and to log each run.
     See ../../README.md and ../../docs/simulation.md for the current status.
   </description>
-  <maintainer email="noreply@example.com">micahnw</maintainer>
+  <maintainer email="maintainers@example.com">Lidar Robot Maintainers</maintainer>
   <license>MIT</license>
 
   <buildtool_depend>ament_python</buildtool_depend>

@@ -8,8 +8,8 @@ of each:
     (COURSE_LEN_X, COURSE_WID_Y), the target (GOAL_XY), the 14 cone centres (CONES_XY), and
     the longest distance (BEAM_MAX_M).
   * build_obs() and its helpers. They sort the spinning beam's readings into direction bins, to
-    make a rolling picture of the distances around the robot. This was the input to an older
-    controller that learned by itself, which we no longer use (see ITERATION_HISTORY.md).
+    make a rolling picture of the distances around the robot. This data is retained for
+    compatibility with simulation interfaces.
     sim/rl/env.py still builds it on each step, but the current program (perception, then
     localize, then navigator) does not read it.
 

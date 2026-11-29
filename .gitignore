@@ -32,7 +32,7 @@ docs/receipts/
 videos/
 *.mp4
 
-# Private working notes (not part of the project)
+# Local workspace files
 progress.py
 sim/rl/ladder_log.md
 sim/rl/ladder_log_runs/

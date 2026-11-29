@@ -17,7 +17,7 @@ setup(
     ],
     install_requires=["setuptools"],
     zip_safe=True,
-    maintainer="micahnw",
+    maintainer="Lidar Robot Maintainers",
     maintainer_email="noreply@example.com",
     description="LiDAR versus ultrasonic obstacle avoidance: Gazebo Harmonic and ROS 2",
     license="MIT",

@@ -45,8 +45,7 @@ it does three things:
    it. It re-plans on every update. If something shows up very close, it slows down or stops.
 
 A plain-English explanation, with the technical detail at the end:
-[`docs/how-it-works.md`](docs/how-it-works.md). Every approach that was tried along the way,
-with results: [`ITERATION_HISTORY.md`](ITERATION_HISTORY.md).
+[`docs/how-it-works.md`](docs/how-it-works.md).
 
 ## The simulation
 
@@ -81,7 +80,6 @@ docs/
   procedure.md            the arena and course, what to do on each run, scoring, and safety
   how-it-works.md         a plain-English explanation, then the technical detail
   simulation.md           what the simulation models, and its results
-  (ITERATION_HISTORY.md, at the top level, holds every change and decision)
 hardware/
   cad/sensorbot.scad      the design file for every printed part
   build_stl.py            turns the design file into printable parts (needs OpenSCAD)

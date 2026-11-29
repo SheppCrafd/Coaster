@@ -97,7 +97,7 @@ is the chance of detecting a difference that is really there).
 
 Before any real runs, the simulation ([`simulation.md`](simulation.md)) runs the same program hundreds of times for each sensor, using the real rule for
 where the robot starts, with every physical factor that varies from build to build and run to run drawn at random. Its predicted success rate,
-collision rate and gaps are written in the lab notebook as the prediction made in advance. After the real runs, the comparison shows how far reality
+collision rate and gaps are recorded as the prediction made in advance. After the real runs, the comparison shows how far reality
 lands from the simulated results, and which modelled factor explains the difference. Faults that mean the robot is broken rather than imperfect (the Pi
 restarting, bad grounds, a dead sensor) are deliberately not modelled.
 
@@ -139,7 +139,7 @@ The program is **fully rule-based: no neural network, and no training for each s
    cone layout settles which end of the room is which (the 180° front-or-back question) directly, in the same pass, with no separate learned part. After that, a
    continuous search over a small area removes the drift in the robot's own position counting for the rest of the run.
 
-Approaches that learned were tried and dropped ([`ITERATION_HISTORY.md`](../ITERATION_HISTORY.md)).
+The deployed controller is rule-based and deterministic.
 
 **The robot is never told where it starts.** It is put down anywhere, facing any direction. Its own position counting starts from a fixed reference of `(0, 0, 0)` at
 power-on, and it finds its true position by matching its scan against the known room and cone map (`docs/how-it-works.md`). **The code is identical for both

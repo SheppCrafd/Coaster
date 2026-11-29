@@ -80,7 +80,7 @@ the metric value in brackets (metres):
 - Photograph the course from a corner and from above, with the ruler in view. Save the photos in
   `docs/photos/` (create the folder). Take new photos if anything moves.
 - **Do not change the course after the trial runs.** If a cone is damaged, print an identical
-  one, swap it in, and note it in your lab notebook.
+  one, swap it in, and record it with the run data.
 
 ### Where the robot starts
 
@@ -118,12 +118,12 @@ Gazebo world `sim/ros2_ws/src/lekiwi_sim/worlds/arena.sdf` is made from the same
 
 ### Mini practice course
 
-For indoor practice, RANGE 3D demos, or the science-fair comparison if space is tight, the program
+For indoor practice, RANGE 3D demos, or a controlled comparison when space is tight, the program
 also has a **10 by 6 ft** mini course. It uses seven of the same printed cones and the same 3 ft
 target circle. Its uneven zig-zag blocks the marked start's direct line to the goal, so the robot
 has to plan a route.
 
-If you choose this as the science-fair course, use it for **every scored LiDAR and ultrasonic run**.
+If you choose this as the evaluation course, use it for **every scored LiDAR and ultrasonic run**.
 Do not combine its results with runs on the 20 by 12 ft course: those are different course
 conditions. Write down the choice before collecting scored data, keep the seven cones taped to
 these marks, and describe the smaller arena as a limit on what the result proves.
@@ -141,13 +141,13 @@ python sim/render_course_map.py --mini --out docs/mini_course_map.png
 
 | # | X | Y |
 |--:|--:|--:|
-| 1 | 0.70 m (2 ft 4 in) | 0.30 m (1 ft) |
-| 2 | 1.02 m (3 ft 4 in) | 1.50 m (4 ft 11 in) |
-| 3 | 1.35 m (4 ft 5 in) | 0.75 m (2 ft 6 in) |
-| 4 | 1.65 m (5 ft 5 in) | 1.52 m (5 ft) |
-| 5 | 2.00 m (6 ft 7 in) | 0.30 m (1 ft) |
-| 6 | 2.35 m (7 ft 9 in) | 1.48 m (4 ft 10 in) |
-| 7 | 2.60 m (8 ft 6 in) | 0.30 m (1 ft) |
+| 1 | 0.66 m (2 ft 2 in) | 0.41 m (1 ft 4 in) |
+| 2 | 1.09 m (3 ft 7 in) | 1.37 m (4 ft 6 in) |
+| 3 | 1.37 m (4 ft 6 in) | 0.73 m (2 ft 5 in) |
+| 4 | 1.71 m (5 ft 7 in) | 1.43 m (4 ft 8 in) |
+| 5 | 2.06 m (6 ft 9 in) | 0.38 m (1 ft 3 in) |
+| 6 | 2.36 m (7 ft 9 in) | 1.31 m (4 ft 4 in) |
+| 7 | 2.61 m (8 ft 7 in) | 0.58 m (1 ft 11 in) |
 
 The marked mini start is **X = 0.40 m, Y = 0.914 m, facing toward +X**. Use this same marked start
 for every mini-course scored run; it keeps the two sensor conditions fair and makes the small
@@ -228,7 +228,7 @@ Score every video **before** you look up which sensor each run used. Then add th
 
 Check every box before you start collecting the real data:
 
-- [ ] The simulation's predictions for both sensors are written in the lab notebook
+- [ ] The simulation's predictions for both sensors are recorded with the evaluation data
       ([`simulation.md`](simulation.md)), and `run_trial --controller policy` holds about 50 updates a
       second on the Pi.
 - [ ] 5 clean trial runs for each sensor, with no code changes needed.

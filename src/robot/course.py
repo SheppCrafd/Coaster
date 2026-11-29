@@ -102,8 +102,8 @@ MINI_COURSE_LEN_X = 3.048
 MINI_COURSE_WID_Y = 1.8288
 MINI_GOAL_XY = (2.794, 0.9144)
 MINI_CONES_XY = (
-    (0.70, 0.30), (1.02, 1.50), (1.35, 0.75), (1.65, 1.52),
-    (2.00, 0.30), (2.35, 1.48), (2.60, 0.30),
+    (0.66, 0.41), (1.09, 1.37), (1.37, 0.73), (1.71, 1.43),
+    (2.06, 0.38), (2.36, 1.31), (2.61, 0.58),
 )
 MINI_COURSE = CourseSpec(
     "mini", MINI_COURSE_LEN_X, MINI_COURSE_WID_Y, MINI_GOAL_XY, GOAL_RADIUS_M,

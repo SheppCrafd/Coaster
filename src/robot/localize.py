@@ -17,8 +17,7 @@ counting frame onto the ROOM frame:
 
 A map of the WALLS ALONE looks exactly the same after a half-turn (180 degrees) about the
 room's centre. So no amount of driving and re-scanning can ever settle which end is which.
-We tried this. See "disambiguating test-move" in ITERATION_HISTORY.md; we dropped it. We
-proved by algebra and by numbers that any guess and its half-turn twin predict IDENTICAL
+Any guess and its half-turn twin predict IDENTICAL
 distances under any consistent movement of the robot. The reason is that the tie comes from
 the symmetry of the whole rectangle together with the robot's own-frame movements, not just
 from the still scan. The 14 known cones are NOT laid out symmetrically. So we put them in the

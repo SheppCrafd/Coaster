@@ -91,7 +91,7 @@ These results were made using the printed parts' real outline (`OUTLINE` in `har
 (`src/robot/sensor_timing.py`). The "put down anywhere" runs use course numbers 10000 to 10199. The fixed-start runs use course numbers
 10000 to 10059. The ultrasonic sensor's own ping thread stamps each distance with the head's direction at the moment of the ping, and
 pings every 30 ms (or when the last echo ends, if that is later). So every distance is paired with the direction it was measured in.
-Write these numbers in the lab notebook as your prediction, before any real runs.
+Record these numbers as the prediction before any real runs.
 
 ## How to run it
 

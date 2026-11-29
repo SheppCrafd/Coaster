@@ -252,7 +252,7 @@ false information. The real arena has one fixed layout, so this is a deliberate 
 ---
 
 Further reading: every approach that was tried, including a neural-network stage that was dropped, is in
-[`ITERATION_HISTORY.md`](../ITERATION_HISTORY.md). The physical build is in [`../BUILD.md`](../BUILD.md).
+The physical build is in [`../BUILD.md`](../BUILD.md).
 
 ## Layer 5: technical reference
 
@@ -280,7 +280,7 @@ The known cone layout is used in two places:
 1. **Settling the room's half-turn symmetry.** A rectangle looks the same after a half-turn (180°). So matching a scan against
    the walls alone cannot tell "facing the target" from "facing away". No movement the robot makes can break the tie either.
    Any movement under one guess produces exactly the readings that the turned guess predicts for the same movement.
-   [`ITERATION_HISTORY.md`](../ITERATION_HISTORY.md) has the proof and the check with numbers. The cones are not placed
+   The rectangle's half-turn symmetry makes wall-only localization ambiguous. The cones are not placed
    symmetrically, so including them in the scan match settles the question directly. `SpinLocalizer._predict` casts rays from
    each guessed position against the walls and the cones together. It gives extra weight to short readings, which carry most
    of the cone information.

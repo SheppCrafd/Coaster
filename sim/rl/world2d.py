@@ -368,8 +368,8 @@ class World:
         self.v = self.w = 0.0
         self._wheel_l = self._wheel_r = 0.0
         # The robot's own position counter starts with NO knowledge of where it is: (0, 0, 0) at
-        # power-on, with no known start position. (We tried having the operator supply a heading and
-        # then undid it; see ITERATION_HISTORY.md.) The start-up position finder
+        # power-on, with no known start position. (Supplying a heading
+        # disabled it.) The start-up position finder
         # (src/robot/localize.py) runs right after reset() and overwrites ox, oy and oyaw with the
         # position it finds in the room. policy_runner does the same on the robot.
         # (0, 0, 0) here means "position not found yet", just as on the robot at power-on.

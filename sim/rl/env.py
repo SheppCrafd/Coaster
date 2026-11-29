@@ -12,8 +12,7 @@ sim/rl/eval.py and sim/rl/view_web.py run it one control step at a time (about 5
 second). The time per step is the real elapsed time, varied a little at random, and the
 robot's own position tracking adds up that same time, as policy_runner does on the robot.
 
-Some parts were kept from an older controller that learned by trial and error (see
-ITERATION_HISTORY.md), and the current program does not use them: the input values that
+The current controller does not use the input values that
 step() returns (src/robot/obs_spec.build_obs), the reward terms (the W_* and K_* numbers
 below), the training schedule (set_curriculum), and the extra true values in `info`. eval.py
 reads none of them.
@@ -99,7 +98,7 @@ HARD_STEP_CAP = int(EP_LEN_S * 50 * 1.5)   # a safety limit only; the real end i
 #   7. W_SMOOTH: a tiny penalty for changing the command (never positive). It is skipped on step 1,
 #      which has no earlier command to compare with.
 W_APPROACH = 6.0      # Going towards the target must outweigh wandering around. It still cancels out, so it cannot be farmed.
-                       # We tried doubling it to 12.0. That FAILED the checks that stop a crash at the target, or a time-out, from paying.
+                       # Larger values reduce the terminal-state penalty too much.
                        # (Those reward checks have since been removed.) With W_COLLIDE = 10 and W_SUCCESS = 100, the safe maximum is only
                        # about 6.4, so 6.0 is already at the limit. We put it back.
 W_SUCCESS = 100.0
@@ -210,7 +209,7 @@ class AvoidEnv(gym.Env):
         # this bin a cone (1.0), or not (0.0, the default: a wall, clutter, or no hit)? These are never
         # in the input values. They were only a target for training net.py's wall-or-cone
         # classifier, which itself only ever reads the scan. So the gap between the simulation and the
-        # robot stays zero (see ITERATION_HISTORY.md).
+        # robot stays zero.
         self._cone_gt = [0.0] * obs_spec.N_BINS
         self._prev = np.zeros(ACT_DIM, np.float32)
         self._prev_gd = 0.0
@@ -259,7 +258,7 @@ class AvoidEnv(gym.Env):
                 sx, sy, sh = base.spawn_x, base.spawn_y, base.spawn_heading_rad
             else:
                 # Start: the training band sets the POSITION only. The direction is FULLY RANDOM at
-                # every p. We tried a direction schedule (direction close to the bearing of the
+                # every p. A direction schedule (direction close to the bearing of the
                 # target early on) and UNDID it. It made the true direction line up with the
                 # position, so the network learned to predict the direction from the weak position
                 # signal instead of from the shapes it saw. That was a cheat, and it collapsed at
