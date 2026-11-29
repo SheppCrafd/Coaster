@@ -55,6 +55,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--timeout", type=float, default=course.EPISODE_TIMEOUT_S)
     ap.add_argument("--controller", choices=["reflex", "policy"], default="policy")
     ap.add_argument("--view", action="store_true", help="serve the RANGE 3D view on port 8080 during the run")
+    ap.add_argument("--no-motor-feedback", action="store_true",
+                    help="disable encoder-based left/right motor correction")
     return ap
 
 
@@ -103,7 +105,12 @@ def main() -> None:
             view.status("finding its position")
             view.serve(8080)
         try:
-            tele = run_policy(args.sensor, timeout_s=args.timeout, view=view)
+            tele = run_policy(
+                args.sensor,
+                timeout_s=args.timeout,
+                view=view,
+                motor_feedback=not args.no_motor_feedback,
+            )
         finally:
             if view is not None:
                 view.close()
@@ -142,5 +149,33 @@ def main() -> None:
     print(f"  appended to {CSV_PATH}")
 
 
+def logged_main() -> None:
+    """Add trial-wide logging without changing the existing trial workflow."""
+    from .logging_config import configure_logging
+
+    args = build_parser().parse_args()
+
+    logger = configure_logging(session=args.session, run=args.run)
+    logger.info(
+        "TRIAL START | session=%s run=%s sensor=%s controller=%s",
+        args.session, args.run, args.sensor, args.controller,
+    )
+    logger.info(
+        "Configuration | timeout=%.2fs lighting=%d lux",
+        args.timeout, args.lighting_lux,
+    )
+
+    try:
+        main()
+    except KeyboardInterrupt:
+        logger.warning("TRIAL INTERRUPTED | KeyboardInterrupt")
+        raise
+    except Exception:
+        logger.exception("TRIAL FAILED | Unhandled exception")
+        raise
+    finally:
+        logger.info("TRIAL PROCESS EXIT")
+
+
 if __name__ == "__main__":
-    main()
+    logged_main()

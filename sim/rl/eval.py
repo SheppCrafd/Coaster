@@ -225,7 +225,31 @@ def main() -> None:
     ap.add_argument("--course", choices=["hero", "random", "heldout"], default="hero")
     ap.add_argument("--seed0", type=int, default=10_000)
     ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--view", action="store_true", help="show the live simulation in RANGE 3D")
+    ap.add_argument("--port", type=int, default=8080)
+    ap.add_argument("--motors", action="store_true", help="also send simulation commands to the physical motors")
+    ap.add_argument("--wheels-up", action="store_true", help="confirm the robot is supported with its wheels clear of the floor")
+    ap.add_argument("--max-v", type=float, default=0.06, help="physical motor speed limit in m/s")
+    ap.add_argument("--max-w", type=float, default=0.35, help="physical turn-rate limit in rad/s")
     args = ap.parse_args()
+
+    import atexit
+    import time
+    from world2d import V_MAX, W_MAX
+
+    if args.motors:
+        if not args.view:
+            ap.error("--motors requires --view")
+        if not args.wheels_up:
+            ap.error("--motors requires --wheels-up for the first test")
+        if args.episodes != 1:
+            ap.error("--motors requires --episodes 1")
+        if not (0 < args.max_v <= 0.10):
+            ap.error("--max-v must be greater than 0 and at most 0.10")
+        if not (0 < args.max_w <= 0.60):
+            ap.error("--max-w must be greater than 0 and at most 0.60")
+    elif args.wheels_up:
+        ap.error("--wheels-up is only used with --motors")
 
     sensor = "sonar" if args.sensor in ("sonar", "ultrasonic") else "lidar"
     outp = Path(args.out)
@@ -239,6 +263,30 @@ def main() -> None:
                      "them. Pass a new --out file (or delete the old one).")
     rows = []
 
+    # Reuse the same RANGE 3D viewer used by run_trial.py --view.
+    view = None
+    drive = None
+
+    if args.view:
+        import sys
+        repo_root = Path(__file__).resolve().parents[2]
+        if str(repo_root) not in sys.path:
+            sys.path.insert(0, str(repo_root))
+        from src.robot.range_view import RangeView
+        view = RangeView(sensor)
+        view.status("simulation · initializing")
+        view.serve(args.port)
+        atexit.register(view.close)
+
+    if args.motors:
+        from src.robot.motors import Drive
+        drive = Drive()
+        drive.stop()
+        # Always stop the physical motors if the process exits unexpectedly.
+        atexit.register(drive.stop)
+        print(f"[HIL] Physical motors enabled: max-v={args.max_v:.3f} m/s, "
+              f"max-w={args.max_w:.3f} rad/s", flush=True)
+
     env = AvoidEnv(sensor, pinned=args.pinned, course_mode=args.course,
                    localize_on_reset=False)   # this script does its own start-up position finding, and settles which end is which
     nav = Navigator(sensor)
@@ -249,9 +297,22 @@ def main() -> None:
         w = env.world
         nav.new_episode()
 
+        if view is not None:
+            view.clear()
+            view.arena(
+                (w.layout.length_m, w.layout.width_m),
+                [(c.x, c.y) for c in w.layout.cones],
+                w.layout.cones[0].radius if w.layout.cones else 0.0508,
+                (w.goal_x, w.goal_y, w.goal_r),
+            )
+            view.truth(w.x, w.y, w.yaw)
+            view.status("simulation · finding its position")
+
         known_cones = _known_cones_xy(w)
         resolved = _resolve_startup_pose(w, known_cones)
         if resolved is None:
+            if view is not None:
+                view.status("simulation · localization failed")
             rows.append({
                 "run_id": f"RL{ep:04d}", "date": dt.date.today().isoformat(),
                 "session": f"rl_{args.course}" + ("_pinned" if args.pinned else ""),
@@ -270,6 +331,12 @@ def main() -> None:
                                            # estimated position, exactly like the real robot's
                                            # odometry.Odometry does after policy_runner sets it.
         env.start_clock()                  # the time limit counts from here, as on the robot
+        control_dt = 1.0 / max(1.0, float(w.dyn.ctrl_hz))
+
+        if view is not None:
+            view.status("simulation · driving" +
+                        (" · physical motors active" if drive is not None else ""))
+
         cone_map = ConeMap(bounds=(0.0, w.layout.length_m, 0.0, w.layout.width_m))
         for cn in w.layout.cones:            # the known layout of THIS run (standard, random or unseen)
             cone_map.seed(cn.x, cn.y, cn.radius, known=True)
@@ -285,6 +352,7 @@ def main() -> None:
         # The main loop: the same steps, in the same order, as policy_runner.run_policy.
         #   read -> correct the position -> update the cone map -> plan -> drive.
         while not done:
+            tick_start = time.monotonic()
             b_deg, r_cm = w.beam_reading()
             _T = track_step(tracker, _T, (b_deg, r_cm), (x, y, yaw), _step)
             px, py, pyaw = apply_T(x, y, yaw, _T)
@@ -292,13 +360,48 @@ def main() -> None:
             _cap = speed_cap_from_conf(tracker.conf)
             act = np.asarray(nav.action(px, py, pyaw, cones=cone_map.as_list(),
                                         beam=(b_deg, r_cm), speed_cap=_cap), np.float32)
-            _o, _r, term, trunc, info = env.step(act)
+
+            # Convert the simulator's normalized action into physical SI commands.
+            cmd_v = (float(act[0]) * 0.5 + 0.5) * V_MAX
+            cmd_w = float(act[1]) * W_MAX
+            sim_act = act
+
+            if drive is not None:
+                # Conservative first test: limit the real motors, then advance
+                # the existing physics with those same limited commands.
+                cmd_v = min(max(cmd_v, 0.0), args.max_v)
+                cmd_w = min(max(cmd_w, -args.max_w), args.max_w)
+
+                sim_act = np.asarray([
+                    2.0 * (cmd_v / V_MAX) - 1.0,
+                    cmd_w / W_MAX,
+                ], dtype=np.float32)
+
+                drive.velocity(cmd_v, cmd_w)
+
+            _o, _r, term, trunc, info = env.step(sim_act)
             # Keep the estimated (x, y, yaw) moving forward the SAME way the real robot's
             # position tracking adds up its own movements. (world2d already moved its own
             # w.ox, w.oy and w.oyaw in exactly the same way, so reuse them.)
             x, y, yaw = w.ox, w.oy, w.oyaw
             done = term or trunc
             _step += 1
+
+            if view is not None:
+                view.pose(px, py, pyaw, tracker.conf)
+                view.beam(b_deg, r_cm, at=(px, py, pyaw))
+                view.truth(w.x, w.y, w.yaw)
+                view.drive(cmd_v, cmd_w)
+                if _step % 25 == 0:
+                    view.cones_seen(cone_map.as_list())
+
+            # The simulator normally runs as fast as the CPU allows.
+            # A live viewer / physical motor run must use real control timing.
+            if not done and (view is not None or drive is not None):
+                remaining = control_dt - (time.monotonic() - tick_start)
+                if remaining > 0:
+                    time.sleep(remaining)
+
             if _step % 100 == 0:
                 _wait_for_memory()
             # Scoring only, from the simulation's TRUE position: the closest the robot ever got
@@ -306,7 +409,14 @@ def main() -> None:
             min_clear = min(min_clear, info["min_clearance_cm"])
             if reaction == "" and w.v > 0.02 and info["min_clearance_cm"] < 60:
                 reaction = round(info["min_clearance_cm"], 1)
+        if drive is not None:
+            drive.stop()
+
         outcome = info.get("outcome", "?")
+        if view is not None:
+            view.status(f"simulation · {outcome}" +
+                        (" · physical motors stopped" if drive is not None else ""))
+
         coll = 1 if outcome == "collision" else 0
         rows.append({
             "run_id": f"RL{ep:04d}", "date": dt.date.today().isoformat(),

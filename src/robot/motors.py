@@ -72,6 +72,19 @@ class Drive:
             print(f"  vel v={v_mps:.2f} w={w_radps:+.2f} -> L={l:+.2f} R={r:+.2f}"); return
         self._robot.value = (l, r)
 
+    def set_wheel_power(self, left: float, right: float) -> None:
+        """Set normalized left/right motor power directly, without applying trims.
+
+        The feedback controller computes the original feed-forward trims itself,
+        then adds a bounded correction to each side.
+        """
+        l = max(-1.0, min(1.0, float(left)))
+        r = max(-1.0, min(1.0, float(right)))
+        if self.simulate:
+            print(f"  wheel power L={l:+.2f} R={r:+.2f}")
+            return
+        self._robot.value = (l, r)
+
     def pivot_left(self, ms: int = PIVOT_MS) -> None:
         self._turn(-1, ms)
 

@@ -60,6 +60,7 @@ THE WIRING WORDS
 from __future__ import annotations
 
 import time
+import threading
 
 # --- turn sensor (IMU) -------------------------------------------------- #
 MPU_ADDR = 0x68
@@ -80,7 +81,7 @@ ENC_CPR = 1440.0                 # counts per WHEEL turn, as counted below. Cali
 # robot drives forward. These signs fix that: forward travel counts up on both sides, and
 # a turn to the left (seen from above) gives a positive turn rate.
 ENC_LEFT_SIGN = +1               # set by calibration: python -m src.robot.calibrate odometry
-ENC_RIGHT_SIGN = +1              # set by calibration
+ENC_RIGHT_SIGN = -1              # set by calibration
 GYRO_SIGN = +1                   # set by calibration
 WHEEL_RADIUS_M = 0.035          # radius of the TT wheel: 70 mm across / 2 (measured; hardware/params.py WHEEL_DIAMETER)
 _WHEEL_M_PER_COUNT = (2.0 * 3.141592653589793 * WHEEL_RADIUS_M) / ENC_CPR
@@ -88,6 +89,15 @@ _WHEEL_M_PER_COUNT = (2.0 * 3.141592653589793 * WHEEL_RADIUS_M) / ENC_CPR
 # The "w_est" value is a smoothed copy of the turn command, the same as world2d.ow. It
 # MUST match world2d.MOTOR_TAU_ODO and policy_runner.MOTOR_TAU.
 MOTOR_TAU = 0.12
+
+# Transition table indexed by (previous_state << 2) | current_state.
+# State bits are A=bit 1 and B=bit 0. Invalid two-bit transitions are ignored.
+_QUAD_DELTA = (
+     0, +1, -1,  0,
+    -1,  0,  0, +1,
+    +1,  0,  0, -1,
+     0, -1, +1,  0,
+)
 
 
 class Odometry:
@@ -104,6 +114,13 @@ class Odometry:
         self._pi = None
         self._lcnt = self._rcnt = 0
         self._lprev = self._rprev = 0
+        self._left_speed_mps = 0.0
+        self._right_speed_mps = 0.0
+        self._yaw_rate_radps = 0.0
+        self._enc_lock = threading.Lock()
+        self._enc_state_left = 0
+        self._enc_state_right = 0
+        self._enc_callbacks = []
         if not simulate:
             import smbus2
             self._bus = smbus2.SMBus(1)
@@ -116,12 +133,29 @@ class Odometry:
             for p in (ENC_LEFT_A, ENC_LEFT_B, ENC_RIGHT_A, ENC_RIGHT_B):
                 self._pi.set_mode(p, pigpio.INPUT)
                 self._pi.set_pull_up_down(p, pigpio.PUD_UP)
-            self._pi.callback(ENC_LEFT_A, pigpio.EITHER_EDGE, self._cb_l)
-            self._pi.callback(ENC_RIGHT_A, pigpio.EITHER_EDGE, self._cb_r)
+            # Read initial A/B states before subscribing to all four edges.
+            self._enc_state_left = (
+                (self._pi.read(ENC_LEFT_A) << 1) | self._pi.read(ENC_LEFT_B)
+            )
+            self._enc_state_right = (
+                (self._pi.read(ENC_RIGHT_A) << 1) | self._pi.read(ENC_RIGHT_B)
+            )
+
+            # Retain callback handles and track both phases. Counting still
+            # happens only on A edges, preserving the existing ENC_CPR scale.
+            self._enc_callbacks = [
+                self._pi.callback(ENC_LEFT_A, pigpio.EITHER_EDGE, self._cb_left_quad),
+                self._pi.callback(ENC_LEFT_B, pigpio.EITHER_EDGE, self._cb_left_quad),
+                self._pi.callback(ENC_RIGHT_A, pigpio.EITHER_EDGE, self._cb_right_quad),
+                self._pi.callback(ENC_RIGHT_B, pigpio.EITHER_EDGE, self._cb_right_quad),
+            ]
 
     def close(self) -> None:
         try:
             if self._pi is not None:
+                for callback in self._enc_callbacks:
+                    callback.cancel()
+                self._enc_callbacks.clear()
                 self._pi.stop()
                 self._pi = None
         finally:
@@ -130,11 +164,53 @@ class Odometry:
                 self._bus = None
 
     # -- wheel sensor callbacks: count every edge of channel A; channel B gives the direction -- #
-    def _cb_l(self, gpio, level, tick):
-        self._lcnt += ENC_LEFT_SIGN if self._pi.read(ENC_LEFT_B) == level else -ENC_LEFT_SIGN
+    def _quadrature_edge(self, side, gpio, level):
+        if level not in (0, 1):
+            return
 
-    def _cb_r(self, gpio, level, tick):
-        self._rcnt += ENC_RIGHT_SIGN if self._pi.read(ENC_RIGHT_B) == level else -ENC_RIGHT_SIGN
+        if side == "left":
+            a_pin, b_pin = ENC_LEFT_A, ENC_LEFT_B
+            state_name, count_name, sign = (
+                "_enc_state_left", "_lcnt", ENC_LEFT_SIGN
+            )
+        else:
+            a_pin, b_pin = ENC_RIGHT_A, ENC_RIGHT_B
+            state_name, count_name, sign = (
+                "_enc_state_right", "_rcnt", ENC_RIGHT_SIGN
+            )
+
+        with self._enc_lock:
+            previous = getattr(self, state_name)
+
+            if gpio == a_pin:
+                current = (int(level) << 1) | (previous & 1)
+            elif gpio == b_pin:
+                current = (previous & 2) | int(level)
+            else:
+                return
+
+            if current == previous:
+                return
+
+            delta = _QUAD_DELTA[(previous << 2) | current]
+
+            # Preserve the old scale: count both A edges, not B edges.
+            previous_a = (previous >> 1) & 1
+            current_a = (current >> 1) & 1
+            if previous_a != current_a and delta:
+                setattr(
+                    self,
+                    count_name,
+                    getattr(self, count_name) + sign * delta,
+                )
+
+            setattr(self, state_name, current)
+
+    def _cb_left_quad(self, gpio, level, tick):
+        self._quadrature_edge("left", gpio, level)
+
+    def _cb_right_quad(self, gpio, level, tick):
+        self._quadrature_edge("right", gpio, level)
 
     # -- the turn rate from the gyro's Z axis (rad/s), with the constant offset removed -- #
     def _gyro_z(self) -> float:
@@ -171,9 +247,27 @@ class Odometry:
             self._v_lag += (dt / MOTOR_TAU) * (v_cmd - self._v_lag)
             return self._w_est, self._v_lag, self._w_est
         yaw_rate = self._gyro_z()
-        # Ticks counted on each wheel since the last step. Ticks x distance per tick, averaged
-        # over the two wheels, divided by the time, is the forward speed.
-        dl, self._lprev = self._lcnt - self._lprev, self._lcnt
-        dr, self._rprev = self._rcnt - self._rprev, self._rcnt
-        fwd_speed = 0.5 * (dl + dr) * _WHEEL_M_PER_COUNT / max(dt, 1e-4)
+        self._yaw_rate_radps = yaw_rate
+
+        # Keep individual wheel speeds as well as the original average.
+        with self._enc_lock:
+            current_l, current_r = self._lcnt, self._rcnt
+        dl, self._lprev = current_l - self._lprev, current_l
+        dr, self._rprev = current_r - self._rprev, current_r
+        dt_safe = max(dt, 1e-4)
+        self._left_speed_mps = dl * _WHEEL_M_PER_COUNT / dt_safe
+        self._right_speed_mps = dr * _WHEEL_M_PER_COUNT / dt_safe
+        fwd_speed = 0.5 * (self._left_speed_mps + self._right_speed_mps)
         return yaw_rate, fwd_speed, self._w_est
+
+    def wheel_speeds(self) -> tuple[float, float]:
+        """Return the latest measured (left, right) wheel speeds in m/s."""
+        return self._left_speed_mps, self._right_speed_mps
+
+    def motion_feedback(self) -> tuple[float, float, float]:
+        """Return (left speed, right speed, measured gyro yaw rate)."""
+        return (
+            self._left_speed_mps,
+            self._right_speed_mps,
+            self._yaw_rate_radps,
+        )

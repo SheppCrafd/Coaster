@@ -69,6 +69,10 @@ WORDS USED BELOW
 """
 from __future__ import annotations
 
+import logging
+
+_LOG = logging.getLogger('robot.policy_runner')
+
 import math
 import time
 
@@ -110,6 +114,7 @@ def _spin_acquire(sensor, drive, odo, sensor_name, spin_seconds=SPIN_SECONDS, lo
     drive.velocity(0.0, 0.0)
     ts = time.perf_counter()
     pt = ts - DT_NOM
+    _LOG.info("STARTUP sweep started | duration=%.2fs", spin_seconds)
     while time.perf_counter() - ts < spin_seconds:
         n0 = time.perf_counter()
         dt = min(max(n0 - pt, DT_MIN), DT_MAX)
@@ -119,6 +124,10 @@ def _spin_acquire(sensor, drive, odo, sensor_name, spin_seconds=SPIN_SECONDS, lo
         slack = DT_NOM - (time.perf_counter() - n0)
         if slack > 0:
             time.sleep(slack)
+    _LOG.info(
+        "STARTUP sweep finished | elapsed=%.3fs returns=%d",
+        time.perf_counter() - ts, loc.n_returns,
+    )
     return loc
 
 
@@ -127,13 +136,16 @@ def _scan_from_here(sensor, drive, odo, sensor_name):
     and returns the best result."""
     loc = _spin_acquire(sensor, drive, odo, sensor_name)
     best = loc.solve()
+    _LOG.info("STARTUP first solve | result=%s", best)
     for _ in range(STARTUP_MAX_WINDOWS - 1):
         if best is not None and best[3] >= STARTUP_CONF_MIN:
             break
         loc = _spin_acquire(sensor, drive, odo, sensor_name, loc=loc)   # stay still and add another sweep
         s = loc.solve()
+        _LOG.info("STARTUP additional solve | result=%s", s)
         if s is not None and (best is None or s[3] > best[3]):
             best = s
+    _LOG.info("STARTUP scan sequence finished | best=%s", best)
     return best
 
 
@@ -143,6 +155,8 @@ def _turn_in_place(sensor, drive, odo):
     same position sums as sim/rl/eval._turn_in_place."""
     x = y = yaw = 0.0
     target = math.radians(STARTUP_TURN_DEG)
+    turn_started = time.perf_counter()
+    _LOG.info("STARTUP turn started | target=%.1fdeg", STARTUP_TURN_DEG)
 
     def tick(w_cmd, pt):
         n0 = time.perf_counter()
@@ -164,9 +178,17 @@ def _turn_in_place(sensor, drive, odo):
         if abs(yaw) >= target:
             break
         pt = tick(STARTUP_TURN_RATE, pt)
-    for _ in range(int(round(STARTUP_SETTLE_S / DT_NOM))):
-        pt = tick(0.0, pt)
+        if getattr(drive, "fault", None) is not None:
+            break
+
+    if getattr(drive, "fault", None) is None:
+        for _ in range(int(round(STARTUP_SETTLE_S / DT_NOM))):
+            pt = tick(0.0, pt)
     drive.velocity(0.0, 0.0)
+    _LOG.info(
+        "STARTUP turn finished | elapsed=%.3fs odometry=(%.3f, %.3f, %.1fdeg)",
+        time.perf_counter() - turn_started, x, y, math.degrees(yaw),
+    )
     return x, y, yaw
 
 
@@ -180,13 +202,25 @@ def _resolve_startup_pose(sensor, drive, odo, sensor_name):
     # Measure the gyro's constant offset ONCE, while the robot is perfectly still from being
     # put down. Measuring it again after a start-up turn would build the motors' coasting to a
     # stop into the offset for the whole run. (The simulation's gyro offset is also fixed for the whole run.)
+    _LOG.info("STARTUP pose resolution started")
     drive.velocity(0.0, 0.0)
+    calibration_started = time.perf_counter()
     odo.calibrate()
+    _LOG.info(
+        "STARTUP gyro calibration finished | elapsed=%.3fs",
+        time.perf_counter() - calibration_started,
+    )
     best = _scan_from_here(sensor, drive, odo, sensor_name)
+    _LOG.info("STARTUP initial pose estimate | result=%s", best)
     for _ in range(STARTUP_MAX_TURNS):
+        _LOG.info("STARTUP turn decision | current_best=%s", best)
         if best is not None and best[3] >= STARTUP_CONF_MIN:
             break
         d = _turn_in_place(sensor, drive, odo)
+        if getattr(drive, "fault", None) is not None:
+            _LOG.error("Startup turn stopped by motor feedback fault: %s", drive.fault)
+            return None
+        _LOG.info("STARTUP rescanning after turn | odometry_delta=%s", d)
         if best is not None:
             best = (*carry_pose(best[:3], d), best[3])
         s = _scan_from_here(sensor, drive, odo, sensor_name)
@@ -195,16 +229,39 @@ def _resolve_startup_pose(sensor, drive, odo, sensor_name):
     return best
 
 
-def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S, on_step=None, view=None) -> dict:
+    _LOG.info("STARTUP pose resolution finished | result=%s", best)
+    return best
+
+
+def run_policy(
+    sensor_name: str,
+    *,
+    timeout_s: float = course.EPISODE_TIMEOUT_S,
+    on_step=None,
+    view=None,
+    sensor_override=None,
+    drive_override=None,
+    odometry_override=None,
+    motor_feedback: bool = True,
+) -> dict:
     from .sensors import make_sensor
 
     _boost_priority()
-    sensor = make_sensor(sensor_name)
-    drive = Drive(simulate=(sensor_name == "fake"))
-    odo = Odometry(simulate=(sensor_name == "fake"))
+    sensor = (sensor_override if sensor_override is not None else (make_sensor(sensor_name)))
+    drive = drive_override if drive_override is not None else Drive(simulate=(sensor_name == "fake"))
+    odo = odometry_override if odometry_override is not None else Odometry(simulate=(sensor_name == "fake"))
+
+    # Enable independent wheel feedback on physical runs only.
+    if motor_feedback and drive_override is None and sensor_name != "fake":
+        from .motor_feedback import MotorFeedbackDrive
+        drive = MotorFeedbackDrive(drive, odo)
+
+    if sensor_override is not None:
+        sensor = sensor_override
 
     resolved = _resolve_startup_pose(sensor, drive, odo, sensor_name)
-    if resolved is None:
+    motor_fault = getattr(drive, "fault", None)
+    if resolved is None or motor_fault is not None:
         try:
             drive.stop()
         finally:
@@ -212,8 +269,15 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
                 sensor.close()
             finally:
                 odo.close()
-        return {"outcome": "localization_failed", "elapsed_s": 0.0, "hz": 0.0,
-                "scan_latency_ms": 0.0, "turns": 0}
+
+        return {
+            "outcome": "motor_fault" if motor_fault else "localization_failed",
+            "motor_fault": motor_fault,
+            "elapsed_s": 0.0,
+            "hz": 0.0,
+            "scan_latency_ms": 0.0,
+            "turns": 0,
+        }
     x, y, yaw, loc_conf = resolved
 
     nav = Navigator(sensor_name)
@@ -266,6 +330,12 @@ def run_policy(sensor_name: str, *, timeout_s: float = course.EPISODE_TIMEOUT_S,
             # 4. Add up the MEASURED turn rate (gyro) and wheel speed. These are exactly the same
             # steps as sim/rl/world2d.World.step: the heading first, then x and y with the new heading.
             gyro_w, enc_v, w_est = odo.update(dt, v_cmd, w_cmd)
+
+            if getattr(drive, "fault", None) is not None:
+                outcome = "motor_fault"
+                _LOG.error("Ending run after motor feedback fault: %s", drive.fault)
+                break
+
             v_est = enc_v
             yaw = (yaw + gyro_w * dt + math.pi) % (2 * math.pi) - math.pi
             x += enc_v * math.cos(yaw) * dt
