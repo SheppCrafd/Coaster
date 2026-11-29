@@ -64,6 +64,12 @@ class MiniCourse(unittest.TestCase):
         self.assertLess(math.hypot(cx - px, cy - py),
                         footprint.bounding_radius("lidar") + self.spec.cone_radius_m)
 
+    def test_cones_are_clear_of_the_target(self):
+        gx, gy = self.spec.goal_xy
+        for cx, cy in self.spec.cones_xy:
+            self.assertGreater(math.hypot(cx - gx, cy - gy),
+                               self.spec.goal_radius_m + self.spec.cone_radius_m)
+
 
 if __name__ == "__main__":
     unittest.main()

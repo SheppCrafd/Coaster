@@ -147,7 +147,7 @@ python sim/render_course_map.py --mini --out docs/mini_course_map.png
 | 4 | 1.71 m (5 ft 7 in) | 1.43 m (4 ft 8 in) |
 | 5 | 2.06 m (6 ft 9 in) | 0.38 m (1 ft 3 in) |
 | 6 | 2.36 m (7 ft 9 in) | 1.31 m (4 ft 4 in) |
-| 7 | 2.61 m (8 ft 7 in) | 0.58 m (1 ft 11 in) |
+| 7 | 2.57 m (8 ft 5 in) | 0.34 m (1 ft 1 in) |
 
 The marked mini start is **X = 0.40 m, Y = 0.914 m, facing toward +X**. Use this same marked start
 for every mini-course scored run; it keeps the two sensor conditions fair and makes the small
