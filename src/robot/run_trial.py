@@ -57,11 +57,17 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--view", action="store_true", help="serve the RANGE 3D view on port 8080 during the run")
     ap.add_argument("--no-motor-feedback", action="store_true",
                     help="disable encoder-based left/right motor correction")
+    ap.add_argument("--mini-course", action="store_true",
+                    help="use the 10 by 6 ft practice arena with seven cones")
     return ap
 
 
 def main() -> None:
-    args = build_parser().parse_args()
+    parser = build_parser()
+    args = parser.parse_args()
+    if args.mini_course and args.controller != "policy":
+        parser.error("--mini-course currently requires --controller policy")
+    course_spec = course.get_course("mini" if args.mini_course else "hero")
 
     problem = header_problem(CSV_PATH)
     if problem:
@@ -101,7 +107,7 @@ def main() -> None:
         view = None
         if getattr(args, "view", False):
             from .range_view import RangeView
-            view = RangeView(args.sensor)
+            view = RangeView(args.sensor, course_spec=course_spec)
             view.status("finding its position")
             view.serve(8080)
         try:
@@ -110,6 +116,7 @@ def main() -> None:
                 timeout_s=args.timeout,
                 view=view,
                 motor_feedback=not args.no_motor_feedback,
+                course_spec=course_spec,
             )
         finally:
             if view is not None:

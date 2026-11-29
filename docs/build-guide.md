@@ -447,6 +447,9 @@ python sim/rl/eval.py --sensor ultrasonic --course random --episodes 200
 python sim/rl/eval.py --sensor lidar      --course hero --episodes 60
 python sim/rl/eval.py --sensor ultrasonic --course hero --episodes 60
 
+# one mini-course run (10 by 6 ft, seven cones); use this mode for every scored run if mini is your frozen course
+python sim/rl/eval.py --sensor lidar --mini-course --episodes 1 --pinned --view
+
 python analysis/analyze.py sim/results/rl_eval.csv
 ```
 

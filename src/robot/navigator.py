@@ -118,9 +118,10 @@ class _Grid:
     re-plan. That is cheap at this size (see Navigator.action)."""
     __slots__ = ("nx", "ny", "blocked")
 
-    def __init__(self, cones, sensor: str) -> None:
-        self.nx = max(2, int(_XMAX / _CELL) + 1)
-        self.ny = max(2, int(_YMAX / _CELL) + 1)
+    def __init__(self, cones, sensor: str, room_size=None) -> None:
+        length, width = room_size or (_XMAX, _YMAX)
+        self.nx = max(2, int(length / _CELL) + 1)
+        self.ny = max(2, int(width / _CELL) + 1)
         self.blocked = bytearray(self.nx * self.ny)
         for cx, cy, cr in cones:
             # Use the outline's full radius around the turning centre, not half its width.
@@ -350,8 +351,10 @@ class Navigator:
     (see the old iteration history). Drift is handled instead by the _WALL_MARGIN band,
     the close-range safety layer, and the continuous TrackingLocalizer."""
 
-    def __init__(self, sensor: str):
+    def __init__(self, sensor: str, room_size=None, goal_xy=None):
         self._sensor = sensor
+        self._room_size = room_size or (_XMAX, _YMAX)
+        self._goal_xy = goal_xy or (_GX, _GY)
         self._path = None
         self._grid = None
         self._grid_key = None
@@ -418,17 +421,18 @@ class Navigator:
         # matches last step's, the map of blocked squares is reused.
         key = tuple(sorted((round(cx, 2), round(cy, 2), round(cr, 2)) for cx, cy, cr in cones))
         if key != self._grid_key or self._grid is None:
-            self._grid = _Grid(cones, self._sensor)
+            self._grid = _Grid(cones, self._sensor, self._room_size)
             self._grid_key = key
-        self._path = _astar(self._grid, self._grid.cell(x, y), self._grid.cell(_GX, _GY)) \
-            or [(_GX, _GY)]
+        gx, gy = self._goal_xy
+        self._path = _astar(self._grid, self._grid.cell(x, y), self._grid.cell(gx, gy)) \
+            or [(gx, gy)]
 
         # --- Steering along the path ("pure pursuit"). In plain words: pick a point a little
         # way ahead on the path, like a carrot held in front of a donkey, and turn toward it.
         # Chasing a point 30 cm ahead, instead of the very next square, smooths out the
         # grid's zig-zags and stops the robot from wobbling.
-        dg = math.hypot(_GX - x, _GY - y)          # straight-line distance to the goal
-        carrot = (_GX, _GY)                        # close to the goal, just aim at the goal itself
+        dg = math.hypot(gx - x, gy - y)            # straight-line distance to the goal
+        carrot = (gx, gy)                          # close to the goal, just aim at the goal itself
         if dg >= _LOOKAHEAD:
             # Walk along the path from the robot and take the first point 30 cm or more away.
             for px, py in self._path:

@@ -184,7 +184,7 @@ class AvoidEnv(gym.Env):
                  gamma: float = 0.997, localize_on_reset: bool = False):
         super().__init__()
         assert sensor in ("lidar", "sonar")
-        assert course_mode in ("random", "heldout", "hero")
+        assert course_mode in ("random", "heldout", "hero", "mini")
         self.sensor = sensor
         self.pinned = pinned
         self.course_mode = course_mode
@@ -283,6 +283,19 @@ class AvoidEnv(gym.Env):
                 y_lo = wm + (y_lo - wm) * BAND_RETRY_SHRINK
                 y_hi = (base.width_m - wm) - ((base.width_m - wm) - y_hi) * BAND_RETRY_SHRINK
         return base                                  # give up and use the standard layout
+
+    @staticmethod
+    def _mini_layout() -> CourseLayout:
+        """The physical practice arena, from the shared robot-side definition."""
+        spec = _course.MINI_COURSE
+        return CourseLayout(
+            seed=0, width_m=spec.width_m, length_m=spec.length_m,
+            cones=[ConeSpec(x, y, spec.cone_radius_m, spec.cone_height_m, "cone")
+                   for x, y in spec.cones_xy],
+            goal_x=spec.goal_xy[0], goal_y=spec.goal_xy[1], goal_radius_m=spec.goal_radius_m,
+            spawn_x=spec.spawn[0], spawn_y=spec.spawn[1],
+            spawn_heading_rad=math.radians(spec.spawn[2]),
+        )
 
     # -- the random variation (DR) is applied to the robot ------------------------------------------ #
     def _configure(self) -> None:
@@ -396,7 +409,8 @@ class AvoidEnv(gym.Env):
 
         # Training ("random" mode) ALWAYS uses the standard layout; only the cone size changes from
         # run to run. The "hero" and "heldout" evaluation modes keep their own source of courses.
-        fixed_layout = self._hero_sized_layout(r) if self.course_mode == "random" else None
+        fixed_layout = (self._mini_layout() if self.course_mode == "mini" else
+                        self._hero_sized_layout(r) if self.course_mode == "random" else None)
 
         self.world = World(
             dyn=dyn, sen=sen, rng=random.Random(ep ^ 0x9E3779B9),
@@ -461,7 +475,12 @@ class AvoidEnv(gym.Env):
         if AvoidEnv._N_SPIN is None:
             AvoidEnv._N_SPIN = int(round(SPIN_SECONDS / DT_NOM))
         bh = w.sen.beam_half_deg if self.sensor == "sonar" else 0.5
-        loc = SpinLocalizer(beam_half_deg=bh)
+        loc = SpinLocalizer(
+            beam_half_deg=bh,
+            known_cones=[(c.x, c.y) for c in w.layout.cones],
+            cone_radius=w.layout.cones[0].radius,
+            room_size=(w.layout.length_m, w.layout.width_m),
+        )
         # During this perfectly still period, the robot MEASURES the gyro's constant offset
         # (odometry.Odometry.calibrate) and the wheel sensors read about 0, so its position counter
         # does not move while it sweeps. Copy that: hold the counter fixed during the

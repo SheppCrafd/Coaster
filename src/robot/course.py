@@ -19,6 +19,7 @@ gives the robot a known start position instead.
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 try:
     import footprint
@@ -62,6 +63,61 @@ def match_beam_half_deg(sensor: str) -> float:
 # in the open area at least 0.2 m from every cone and from the target is allowed. The run
 # sheet gives a start spot for each run, so the start is controlled and recorded.
 EXAMPLE_SPAWN = (1.35, 3.28, 0.0)    # x, y, heading in degrees
+
+
+@dataclass(frozen=True)
+class CourseSpec:
+    """Everything that changes between fixed, buildable courses."""
+
+    name: str
+    length_m: float
+    width_m: float
+    goal_xy: tuple[float, float]
+    goal_radius_m: float
+    cones_xy: tuple[tuple[float, float], ...]
+    cone_radius_m: float
+    cone_height_m: float
+    spawn: tuple[float, float, float]
+
+    def goal_dist(self, x: float, y: float) -> float:
+        return math.hypot(x - self.goal_xy[0], y - self.goal_xy[1])
+
+    def in_goal(self, x: float, y: float, yaw: float, sensor: str) -> bool:
+        return footprint.inside_disc(x, y, yaw, sensor, *self.goal_xy, self.goal_radius_m)
+
+    def out_of_bounds(self, x: float, y: float, yaw: float, sensor: str) -> bool:
+        xmin, xmax, ymin, ymax = footprint.world_extent(x, y, yaw, sensor)
+        return xmin <= 0.0 or xmax >= self.length_m or ymin <= 0.0 or ymax >= self.width_m
+
+
+STANDARD_COURSE = CourseSpec(
+    "hero", COURSE_LEN_X, COURSE_WID_Y, GOAL_XY, GOAL_RADIUS_M, tuple(CONES_XY),
+    CONE_RADIUS_M, CONE_HEIGHT_M, EXAMPLE_SPAWN,
+)
+
+# A compact practice arena: 10 by 6 ft, seven ordinary printed cones, and the same
+# 3-ft target circle.  The deliberately irregular zig-zag blocks the direct line from
+# the marked start, yet leaves a safe winding route for the whole robot.
+MINI_COURSE_LEN_X = 3.048
+MINI_COURSE_WID_Y = 1.8288
+MINI_GOAL_XY = (2.794, 0.9144)
+MINI_CONES_XY = (
+    (0.70, 0.30), (1.02, 1.50), (1.35, 0.75), (1.65, 1.52),
+    (2.00, 0.30), (2.35, 1.48), (2.60, 0.30),
+)
+MINI_COURSE = CourseSpec(
+    "mini", MINI_COURSE_LEN_X, MINI_COURSE_WID_Y, MINI_GOAL_XY, GOAL_RADIUS_M,
+    MINI_CONES_XY, CONE_RADIUS_M, CONE_HEIGHT_M,
+    (0.40, 0.9144, 0.0),
+)
+
+
+def get_course(name: str = "hero") -> CourseSpec:
+    if name in ("hero", "standard"):
+        return STANDARD_COURSE
+    if name == "mini":
+        return MINI_COURSE
+    raise ValueError(f"unknown fixed course: {name!r}")
 
 
 def goal_dist(x: float, y: float) -> float:

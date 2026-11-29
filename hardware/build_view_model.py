@@ -16,7 +16,7 @@ import trimesh
 
 HW = Path(__file__).resolve().parent
 OUT = HW.parent / "src" / "robot" / "range3d" / "robot.glb"
-MAX_FACES = 12000   # only the very detailed parts are thinned; hard thinning tore holes in the model
+MAX_FACES = 6000    # preserves the real parts' silhouette while keeping browser frames smooth
 RAISE_M = 0.040        # the tub expander lifts the roof by this much
 
 KIT = {   # part: (group, colour)

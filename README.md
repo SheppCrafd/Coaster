@@ -18,8 +18,9 @@ experience. Order the LiDAR first, because it takes the longest to arrive.
 - **Only one thing changes: the sensor.** The robot, the program, the speed and the course
   are the same for every run. A sensor module drops onto the front of the robot and is
   held by two clips, and its wiring plugs itself in, so swapping it needs no tools.
-- **One fixed course.** It is a walled area of 20 × 12 ft with 14 identical printed cones
-  and a target circle at the far end ([`docs/procedure.md`](docs/procedure.md#the-course)).
+- **One fixed course.** Before scored data, choose and freeze either the 20 × 12 ft, 14-cone
+  course or the 10 × 6 ft, 7-cone mini course. Both sensor conditions use the same one
+  ([course procedure](docs/procedure.md#the-course), [mini-course guide](docs/mini-course.md)).
 - **60 scored runs:** 30 for each sensor, switching sensor on every run. The runs are scored
   from video by someone who does not know which sensor was used
   ([`docs/procedure.md`](docs/procedure.md)).

@@ -145,7 +145,8 @@ class SpinLocalizer:
     `cone_radius` is the radius to use for all of those cones (by default, the standard
     cone's measured radius)."""
 
-    def __init__(self, beam_half_deg: float = 0.5, known_cones=None, cone_radius: float = None) -> None:
+    def __init__(self, beam_half_deg: float = 0.5, known_cones=None, cone_radius: float = None,
+                 room_size=None) -> None:
         self._ang: list[float] = []          # the beam direction in the robot's own counting frame (radians)
         self._rng: list[float] = []          # the distance (metres)
         self._ox: list[float] = []           # the robot's own-frame position at the reading (metres)
@@ -156,6 +157,12 @@ class SpinLocalizer:
             arr = np.asarray(known_cones, dtype=float).reshape(-1, 2)
             self._mcx, self._mcy = arr[:, 0].copy(), arr[:, 1].copy()
         self._mcr = _CONE_R if cone_radius is None else float(cone_radius)
+        self._length, self._width = room_size or (_L, _W)
+        gx = np.arange(_EDGE, self._length - _EDGE + 1e-6, _COARSE_XY)
+        gy = np.arange(_EDGE, self._width - _EDGE + 1e-6, _COARSE_XY)
+        self._mx, self._my, self._md = (
+            a.ravel() for a in np.meshgrid(gx, gy, _GD, indexing="ij")
+        )
         wide = beam_half_deg > 2.0
         if wide:
             self._fan = np.radians(np.linspace(-beam_half_deg, beam_half_deg, 9))
@@ -214,9 +221,9 @@ class SpinLocalizer:
             # How far along the line until it meets each of the four walls. The nearest wall
             # in front (a positive distance) is where the line stops.
             with np.errstate(divide="ignore", invalid="ignore"):
-                tx = np.where(c > 1e-6, (_L - xs) / c,
+                tx = np.where(c > 1e-6, (self._length - xs) / c,
                               np.where(c < -1e-6, (0.0 - xs) / c, INF))
-                ty = np.where(s > 1e-6, (_W - ys) / s,
+                ty = np.where(s > 1e-6, (self._width - ys) / s,
                               np.where(s < -1e-6, (0.0 - ys) / s, INF))
             best = np.minimum(np.where(tx > 0, tx, INF), np.where(ty > 0, ty, INF))
             # Then check every cone: does the line hit its circle, and is that closer than the
@@ -263,7 +270,7 @@ class SpinLocalizer:
         Rshort = R < _SHORT_M
 
         # Round 1: score all ~12,000 coarse guesses over the whole room and keep the best.
-        X, Y, D = _MX, _MY, _MD
+        X, Y, D = self._mx, self._my, self._md
         score, _inl = self._predict(X, Y, D, A, R, Rshort, OX, OY)
         i = int(np.argmax(score))
         bx, by, bd = X[i], Y[i], D[i]
@@ -278,8 +285,8 @@ class SpinLocalizer:
         # (±30 cm in 5 cm steps and ±6° in 1° steps, then ±8 cm in 2 cm and ±1.5° in 0.3°).
         for span_xy, step_xy, span_d, step_d in ((0.30, 0.05, 6.0, 1.0),
                                                  (0.08, 0.02, 1.5, 0.3)):
-            rx = np.clip(np.arange(bx - span_xy, bx + span_xy + 1e-6, step_xy), 0.05, _L - 0.05)
-            ry = np.clip(np.arange(by - span_xy, by + span_xy + 1e-6, step_xy), 0.05, _W - 0.05)
+            rx = np.clip(np.arange(bx - span_xy, bx + span_xy + 1e-6, step_xy), 0.05, self._length - 0.05)
+            ry = np.clip(np.arange(by - span_xy, by + span_xy + 1e-6, step_xy), 0.05, self._width - 0.05)
             rd = np.arange(bd - math.radians(span_d), bd + math.radians(span_d) + 1e-6,
                            math.radians(step_d))
             RX, RY, RD = np.meshgrid(rx, ry, rd, indexing="ij")
@@ -321,8 +328,10 @@ class TrackingLocalizer(SpinLocalizer):
     readings. That small area cannot reach the flipped end of the room. So it can only
     *correct* drift, and can never turn the position the wrong way round."""
 
-    def __init__(self, beam_half_deg: float = 0.5, known_cones=None, cone_radius: float = None) -> None:
-        super().__init__(beam_half_deg=beam_half_deg, known_cones=known_cones, cone_radius=cone_radius)
+    def __init__(self, beam_half_deg: float = 0.5, known_cones=None, cone_radius: float = None,
+                 room_size=None) -> None:
+        super().__init__(beam_half_deg=beam_half_deg, known_cones=known_cones,
+                         cone_radius=cone_radius, room_size=room_size)
         self._ang = deque(maxlen=_TRACK_MAXLEN)
         self._rng = deque(maxlen=_TRACK_MAXLEN)
         self._ox = deque(maxlen=_TRACK_MAXLEN)

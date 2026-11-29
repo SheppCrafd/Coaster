@@ -18,15 +18,18 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))   # course_generator.py sits next to this file
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src", "robot"))
 
 # matplotlib is imported only inside render_course_png(). build_hero_course() uses only the
 # course generator, and the simulation imports it without needing matplotlib installed.
 from course_generator import (
     CourseGeneratorCfg,
     CourseLayout,
+    ConeSpec,
     generate_course,
     validate_layout,
 )
+import course as robot_course
 
 M_TO_IN = 39.3701
 
@@ -106,6 +109,19 @@ def build_hero_course(seed: int = 0) -> tuple[CourseLayout, CourseGeneratorCfg]:
         _cg.CONE_SIZE_RANGE_M = original_range
 
 
+def build_mini_course() -> CourseLayout:
+    """The fixed seven-cone course shared by the robot, evaluator, and build drawing."""
+    spec = robot_course.MINI_COURSE
+    return CourseLayout(
+        seed=0, width_m=spec.width_m, length_m=spec.length_m,
+        cones=[ConeSpec(x, y, spec.cone_radius_m, spec.cone_height_m, "cone")
+               for x, y in spec.cones_xy],
+        goal_x=spec.goal_xy[0], goal_y=spec.goal_xy[1], goal_radius_m=spec.goal_radius_m,
+        spawn_x=spec.spawn[0], spawn_y=spec.spawn[1],
+        spawn_heading_rad=math.radians(spec.spawn[2]),
+    )
+
+
 def _round_layout_to_inch(layout: CourseLayout) -> CourseLayout:
     inch = 1.0 / M_TO_IN
     r = lambda v: round(v / inch) * inch
@@ -127,7 +143,7 @@ def _round_layout_to_inch(layout: CourseLayout) -> CourseLayout:
     )
 
 
-def print_build_spec(layout: CourseLayout) -> None:
+def print_build_spec(layout: CourseLayout, fixed_start: bool = False) -> None:
     print(f"=== Cone course build spec (seed {layout.seed}) ===")
     print(
         f"Course footprint: {feet_inches(layout.length_m)} long (nav axis) x "
@@ -136,14 +152,18 @@ def print_build_spec(layout: CourseLayout) -> None:
     print("The origin (0,0) is the corner at the START end, on the low-Y side. Measure X along the")
     print("length of the course, and Y across its width, from that corner.\n")
 
-    print(
+    if fixed_start:
+        print(f"START -- fixed: X={feet_inches(layout.spawn_x)} ({layout.spawn_x:.2f}m)  "
+              f"Y={feet_inches(layout.spawn_y)} ({layout.spawn_y:.2f}m), facing +X.")
+    else:
+        print(
         f"START -- NOT fixed. Put the robot down anywhere in the shaded safe area on the map "
         f"(anywhere at least 0.7 ft / 0.2 m from a cone or the target). "
         f"The example point used for this printout is X={feet_inches(layout.spawn_x)} "
         f"({layout.spawn_x:.2f}m)  Y={feet_inches(layout.spawn_y)} ({layout.spawn_y:.2f}m). "
         f"The robot can face any direction, not just down the length of the course. "
         f"The simulation also uses a fully random direction."
-    )
+        )
     print(
         f"TARGET (fixed: always the same spot, and never moved between runs):  "
         f"center X={feet_inches(layout.goal_x)} ({layout.goal_x:.2f}m)   "
@@ -161,7 +181,8 @@ def print_build_spec(layout: CourseLayout) -> None:
         print(f"  #{i}: X={feet_inches(c.x):<8} ({c.x:.2f}m)   Y={feet_inches(c.y):<8} ({c.y:.2f}m)")
 
 
-def render_course_png(layout: CourseLayout, out_path: str, title: str, clearance_m: float = 0.2) -> None:
+def render_course_png(layout: CourseLayout, out_path: str, title: str, clearance_m: float = 0.2,
+                      fixed_start: bool = False) -> None:
     import matplotlib.patches as mpatches
     import matplotlib.pyplot as plt
 
@@ -224,14 +245,14 @@ def render_course_png(layout: CourseLayout, out_path: str, title: str, clearance
             fontsize=7,
         )
 
-    # The start is NOT a fixed point. The whole pale-green area is where the robot may start
+    # The standard course start is NOT fixed. The mini course intentionally has one marked start.
     # (anywhere at least `clearance_m` from a cone or the target, which means anywhere you
     # could stand the robot without it touching something). This marker is only one example. It is
     # drawn faded and dashed on purpose, so it does not look like "the" start point.
     ax.plot(layout.spawn_x, layout.spawn_y, marker="s", markersize=9, color="#333333",
             alpha=0.55, markeredgewidth=1.5, fillstyle="none", zorder=3)
     ax.annotate(
-        "example start\n(anywhere in the green\narea also works)",
+        "marked start\n(face +X)" if fixed_start else "example start\n(anywhere in the green\narea also works)",
         (layout.spawn_x, layout.spawn_y),
         xytext=(layout.spawn_x, layout.spawn_y - 0.55),
         ha="center",
@@ -267,7 +288,8 @@ def render_course_png(layout: CourseLayout, out_path: str, title: str, clearance
     ax.grid(True, linestyle=":", alpha=0.4)
 
     legend_handles = [
-        mpatches.Patch(facecolor="#eaf7ec", edgecolor="#888888", label="Start anywhere here"),
+        mpatches.Patch(facecolor="#eaf7ec", edgecolor="#888888",
+                       label="Arena floor" if fixed_start else "Start anywhere here"),
         mpatches.Patch(facecolor="#fbeaea", edgecolor="#888888", label="Keep out (too close to a cone or the target)"),
     ] + [
         mpatches.Patch(color=_CONE_PALETTE[i % len(_CONE_PALETTE)], label=f"Cone #{i+1}")
@@ -287,19 +309,24 @@ def render_course_png(layout: CourseLayout, out_path: str, title: str, clearance
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--seed", type=_seed, default=0)
-    parser.add_argument("--hero", action="store_true", help="Use the fixed course that can really be built, instead of a raw course number")
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--hero", action="store_true", help="Use the fixed standard course")
+    choice.add_argument("--mini", action="store_true", help="Use the fixed 10 by 6 ft mini course")
     parser.add_argument("--out", type=str, default="course_map.png")
     args = parser.parse_args()
 
-    if args.hero:
+    if args.mini:
+        layout = build_mini_course()
+        title = f"Cone course: mini build (6 ft x 10 ft, {len(layout.cones)} cones)"
+    elif args.hero:
         layout, _cfg = build_hero_course(seed=args.seed)
         title = f"Cone course: the standard build (12 ft x 20 ft, {len(layout.cones)} cones)"
     else:
         layout = generate_course(args.seed, CourseGeneratorCfg())
         title = f"Cone course: number {args.seed}"
 
-    print_build_spec(layout)
-    render_course_png(layout, args.out, title)
+    print_build_spec(layout, fixed_start=args.mini)
+    render_course_png(layout, args.out, title, fixed_start=args.mini)
 
 
 if __name__ == "__main__":

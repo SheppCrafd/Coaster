@@ -4,17 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RANGE 3D</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Saira+Semi+Condensed:wght@700&display=swap" rel="stylesheet">
 <style>
   :root {
     --ground: #070b10; --panel: #0d141c; --grat: #1c2b33; --text: #8fa3ad; --alarm: #ff5470;
     --lidar: #38f0cc; --sonar: #ffb648; --ch: var(--lidar);
   }
   html, body { margin: 0; height: 100%; background: var(--ground); color: var(--text); overflow: hidden; }
-  body { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 13px; }
+  body { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
   #view { position: fixed; inset: 0; }
-  .stamp { font-family: "Saira Semi Condensed", "Arial Narrow", sans-serif; font-weight: 700;
+  .stamp { font-family: "Arial Narrow", Impact, sans-serif; font-weight: 700;
            letter-spacing: .16em; text-transform: uppercase; }
   header { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 16px; align-items: baseline;
            padding: 12px 16px; background: linear-gradient(var(--ground), transparent); pointer-events: none; }
@@ -71,9 +69,12 @@ THREE.Object3D.DEFAULT_UP.set(0, 0, 1);                       // Z up, metres, l
 const css = getComputedStyle(document.documentElement);
 let CH = new THREE.Color(css.getPropertyValue("--lidar").trim());
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1));          // Pi-class GPUs stay smooth at full-window size
 renderer.setClearColor(0x070b10);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 document.getElementById("view").appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x070b10, 9, 18);
@@ -87,7 +88,7 @@ scene.add(sun);
 
 // ---- the arena -------------------------------------------------------------------------
 function paperTexture() {
-  const c = document.createElement("canvas"); c.width = 512; c.height = 256;
+  const c = document.createElement("canvas"); c.width = 256; c.height = 128;
   const g = c.getContext("2d");
   g.fillStyle = "#e8e3d6"; g.fillRect(0, 0, c.width, c.height);
   const img = g.getImageData(0, 0, c.width, c.height);
@@ -97,7 +98,7 @@ function paperTexture() {
   }
   g.putImageData(img, 0, 0);
   g.globalAlpha = 0.07; g.strokeStyle = "#8a7f68";
-  for (let k = 0; k < 900; k++) {                              // fibres
+  for (let k = 0; k < 220; k++) {                              // fibres: enough texture without a start-up hitch
     const x = Math.random() * c.width, y = Math.random() * c.height, a = Math.random() * Math.PI, l = 3 + Math.random() * 10;
     g.lineWidth = Math.random() < 0.8 ? 0.6 : 1.2;
     g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
@@ -114,8 +115,17 @@ const arena = new THREE.Group(); scene.add(arena);
 const seenGroup = new THREE.Group(); scene.add(seenGroup);
 
 let arenaId = null;
+function disposeTree(group) {
+  group.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    for (const m of [].concat(o.material || [])) {
+      if (m.map) m.map.dispose();
+      m.dispose?.();
+    }
+  });
+}
 function buildArena(s) {
-  arena.clear(); arenaId = s.arena_id;
+  disposeTree(arena); arena.clear(); arenaId = s.arena_id;
   const [L, W] = s.room, H = s.wall_h;
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(L, W),
     new THREE.MeshStandardMaterial({ color: 0x0b1117, roughness: 1 }));
@@ -200,7 +210,7 @@ function loadRobot(s) {
 }
 
 // ---- the beams: a bright newest ray, older ones fading, a bloom where each one hit ----------
-const MAXB = 400;
+const MAXB = 240;             // newest two-ish seconds are useful; extra old rays just cost frames
 const rayPos = new Float32Array(MAXB * 6), rayCol = new Float32Array(MAXB * 6);
 const rayGeo = new THREE.BufferGeometry();
 rayGeo.setAttribute("position", new THREE.BufferAttribute(rayPos, 3));
@@ -362,7 +372,10 @@ function clock() {
   $("clock").textContent = `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, "0")}:${String(t % 60).padStart(2, "0")} on the clock`;
 }
 
+let pollInFlight = false;
 async function poll() {
+  if (pollInFlight) return;
+  pollInFlight = true;
   try {
     const r = await fetch("/state", { cache: "no-store" });
     const s = await r.json(); last = s;
@@ -401,8 +414,10 @@ async function poll() {
     drawSeen(s);
   } catch (e) {
     $("status").textContent = "no connection to the robot"; $("status").className = "stamp alarm";
+  } finally {
+    pollInFlight = false;
+    setTimeout(poll, 100);
   }
-  setTimeout(poll, 100);
 }
 
 function resize() {

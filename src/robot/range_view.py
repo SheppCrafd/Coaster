@@ -53,9 +53,10 @@ FILES = {   # the only paths served, so nothing else on the Pi can be read throu
 class RangeView:
     """Holds what the page shows. Feed it with beam() and pose(); it is safe to call from any thread."""
 
-    def __init__(self, sensor_name: str, max_range_cm: float | None = None):
+    def __init__(self, sensor_name: str, max_range_cm: float | None = None, course_spec=None):
         self.sensor_name = sensor_name
         self.max_range_cm = max_range_cm or (1200.0 if sensor_name == "lidar" else 400.0)
+        self.course_spec = course_spec or course.STANDARD_COURSE
         self._lock = threading.Lock()
         self._beams: deque = deque(maxlen=400)
         self._pose = None
@@ -124,11 +125,11 @@ class RangeView:
         out = {
             "sensor": self.sensor_name,
             "max_range_m": self.max_range_cm / 100.0,
-            "room": [course.COURSE_LEN_X, course.COURSE_WID_Y],
+            "room": [self.course_spec.length_m, self.course_spec.width_m],
             "wall_h": WALL_H_M,
-            "cones": [list(c) for c in course.CONES_XY],
-            "cone_radius": course.CONE_RADIUS_M,
-            "goal": [course.GOAL_XY[0], course.GOAL_XY[1], course.GOAL_RADIUS_M],
+            "cones": [list(c) for c in self.course_spec.cones_xy],
+            "cone_radius": self.course_spec.cone_radius_m,
+            "goal": [*self.course_spec.goal_xy, self.course_spec.goal_radius_m],
             "spin_axis_x": SPIN_AXIS_X_M,
             "plane_z": SENSOR_PLANE_M,
             "arm": SONAR_ARM_M if self.sensor_name == "ultrasonic" else 0.0,

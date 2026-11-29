@@ -105,12 +105,19 @@ def _boost_priority() -> None:
         pass
 
 
-def _spin_acquire(sensor, drive, odo, sensor_name, spin_seconds=SPIN_SECONDS, loc=None):
+def _spin_acquire(sensor, drive, odo, sensor_name, spin_seconds=SPIN_SECONDS, loc=None,
+                  course_spec=None):
     """Stand still, sweep, and collect raw readings to match against the known standard
     map. (The real robot only ever runs the standard course, which is what SpinLocalizer's
     default `known_cones=None` already matches.) Returns the SpinLocalizer."""
+    course_spec = course_spec or course.STANDARD_COURSE
     if loc is None:
-        loc = SpinLocalizer(beam_half_deg=course.match_beam_half_deg(sensor_name))
+        loc = SpinLocalizer(
+            beam_half_deg=course.match_beam_half_deg(sensor_name),
+            known_cones=course_spec.cones_xy,
+            cone_radius=course_spec.cone_radius_m,
+            room_size=(course_spec.length_m, course_spec.width_m),
+        )
     drive.velocity(0.0, 0.0)
     ts = time.perf_counter()
     pt = ts - DT_NOM
@@ -131,16 +138,17 @@ def _spin_acquire(sensor, drive, odo, sensor_name, spin_seconds=SPIN_SECONDS, lo
     return loc
 
 
-def _scan_from_here(sensor, drive, odo, sensor_name):
+def _scan_from_here(sensor, drive, odo, sensor_name, course_spec=None):
     """Takes up to STARTUP_MAX_WINDOWS sweeps while standing still, all facing one direction,
     and returns the best result."""
-    loc = _spin_acquire(sensor, drive, odo, sensor_name)
+    loc = _spin_acquire(sensor, drive, odo, sensor_name, course_spec=course_spec)
     best = loc.solve()
     _LOG.info("STARTUP first solve | result=%s", best)
     for _ in range(STARTUP_MAX_WINDOWS - 1):
         if best is not None and best[3] >= STARTUP_CONF_MIN:
             break
-        loc = _spin_acquire(sensor, drive, odo, sensor_name, loc=loc)   # stay still and add another sweep
+        loc = _spin_acquire(sensor, drive, odo, sensor_name, loc=loc,
+                            course_spec=course_spec)   # stay still and add another sweep
         s = loc.solve()
         _LOG.info("STARTUP additional solve | result=%s", s)
         if s is not None and (best is None or s[3] > best[3]):
@@ -192,7 +200,7 @@ def _turn_in_place(sensor, drive, odo):
     return x, y, yaw
 
 
-def _resolve_startup_pose(sensor, drive, odo, sensor_name):
+def _resolve_startup_pose(sensor, drive, odo, sensor_name, course_spec=None):
     """Returns (x, y, yaw, confidence), or None if the robot could not find where it is.
 
     The start-up routine in plain words: measure the gyro's offset while still; sweep and
@@ -210,7 +218,7 @@ def _resolve_startup_pose(sensor, drive, odo, sensor_name):
         "STARTUP gyro calibration finished | elapsed=%.3fs",
         time.perf_counter() - calibration_started,
     )
-    best = _scan_from_here(sensor, drive, odo, sensor_name)
+    best = _scan_from_here(sensor, drive, odo, sensor_name, course_spec)
     _LOG.info("STARTUP initial pose estimate | result=%s", best)
     for _ in range(STARTUP_MAX_TURNS):
         _LOG.info("STARTUP turn decision | current_best=%s", best)
@@ -223,14 +231,11 @@ def _resolve_startup_pose(sensor, drive, odo, sensor_name):
         _LOG.info("STARTUP rescanning after turn | odometry_delta=%s", d)
         if best is not None:
             best = (*carry_pose(best[:3], d), best[3])
-        s = _scan_from_here(sensor, drive, odo, sensor_name)
+        s = _scan_from_here(sensor, drive, odo, sensor_name, course_spec)
         if s is not None and (best is None or s[3] > best[3]):
             best = s
-    return best
-
-
     _LOG.info("STARTUP pose resolution finished | result=%s", best)
-    return best
+    return best if best is not None and best[3] >= STARTUP_CONF_MIN else None
 
 
 def run_policy(
@@ -243,10 +248,12 @@ def run_policy(
     drive_override=None,
     odometry_override=None,
     motor_feedback: bool = True,
+    course_spec=None,
 ) -> dict:
     from .sensors import make_sensor
 
     _boost_priority()
+    course_spec = course_spec or course.STANDARD_COURSE
     sensor = (sensor_override if sensor_override is not None else (make_sensor(sensor_name)))
     drive = drive_override if drive_override is not None else Drive(simulate=(sensor_name == "fake"))
     odo = odometry_override if odometry_override is not None else Odometry(simulate=(sensor_name == "fake"))
@@ -259,7 +266,7 @@ def run_policy(
     if sensor_override is not None:
         sensor = sensor_override
 
-    resolved = _resolve_startup_pose(sensor, drive, odo, sensor_name)
+    resolved = _resolve_startup_pose(sensor, drive, odo, sensor_name, course_spec)
     motor_fault = getattr(drive, "fault", None)
     if resolved is None or motor_fault is not None:
         try:
@@ -280,13 +287,18 @@ def run_policy(
         }
     x, y, yaw, loc_conf = resolved
 
-    nav = Navigator(sensor_name)
+    nav = Navigator(sensor_name, room_size=(course_spec.length_m, course_spec.width_m),
+                    goal_xy=course_spec.goal_xy)
     nav.new_episode()
-    cone_map = ConeMap(bounds=(0.0, course.COURSE_LEN_X, 0.0, course.COURSE_WID_Y))
-    for cx, cy in course.CONES_XY:          # the known standard map: exact, and already in the room's frame
-        cone_map.seed(cx, cy, course.CONE_RADIUS_M, known=True)
+    cone_map = ConeMap(bounds=(0.0, course_spec.length_m, 0.0, course_spec.width_m))
+    for cx, cy in course_spec.cones_xy:
+        cone_map.seed(cx, cy, course_spec.cone_radius_m, known=True)
 
-    tracker = TrackingLocalizer(beam_half_deg=course.match_beam_half_deg(sensor_name))
+    tracker = TrackingLocalizer(
+        beam_half_deg=course.match_beam_half_deg(sensor_name),
+        known_cones=course_spec.cones_xy, cone_radius=course_spec.cone_radius_m,
+        room_size=(course_spec.length_m, course_spec.width_m),
+    )
     _T = (0.0, 0.0, 0.0)                               # the correction that turns the robot's own counting frame into the room frame
 
     v_est = w_est = 0.0
@@ -344,7 +356,7 @@ def run_policy(
             # 5. Check how the run is going. `hold` counts up while the robot is fully inside
             #    the goal and down while it is outside; it succeeds when it reaches HOLD_S.
             cx, cy, cyaw = apply_T(x, y, yaw, _T)          # the corrected position
-            hold =hold + 1 if course.in_goal(cx, cy, cyaw, sensor_name) else max(0, hold - 1)
+            hold =hold + 1 if course_spec.in_goal(cx, cy, cyaw, sensor_name) else max(0, hold - 1)
             if on_step:
                 on_step((b_deg, r_cm), (v_cmd, w_cmd), (x, y, yaw))
             if view is not None:                           # the RANGE 3D view (src/robot/range_view.py)
@@ -359,7 +371,7 @@ def run_policy(
 
             if hold >= hold_req:
                 outcome = "cleared"; break
-            if course.out_of_bounds(cx, cy, cyaw, sensor_name):
+            if course_spec.out_of_bounds(cx, cy, cyaw, sensor_name):
                 outcome = "out_of_bounds"; break
 
             # 6. Wait out the rest of this 1/50 s before the next step.
@@ -392,7 +404,7 @@ def run_policy(
         "hz": round(steps / elapsed, 1) if elapsed else 0.0,
         "outcome": outcome,
         "pose_est": (round(x, 3), round(y, 3), round(math.degrees(yaw), 1)),
-        "goal_dist_m": round(course.goal_dist(x, y), 3),
+        "goal_dist_m": round(course_spec.goal_dist(x, y), 3),
         "loc_conf": round(loc_conf, 3),
     }
 

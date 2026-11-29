@@ -80,8 +80,12 @@ def _spin_acquire(w, known_cones, spin_seconds=SPIN_SECONDS, loc=None):
     counter is held fixed during the sweep, matching what the real robot does (it measures
     the gyro's offset, then holds still)."""
     if loc is None:
-        loc = SpinLocalizer(beam_half_deg=course.match_beam_half_deg(w.sen.kind),
-                            known_cones=known_cones)
+        loc = SpinLocalizer(
+            beam_half_deg=course.match_beam_half_deg(w.sen.kind),
+            known_cones=known_cones,
+            cone_radius=w.layout.cones[0].radius,
+            room_size=(w.layout.length_m, w.layout.width_m),
+        )
     o0 = (w.ox, w.oy, w.oyaw)
     n = int(round(spin_seconds / DT_NOM))
     for _ in range(n):
@@ -223,6 +227,8 @@ def main() -> None:
     ap.add_argument("--episodes", type=_positive_int, default=200)
     ap.add_argument("--pinned", action="store_true")
     ap.add_argument("--course", choices=["hero", "random", "heldout"], default="hero")
+    ap.add_argument("--mini-course", action="store_true",
+                    help="use the fixed 10 by 6 ft, seven-cone practice arena")
     ap.add_argument("--seed0", type=int, default=10_000)
     ap.add_argument("--out", default=str(OUT))
     ap.add_argument("--view", action="store_true", help="show the live simulation in RANGE 3D")
@@ -232,6 +238,9 @@ def main() -> None:
     ap.add_argument("--max-v", type=float, default=0.06, help="physical motor speed limit in m/s")
     ap.add_argument("--max-w", type=float, default=0.35, help="physical turn-rate limit in rad/s")
     args = ap.parse_args()
+    if args.mini_course and args.course != "hero":
+        ap.error("--mini-course cannot be combined with --course random or --course heldout")
+    course_mode = "mini" if args.mini_course else args.course
 
     import atexit
     import time
@@ -287,14 +296,15 @@ def main() -> None:
         print(f"[HIL] Physical motors enabled: max-v={args.max_v:.3f} m/s, "
               f"max-w={args.max_w:.3f} rad/s", flush=True)
 
-    env = AvoidEnv(sensor, pinned=args.pinned, course_mode=args.course,
+    env = AvoidEnv(sensor, pinned=args.pinned, course_mode=course_mode,
                    localize_on_reset=False)   # this script does its own start-up position finding, and settles which end is which
-    nav = Navigator(sensor)
     _be_polite()
     for ep in range(args.episodes):
         _wait_for_memory()
         env.reset(seed=args.seed0 + ep)
         w = env.world
+        nav = Navigator(sensor, room_size=(w.layout.length_m, w.layout.width_m),
+                        goal_xy=(w.goal_x, w.goal_y))
         nav.new_episode()
 
         if view is not None:
@@ -315,7 +325,7 @@ def main() -> None:
                 view.status("simulation · localization failed")
             rows.append({
                 "run_id": f"RL{ep:04d}", "date": dt.date.today().isoformat(),
-                "session": f"rl_{args.course}" + ("_pinned" if args.pinned else ""),
+                "session": f"rl_{course_mode}" + ("_pinned" if args.pinned else ""),
                 "sensor": sensor, "controller": "policy", "lighting_lux": 400,
                 "battery_v_start": 7.6, "robot_mass_g": 1180,
                 "outcome": "localization_failed", "robot_outcome": "localization_failed",
@@ -341,8 +351,11 @@ def main() -> None:
         for cn in w.layout.cones:            # the known layout of THIS run (standard, random or unseen)
             cone_map.seed(cn.x, cn.y, cn.radius, known=True)
 
-        tracker = TrackingLocalizer(beam_half_deg=course.match_beam_half_deg(sensor),
-                                    known_cones=known_cones)
+        tracker = TrackingLocalizer(
+            beam_half_deg=course.match_beam_half_deg(sensor), known_cones=known_cones,
+            cone_radius=w.layout.cones[0].radius,
+            room_size=(w.layout.length_m, w.layout.width_m),
+        )
         _T = (0.0, 0.0, 0.0)
         done = False
         min_clear = 1e9
@@ -420,7 +433,7 @@ def main() -> None:
         coll = 1 if outcome == "collision" else 0
         rows.append({
             "run_id": f"RL{ep:04d}", "date": dt.date.today().isoformat(),
-            "session": f"rl_{args.course}" + ("_pinned" if args.pinned else ""),
+            "session": f"rl_{course_mode}" + ("_pinned" if args.pinned else ""),
             "sensor": sensor, "controller": "policy", "lighting_lux": 400,
             "battery_v_start": 7.6, "robot_mass_g": 1180,
             "outcome": outcome, "robot_outcome": outcome, "collision": coll,
@@ -447,7 +460,7 @@ def main() -> None:
     oob = sum(1 for r in rows if r["notes"] == "rl out_of_bounds")
     to = sum(1 for r in rows if r["notes"] == "rl timeout")
     locf = sum(1 for r in rows if r["notes"] == "rl localization_failed")
-    print(f"{n} eps  sensor={sensor}  course={args.course}  pinned={args.pinned}\n"
+    print(f"{n} eps  sensor={sensor}  course={course_mode}  pinned={args.pinned}\n"
           f"  cleared {cleared/n:.1%}  collision {coll/n:.1%}  "
           f"out-of-bounds {oob/n:.1%}  timeout {to/n:.1%}  "
           f"localization_failed {locf/n:.1%}  -> {outp}")

@@ -98,7 +98,7 @@ drive. The simulation chooses its start spots by the same rule.
 - **Success.** The whole robot stays inside the target circle for 10 seconds.
 - **Fail: cone.** Any part of the robot touches a cone.
 - **Fail: wall.** Any part of the robot touches a wall.
-- **Time out.** The robot has not succeeded after 80 seconds of driving. The 80 seconds start
+- **Time out.** The robot has not succeeded after 120 seconds of driving. The 120 seconds start
   after the robot has worked out where it is.
 
 The robot's outline for these rules is the clear plate (everything on top of it stays inside its
@@ -115,6 +115,51 @@ is the prediction for the real runs. `--course hero` uses one fixed start spot a
 given this course's map, so it is expected to fail there, and the test is only a stress test. The
 Gazebo world `sim/ros2_ws/src/lekiwi_sim/worlds/arena.sdf` is made from the same layout by
 `python sim/gen_arena_sdf.py`.
+
+### Mini practice course
+
+For indoor practice, RANGE 3D demos, or the science-fair comparison if space is tight, the program
+also has a **10 by 6 ft** mini course. It uses seven of the same printed cones and the same 3 ft
+target circle. Its uneven zig-zag blocks the marked start's direct line to the goal, so the robot
+has to plan a route.
+
+If you choose this as the science-fair course, use it for **every scored LiDAR and ultrasonic run**.
+Do not combine its results with runs on the 20 by 12 ft course: those are different course
+conditions. Write down the choice before collecting scored data, keep the seven cones taped to
+these marks, and describe the smaller arena as a limit on what the result proves.
+
+Measure X along the 10 ft length and Y across the 6 ft width, from the low-X, low-Y corner. Put the
+target centre at **X = 2.794 m (9 ft 2 in), Y = 0.914 m (3 ft)**. Put the seven cone centres here:
+
+![mini course map](mini_course_map.png)
+
+Regenerate the drawing from the exact code coordinates with:
+
+```powershell
+python sim/render_course_map.py --mini --out docs/mini_course_map.png
+```
+
+| # | X | Y |
+|--:|--:|--:|
+| 1 | 0.70 m (2 ft 4 in) | 0.30 m (1 ft) |
+| 2 | 1.02 m (3 ft 4 in) | 1.50 m (4 ft 11 in) |
+| 3 | 1.35 m (4 ft 5 in) | 0.75 m (2 ft 6 in) |
+| 4 | 1.65 m (5 ft 5 in) | 1.52 m (5 ft) |
+| 5 | 2.00 m (6 ft 7 in) | 0.30 m (1 ft) |
+| 6 | 2.35 m (7 ft 9 in) | 1.48 m (4 ft 10 in) |
+| 7 | 2.60 m (8 ft 6 in) | 0.30 m (1 ft) |
+
+The marked mini start is **X = 0.40 m, Y = 0.914 m, facing toward +X**. Use this same marked start
+for every mini-course scored run; it keeps the two sensor conditions fair and makes the small
+course repeatable. Run it in the simulator with `--mini-course`, and on the Pi with the same option:
+
+```bash
+python sim/rl/eval.py --sensor lidar --mini-course --episodes 1 --pinned --view
+python -m src.robot.run_trial --sensor lidar --controller policy --session practice --run 01 --mini-course --view
+```
+
+`--view` opens RANGE 3D on port 8080. It automatically draws the mini walls, seven cones, target,
+and the real robot model when `--mini-course` is active.
 
 ---
 
