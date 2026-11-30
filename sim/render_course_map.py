@@ -182,7 +182,7 @@ def print_build_spec(layout: CourseLayout, fixed_start: bool = False) -> None:
 
 
 def render_course_png(layout: CourseLayout, out_path: str, title: str, clearance_m: float = 0.2,
-                      fixed_start: bool = False) -> None:
+                      fixed_start: bool = False, spawn_label: str = "EXAMPLE SPAWN") -> None:
     import matplotlib.patches as mpatches
     import matplotlib.pyplot as plt
 
@@ -223,11 +223,11 @@ def render_course_png(layout: CourseLayout, out_path: str, title: str, clearance
         )
     )
     ax.annotate(
-        f"TARGET (fixed)\n{layout.goal_radius_m*2:.2f}m / {feet_inches(layout.goal_radius_m*2)} across",
+        f"GOAL\nX={layout.goal_x:.2f} m\nY={layout.goal_y:.2f} m",
         (layout.goal_x, layout.goal_y),
         ha="center",
         va="center",
-        fontsize=9,
+        fontsize=8,
         fontweight="bold",
         color="#1c6b31",
         zorder=6,
@@ -252,14 +252,16 @@ def render_course_png(layout: CourseLayout, out_path: str, title: str, clearance
     ax.plot(layout.spawn_x, layout.spawn_y, marker="s", markersize=9, color="#333333",
             alpha=0.55, markeredgewidth=1.5, fillstyle="none", zorder=3)
     ax.annotate(
-        "marked start\n(face +X)" if fixed_start else "example start\n(anywhere in the green\narea also works)",
+        f"{spawn_label}\nX={layout.spawn_x:.2f} m, Y={layout.spawn_y:.2f} m\n"
+        f"heading {math.degrees(layout.spawn_heading_rad):.0f}\N{DEGREE SIGN}",
         (layout.spawn_x, layout.spawn_y),
-        xytext=(layout.spawn_x, layout.spawn_y - 0.55),
+        xytext=(layout.spawn_x, layout.width_m + 0.38),
         ha="center",
-        va="top",
-        fontsize=7,
+        va="bottom",
+        fontsize=8,
         color="#555555",
         style="italic",
+        arrowprops=dict(arrowstyle="->", color="#777777", linewidth=1.0),
     )
     dx, dy = 0.4 * math.cos(layout.spawn_heading_rad), 0.4 * math.sin(layout.spawn_heading_rad)
     ax.annotate("", xy=(layout.spawn_x + dx, layout.spawn_y + dy), xytext=(layout.spawn_x, layout.spawn_y),
@@ -280,7 +282,7 @@ def render_course_png(layout: CourseLayout, out_path: str, title: str, clearance
             ha="center", fontsize=10, fontweight="bold", rotation=90)
 
     ax.set_xlim(-1.4, layout.length_m + 0.6)
-    ax.set_ylim(-1.4, layout.width_m + 0.6)
+    ax.set_ylim(-1.4, layout.width_m + 1.0)
     ax.set_aspect("equal")
     ax.set_title(title, fontsize=12, fontweight="bold")
     ax.set_xlabel("Along the course: length (m)")
@@ -326,7 +328,10 @@ def main() -> None:
         title = f"Cone course: number {args.seed}"
 
     print_build_spec(layout, fixed_start=args.mini)
-    render_course_png(layout, args.out, title, fixed_start=args.mini)
+    spawn_label = "MINI SPAWN (fixed)" if args.mini else (
+        "HERO SPAWN (reference)" if args.hero else "EXAMPLE SPAWN"
+    )
+    render_course_png(layout, args.out, title, fixed_start=args.mini, spawn_label=spawn_label)
 
 
 if __name__ == "__main__":
