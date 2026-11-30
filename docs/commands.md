@@ -5,6 +5,12 @@ they run. Start with the Raspberry Pi setup, then use the laptop, simulator, har
 asset commands as needed. For the why and the physical steps behind a command, follow the
 linked guides rather than guessing at hardware settings.
 
+## Reading an option list
+
+Every supported command entry point is listed below with every argument it parses, including
+its default. For commands built with `argparse`, `-h` and `--help` also print the same list
+from the installed code. A command shown without brackets or an option table takes no arguments.
+
 ## 1. Raspberry Pi setup first
 
 These steps are required before any command that reads a physical sensor or drives the robot.
@@ -61,11 +67,9 @@ PYTHONPATH=src python hardware/smoke-tests/radar.py <lidar|ultrasonic>
 Open `http://robot.local:8080` from a device on the same network. This reads the selected
 sensor and shows its flat radar/map view; it does **not** command the drive motors.
 
-`radar.py`, calibration, physical trials, simulator evaluation, and analysis share these
-logging options:
-
 | Option | Meaning |
 | --- | --- |
+| `sensor` | Required positional sensor selection: `lidar` or `ultrasonic`. |
 | `--log-level DEBUG|INFO|WARNING|ERROR` | Terminal and file logging threshold. Default: `INFO`. |
 | `--log-file PATH` | Log destination. Default: `runs/logs/coaster.log`. |
 
@@ -76,10 +80,11 @@ preflight checks.
 ### Sensor self-test
 
 ```bash
-python -m src.robot.sensors --selftest <lidar|ultrasonic>
+python -m src.robot.sensors --selftest <lidar|ultrasonic|fake>
 ```
 
 Prints front/left/right returns. It is useful before calibration and does not drive the wheels.
+`fake` exercises the display path without a physical sensor.
 
 ### Calibration
 
@@ -91,6 +96,12 @@ With no positional argument, all calibration steps run in order. Pick one step t
 that measurement. Follow the prompts and copy the reported constants only after confirming the
 measurement. More detail: [calibration and build checks](build-guide.md#7-check-the-build).
 
+| Option | Meaning |
+| --- | --- |
+| `step` | Optional positional step: `all`, `odometry`, `motors`, `lidar`, `sonar-dir`, `spin`, or `sonar-offset`. Default: `all`. |
+| `--log-level DEBUG|INFO|WARNING|ERROR` | Logging threshold. Default: `INFO`. |
+| `--log-file PATH` | Log destination. Default: `runs/logs/coaster.log`. |
+
 ### Run one physical trial
 
 ```bash
@@ -101,12 +112,17 @@ Important options:
 
 | Option | Meaning |
 | --- | --- |
+| `--sensor lidar|ultrasonic|fake` | Required sensor selection. `fake` is software-only. |
+| `--session ID` | Required session identifier written to the results row. |
+| `--run ID` | Required run identifier written to the results row. |
 | `--controller policy|reflex` | Navigation controller. Default: `policy`; mini course requires it. |
-| `--mini-course` | Use the fixed 10 ft × 6 ft course. |
-| `--timeout SECONDS` | Maximum drive time. |
-| `--lighting-lux N` | Record ambient lighting with the run. |
+| `--mini-course` | Use the fixed 10 ft × 6 ft course. Default: off. |
+| `--timeout SECONDS` | Maximum drive time. Default: `120.0` seconds. |
+| `--lighting-lux N` | Record ambient lighting with the run. Default: `0`. |
 | `--view` | Serve RANGE 3D during the run at port 8080. |
 | `--no-motor-feedback` | Disable encoder-based left/right correction for diagnosis only. |
+| `--log-level DEBUG|INFO|WARNING|ERROR` | Logging threshold. Default: `INFO`. |
+| `--log-file PATH` | Log destination. Default: `runs/logs/coaster.log`. |
 
 `--sensor fake` is for software checks; it does not use a physical distance sensor. The command
 prompts for safety and run metadata, then appends a row to `data/runs.csv`. See the
@@ -134,17 +150,21 @@ Main options:
 
 | Option | Meaning |
 | --- | --- |
-| `--sensor lidar|sonar|ultrasonic` | RANGE 3D sensor model to evaluate. `sonar` is an alias for `ultrasonic`. |
-| `--course hero|random|heldout` | Standard course mode. `hero` is fixed; `random` chooses valid starts; `heldout` is a stress mode. |
-| `--mini-course` | Use the mini course; cannot be combined with `--course random` or `heldout`. |
-| `--pinned` | Use the profile’s designated start pose. |
-| `--seed0 N` | First reproducible random seed. |
-| `--out PATH` | CSV destination; default `sim/results/rl_eval.csv`. |
-| `--view` | Open a live RANGE 3D server for the run. |
-| `--port N` | RANGE 3D server port; default `8080`. |
-| `--motors` | Send the simulated command to physical motors. Requires `--view --wheels-up --episodes 1`; leave it off for simulation-only runs. |
-| `--wheels-up` | Required confirmation when `--motors` is used. |
-| `--max-v MPS`, `--max-w RAD_PER_S` | Physical-motor limits when `--motors` is used. |
+| `--sensor lidar|sonar|ultrasonic` | Required RANGE 3D sensor model. `sonar` is an alias for `ultrasonic`. |
+| `--episodes N` | Positive number of episodes. Default: `200`. |
+| `--course hero|random|heldout` | Standard-course mode. Default: `hero`; `random` chooses valid starts and `heldout` is a stress mode. |
+| `--mini-course` | Use the mini course. Default: off. Cannot combine with `--course random` or `heldout`. |
+| `--pinned` | Use the profile’s designated start pose. Default: off. |
+| `--seed0 N` | First reproducible random seed. Default: `10000`. |
+| `--out PATH` | CSV destination. Default: `sim/results/rl_eval.csv`. |
+| `--view` | Open a live RANGE 3D server for the run. Default: off. |
+| `--port N` | RANGE 3D server port. Default: `8080`. |
+| `--motors` | Send simulated commands to physical motors. Default: off. Requires `--view --wheels-up --episodes 1`; leave it off for simulation-only runs. |
+| `--wheels-up` | Required confirmation when `--motors` is used. Default: off. |
+| `--max-v MPS` | Physical-motor speed limit used with `--motors`. Default: `0.06` m/s. |
+| `--max-w RAD_PER_S` | Physical-motor turn-rate limit used with `--motors`. Default: `0.35` rad/s. |
+| `--log-level DEBUG|INFO|WARNING|ERROR` | Logging threshold. Default: `INFO`. |
+| `--log-file PATH` | Log destination. Default: `runs/logs/coaster.log`. |
 
 For one fully simulated LiDAR run in RANGE 3D:
 
@@ -161,9 +181,14 @@ Open `http://localhost:8080/3d`. See [simulation](simulation.md) and the
 python sim/rl/view_web.py --sensor lidar --episodes 4
 ```
 
-Options: `--sensor lidar|sonar|ultrasonic`, `--episodes N`, `--seed N`,
-`--course hero|random|heldout`, `--pinned`, and `--out PATH`. It writes a standalone
-playback page, defaulting to `sim/rl/viewer.html`.
+| Option | Meaning |
+| --- | --- |
+| `--sensor lidar|sonar|ultrasonic` | Sensor model. Default: `lidar`; `sonar` is an alias for `ultrasonic`. |
+| `--episodes N` | Positive number of replays. Default: `4`. |
+| `--seed N` | Optional reproducible seed. Default: a new random seed. |
+| `--course hero|random|heldout` | Course mode. Default: `hero`. |
+| `--pinned` | Use the profile’s designated start pose. Default: off. |
+| `--out PATH` | Standalone playback page. Default: `sim/rl/viewer.html`. |
 
 ### Live RANGE playback
 
@@ -171,9 +196,15 @@ playback page, defaulting to `sim/rl/viewer.html`.
 python sim/rl/range_sim.py --sensor lidar
 ```
 
-Options: `--sensor lidar|ultrasonic`, `--seed N`, `--course hero|random|heldout`,
-`--speed FACTOR`, and `--port N`. Open `/3d` on the chosen port. This is playback of a
-simulated run, not a physical-motor command.
+| Option | Meaning |
+| --- | --- |
+| `--sensor lidar|ultrasonic` | Sensor model. Default: `lidar`. |
+| `--seed N` | Seed for the replay course. Default: `10000`. |
+| `--course hero|random|heldout` | Course mode. Default: `hero`. |
+| `--speed FACTOR` | Playback multiplier; `2` is twice normal speed. Default: `1.0`. |
+| `--port N` | RANGE 3D server port. Default: `8080`. |
+
+Open `/3d` on the chosen port. This is playback of a simulated run, not a physical-motor command.
 
 ## 5. Analysis
 
@@ -186,6 +217,8 @@ python analysis/analyze.py [runs.csv]
 | `runs.csv` | Input run table. Default: `../data/runs.csv` when run from `analysis/`; prefer `data/runs.csv` from the repository root. |
 | `--sim-baseline PATH` | Add a simulator-versus-hardware panel from an `eval.py` CSV. |
 | `--demo` | Generate a clearly labelled synthetic preview instead of using real results. |
+| `--log-level DEBUG|INFO|WARNING|ERROR` | Logging threshold. Default: `INFO`. |
+| `--log-file PATH` | Log destination. Default: `runs/logs/coaster.log`. |
 
 The report is written to `analysis/summary.md`; charts go in `analysis/figures/`. See
 [experiment design](experiment-design.md) for the metrics and controls.
@@ -194,28 +227,58 @@ The report is written to `analysis/summary.md`; charts go in `analysis/figures/`
 
 ```powershell
 python hardware/build_stl.py [--jobs N]
+python hardware/build_plates.py
 python hardware/verify_fit.py
 python hardware/verify_assembly.py
 python hardware/wiring_diagram.py [--out PATH] [--schematic-out PATH]
 python sim/render_course_map.py [--hero|--mini] [--seed N] [--out PATH]
 ```
 
-- `build_stl.py` exports printable parts and accepts `--jobs N` to control parallel OpenSCAD work.
-- `verify_fit.py` checks geometry and simulator/CAD agreement; `verify_assembly.py` checks build order.
-- `wiring_diagram.py` regenerates the numbered sheet and system schematic used by [wiring.html](wiring.html).
-- `render_course_map.py` generates a standard (`--hero`) or mini (`--mini`) course map. Without either,
-  it uses a seeded generated layout.
+| Command | Options and defaults |
+| --- | --- |
+| `hardware/build_stl.py` | `--jobs N`: parallel OpenSCAD jobs. Default: half the available CPU count, never below `1`. |
+| `hardware/build_plates.py` | No options. Arranges generated STLs on printable plates. |
+| `hardware/verify_fit.py` | No options. Checks geometry and simulator/CAD agreement. |
+| `hardware/verify_assembly.py` | No options. Checks the build order. |
+| `hardware/wiring_diagram.py` | `--out PATH`: numbered wiring sheet, default `docs/wiring_diagram.png`; `--schematic-out PATH`: wiring schematic, default `docs/wiring_schematic.png`. |
+| `sim/render_course_map.py` | `--seed N`: layout seed, default `0`; mutually exclusive `--hero` or `--mini`: fixed standard or mini course, default neither (seeded generated layout); `--out PATH`: PNG destination, default `course_map.png`. |
+
+`wiring_diagram.py` regenerates the numbered sheet and system schematic used by
+[wiring.html](wiring.html).
 
 These less-frequent asset commands regenerate the README/docs visuals from their sources:
 
 ```powershell
 .venv-rl\Scripts\python.exe hardware/build_view_model.py
-python hardware/render_coaster_banner.py
-python hardware/render_assembly_reference.py
+python hardware/render_coaster_banner.py [--out PATH]
+python hardware/render_assembly_reference.py [--out PATH]
 ```
 
 Run the model builder first when CAD or bought-part geometry changes; the other two scripts render
-from the same RANGE 3D model. See [hardware documentation](../hardware/README.md).
+from the same RANGE 3D model. `build_view_model.py` has no options.
+`render_coaster_banner.py --out PATH` defaults to `docs/coaster-banner.png`;
+`render_assembly_reference.py --out PATH` defaults to `docs/robot_assembly.png`.
+See [hardware documentation](../hardware/README.md).
+
+### Simulator and documentation maintenance generators
+
+These generate simulator assets or documentation figures. They are not needed to run a robot.
+
+```powershell
+python sim/domain_randomization.py [--n N] [--schema]
+python sim/gen_urdf.py
+python sim/gen_usd.py
+python sim/gen_arena_sdf.py
+python docs/figures/make_step_figures.py [--seed N] [--sensor lidar|sonar]
+```
+
+| Command | Options and defaults |
+| --- | --- |
+| `sim/domain_randomization.py` | `--n N`: print N sampled configurations, default `0`; `--schema`: print the parameter schema, default off. |
+| `sim/gen_urdf.py` | No options. Regenerates the URDF robot description. |
+| `sim/gen_usd.py` | No options. Regenerates the USD robot asset; requires the USD package. |
+| `sim/gen_arena_sdf.py` | No options. Regenerates the Gazebo arena asset. |
+| `docs/figures/make_step_figures.py` | `--seed N`: simulation seed, default `10000`; `--sensor lidar|sonar`: model for figures, default `lidar`. |
 
 ## 7. Tests and help
 
