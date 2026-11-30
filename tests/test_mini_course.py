@@ -7,6 +7,7 @@ import support  # noqa: F401
 import course  # noqa: E402
 import footprint  # noqa: E402
 from env import AvoidEnv  # noqa: E402
+from render_course_map import build_hero_course  # noqa: E402
 from navigator import Navigator  # noqa: E402
 from src.robot.range_view import RangeView  # noqa: E402
 from src.robot import run_trial  # noqa: E402
@@ -25,6 +26,15 @@ class MiniCourse(unittest.TestCase):
                                hero.spawn[0] / hero.length_m)
         self.assertAlmostEqual(self.spec.spawn[1] / self.spec.width_m,
                                hero.spawn[1] / hero.width_m)
+
+    def test_hero_reference_uses_even_inches(self):
+        layout, _ = build_hero_course()
+        self.assertAlmostEqual(layout.spawn_x, course.STANDARD_COURSE.spawn[0])
+        self.assertAlmostEqual(layout.spawn_y, course.STANDARD_COURSE.spawn[1])
+        self.assertAlmostEqual(math.degrees(layout.spawn_heading_rad),
+                               course.STANDARD_COURSE.spawn[2])
+        self.assertAlmostEqual(layout.spawn_x * 39.3701 % 2, 0.0, places=3)
+        self.assertAlmostEqual(layout.spawn_y * 39.3701 % 2, 0.0, places=3)
 
     def test_navigator_uses_the_mini_bounds_and_goal(self):
         nav = Navigator("lidar", room_size=(self.spec.length_m, self.spec.width_m),

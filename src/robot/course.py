@@ -62,7 +62,9 @@ def match_beam_half_deg(sensor: str) -> float:
 # An example start spot from the build plan. It is NOT the only allowed spot. Any point
 # in the open area at least 0.2 m from every cone and from the target is allowed. The run
 # sheet gives a start spot for each run, so the start is controlled and recorded.
-EXAMPLE_SPAWN = (1.35, 3.28, 0.0)    # x, y, heading in degrees
+# Fixed simulator reference: 4 ft 6 in along X and 10 ft 10 in along Y, so the
+# position can be marked directly with a tape measure. Values are x, y, heading in degrees.
+EXAMPLE_SPAWN = (1.3716, 3.3020, 0.0)
 
 
 @dataclass(frozen=True)

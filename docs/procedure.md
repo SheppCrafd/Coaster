@@ -149,7 +149,7 @@ python sim/render_course_map.py --mini --out docs/figures/mini_course_map.png
 | 6 | 2.36 m (7 ft 9 in) | 1.31 m (4 ft 4 in) |
 | 7 | 2.57 m (8 ft 5 in) | 0.34 m (1 ft 1 in) |
 
-The marked mini start is **X = 0.675 m, Y = 1.640 m, facing toward +X**. It has the same relative
+The marked mini start is **X = 0.686 m, Y = 1.651 m, facing toward +X**. It has the same relative
 X/Y position as the standard-course reference start. Use this same marked start
 for every mini-course scored run; it keeps the two sensor conditions fair and makes the small
 course repeatable. Run it in the simulator with `--mini-course`, and on the Pi with the same option:

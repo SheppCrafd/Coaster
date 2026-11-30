@@ -16,6 +16,7 @@ import argparse
 import math
 import os
 import sys
+from dataclasses import replace
 
 sys.path.insert(0, os.path.dirname(__file__))   # course_generator.py sits next to this file
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src", "robot"))
@@ -100,6 +101,13 @@ def build_hero_course(seed: int = 0) -> tuple[CourseLayout, CourseGeneratorCfg]:
         while True:
             layout = generate_course(s, cfg)
             rounded = _round_layout_to_inch(layout)
+            hx, hy, hdeg = robot_course.STANDARD_COURSE.spawn
+            rounded = replace(
+                rounded,
+                spawn_x=hx,
+                spawn_y=hy,
+                spawn_heading_rad=math.radians(hdeg),
+            )
             ok, reason = validate_layout(rounded, cfg)
             if ok:
                 return rounded, cfg
