@@ -8,7 +8,7 @@ the mini 10 by 6 ft course with 7 cones. Do not mix profiles in a result table. 
 explicitly says otherwise, the details below describe the standard course; the mini dimensions,
 coordinates, and marked start are in [`mini-course.md`](mini-course.md).
 
-![Standard Coaster course map](course_map.png)
+![Standard Coaster course map](figures/course_map.png)
 
 ## 1. The question
 

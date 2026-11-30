@@ -3,13 +3,13 @@
 This page follows the robot's program through every step, from a distance reading coming off the
 spinning sensor to the power sent to the wheels, in plain words and with pictures.
 
-**Every picture here comes from the robot's real code.** `docs/figures/make_step_figures.py` runs the same
+**Every picture here comes from the robot's real code.** `docs/figures/scripts/make_step_figures.py` runs the same
 `navigator.py`, `perception.py` and `localize.py` files that the Pi runs, on one simulated run (LiDAR,
 seed 10000), and draws what each step produced. Nothing is a hand-drawn sketch. If the code changes, run the
 script again and the pictures change with it:
 
 ```
-.venv-rl\Scripts\python.exe docs/figures/make_step_figures.py
+.venv-rl\Scripts\python.exe docs/figures/scripts/make_step_figures.py
 ```
 
 **One note before we start: which part turns?** Two things on the robot spin, and only one of them is told what

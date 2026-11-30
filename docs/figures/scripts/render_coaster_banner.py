@@ -15,7 +15,7 @@ import trimesh
 from PIL import Image, ImageDraw, ImageFont
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 MODEL = ROOT / "src" / "robot" / "range3d" / "robot.glb"
 DEFAULT_OUTPUT = ROOT / "docs" / "coaster-banner.png"
 BLACK = "#000000"

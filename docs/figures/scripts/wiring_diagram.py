@@ -15,7 +15,7 @@ The wire colours:
     the LD19). Match those by the pin name printed on the part, never by colour.
 
 How to use it:
-    python hardware/wiring_diagram.py --out docs/wiring_diagram.png
+    python docs/figures/scripts/wiring_diagram.py --out docs/figures/wiring_diagram.png
 """
 
 from __future__ import annotations
@@ -354,8 +354,8 @@ def render_schematic(out_path: str) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default="docs/wiring_diagram.png")
-    ap.add_argument("--schematic-out", default="docs/wiring_schematic.png")
+    ap.add_argument("--out", default="docs/figures/wiring_diagram.png")
+    ap.add_argument("--schematic-out", default="docs/figures/wiring_schematic.png")
     args = ap.parse_args()
     render(args.out)
     render_schematic(args.schematic_out)

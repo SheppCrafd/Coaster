@@ -69,7 +69,7 @@ python hardware/verify_assembly.py   # every check must say PASS
 
 Every part prints in the position it is saved in, without supports.
 
-![The robot with each sensor module, and the printed parts](../docs/robot_assembly.png)
+![The robot with each sensor module, and the printed parts](../docs/figures/robot_assembly.png)
 
 `FIT_REPORT.md` lists each part's size, volume and weight.
 
@@ -254,7 +254,7 @@ The course layout is in [`docs/procedure.md`](../docs/procedure.md#the-course).
 The slope matters. The simulation models each cone as exactly this shape, so the sensors see the cone's width at their
 own height (about 70 mm at 101 mm). `hardware/verify_fit.py` checks that the simulation's slope matches `params.py`. If you
 change any cone size, change it in `sensorbot.scad` and in `params.py`, redraw the course map
-(`python sim/render_course_map.py --hero --out docs/course_map.png`), and run the simulation again.
+(`python sim/render_course_map.py --hero --out docs/figures/course_map.png`), and run the simulation again.
 
 ### Printing
 

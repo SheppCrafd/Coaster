@@ -37,11 +37,11 @@ You build one fixed course and use it for every run. Its layout comes from
 build. The same numbers are in `src/robot/course.py`, which the robot's program and the simulation
 both read.
 
-![course map](course_map.png)
+![course map](figures/course_map.png)
 
 To redraw the map, run this on your laptop:
 ```powershell
-python sim/render_course_map.py --hero --out docs/course_map.png
+python sim/render_course_map.py --hero --out docs/figures/course_map.png
 ```
 
 ### The target
@@ -131,12 +131,12 @@ these marks, and describe the smaller arena as a limit on what the result proves
 Measure X along the 10 ft length and Y across the 6 ft width, from the low-X, low-Y corner. Put the
 target centre at **X = 2.794 m (9 ft 2 in), Y = 0.914 m (3 ft)**. Put the seven cone centres here:
 
-![mini course map](mini_course_map.png)
+![mini course map](figures/mini_course_map.png)
 
 Regenerate the drawing from the exact code coordinates with:
 
 ```powershell
-python sim/render_course_map.py --mini --out docs/mini_course_map.png
+python sim/render_course_map.py --mini --out docs/figures/mini_course_map.png
 ```
 
 | # | X | Y |

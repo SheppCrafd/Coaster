@@ -8,7 +8,7 @@ work, and the course.
 An experimental Gazebo Harmonic and ROS 2 package (`sim/ros2_ws/`) provides a separate 3-D
 integration path. It does not use the active navigation stack and is not a validation target.
 
-![Standard course used by the simulator](course_map.png)
+![Standard course used by the simulator](figures/course_map.png)
 
 ## Purpose
 

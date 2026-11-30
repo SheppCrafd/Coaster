@@ -14,7 +14,7 @@ rl/view_web.py             turns simulated runs into a web page that you can pla
 domain_randomization.py    the random physical factors and their ranges
                            (python sim/domain_randomization.py --schema)
 course_generator.py        makes cone courses by computer (the standard course comes from it)
-render_course_map.py       draws docs/course_map.png and prints the measurements for building the course
+render_course_map.py       draws course maps and prints the measurements for building the course
 gen_urdf.py                makes the robot's description file from hardware/params.py (for Gazebo)
 gen_usd.py                 makes an OpenUSD model of the robot from hardware/params.py (for Isaac Sim)
 gen_arena_sdf.py           makes the course as a Gazebo world

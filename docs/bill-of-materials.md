@@ -1,6 +1,6 @@
 # The parts list (bill of materials)
 
-![Coaster assembly render](robot_assembly.png)
+![Coaster assembly render](figures/robot_assembly.png)
 
 The assembly render above is the physical reference for the shared chassis and its removable sensor modules.
 

@@ -5,13 +5,13 @@ Test each part before you add the next: a wiring mistake is much easier to find 
 one thing is connected. `BUILD.md` is the checklist for the whole project; this guide
 has the detail for each step.
 
-![Coaster wiring schematic](wiring_schematic.png)
+![Coaster wiring schematic](figures/wiring_schematic.png)
 
 Start with the system schematic to understand the power and signal paths, then use the numbered connections in [wiring.html](wiring.html) while building.
 
-The wiring is drawn in `docs/wiring_diagram.png`: one numbered wire per row (W1 to W48),
+The wiring is drawn in `docs/figures/wiring_diagram.png`: one numbered wire per row (W1 to W48),
 with the pin it starts on, its colour, and the pin it ends on. `docs/wiring.html` shows
-the same wiring as tables. To redraw the picture, run `python hardware/wiring_diagram.py`.
+the same wiring as tables. To redraw the picture, run `python docs/figures/scripts/wiring_diagram.py`.
 Section 9 at the end lists the commands for the computer simulation and the checks you run
 on your laptop.
 

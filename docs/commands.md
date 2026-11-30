@@ -230,7 +230,7 @@ python hardware/build_stl.py [--jobs N]
 python hardware/build_plates.py
 python hardware/verify_fit.py
 python hardware/verify_assembly.py
-python hardware/wiring_diagram.py [--out PATH] [--schematic-out PATH]
+python docs/figures/scripts/wiring_diagram.py [--out PATH] [--schematic-out PATH]
 python sim/render_course_map.py [--hero|--mini] [--seed N] [--out PATH]
 ```
 
@@ -240,7 +240,7 @@ python sim/render_course_map.py [--hero|--mini] [--seed N] [--out PATH]
 | `hardware/build_plates.py` | No options. Arranges generated STLs on printable plates. |
 | `hardware/verify_fit.py` | No options. Checks geometry and simulator/CAD agreement. |
 | `hardware/verify_assembly.py` | No options. Checks the build order. |
-| `hardware/wiring_diagram.py` | `--out PATH`: numbered wiring sheet, default `docs/wiring_diagram.png`; `--schematic-out PATH`: wiring schematic, default `docs/wiring_schematic.png`. |
+| `docs/figures/scripts/wiring_diagram.py` | `--out PATH`: numbered wiring sheet, default `docs/figures/wiring_diagram.png`; `--schematic-out PATH`: wiring schematic, default `docs/figures/wiring_schematic.png`. |
 | `sim/render_course_map.py` | `--seed N`: layout seed, default `0`; mutually exclusive `--hero` or `--mini`: fixed standard or mini course, default neither (seeded generated layout); `--out PATH`: PNG destination, default `course_map.png`. |
 
 `wiring_diagram.py` regenerates the numbered sheet and system schematic used by
@@ -250,14 +250,14 @@ These less-frequent asset commands regenerate the README/docs visuals from their
 
 ```powershell
 .venv-rl\Scripts\python.exe hardware/build_view_model.py
-python hardware/render_coaster_banner.py [--out PATH]
-python hardware/render_assembly_reference.py [--out PATH]
+python docs/figures/scripts/render_coaster_banner.py [--out PATH]
+python docs/figures/scripts/render_assembly_reference.py [--out PATH]
 ```
 
 Run the model builder first when CAD or bought-part geometry changes; the other two scripts render
 from the same RANGE 3D model. `build_view_model.py` has no options.
 `render_coaster_banner.py --out PATH` defaults to `docs/coaster-banner.png`;
-`render_assembly_reference.py --out PATH` defaults to `docs/robot_assembly.png`.
+`render_assembly_reference.py --out PATH` defaults to `docs/figures/robot_assembly.png`.
 See [hardware documentation](../hardware/README.md).
 
 ### Simulator and documentation maintenance generators
@@ -269,7 +269,7 @@ python sim/domain_randomization.py [--n N] [--schema]
 python sim/gen_urdf.py
 python sim/gen_usd.py
 python sim/gen_arena_sdf.py
-python docs/figures/make_step_figures.py [--seed N] [--sensor lidar|sonar]
+python docs/figures/scripts/make_step_figures.py [--seed N] [--sensor lidar|sonar]
 ```
 
 | Command | Options and defaults |
@@ -278,7 +278,7 @@ python docs/figures/make_step_figures.py [--seed N] [--sensor lidar|sonar]
 | `sim/gen_urdf.py` | No options. Regenerates the URDF robot description. |
 | `sim/gen_usd.py` | No options. Regenerates the USD robot asset; requires the USD package. |
 | `sim/gen_arena_sdf.py` | No options. Regenerates the Gazebo arena asset. |
-| `docs/figures/make_step_figures.py` | `--seed N`: simulation seed, default `10000`; `--sensor lidar|sonar`: model for figures, default `lidar`. |
+| `docs/figures/scripts/make_step_figures.py` | `--seed N`: simulation seed, default `10000`; `--sensor lidar|sonar`: model for figures, default `lidar`. |
 
 ## 7. Tests and help
 

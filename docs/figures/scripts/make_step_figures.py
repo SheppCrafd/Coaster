@@ -5,7 +5,7 @@ Every picture comes from the robot's REAL code (navigator.py, perception.py, loc
 running on one simulated run (sim/rl/world2d.py), not from hand-drawn sketches. Run it again
 after changing the code and the pictures update to match.
 
-    .venv-rl\\Scripts\\python.exe docs/figures/make_step_figures.py
+    .venv-rl\\Scripts\\python.exe docs/figures/scripts/make_step_figures.py
     (optional: --seed N  --sensor lidar|sonar)
 
 Writes PNG files to docs/figures/step/.
@@ -23,7 +23,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt                       # noqa: E402
 from matplotlib.patches import Circle, Rectangle, Wedge, FancyArrowPatch, FancyBboxPatch  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "sim" / "rl"))
 sys.path.insert(0, str(ROOT / "src" / "robot"))
 
@@ -41,7 +41,7 @@ from localize import (SpinLocalizer, TrackingLocalizer, track_step, apply_T,  # 
                       speed_cap_from_conf, SPIN_SECONDS)
 from world2d import DT_NOM                             # noqa: E402
 
-OUT = Path(__file__).resolve().parent / "step"
+OUT = Path(__file__).resolve().parents[1] / "step"
 
 # One colour per idea, used the same way in every picture.
 C_WALL = "#4a5568"

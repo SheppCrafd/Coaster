@@ -10,9 +10,9 @@ import trimesh
 from PIL import Image, ImageDraw, ImageFont
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 MODEL = ROOT / "src" / "robot" / "range3d" / "robot.glb"
-DEFAULT_OUTPUT = ROOT / "docs" / "robot_assembly.png"
+DEFAULT_OUTPUT = ROOT / "docs" / "figures" / "robot_assembly.png"
 PANEL_WIDTH, PANEL_HEIGHT = 1050, 760
 BASE_GROUPS = {"chassis", "kit", "wheel_l", "wheel_r"}
 

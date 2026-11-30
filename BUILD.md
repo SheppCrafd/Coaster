@@ -161,7 +161,7 @@ Follow the building order in `hardware/README.md`. It lists every screw and its 
 ## Phase 3: wire it, test it, and measure it
 
 ### 3.1 Wire it
-The wiring diagram is `docs/wiring_diagram.png`, with the same wiring as tables in
+The wiring diagram is `docs/figures/wiring_diagram.png`, with the same wiring as tables in
 `docs/wiring.html`. The full instructions are in `docs/build-guide.md`, sections 2 to 5.
 Run the wires along the two channels at the sides of the body. Plug the Pi's wires in before the roof goes on (step 8 of the building order in `hardware/README.md`).
 - [ ] **Power.** Battery pack to the motor driver's `+12V` and `GND`. Power bank to the Pi's USB-C socket. **Join all the grounds together** (battery minus, motor driver `GND`, and the Pi's `GND`).

@@ -5,7 +5,7 @@ walls, cone type, target, control code, scoring procedure, and sensor interchang
 course. It supports a valid sensor comparison **only when every benchmark run uses this same mini
 layout**. Do not combine mini-course and standard-course data in one result table.
 
-![Mini course map](mini_course_map.png)
+![Mini course map](figures/mini_course_map.png)
 
 ## Build it
 
@@ -15,7 +15,7 @@ the target. Start at X = 0.40 m, Y = 0.914 m, facing +X for every mini-course ru
 a physical straight drive to the target, so the robot must plan a route.
 
 ```powershell
-python sim/render_course_map.py --mini --out docs/mini_course_map.png
+python sim/render_course_map.py --mini --out docs/figures/mini_course_map.png
 ```
 
 ## Run it fairly

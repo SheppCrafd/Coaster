@@ -17,8 +17,8 @@ Coaster is an open mobile-robot platform for building, simulating, and evaluatin
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/robot_assembly.png" alt="Coaster robot assembly render"><br><sub>Shared chassis with exchangeable sensor modules.</sub></td>
-    <td width="50%"><img src="docs/course_map.png" alt="Standard Coaster course map"><br><sub>Standard 20 ft × 12 ft course and goal.</sub></td>
+    <td width="50%"><img src="docs/figures/robot_assembly.png" alt="Coaster robot assembly render"><br><sub>Shared chassis with exchangeable sensor modules.</sub></td>
+    <td width="50%"><img src="docs/figures/course_map.png" alt="Standard Coaster course map"><br><sub>Standard 20 ft × 12 ft course and goal.</sub></td>
   </tr>
 </table>
 
@@ -85,8 +85,8 @@ Open `http://robot.local:8080` from a device on the same network. This starts th
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/course_map.png" alt="Standard 20 foot by 12 foot course"><br><sub><b>Standard course.</b> A 20 ft × 12 ft arena with 14 cones and variable starts.</sub></td>
-    <td width="50%"><img src="docs/mini_course_map.png" alt="Mini 10 foot by 6 foot course"><br><sub><b>Mini course.</b> A 10 ft × 6 ft fixed-start arena with seven asymmetric cones.</sub></td>
+    <td width="50%"><img src="docs/figures/course_map.png" alt="Standard 20 foot by 12 foot course"><br><sub><b>Standard course.</b> A 20 ft × 12 ft arena with 14 cones and variable starts.</sub></td>
+    <td width="50%"><img src="docs/figures/mini_course_map.png" alt="Mini 10 foot by 6 foot course"><br><sub><b>Mini course.</b> A 10 ft × 6 ft fixed-start arena with seven asymmetric cones.</sub></td>
   </tr>
 </table>
 
@@ -105,7 +105,7 @@ The navigation loop runs at a 50 Hz target rate. It starts with a stationary sen
 ## Hardware and wiring
 
 <p align="center">
-  <a href="docs/wiring.html"><img src="docs/wiring_schematic.png" alt="Coaster wiring schematic" width="100%"></a>
+  <a href="docs/wiring.html"><img src="docs/figures/wiring_schematic.png" alt="Coaster wiring schematic" width="100%"></a>
 </p>
 
 The [interactive wiring reference](docs/wiring.html) starts with the system schematic and follows it with the 48 numbered physical connections, including pin labels and wire colours. Use the [bill of materials](docs/bill-of-materials.md) and [build guide](docs/build-guide.md) together with it.
