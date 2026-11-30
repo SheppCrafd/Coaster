@@ -49,6 +49,7 @@ on. Words you may not know are explained in the "Glossary" at the end.
 
 ### 0.1 Read
 - [ ] `README.md` (what this project is)
+- [ ] `docs/commands.md` (Pi setup first, then every normal command and its options)
 - [ ] `docs/experiment-design.md` (what the experiment tests, and why it changes only one thing)
 - [ ] `docs/bill-of-materials.md` (what to buy)
 - [ ] `docs/procedure.md`, the "Safety" section at the end (the laser, the batteries, and the moving robot)

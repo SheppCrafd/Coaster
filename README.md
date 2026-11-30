@@ -36,6 +36,7 @@ Coaster is an open mobile-robot platform for building, simulating, and evaluatin
 | --- | --- |
 | Build the robot from parts | [BUILD.md](BUILD.md) |
 | Check wiring before power-on | [Wiring schematic and numbered sheet](docs/wiring.html) |
+| Find any command and its options | [Command reference](docs/commands.md) |
 | Run the simulation | [Simulation guide](docs/simulation.md) |
 | Use the compact arena | [Mini-course guide](docs/mini-course.md) |
 | Understand localization and planning | [How Coaster works](docs/how-it-works.md) |
