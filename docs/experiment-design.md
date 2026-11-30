@@ -8,6 +8,8 @@ the mini 10 by 6 ft course with 7 cones. Do not mix profiles in a result table. 
 explicitly says otherwise, the details below describe the standard course; the mini dimensions,
 coordinates, and marked start are in [`mini-course.md`](mini-course.md).
 
+![Standard Coaster course map](course_map.png)
+
 ## 1. The question
 
 How does the **type of sensor** (a 360° laser distance sensor, "LiDAR", or a 360° spinning ultrasonic sound sensor, "sonar")
@@ -196,7 +198,7 @@ tests are simple ones that compare two groups.
 | To diagnose problems | `scan_latency_ms`, `time_s`, the achieved steps per second | the average ± the spread for each sensor | a table |
 | Real compared with simulation | the real `collision` and `min_clearance_cm` against `rl_eval.csv` (random, and `--pinned`) | an overlay, and a confidence interval for the difference in the means | how many standard deviations the real result lies from the average of the randomly varied simulation, for each sensor |
 
-**The strength of the test, and its limits, to state in the write-up.** Thirty in each group can detect a large gap in collision rate (about 15% against about 55% at a
+**Test strength and scope limits.** Thirty in each group can detect a large gap in collision rate (about 15% against about 55% at a
 power of 0.8), but not a small one. A result that is not significant means "no large effect was found", not "no difference". Name every factor that was not controlled: wheel
 slip, a build-up of floor dust, battery sag inside the 7.2 to 8.0 V band, and the spinning head making the ultrasonic scan slower (about 0.8 s a turn against about 0.1 s). That
 last one is a real property of the sensor as it is used, so report the measured delay and do not hide it. The result applies to **this one course**. A different mix of obstacles

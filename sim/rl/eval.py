@@ -60,6 +60,7 @@ import numpy as np                                          # noqa: E402
 from env import AvoidEnv                                    # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src", "robot"))
 import course                                                 # noqa: E402
+from logging_config import add_logging_arguments, configure_logging  # noqa: E402
 from navigator import Navigator                              # noqa: E402  (SHARED with policy_runner)
 from perception import ConeMap                               # noqa: E402  (SHARED too)
 from localize import (STARTUP_CONF_MIN, STARTUP_MAX_WINDOWS, STARTUP_MAX_TURNS, STARTUP_TURN_DEG,
@@ -237,10 +238,14 @@ def main() -> None:
     ap.add_argument("--wheels-up", action="store_true", help="confirm the robot is supported with its wheels clear of the floor")
     ap.add_argument("--max-v", type=float, default=0.06, help="physical motor speed limit in m/s")
     ap.add_argument("--max-w", type=float, default=0.35, help="physical turn-rate limit in rad/s")
+    add_logging_arguments(ap)
     args = ap.parse_args()
     if args.mini_course and args.course != "hero":
         ap.error("--mini-course cannot be combined with --course random or --course heldout")
     course_mode = "mini" if args.mini_course else args.course
+    logger = configure_logging(level=args.log_level, log_file=args.log_file)
+    logger.info("simulation evaluation started | sensor=%s course=%s episodes=%d seed0=%d",
+                args.sensor, course_mode, args.episodes, args.seed0)
 
     import atexit
     import time
@@ -334,6 +339,8 @@ def main() -> None:
                 "notes": "rl localization_failed",
             })
             print(f"[{ep + 1}/{args.episodes}] seed {args.seed0 + ep}  localization_failed", flush=True)
+            logger.warning("episode finished | episode=%d seed=%d outcome=localization_failed",
+                           ep + 1, args.seed0 + ep)
             continue
         x, y, yaw, _loc_conf = resolved
         w.ox, w.oy, w.oyaw = x, y, yaw     # set the world's own position counter to the position that was found.
@@ -447,6 +454,8 @@ def main() -> None:
         print(f"[{ep + 1}/{args.episodes}] seed {args.seed0 + ep}  {outcome:<10} "
               f"{info.get('t_s', 0.0):5.1f} s  clear {rows[-1]['min_clearance_cm']} cm  "
               f"running {ok}/{len(rows)}", flush=True)
+        logger.info("episode finished | episode=%d seed=%d outcome=%s elapsed_s=%.2f",
+                    ep + 1, args.seed0 + ep, outcome, info.get("t_s", 0.0))
 
     with outp.open("a", newline="", encoding="utf-8") as f:
         wtr = csv.DictWriter(f, fieldnames=FIELDS)
@@ -464,6 +473,8 @@ def main() -> None:
           f"  cleared {cleared/n:.1%}  collision {coll/n:.1%}  "
           f"out-of-bounds {oob/n:.1%}  timeout {to/n:.1%}  "
           f"localization_failed {locf/n:.1%}  -> {outp}")
+    logger.info("simulation evaluation saved | output=%s episodes=%d cleared=%d collisions=%d",
+                outp, n, cleared, coll)
 
 
 if __name__ == "__main__":

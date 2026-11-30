@@ -88,7 +88,7 @@ _REACT_AGE = 60
 _REACT_FWD_ARC = math.radians(30.0)
 # These were widened from 0.26, 0.13 and 0.30, based on a measurement. A reaction distance
 # that never changes quietly assumes the beam re-checks the gap often enough to react in
-# time. A wide, slow-sweeping sensor does not. We traced a real ultrasonic collision where the
+# time. A wide, slow-sweeping sensor does not. An ultrasonic collision can occur when the
 # true gap shrank smoothly from 9 cm to 0 over a full second, and the safety layer never fired.
 # The reason was that the direction towards the cone had not been freshly swept. More stand-off
 # distance buys back that lost reaction time for both sensors. (The LiDAR already had room to spare.)

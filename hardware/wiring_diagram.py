@@ -281,10 +281,84 @@ def render(out_path: str) -> None:
     print(f"Saved {out_path}  ({total_wires} wires)")
 
 
+def render_schematic(out_path: str) -> None:
+    """Draw a readable system wiring schematic before the pin-by-pin sheet."""
+    fig, ax = plt.subplots(figsize=(16, 10), facecolor="white")
+    ax.set_xlim(0, 16)
+    ax.set_ylim(0, 10)
+    ax.axis("off")
+
+    boxes = {
+        "motor_battery": (0.5, 8.3, 2.4, 0.75, "2 x 18650 pack\n7.4 V motor supply"),
+        "usb": (0.5, 6.45, 2.4, 0.75, "USB power bank\nPi supply only"),
+        "kill": (3.35, 8.3, 1.5, 0.75, "kill\nswitch"),
+        "pi": (6.0, 5.9, 3.0, 2.1, "Raspberry Pi 4\nGPIO / I2C / UART"),
+        "breadboard": (6.0, 2.5, 3.0, 1.25, "breadboard rails\n+5 V  |  +3.3 V  |  GND"),
+        "driver": (6.0, 8.25, 3.0, 0.8, "L298N motor driver"),
+        "left_motor": (11.4, 8.9, 2.65, 0.55, "left drive motor"),
+        "right_motor": (11.4, 8.05, 2.65, 0.55, "right drive motor"),
+        "encoders": (11.4, 6.55, 2.65, 0.85, "wheel encoders\n3.3 V logic"),
+        "i2c": (11.4, 5.0, 2.65, 0.95, "MPU-6050 + AS5600\nshared I2C bus"),
+        "servo": (11.4, 3.75, 2.65, 0.55, "FS90R turret servo"),
+        "sonar": (11.4, 1.45, 2.65, 1.35, "HC-SR04 + slip ring\nTRIG: GPIO 23\nECHO divider: GPIO 24"),
+        "lidar": (11.4, 0.35, 2.65, 0.55, "LD19 LiDAR\nUART RX: GPIO 15"),
+    }
+
+    def box(key: str, *, hot: bool = False) -> None:
+        x, y, width, height, label = boxes[key]
+        patch = mpatches.FancyBboxPatch(
+            (x, y), width, height, boxstyle="round,pad=0.08,rounding_size=0.12",
+            facecolor="#fff1dc" if hot else "#f5f4ee", edgecolor="#30302d", linewidth=1.5,
+        )
+        ax.add_patch(patch)
+        ax.text(x + width / 2, y + height / 2, label, ha="center", va="center", fontsize=9,
+                color=INK, fontweight="bold" if key in ("pi", "driver") else "normal", **MONO)
+
+    def wire(points, colour: str, label: str, *, style: str = "-") -> None:
+        xs, ys = zip(*points)
+        ax.plot(xs, ys, color=COLOURS[colour], linewidth=3.2, solid_capstyle="round", linestyle=style, zorder=0)
+        mx, my = points[len(points) // 2]
+        ax.text(mx, my + 0.13, label, ha="center", va="bottom", fontsize=7.2, color=COLOURS[colour], **MONO)
+
+    for key in boxes:
+        box(key, hot=key in ("motor_battery", "driver"))
+
+    wire([(2.9, 8.68), (3.35, 8.68)], "red", "+ motor")
+    wire([(4.85, 8.68), (6.0, 8.68)], "red", "VMS")
+    wire([(2.9, 8.42), (5.35, 8.42), (5.35, 3.1), (6.0, 3.1)], "black", "shared ground")
+    wire([(2.9, 6.83), (5.15, 6.83), (5.15, 6.95), (6.0, 6.95)], "usb", "USB-C")
+    wire([(7.5, 5.9), (7.5, 3.75)], "red", "+5 V / +3.3 V / GND")
+    wire([(7.5, 8.0), (7.5, 8.25)], "grey", "PWM + direction")
+    wire([(9.0, 8.75), (11.4, 9.17)], "as supplied", "OUT1 / OUT2", style=(0, (5, 3)))
+    wire([(9.0, 8.55), (11.4, 8.32)], "as supplied", "OUT3 / OUT4", style=(0, (5, 3)))
+    wire([(9.0, 6.9), (11.4, 6.98)], "green", "GPIO 16, 20, 21, 26")
+    wire([(9.0, 6.4), (11.4, 5.48)], "blue", "SDA GPIO 2")
+    wire([(9.0, 6.2), (11.4, 5.23)], "yellow", "SCL GPIO 3")
+    wire([(9.0, 3.15), (10.3, 3.15), (10.3, 4.02), (11.4, 4.02)], "orange", "5 V / GND")
+    wire([(9.0, 6.1), (10.7, 6.1), (10.7, 4.02), (11.4, 4.02)], "orange", "GPIO 25")
+    wire([(9.0, 3.0), (10.3, 3.0), (10.3, 2.15), (11.4, 2.15)], "red", "5 V / GND")
+    wire([(9.0, 6.55), (10.65, 6.55), (10.65, 2.38), (11.4, 2.38)], "green", "TRIG GPIO 23")
+    wire([(9.0, 6.35), (10.92, 6.35), (10.92, 1.75), (11.4, 1.75)], "purple", "ECHO GPIO 24 via divider")
+    wire([(9.0, 2.75), (10.3, 2.75), (10.3, 0.62), (11.4, 0.62)], "red", "5 V / GND")
+    wire([(9.0, 6.75), (10.95, 6.75), (10.95, 0.78), (11.4, 0.78)], "yellow", "UART RX GPIO 15")
+
+    ax.text(0.5, 9.75, "COASTER WIRING SCHEMATIC", fontsize=18, fontweight="bold", color=INK, **MONO)
+    ax.text(0.5, 9.38, "Power paths, buses and GPIO connections. Follow the numbered sheet below for each physical jumper.",
+            fontsize=9.5, color=MUTED, **MONO)
+    ax.text(0.5, 0.02, "Red: +5 V / battery +     Orange: +3.3 V or servo signal     Black: ground     Blue/yellow: I2C     Dashed: supplied lead",
+            fontsize=8, color=MUTED, **MONO)
+    fig.savefig(out_path, dpi=180, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    print(f"Saved {out_path}  (system schematic)")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="docs/wiring_diagram.png")
-    render(ap.parse_args().out)
+    ap.add_argument("--schematic-out", default="docs/wiring_schematic.png")
+    args = ap.parse_args()
+    render(args.out)
+    render_schematic(args.schematic_out)
 
 
 if __name__ == "__main__":

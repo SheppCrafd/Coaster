@@ -333,15 +333,14 @@ class ConeMap:
         `known=True` means the position comes from the real course layout. It is trusted
         at once, and it LOCKS that entry's position. After that, a later noisy live detection
         only adds to its hit count and never moves it. Averaging an exact position with
-        every later noisy circle-fit estimate would slowly spoil it. We measured one cone
-        that was re-detected 26 times. With plain averaging it had still drifted about 12 cm
-        from its true position. That is enough to turn a path that was planned to be safe
+        every later noisy circle-fit estimate would slowly spoil it. Repeated partial detections
+        can make a plain average drift about 12 cm from a cone's true position. That is enough to turn a path that was planned to be safe
         into a real collision. A brand-new entry that is not yet known is still averaged
         normally as it collects detections. It still needs `confirm_hits` merges before
         `as_list()` (what the planner sees) includes it.
 
         A partial view of a cone (a shallow angle, or part of it hidden) pushes the circle
-        fit's centre and radius outward. We measured errors up to about 0.8 m from the true
+        fit's centre and radius outward. Errors can reach about 0.8 m from the true
         centre, far beyond `_merge`. Left alone, that would create a brand-new false entry right
         next to the real locked cone, instead of just adding a hit to it. In the viewer it
         shows as a solid blob of the largest radius, and it makes the planner detour around a

@@ -33,9 +33,14 @@ import argparse
 import sys
 from pathlib import Path
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
 import numpy as np
 import pandas as pd
 from scipy import stats
+from src.robot.logging_config import add_logging_arguments, configure_logging
 
 ALPHA = 0.05
 FIG_DIR = Path(__file__).parent / "figures"
@@ -244,8 +249,11 @@ def main() -> None:
                     help="run on the EXAMPLE rows; stamp every output SYNTHETIC PREVIEW")
     ap.add_argument("--sim-baseline", metavar="CSV", default=None,
                     help="simulator eval CSV for the sim-vs-real panel "
-                         "(else the published numbers baked into this script)")
+                         "(omit it to generate a hardware-only report)")
+    add_logging_arguments(ap)
     args = ap.parse_args()
+    logger = configure_logging(level=args.log_level, log_file=args.log_file)
+    logger.info("analysis started | csv=%s demo=%s sim_baseline=%s", args.csv, args.demo, args.sim_baseline)
 
     df = load(args.csv, demo=args.demo)
     n = df.groupby("sensor").size().to_dict()
@@ -311,11 +319,15 @@ def main() -> None:
         print(report.encode("ascii", "replace").decode("ascii"))
     SUMMARY_MD.write_text(report, encoding="utf-8")
     print(f"\nwrote {SUMMARY_MD}")
+    logger.info("analysis report written | output=%s rows=%d", SUMMARY_MD, len(df))
 
     try:
         make_figures(df, demo=args.demo)
     except Exception as e:  # noqa: BLE001
+        logger.exception("analysis figure generation failed")
         print(f"figure step skipped: {e}")
+    else:
+        logger.info("analysis figures written | output=%s", FIG_DIR)
 
 
 def make_figures(df: pd.DataFrame, demo: bool = False) -> None:

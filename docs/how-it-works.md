@@ -7,6 +7,8 @@ technical reference, and it uses the names of the files and the methods.
 For a step-by-step walk from one sensor reading to the next wheel command, with pictures drawn by the real
 code, see [one-step-explained.md](one-step-explained.md).
 
+![One navigation-cycle overview](figures/step/00_the_loop.png)
+
 ---
 
 ## Layer 0: one sentence

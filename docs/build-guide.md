@@ -5,6 +5,10 @@ Test each part before you add the next: a wiring mistake is much easier to find 
 one thing is connected. `BUILD.md` is the checklist for the whole project; this guide
 has the detail for each step.
 
+![Coaster wiring schematic](wiring_schematic.png)
+
+Start with the system schematic to understand the power and signal paths, then use the numbered connections in [wiring.html](wiring.html) while building.
+
 The wiring is drawn in `docs/wiring_diagram.png`: one numbered wire per row (W1 to W48),
 with the pin it starts on, its colour, and the pin it ends on. `docs/wiring.html` shows
 the same wiring as tables. To redraw the picture, run `python hardware/wiring_diagram.py`.
@@ -419,6 +423,13 @@ python -m src.robot.run_trial --sensor lidar --controller policy --session 0 --r
 ---
 
 ## 9. Laptop commands: simulator, CAD checks, tests
+
+### Logs
+
+Every Coaster command-line tool writes concise progress to the terminal and appends detailed,
+timestamped records to `runs/logs/coaster.log`. The log rotates automatically, retaining five
+1 MB files. Add `--log-level DEBUG` when diagnosing a problem, or set a custom destination with
+`--log-file path/to/log.txt`.
 
 These run in PowerShell on Windows. Background: [`simulation.md`](simulation.md).
 

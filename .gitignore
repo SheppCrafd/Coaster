@@ -46,5 +46,7 @@ range-viewer-*.png
 # Output from runs, and files from the 3D printer program and the 3D build
 runs/
 runs/tb/
+shard_*.csv
 *.3mf
+hardware/stl/*.FCBak
 hardware/build/

@@ -11,10 +11,11 @@ Run it on the Pi, on the floor. You need a 1 m line of tape and a thin upright t
 
 from __future__ import annotations
 
-import sys
+import argparse
 import time
 
 from . import sensors as S
+from .logging_config import add_logging_arguments, configure_logging
 from .motors import Drive, DRIVE_SPEED
 
 
@@ -246,14 +247,25 @@ STEPS = {"odometry": cal_odometry, "motors": cal_motors, "lidar": cal_lidar_offs
 
 
 def main() -> None:
-    which = sys.argv[1] if len(sys.argv) > 1 else "all"
+    parser = argparse.ArgumentParser(description="Calibrate Coaster hardware subsystems.")
+    parser.add_argument("step", nargs="?", default="all", choices=("all", *STEPS),
+                        help="calibration step to run")
+    add_logging_arguments(parser)
+    args = parser.parse_args()
+    which = args.step
+    logger = configure_logging(level=args.log_level, log_file=args.log_file)
+    logger.info("calibration started | step=%s", which)
     for name, fn in STEPS.items():
         if which in ("all", name):
             try:
+                logger.info("calibration step started | step=%s", name)
                 fn()
+                logger.info("calibration step completed | step=%s", name)
             except KeyboardInterrupt:
+                logger.warning("calibration step skipped | step=%s", name)
                 print("  (skipped)")
     print("\nPaste the printed constants into the files shown, then re-run the selftests.")
+    logger.info("calibration finished | step=%s", which)
 
 
 if __name__ == "__main__":

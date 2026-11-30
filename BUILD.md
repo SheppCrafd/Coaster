@@ -74,9 +74,9 @@ In every new PowerShell window, start by switching the Python workspace on: `.ve
 - [ ] Callipers (for the `MEASURE` numbers), a wooden dowel or pencil (for the LiDAR calibration), super glue and electrical tape
 - [ ] The printer (Bambu Lab P1S) and 2 rolls of PLA, 1.75 mm. The full list of what you must own is in `docs/bill-of-materials.md`, "What you already own".
 
-### 0.4 If you run short of time
+### 0.4 Reduced benchmark option
 Cut things in this order. First, skip the optional Gazebo check. Second, do 20 runs per
-sensor (40 in total) and say in your write-up that the result is less certain. Third, do
+sensor (40 in total) and document the reduced statistical confidence in the evaluation note. Third, do
 15 runs per sensor, which is the least that gives a believable result.
 
 **Never cut:** the one fixed course, the validation check, scoring the videos without knowing
@@ -214,7 +214,7 @@ every measurement above is entered.
 
 ---
 
-## Phase 4: run the simulation and write down your prediction (on the laptop)
+## Phase 4: run and review the simulation (on the laptop)
 
 More detail is in `docs/simulation.md`. Run these from the top folder with `(.venv-rl)` on.
 - [ ] `python sim/rl/eval.py --sensor lidar --course random --episodes 200`, then the same line with `--sensor ultrasonic`
@@ -223,15 +223,15 @@ More detail is in `docs/simulation.md`. Run these from the top folder with `(.ve
       then the same line with `--sensor ultrasonic`.
 - [ ] `python hardware/verify_fit.py` (every check must pass)
 - [ ] `python hardware/verify_assembly.py` (every check must pass: it shows that the robot can be put together in the build order)
-- [ ] `python analysis/analyze.py sim/results/rl_eval.csv`. Write the results in your notebook as your prediction, **before you do any real runs**. That way you cannot change the prediction to fit the results.
+- [ ] `python analysis/analyze.py sim/results/rl_eval.csv`. Archive the resulting summary and charts as the simulation baseline before hardware benchmarking.
 - [ ] On the Pi: `python -m src.robot.policy_runner fake` should report about 50 Hz (50 updates a second)
 - [ ] Optional: the Gazebo check (`docs/simulation.md`, "Gazebo cross-check"). It needs Ubuntu, and its controller must be updated first.
 
-**Done when:** your prediction is in the notebook and the Pi holds about 50 updates a second.
+**Done when:** the simulation baseline is archived and the Pi holds about 50 updates a second.
 
 ---
 
-## Phase 5: a trial and then lock the code
+## Phase 5: validate and tag the configuration
 
 - [ ] Do 5 validation runs per sensor on the selected course, without needing to change any code
 - [ ] Check the speed and weight again after swapping a sensor module
@@ -243,7 +243,7 @@ More detail is in `docs/simulation.md`. Run these from the top folder with `(.ve
 
 ---
 
-## Phase 6: the 60 scored runs
+## Phase 6: run the benchmark suite
 
 Follow the checklist for each run in `docs/procedure.md`, every time.
 - [ ] Do sessions 1 to 6, with 10 runs in each, switching sensors in the order the run-order table gives
@@ -254,20 +254,20 @@ Follow the checklist for each run in `docs/procedure.md`, every time.
 
 ---
 
-## Phase 7: analyse and write up
+## Phase 7: analyze the benchmark dataset
 
-### 7.1 Score the videos without knowing the sensor
+### 7.1 Score captured runs without condition labels
 - [ ] Watch every video and fill in `collision`, `min_clearance_cm` and `reaction_dist_cm` in `data/runs.csv`. You must not know which sensor was used.
 - [ ] Only after that, join in the sensor list and fill in the `sensor` column.
 
 ### 7.2 Analyse
 - [ ] Run `pip install -r analysis/requirements.txt`, then `python analysis/analyze.py data/runs.csv`. It writes `analysis/summary.md` and the charts in `analysis/figures/`.
-- [ ] Compare the real results with your Phase 4 prediction. Say which part of the simulation best explains any difference.
+- [ ] Compare the hardware distribution with the Phase 4 simulation baseline. Document the model assumptions that best explain any difference.
 
-### 7.3 Write up
-- [ ] Write your results and discussion. State every limit: 30 runs per sensor, one course, one example of each sensor, and the turning ultrasonic head scanning more slowly.
+### 7.3 Publish the evaluation note
+- [ ] Prepare a concise evaluation note. State the scope limits: 30 runs per sensor, one course, one build of each sensor module, and the slower scan rate of the turning ultrasonic head.
 - [ ] Include `analysis/figures/collision_rate.png` and `clearance.png`
-- [ ] Keep `data/runs.csv` and `analysis/summary.md` with the write-up
+- [ ] Archive `data/runs.csv` and `analysis/summary.md` with the evaluation note
 
 ---
 
@@ -279,7 +279,7 @@ Follow the checklist for each run in `docs/procedure.md`, every time.
 - [ ] `data/runs.csv` has 60 real rows, and every battery reading was between 7.2 and 8.0 V
 - [ ] All videos were scored without knowing the sensor, and only then labelled
 - [ ] `analysis/analyze.py` makes both charts and `summary.md`
-- [ ] The write-up is finished and states every limit
+- [ ] The evaluation note is complete and states every scope limit
 - [ ] The total spend is written down in `docs/bill-of-materials.md` and is $300 or less
 
 ---

@@ -13,11 +13,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from robot import course, sensors
+from robot.logging_config import add_logging_arguments, configure_logging
 from robot.range_view import RangeView, send
 from robot.localize import SpinLocalizer, SPIN_SECONDS, STARTUP_CONF_MIN, STARTUP_MAX_WINDOWS
 
@@ -27,6 +29,7 @@ LIDAR_FRESHNESS_S = 0.25
 SONAR_FRESHNESS_S = 1.5 / sensors.SONAR_SPIN_HZ
 STREAM_DT_S = 0.02          # the robot's controller reads the stream 50 times a second; so does this
 PI_IPV4_ADDRESS = "10.0.0.177"
+LOG = logging.getLogger("robot.radar")
 
 
 def format_cloud(cloud, now: float, freshness_s: float, no_echo_cm: float):
@@ -126,6 +129,7 @@ class Radar:
                         self._last_ping_at = sampled_at
                     self._stopping.wait(0.005)
             except Exception as error:
+                LOG.exception("radar sensor error | sensor=%s", self.sensor_name)
                 print(f"{self.sensor_name} radar sensor error: {error}")
                 self._stopping.wait(0.1)
 
@@ -667,7 +671,9 @@ class Handler(BaseHTTPRequestHandler):
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sensor", choices=("lidar", "ultrasonic"))
+    add_logging_arguments(parser)
     args = parser.parse_args(argv)
+    logger = configure_logging(level=args.log_level, log_file=args.log_file)
 
     radar = Radar(args.sensor)
     server = None
@@ -675,16 +681,19 @@ def main(argv=None) -> None:
         server = ThreadingHTTPServer(("0.0.0.0", 8080), Handler)
         server.radar = radar
         radar.start()
+        logger.info("radar started | sensor=%s port=8080", args.sensor)
         print(f"{args.sensor.upper()} RADAR RUNNING ON PORT 8080")
         print(f"Open http://{PI_IPV4_ADDRESS}:8080 in your browser.")
         print("Press Ctrl+C to stop.")
         server.serve_forever()
     except KeyboardInterrupt:
+        logger.info("radar stopped by operator | sensor=%s", args.sensor)
         print("\nStopping radar...")
     finally:
         if server is not None:
             server.server_close()
         radar.close()
+        logger.info("radar closed | sensor=%s", args.sensor)
         print(f"{args.sensor.upper()} sensor closed.")
 
 

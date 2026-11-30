@@ -24,10 +24,9 @@ sits a little off because of build tolerances. On every control step it does thi
 At the start (once per run), the robot stands still for about SPIN_SECONDS while the sensor head
 sweeps. localize.SpinLocalizer compares that sweep with the known room rectangle and the known
 14-cone map. Matching against the walls alone gives the same answer after a half-turn (180
-degrees), and NO movement the robot makes by itself can settle which is which. We proved that,
-not just measured it (see the description at the top of localize.py). The known cone layout is not
-symmetric, so putting it into the same match settles the direction straight away. This
-The implementation is rule-based; see docs/how-it-works.md.
+degrees), and no movement the robot makes by itself can settle which is which. The known cone layout is not
+symmetric, so including it in the match settles the direction straight away. The implementation
+is rule-based; see docs/how-it-works.md.
 
 50 per second is a TARGET, not a guarantee. A standard Linux system on the Pi is not
 a "real-time" system. Two things stop a late step from quietly spoiling the run:
@@ -127,7 +126,7 @@ def _spin_acquire(sensor, drive, odo, sensor_name, spin_seconds=SPIN_SECONDS, lo
         dt = min(max(n0 - pt, DT_MIN), DT_MAX)
         pt = n0
         b, r = sensor.read_stream(dt)
-        loc.feed(b, r, 0.0, 0.0, 0.0)              # we do not know where we are: the position counter stays at (0, 0, 0) during the sweep
+        loc.feed(b, r, 0.0, 0.0, 0.0)              # position is unknown: the counter stays at (0, 0, 0) during the sweep
         slack = DT_NOM - (time.perf_counter() - n0)
         if slack > 0:
             time.sleep(slack)

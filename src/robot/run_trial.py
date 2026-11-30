@@ -18,6 +18,7 @@ import datetime as dt
 from pathlib import Path
 
 from . import course
+from .logging_config import add_logging_arguments, configure_logging
 
 CSV_PATH = Path(__file__).resolve().parents[2] / "data" / "runs.csv"
 FIELDS = ["run_id", "date", "session", "sensor", "controller", "lighting_lux",
@@ -59,18 +60,21 @@ def build_parser() -> argparse.ArgumentParser:
                     help="disable encoder-based left/right motor correction")
     ap.add_argument("--mini-course", action="store_true",
                     help="use the 10 by 6 ft practice arena with seven cones")
+    add_logging_arguments(ap)
     return ap
 
 
-def main() -> None:
+def main(args: argparse.Namespace | None = None) -> None:
     parser = build_parser()
-    args = parser.parse_args()
+    args = args or parser.parse_args()
+    logger = configure_logging(level=args.log_level, log_file=args.log_file)
     if args.mini_course and args.controller != "policy":
         parser.error("--mini-course currently requires --controller policy")
     course_spec = course.get_course("mini" if args.mini_course else "hero")
 
     problem = header_problem(CSV_PATH)
     if problem:
+        logger.error("trial data header rejected | %s", problem.replace("\n", " "))
         print("  !! " + problem)
         return
 
@@ -96,6 +100,7 @@ def main() -> None:
     finally:
         _s.close()
     if live == 0 and args.sensor != "fake":
+        logger.error("sensor pre-check returned no live sectors | sensor=%s", args.sensor)
         print("  !! sensor returned nothing -- check the wiring / spin, then re-run")
         return
 
@@ -154,15 +159,15 @@ def main() -> None:
             w.writeheader()
         w.writerow(row)
     print(f"  appended to {CSV_PATH}")
+    logger.info("trial row appended | output=%s outcome=%s elapsed_s=%s",
+                CSV_PATH, row["robot_outcome"], row["time_s"])
 
 
 def logged_main() -> None:
     """Add trial-wide logging without changing the existing trial workflow."""
-    from .logging_config import configure_logging
-
     args = build_parser().parse_args()
 
-    logger = configure_logging(session=args.session, run=args.run)
+    logger = configure_logging(level=args.log_level, log_file=args.log_file)
     logger.info(
         "TRIAL START | session=%s run=%s sensor=%s controller=%s",
         args.session, args.run, args.sensor, args.controller,
@@ -173,7 +178,7 @@ def logged_main() -> None:
     )
 
     try:
-        main()
+        main(args)
     except KeyboardInterrupt:
         logger.warning("TRIAL INTERRUPTED | KeyboardInterrupt")
         raise
