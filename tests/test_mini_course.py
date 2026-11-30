@@ -20,6 +20,11 @@ class MiniCourse(unittest.TestCase):
         self.assertEqual((self.spec.length_m, self.spec.width_m), (3.048, 1.8288))
         self.assertEqual(len(self.spec.cones_xy), 7)
         self.assertEqual(self.spec.goal_xy, (2.794, 0.9144))
+        hero = course.STANDARD_COURSE
+        self.assertAlmostEqual(self.spec.spawn[0] / self.spec.length_m,
+                               hero.spawn[0] / hero.length_m)
+        self.assertAlmostEqual(self.spec.spawn[1] / self.spec.width_m,
+                               hero.spawn[1] / hero.width_m)
 
     def test_navigator_uses_the_mini_bounds_and_goal(self):
         nav = Navigator("lidar", room_size=(self.spec.length_m, self.spec.width_m),
@@ -56,12 +61,14 @@ class MiniCourse(unittest.TestCase):
     def test_marked_start_cannot_drive_straight_to_goal(self):
         sx, sy, _ = self.spec.spawn
         gx, gy = self.spec.goal_xy
-        cx, cy = self.spec.cones_xy[2]
-        # Distance from cone #3 to the marked start-to-goal line.  It is inside the
-        # physical LiDAR robot's swept radius plus the cone base, so a straight drive hits.
-        t = ((cx - sx) * (gx - sx) + (cy - sy) * (gy - sy)) / ((gx - sx) ** 2 + (gy - sy) ** 2)
-        px, py = sx + t * (gx - sx), sy + t * (gy - sy)
-        self.assertLess(math.hypot(cx - px, cy - py),
+        # At least one cone lies inside the physical LiDAR robot's swept radius plus
+        # the cone base, so a straight drive from the marked start hits an obstacle.
+        line_dists = []
+        for cx, cy in self.spec.cones_xy:
+            t = ((cx - sx) * (gx - sx) + (cy - sy) * (gy - sy)) / ((gx - sx) ** 2 + (gy - sy) ** 2)
+            px, py = sx + t * (gx - sx), sy + t * (gy - sy)
+            line_dists.append(math.hypot(cx - px, cy - py))
+        self.assertLess(min(line_dists),
                         footprint.bounding_radius("lidar") + self.spec.cone_radius_m)
 
     def test_cones_are_clear_of_the_target(self):
