@@ -175,8 +175,9 @@ def logged_main() -> None:
         args.session, args.run, args.sensor, args.controller,
     )
     logger.info(
-        "Configuration | timeout=%.2fs lighting=%d lux",
-        args.timeout, args.lighting_lux,
+        "Configuration | timeout=%s lighting=%d lux",
+        "unlimited" if args.timeout is None else f"{args.timeout:.2f}s",
+        args.lighting_lux,
     )
 
     try:
