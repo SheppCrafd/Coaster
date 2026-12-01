@@ -193,6 +193,7 @@ def render_course_png(layout: CourseLayout, out_path: str, title: str, clearance
                       fixed_start: bool = False, spawn_label: str = "EXAMPLE SPAWN") -> None:
     import matplotlib.patches as mpatches
     import matplotlib.pyplot as plt
+    from matplotlib.ticker import FuncFormatter
 
     fig, ax = plt.subplots(figsize=(12, 9 * layout.width_m / layout.length_m + 1.5))
 
@@ -231,7 +232,7 @@ def render_course_png(layout: CourseLayout, out_path: str, title: str, clearance
         )
     )
     ax.annotate(
-        f"GOAL\nX={layout.goal_x:.2f} m\nY={layout.goal_y:.2f} m",
+        f"GOAL\n3 ft DIAMETER\nX={feet_inches(layout.goal_x)}\nY={feet_inches(layout.goal_y)}",
         (layout.goal_x, layout.goal_y),
         ha="center",
         va="center",
@@ -260,7 +261,7 @@ def render_course_png(layout: CourseLayout, out_path: str, title: str, clearance
     ax.plot(layout.spawn_x, layout.spawn_y, marker="s", markersize=9, color="#333333",
             alpha=0.55, markeredgewidth=1.5, fillstyle="none", zorder=3)
     ax.annotate(
-        f"{spawn_label}\nX={layout.spawn_x:.2f} m, Y={layout.spawn_y:.2f} m\n"
+        f"{spawn_label}\nX={feet_inches(layout.spawn_x)}, Y={feet_inches(layout.spawn_y)}\n"
         f"heading {math.degrees(layout.spawn_heading_rad):.0f}\N{DEGREE SIGN}",
         (layout.spawn_x, layout.spawn_y),
         xytext=(layout.spawn_x, layout.width_m + 0.38),
@@ -280,21 +281,30 @@ def render_course_png(layout: CourseLayout, out_path: str, title: str, clearance
         "", xy=(layout.length_m, -0.5), xytext=(0, -0.5),
         arrowprops=dict(arrowstyle="<->", color="black"),
     )
-    ax.text(layout.length_m / 2, -0.7, f"{feet_inches(layout.length_m)}  ({layout.length_m:.2f}m)",
+    ax.text(layout.length_m / 2, -0.7, feet_inches(layout.length_m),
             ha="center", fontsize=10, fontweight="bold")
     ax.annotate(
         "", xy=(-0.5, layout.width_m), xytext=(-0.5, 0),
         arrowprops=dict(arrowstyle="<->", color="black"),
     )
-    ax.text(-0.7, layout.width_m / 2, f"{feet_inches(layout.width_m)}  ({layout.width_m:.2f}m)",
+    ax.text(-0.7, layout.width_m / 2, feet_inches(layout.width_m),
             ha="center", fontsize=10, fontweight="bold", rotation=90)
 
     ax.set_xlim(-1.4, layout.length_m + 0.6)
     ax.set_ylim(-1.4, layout.width_m + 1.0)
     ax.set_aspect("equal")
     ax.set_title(title, fontsize=12, fontweight="bold")
-    ax.set_xlabel("Along the course: length (m)")
-    ax.set_ylabel("Across the course: width (m)")
+    imperial_tick = FuncFormatter(lambda value, _pos: feet_inches(value))
+    tick_step_ft = 1 if layout.length_m <= 3.5 else 2
+    tick_step_m = tick_step_ft * 0.3048
+    x_ticks = [i * tick_step_m for i in range(int(round(layout.length_m / tick_step_m)) + 1)]
+    y_ticks = [i * tick_step_m for i in range(int(round(layout.width_m / tick_step_m)) + 1)]
+    ax.set_xticks(x_ticks)
+    ax.set_yticks(y_ticks)
+    ax.xaxis.set_major_formatter(imperial_tick)
+    ax.yaxis.set_major_formatter(imperial_tick)
+    ax.set_xlabel("Along the course: feet / inches")
+    ax.set_ylabel("Across the course: feet / inches")
     ax.grid(True, linestyle=":", alpha=0.4)
 
     legend_handles = [
