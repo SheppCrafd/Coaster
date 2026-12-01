@@ -75,14 +75,24 @@ _CELL = 0.07
 # error, in return for never reaching a wrong answer.) So the margin around each cone has to
 # cover it.
 _MARGIN = 0.15           # extra gap added beyond the robot's half-width and the cone's radius
-_LOOKAHEAD = 0.30
+_LOOKAHEAD = 0.45
+# There is no benefit in checking a multi-metre shortcut when the follower only aims 45 cm
+# ahead.  Looking a little farther than the carrot leaves room for a smooth arc, while keeping
+# the full-body clearance calculation inexpensive on the Pi.
+_SHORTCUT_MAX = 0.70
 _V_CAP = 0.80
-# The old gain reached full turn at only 30 degrees of path error. That makes a
-# grid-path correction look like a sharp 90-degree pivot on the real robot.
-# Full turn is now reserved for a roughly sideways target; small path errors are
-# proportional, continuous steering. The close-range emergency reflex below can
-# still command a full turn when a measured obstacle makes that necessary.
-_W_GAIN = 1.0
+# Ordinary path following is deliberately gentle.  A grid path is made of 7 cm
+# squares, so a one-square jog must never become a full-speed pivot.  This cap is
+# 0.16 of the shared 2.2 rad/s motor limit: about 20 degrees per second.  At the
+# normal 28--50 Hz loop rate that is less than one degree per command; small
+# heading errors make still smaller, continuous corrections.  The emergency
+# reflex below is intentionally NOT limited by this value.
+_FOLLOW_TURN_NORM_MAX = 0.16
+# The normal target cannot jump more than this fast either.  A replan can move the carrot
+# from one side of a grid corner to the other in a single sensor update; carrying the last
+# requested turn forward prevents that bookkeeping change from snapping the real body from a
+# left arc to a right arc.  This is a limit on ordinary following only, never on an emergency.
+_FOLLOW_TURN_SLEW_PER_S = 0.75
 _V_MAX = 0.30            # this MUST match src/robot/policy_runner.V_MAX and world2d.V_MAX
 _SPEED_CAP_FLOOR = 0.85  # the speed limit that depends on position confidence never goes below this fraction
 
@@ -347,6 +357,43 @@ def _astar(g, s, t):
     return None
 
 
+def _line_clear(g, a, b):
+    """Whether the centre-line from `a` to `b` stays in clear planning cells.
+
+    The cells already include the full swept outline of the robot, rather than a point-sized
+    robot.  Sampling at one quarter of a cell catches every crossed 7 cm planning square and
+    lets the follower remove harmless stair-steps without cutting across a cone keep-out.
+    """
+    ax, ay = a
+    bx, by = b
+    n = max(1, int(math.ceil(math.hypot(bx - ax, by - ay) / (_CELL * 0.25))))
+    for k in range(n + 1):
+        f = k / n
+        if not g.free(*g.cell(ax + (bx - ax) * f, ay + (by - ay) * f)):
+            return False
+    return True
+
+
+def _smooth_path(g, path):
+    """Keep the longest clear shortcut from the robot's current path point.
+
+    A* returns a collision-safe stair-step route.  The real body should not copy each tiny
+    stair-step: this shortcut is checked against the same full-body keep-out grid, then pure
+    pursuit follows the resulting smooth, low-turn route.  Only the first shortcut is needed:
+    the planner runs again on the next control tick from the new position.  That keeps the
+    geometry check small enough to preserve the real-time control budget.
+    """
+    if len(path) < 3:
+        return path
+    furthest = 1
+    for probe in range(2, len(path)):
+        if math.hypot(path[probe][0] - path[0][0], path[probe][1] - path[0][1]) > _SHORTCUT_MAX:
+            break
+        if _line_clear(g, path[0], path[probe]):
+            furthest = probe
+    return [path[0], path[furthest]]
+
+
 class Navigator:
     """Make one per run. Call new_episode() to reset it. action(x, y, yaw, cones, beam)
     returns (v_norm, w_norm). `cones` is a list of (x, y, radius) in the ROOM frame. It holds
@@ -368,6 +415,7 @@ class Navigator:
         self._grid_key = None
         self._clr = [_BEAM_MAX_M] * _REACT_BINS
         self._age = [10 ** 6] * _REACT_BINS
+        self._follow_w = 0.0
         self.want_relocalize = False
         self._relocalized = False
 
@@ -377,6 +425,7 @@ class Navigator:
         self._grid_key = None
         self._clr = [_BEAM_MAX_M] * _REACT_BINS
         self._age = [10 ** 6] * _REACT_BINS
+        self._follow_w = 0.0
         self.want_relocalize = False
         self._relocalized = False
 
@@ -412,7 +461,7 @@ class Navigator:
                 best = min(best, self._clr[i])
         return best
 
-    def action(self, x, y, yaw, cones=(), beam=None, speed_cap=1.0):
+    def action(self, x, y, yaw, cones=(), beam=None, speed_cap=1.0, dt=0.02):
         """`speed_cap` is between _SPEED_CAP_FLOOR and 1.0 (see localize.speed_cap_from_conf).
         `cones` is the list of cones detected now, as (x, y, radius) in the room frame. It
         may be empty early in a run. The grid then holds only the known room rectangle, and the
@@ -432,27 +481,45 @@ class Navigator:
             self._grid = _Grid(cones, self._sensor, self._room_size)
             self._grid_key = key
         gx, gy = self._goal_xy
-        self._path = _astar(self._grid, self._grid.cell(x, y), self._grid.cell(gx, gy)) \
+        path = _astar(self._grid, self._grid.cell(x, y), self._grid.cell(gx, gy)) \
             or [(gx, gy)]
+        self._path = _smooth_path(self._grid, path)
 
         # --- Steering along the path ("pure pursuit"). In plain words: pick a point a little
         # way ahead on the path, like a carrot held in front of a donkey, and turn toward it.
-        # Chasing a point 30 cm ahead, instead of the very next square, smooths out the
-        # grid's zig-zags and stops the robot from wobbling.
+        # Chasing a point 45 cm ahead, instead of the very next square, smooths out the
+        # grid's zig-zags and stops the robot from wobbling.  The grid itself grows each cone
+        # by the full turning radius of the real outline, so every planned waypoint keeps the
+        # body clear at every angle while it is turning.
         dg = math.hypot(gx - x, gy - y)            # straight-line distance to the goal
         carrot = (gx, gy)                          # close to the goal, just aim at the goal itself
         if dg >= _LOOKAHEAD:
-            # Walk along the path from the robot and take the first point 30 cm or more away.
-            for px, py in self._path:
-                if math.hypot(px - x, py - y) >= _LOOKAHEAD:
-                    carrot = (px, py)
-                    break
+            # The path has one full-body-safe sight line from the current cell.  Aim exactly
+            # one look-ahead distance along it instead of jumping all the way to its far end.
+            # That keeps a large open-space shortcut smooth and gives a nearby obstacle a
+            # tighter, safer arc on the very next replan.
+            px, py = self._path[-1]
+            pd = math.hypot(px - x, py - y)
+            if pd > _LOOKAHEAD:
+                f = _LOOKAHEAD / pd
+                carrot = (x + (px - x) * f, y + (py - y) * f)
+            else:
+                carrot = (px, py)
 
         # How far off the robot's heading is from the direction of the carrot (radians;
         # positive means the carrot is to the left).
         err = _wrap(math.atan2(carrot[1] - y, carrot[0] - x) - yaw)
-        # Turn rate: bigger error, harder turn, capped at full turn.
-        w_norm = max(-1.0, min(1.0, _W_GAIN * err))
+        # Turn rate: a sine curve gives nearly straight motion for a nearly straight path,
+        # then increases smoothly as the path bends.  It has no abrupt threshold, and normal
+        # path following cannot command a pivot; only the measured-distance reflex may do
+        # that when the body is genuinely too close to something.
+        desired_w = _FOLLOW_TURN_NORM_MAX * math.sin(err)
+        # `dt` is supplied from the real clock on the Pi and from the same control cadence in
+        # the simulator.  Clamp it defensively because a paused debugger must not let the next
+        # ordinary path correction jump across the whole turn range.
+        dt = min(0.10, max(0.001, float(dt)))
+        step = _FOLLOW_TURN_SLEW_PER_S * dt
+        w_norm = max(self._follow_w - step, min(self._follow_w + step, desired_w))
         # Forward speed: full when facing the carrot, down to 22% when facing well away from
         # it. So the robot turns first instead of driving off in a wide circle.
         align = max(0.0, math.cos(err)) ** 1.5
@@ -489,6 +556,11 @@ class Navigator:
         elif d_ahead < _REACT_STOP_D:
             v = 0.0
             w_norm = 1.0 if d_left >= d_right else -1.0
+
+        # Carry the turn state between replans.  An emergency deliberately seeds this state
+        # with its actual full command; once the measured danger clears, the robot eases out
+        # of the escape arc instead of instantly snapping the other way.
+        self._follow_w = w_norm
 
         # Turn the speed (0 to _V_MAX m/s) into the -1..+1 range the motors code expects:
         # -1 = stopped, +1 = full speed. (policy_runner turns it back with (a + 1) / 2 * V_MAX.)

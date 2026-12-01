@@ -339,7 +339,7 @@ def run_policy(
             # 3. Ask the navigator what to do, and send it to the motors. The navigator's -1..+1
             #    speed becomes 0..V_MAX m/s (-1 = stopped), and its turn becomes ±W_MAX rad/s.
             a = nav.action(px, py, pyaw, cones=cone_map.as_list(),
-                          beam=(b_deg, r_cm), speed_cap=_cap)
+                          beam=(b_deg, r_cm), speed_cap=_cap, dt=dt)
 
             v_cmd = (a[0] * 0.5 + 0.5) * V_MAX
             w_cmd = a[1] * W_MAX
