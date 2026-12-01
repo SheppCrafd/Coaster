@@ -6,6 +6,7 @@ import support  # noqa: F401
 
 import course  # noqa: E402
 import footprint  # noqa: E402
+import localize  # noqa: E402
 from env import AvoidEnv  # noqa: E402
 from render_course_map import build_hero_course  # noqa: E402
 from navigator import Navigator  # noqa: E402
@@ -49,6 +50,14 @@ class MiniCourse(unittest.TestCase):
         self.assertEqual((world.layout.length_m, world.layout.width_m),
                          (self.spec.length_m, self.spec.width_m))
         self.assertEqual([(c.x, c.y) for c in world.layout.cones], list(self.spec.cones_xy))
+
+    def test_startup_search_covers_the_marked_start(self):
+        loc = localize.SpinLocalizer(known_cones=self.spec.cones_xy,
+                                     cone_radius=self.spec.cone_radius_m,
+                                     room_size=(self.spec.length_m, self.spec.width_m))
+        sx, sy, _ = self.spec.spawn
+        self.assertLessEqual(min(abs(loc._mx - sx)), localize._COARSE_XY / 2)
+        self.assertLessEqual(min(abs(loc._my - sy)), localize._COARSE_XY / 2)
 
     def test_pi_cli_accepts_the_mini_option(self):
         args = run_trial.build_parser().parse_args(

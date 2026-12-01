@@ -104,7 +104,10 @@ _SIGMA_M = 0.16            # how much mismatch the scan match tolerates (metres)
 _INLIER_M = 0.22           # if |predicted - measured| is under this, the reading counts as agreeing (for the confidence)
 _COARSE_XY = 0.28
 _COARSE_DEG = 5.0
-_EDGE = 0.22               # only try positions at least this far inside the walls
+# A 15 cm search edge includes every legal marked start on both fixed courses.  The
+# mini-course reference start is 17.8 cm from its upper wall; the old 22 cm edge
+# silently excluded it, so the matcher could only return a wrong pose.
+_EDGE = 0.15
 _SHORT_M = 3.0             # a reading closer than this is treated as a cone or other near feature ...
 _SHORT_W = 6.0             # ... and counts for more, because it settles which end is which
 
@@ -277,26 +280,44 @@ class SpinLocalizer:
         # The best rival: the best guess more than 70 cm away from the winner. If the two
         # score about the same, the robot cannot tell which spot it is at.
         far = (np.hypot(X - bx, Y - by) > 0.7)
-        s2 = float(score[far].max()) if far.any() else 0.0
+        if far.any():
+            far_indices = np.flatnonzero(far)
+            j = int(far_indices[np.argmax(score[far])])
+            rival = (float(X[j]), float(Y[j]), float(D[j]))
+        else:
+            rival = None
+
+        def refine(start):
+            """Refine one coarse pose and keep its final score for a fair comparison."""
+            bx, by, bd = start
+            for span_xy, step_xy, span_d, step_d in ((0.30, 0.05, 6.0, 1.0),
+                                                     (0.08, 0.02, 1.5, 0.3)):
+                rx = np.clip(np.arange(bx - span_xy, bx + span_xy + 1e-6, step_xy),
+                             0.05, self._length - 0.05)
+                ry = np.clip(np.arange(by - span_xy, by + span_xy + 1e-6, step_xy),
+                             0.05, self._width - 0.05)
+                rd = np.arange(bd - math.radians(span_d), bd + math.radians(span_d) + 1e-6,
+                               math.radians(step_d))
+                RX, RY, RD = np.meshgrid(rx, ry, rd, indexing="ij")
+                X, Y, D = RX.ravel(), RY.ravel(), RD.ravel()
+                score, inl = self._predict(X, Y, D, A, R, Rshort, OX, OY)
+                i = int(np.argmax(score))
+                bx, by, bd = X[i], Y[i], D[i]
+            return float(bx), float(by), float(bd), float(score[i]), float(inl[i])
+
+        # A coarse grid is deliberately fast, but it may rate two distant poses almost
+        # equally. Refine both before deciding: comparing a fine winner to an unrefined
+        # rival was the source of false "low confidence" answers on the mini course.
+        candidates = [refine((float(bx), float(by), float(bd)))]
+        if rival is not None:
+            candidates.append(refine(rival))
+        candidates.sort(key=lambda item: item[3], reverse=True)
+        bx, by, bd, s1, best_inl = candidates[0]
+        s2 = candidates[1][3] if len(candidates) > 1 else 0.0
         margin = s1 / (s2 + 1e-6)
 
-        # Rounds 2 and 3: search a small area around the winner, finer each time
-        # (±30 cm in 5 cm steps and ±6° in 1° steps, then ±8 cm in 2 cm and ±1.5° in 0.3°).
-        for span_xy, step_xy, span_d, step_d in ((0.30, 0.05, 6.0, 1.0),
-                                                 (0.08, 0.02, 1.5, 0.3)):
-            rx = np.clip(np.arange(bx - span_xy, bx + span_xy + 1e-6, step_xy), 0.05, self._length - 0.05)
-            ry = np.clip(np.arange(by - span_xy, by + span_xy + 1e-6, step_xy), 0.05, self._width - 0.05)
-            rd = np.arange(bd - math.radians(span_d), bd + math.radians(span_d) + 1e-6,
-                           math.radians(step_d))
-            RX, RY, RD = np.meshgrid(rx, ry, rd, indexing="ij")
-            X, Y, D = RX.ravel(), RY.ravel(), RD.ravel()
-            score, inl = self._predict(X, Y, D, A, R, Rshort, OX, OY)
-            i = int(np.argmax(score))
-            bx, by, bd = X[i], Y[i], D[i]
-
         # Confidence = share of readings that agree, times a penalty when the winner is not
-        # clearly ahead of its rival (winning by 3% or less gives 0; by 15% or more, no penalty).
-        best_inl = float(inl[i])
+        # clearly ahead of its *refined* rival (winning by 3% or less gives 0; by 15% or more, no penalty).
         conf = best_inl
         conf *= min(1.0, max(0.0, (margin - 1.03) / 0.12))     # a near tie gives a confidence of about 0
         if self.n_returns < 20:
