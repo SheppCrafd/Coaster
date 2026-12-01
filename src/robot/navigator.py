@@ -77,7 +77,12 @@ _CELL = 0.07
 _MARGIN = 0.15           # extra gap added beyond the robot's half-width and the cone's radius
 _LOOKAHEAD = 0.30
 _V_CAP = 0.80
-_W_GAIN = 1.9
+# The old gain reached full turn at only 30 degrees of path error. That makes a
+# grid-path correction look like a sharp 90-degree pivot on the real robot.
+# Full turn is now reserved for a roughly sideways target; small path errors are
+# proportional, continuous steering. The close-range emergency reflex below can
+# still command a full turn when a measured obstacle makes that necessary.
+_W_GAIN = 1.0
 _V_MAX = 0.30            # this MUST match src/robot/policy_runner.V_MAX and world2d.V_MAX
 _SPEED_CAP_FLOOR = 0.85  # the speed limit that depends on position confidence never goes below this fraction
 

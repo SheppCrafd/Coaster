@@ -114,7 +114,10 @@ class Dynamics:
     wheel_base: float = 0.132
     motor_gain: float = 1.0
     motor_tau: float = 0.12
-    heading_bias: float = 0.0          # a constant sideways pull, in radians per second
+    # A left/right drive imbalance, expressed as the yaw rate at V_REF.  It has no effect
+    # while the wheels are stopped: a parked differential-drive robot cannot turn because
+    # one motor is fractionally stronger.
+    heading_bias: float = 0.0
     friction_slip: float = 0.0         # the fraction of the commanded turn that is lost to slipping
     ctrl_hz: float = 50.0
     ctrl_hz_jitter: float = 0.0        # the step time varies by up to plus or minus this fraction on each step
@@ -470,7 +473,9 @@ class World:
         self.v += (fl + fr) / d.mass_kg * dt
         self.w += (fr - fl) * half_b / d.inertia_z * dt
         self._wheel_l, self._wheel_r = spins        # how fast each wheel's rim turns (what the encoders count)
-        yaw = self.yaw + (self.w + d.heading_bias) * dt
+        # A motor imbalance bends a moving path; it cannot rotate a parked robot.  Scaling
+        # by the signed ground speed also reverses the bend correctly while backing up.
+        yaw = self.yaw + (self.w + d.heading_bias * (self.v / V_REF)) * dt
         self.x += self.v * math.cos(yaw) * dt
         self.y += self.v * math.sin(yaw) * dt
         self.yaw = _wrap(yaw)

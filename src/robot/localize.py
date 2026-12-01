@@ -68,9 +68,11 @@ from collections import deque
 import numpy as np
 
 try:                           # a plain import (the simulation puts src/robot on its search path)
-    from obs_spec import COURSE_LEN_X, COURSE_WID_Y, CONES_XY, BEAM_MAX_M
+    from obs_spec import (COURSE_LEN_X, COURSE_WID_Y, CONES_XY, BEAM_MAX_M,
+                          LIDAR_FWD_M, SONAR_FWD_M, SONAR_ARM_M)
 except ImportError:             # an import as a package, on the robot (src.robot.policy_runner)
-    from .obs_spec import COURSE_LEN_X, COURSE_WID_Y, CONES_XY, BEAM_MAX_M
+    from .obs_spec import (COURSE_LEN_X, COURSE_WID_Y, CONES_XY, BEAM_MAX_M,
+                           LIDAR_FWD_M, SONAR_FWD_M, SONAR_ARM_M)
 
 # --- how the start-up scan is taken (shared by the simulation and the robot) -- #
 SPIN_SECONDS = 1.6          # the robot stands STILL; the LD19 makes about 2 turns, so readings come about every 7 degrees
@@ -172,6 +174,13 @@ class SpinLocalizer:
         else:
             self._fan = np.zeros(1)
             self._sigma = _SIGMA_M
+        # A range starts at the real sensor, not at the middle of the driven axle.  Both
+        # modules share the forward spin axis; the ultrasonic transducer additionally
+        # travels around it as the head turns.  These values are shared with the simulator
+        # through obs_spec, so a scan has the same origin on the Pi and in evaluation.
+        sonar = beam_half_deg > 8.0
+        self._fwd_m = SONAR_FWD_M if sonar else LIDAR_FWD_M
+        self._arm_m = SONAR_ARM_M if sonar else 0.0
 
     # -------------------------------------------------------------------- #
     def feed(self, bearing_deg: float, range_cm: float,
@@ -213,6 +222,12 @@ class SpinLocalizer:
             oyr = OX[None, :].astype(f32) * sd + OY[None, :].astype(f32) * cd
             xs = X[:, None].astype(f32) + oxr
             ys = Y[:, None].astype(f32) + oyr
+        # Shift every ray to the actual sensor origin.  The forward offset turns with the
+        # robot; the ultrasonic arm turns with the reported head bearing (`base`).
+        cd = np.cos(D)[:, None].astype(f32)
+        sd = np.sin(D)[:, None].astype(f32)
+        xs = xs + f32(self._fwd_m) * cd + f32(self._arm_m) * np.cos(base)
+        ys = ys + f32(self._fwd_m) * sd + f32(self._arm_m) * np.sin(base)
         pred = None
         # A wide beam (the ultrasonic) is traced as 9 thin lines across its width, and the
         # nearest hit is kept, just as the real sensor reports the nearest echo in its beam.

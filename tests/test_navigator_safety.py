@@ -1,5 +1,6 @@
 """Safety overrides must beat a bad map or pose estimate."""
 
+import math
 import unittest
 
 import support  # noqa: F401
@@ -38,6 +39,19 @@ class EmergencyClearance(unittest.TestCase):
     def test_sixteen_cm_side_reading_keeps_normal_motion_available(self):
         v, _w = self._action((45.0, 16.0))
         self.assertGreater(v, -1.0)
+
+
+class SmoothPathSteering(unittest.TestCase):
+    def test_small_path_error_does_not_saturate_the_turn(self):
+        nav = Navigator("lidar", goal_xy=(1.20, 1.0 + 0.20 * math.tan(math.radians(30.0))))
+        _v, w = nav.action(1.0, 1.0, 0.0, cones=())
+        self.assertGreater(w, 0.0)
+        self.assertLess(w, 0.60)
+
+    def test_sideways_path_error_can_still_turn_at_full_rate(self):
+        nav = Navigator("lidar", goal_xy=(1.0, 1.20))
+        _v, w = nav.action(1.0, 1.0, 0.0, cones=())
+        self.assertEqual(w, 1.0)
 
 
 if __name__ == "__main__":

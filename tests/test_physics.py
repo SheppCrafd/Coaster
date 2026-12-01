@@ -91,6 +91,22 @@ class Physics(unittest.TestCase):
         drive(w, 0.0, 1.0, 150)
         self.assertAlmostEqual(w.w, 1.0, delta=0.03)
 
+    def test_drive_imbalance_cannot_turn_a_parked_robot(self):
+        _e, w = make_world("lidar")
+        plain(w)
+        w.dyn.heading_bias = 0.8
+        yaw0 = w.yaw
+        drive(w, 0.0, 0.0, 200)
+        self.assertAlmostEqual(w.yaw, yaw0, delta=1e-12)
+
+    def test_drive_imbalance_bends_a_moving_path(self):
+        import world2d as W
+        _e, w = make_world("lidar")
+        plain(w)
+        w.dyn.heading_bias = 0.8
+        drive(w, W.V_REF, 0.0, 50)
+        self.assertGreater(w.yaw, 0.5)
+
 
 if __name__ == "__main__":
     unittest.main()
