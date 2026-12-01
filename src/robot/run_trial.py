@@ -53,7 +53,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--session", required=True)
     ap.add_argument("--run", required=True)
     ap.add_argument("--lighting-lux", type=int, default=0)
-    ap.add_argument("--timeout", type=float, default=course.EPISODE_TIMEOUT_S)
+    ap.add_argument("--timeout", type=float, default=None,
+                    help="optional physical-run time limit in seconds (default: run until Ctrl-C or sensor stop)")
     ap.add_argument("--controller", choices=["reflex", "policy"], default="policy")
     ap.add_argument("--view", action="store_true", help="serve the RANGE 3D view on port 8080 during the run")
     ap.add_argument("--no-motor-feedback", action="store_true",
@@ -134,7 +135,8 @@ def main(args: argparse.Namespace | None = None) -> None:
         sensor = make_sensor(args.sensor)
         drive = Drive(simulate=(args.sensor == "fake"))
         try:
-            tele = run(sensor, drive, timeout_s=args.timeout)
+            tele = run(sensor, drive,
+                       timeout_s=args.timeout if args.timeout is not None else float("inf"))
         finally:
             sensor.close(); drive.close()
 

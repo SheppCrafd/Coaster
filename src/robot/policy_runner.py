@@ -240,7 +240,7 @@ def _resolve_startup_pose(sensor, drive, odo, sensor_name, course_spec=None):
 def run_policy(
     sensor_name: str,
     *,
-    timeout_s: float = course.EPISODE_TIMEOUT_S,
+    timeout_s: float | None = None,
     on_step=None,
     view=None,
     sensor_override=None,
@@ -301,18 +301,17 @@ def run_policy(
     _T = (0.0, 0.0, 0.0)                               # the correction that turns the robot's own counting frame into the room frame
 
     v_est = w_est = 0.0
-    # The time limit counts from when the robot starts driving, after the start-up
-    # (see docs/procedure.md#the-course, "How a run ends"). The simulation's AvoidEnv.start_clock() does the same.
+    # Physical trials run until the operator stops them. An explicit --timeout remains
+    # available for supervised tests, but an estimated map boundary or goal never ends a
+    # real run: neither is a physical measurement.
     t0 = time.perf_counter()
     nxt = t0 + DT_NOM
     prev_t = t0 - DT_NOM
     steps = 0
     lat = []
-    hold = 0
-    hold_req = max(1, round(course.HOLD_S / DT_NOM))
-    outcome = "timeout"
+    outcome = "timeout" if timeout_s is not None else "interrupted"
     try:
-        while time.perf_counter() - t0 < timeout_s:
+        while timeout_s is None or time.perf_counter() - t0 < timeout_s:
             # How much real time passed since the last step (kept between 1 ms and 100 ms).
             now0 = time.perf_counter()
             dt = min(max(now0 - prev_t, DT_MIN), DT_MAX)
@@ -321,6 +320,14 @@ def run_policy(
             # 1. Read one (direction, distance) from the sensor.
             b_deg, r_cm = sensor.read_stream(dt)
             lat.append(sensor.last_scan_latency_ms)
+
+            # This is the real last-resort stop: unlike a map or odometry estimate,
+            # it comes straight from the sensor that is seeing the obstacle now.
+            if 0.0 < r_cm <= 9.0:
+                outcome = "sensor_too_close"
+                _LOG.warning("Ending run: raw sensor range %.1f cm is at or below 9 cm", r_cm)
+                drive.stop()
+                break
 
             # 2. Nudge the position correction toward what the walls and cones say, then add
             #    the reading to the cone map.
@@ -352,10 +359,9 @@ def run_policy(
             x += enc_v * math.cos(yaw) * dt
             y += enc_v * math.sin(yaw) * dt
 
-            # 5. Check how the run is going. `hold` counts up while the robot is fully inside
-            #    the goal and down while it is outside; it succeeds when it reaches HOLD_S.
+            # 5. Keep telemetry for the live view and log. The goal and estimated bounds do
+            #    not stop a physical run; the operator or the raw 9 cm sensor stop does.
             cx, cy, cyaw = apply_T(x, y, yaw, _T)          # the corrected position
-            hold =hold + 1 if course_spec.in_goal(cx, cy, cyaw, sensor_name) else max(0, hold - 1)
             if on_step:
                 on_step((b_deg, r_cm), (v_cmd, w_cmd), (x, y, yaw))
             if view is not None:                           # the RANGE 3D view (src/robot/range_view.py)
@@ -367,11 +373,6 @@ def run_policy(
                 if steps % 25 == 0:
                     view.cones_seen(cone_map.as_list())
             steps += 1
-
-            if hold >= hold_req:
-                outcome = "cleared"; break
-            if course_spec.out_of_bounds(cx, cy, cyaw, sensor_name):
-                outcome = "out_of_bounds"; break
 
             # 6. Wait out the rest of this 1/50 s before the next step.
             nxt += DT_NOM
