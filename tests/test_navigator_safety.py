@@ -48,10 +48,11 @@ class SmoothPathSteering(unittest.TestCase):
         self.assertGreater(w, 0.0)
         self.assertLess(w, 0.60)
 
-    def test_sideways_path_error_can_still_turn_at_full_rate(self):
+    def test_sideways_path_error_does_not_command_a_full_rate_pivot(self):
         nav = Navigator("lidar", goal_xy=(1.0, 1.20))
         _v, w = nav.action(1.0, 1.0, 0.0, cones=())
-        self.assertEqual(w, 1.0)
+        self.assertGreater(w, 0.0)
+        self.assertLess(w, 0.5)
 
 
 if __name__ == "__main__":
