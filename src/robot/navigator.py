@@ -96,6 +96,10 @@ _REACT_SLOW_D = 0.40
 _REACT_STOP_D = 0.20
 _REACT_SIDE_D = 0.42
 _REACT_STEER_K = 0.9
+# Absolute last-resort clearance. If a fresh return puts a wall or cone within this
+# distance on the front, left, or right, forward motion is unsafe regardless of the map.
+# Stop first, then turn toward the side with more measured room.
+_REACT_ESCAPE_D = 0.15
 _WALL_MARGIN = 0.11      # the planner keeps the robot this far away from every wall
 
 _XMAX, _YMAX = course.COURSE_LEN_X, course.COURSE_WID_Y
@@ -461,7 +465,10 @@ class Navigator:
         #     reaching a full stop at 20 cm.
         #   * Something within 42 cm at a side (10 to 80 degrees left or right): steer away
         #     from the closer side, harder the closer it is.
-        #   * Something within 20 cm ahead: stop and turn on the spot toward the more open side.
+        #   * Something within 15 cm on any monitored side: stop and turn on the spot toward
+        #     the more open side. This covers a wall or cone beside the robot as well as ahead.
+        #   * Otherwise, something within 20 cm ahead: stop and turn on the spot toward the
+        #     more open side.
         d_ahead = self._arc_min(-_REACT_FWD_ARC, _REACT_FWD_ARC)
         if d_ahead < _REACT_SLOW_D:
             v *= max(0.0, (d_ahead - _REACT_STOP_D) / (_REACT_SLOW_D - _REACT_STOP_D))
@@ -471,7 +478,10 @@ class Navigator:
             w_norm += _REACT_STEER_K * (1.0 if d_right < d_left else -1.0) \
                 * (1.0 - min(d_left, d_right) / _REACT_SIDE_D)
             w_norm = max(-1.0, min(1.0, w_norm))
-        if d_ahead < _REACT_STOP_D:
+        if min(d_ahead, d_left, d_right) <= _REACT_ESCAPE_D:
+            v = 0.0
+            w_norm = 1.0 if d_left >= d_right else -1.0
+        elif d_ahead < _REACT_STOP_D:
             v = 0.0
             w_norm = 1.0 if d_left >= d_right else -1.0
 

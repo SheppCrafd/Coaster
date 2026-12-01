@@ -1,0 +1,44 @@
+"""Safety overrides must beat a bad map or pose estimate."""
+
+import unittest
+
+import support  # noqa: F401
+
+from navigator import Navigator
+
+
+class EmergencyClearance(unittest.TestCase):
+    def _action(self, *readings):
+        nav = Navigator("lidar")
+        nav.new_episode()
+        for bearing_deg, distance_cm in readings:
+            nav._feed_beam(bearing_deg, distance_cm)
+        return nav.action(1.0, 1.0, 0.0, cones=())
+
+    def test_left_obstacle_within_15_cm_stops_and_turns_right(self):
+        v, w = self._action((45.0, 15.0))
+        self.assertEqual(v, -1.0)
+        self.assertLess(w, 0.0)
+
+    def test_right_obstacle_within_15_cm_stops_and_turns_left(self):
+        v, w = self._action((-45.0, 14.9))
+        self.assertEqual(v, -1.0)
+        self.assertGreater(w, 0.0)
+
+    def test_front_obstacle_within_15_cm_stops(self):
+        v, w = self._action((0.0, 10.0))
+        self.assertEqual(v, -1.0)
+        self.assertNotEqual(w, 0.0)
+
+    def test_two_close_sides_turn_toward_the_clearer_one(self):
+        v, w = self._action((45.0, 14.0), (-45.0, 10.0))
+        self.assertEqual(v, -1.0)
+        self.assertGreater(w, 0.0)
+
+    def test_sixteen_cm_side_reading_keeps_normal_motion_available(self):
+        v, _w = self._action((45.0, 16.0))
+        self.assertGreater(v, -1.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
