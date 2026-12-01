@@ -379,8 +379,7 @@ def main() -> None:
             cone_map.feed(b_deg, r_cm, px, py, pyaw)
             _cap = speed_cap_from_conf(tracker.conf)
             act = np.asarray(nav.action(px, py, pyaw, cones=cone_map.as_list(),
-                                        beam=(b_deg, r_cm), speed_cap=_cap,
-                                        dt=control_dt), np.float32)
+                                        beam=(b_deg, r_cm), speed_cap=_cap), np.float32)
 
             # Convert the simulator's normalized action into physical SI commands.
             cmd_v = (float(act[0]) * 0.5 + 0.5) * V_MAX

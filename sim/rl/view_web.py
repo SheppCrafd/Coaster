@@ -149,8 +149,7 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
 
         cap = speed_cap_from_conf(tracker.conf)
         act = np.asarray(nav.action(px, py, pyaw, cones=cone_map.as_list(),
-                                    beam=(b_deg, r_cm), speed_cap=cap,
-                                    dt=DT_NOM), np.float32)
+                                    beam=(b_deg, r_cm), speed_cap=cap), np.float32)
 
         frames.append({
             "t": round(w.t, 3),
