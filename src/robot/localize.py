@@ -333,12 +333,20 @@ class SpinLocalizer:
         # A coarse grid is deliberately fast, but it may rate two distant poses almost
         # equally. Refine both before deciding: comparing a fine winner to an unrefined
         # rival was the source of false "low confidence" answers on the mini course.
-        candidates = [refine((float(bx), float(by), float(bd)))]
-        if rival is not None:
+        # The walls alone cannot tell a pose from its half-turn twin about the room's centre,
+        # so only the cones can. The coarse grid is not symmetric under that half-turn (its
+        # points start 15 cm from one wall but not the opposite one), so near a wall one twin
+        # can land on a grid point by chance and the true pose's coarse neighbour scores far
+        # worse and is never refined. Always refine the twin too, so the two ends compete on
+        # equal terms and the cones decide.
+        twin = (self._length - float(bx), self._width - float(by), float(bd) + math.pi)
+        candidates = [refine((float(bx), float(by), float(bd))), refine(twin)]
+        if rival is not None and math.hypot(rival[0] - twin[0], rival[1] - twin[1]) > 0.7:
             candidates.append(refine(rival))
         candidates.sort(key=lambda item: item[3], reverse=True)
         bx, by, bd, s1, best_inl = candidates[0]
-        s2 = candidates[1][3] if len(candidates) > 1 else 0.0
+        others = [c[3] for c in candidates[1:] if math.hypot(c[0] - bx, c[1] - by) > 0.7]
+        s2 = max(others) if others else 0.0
         margin = s1 / (s2 + 1e-6)
 
         # Confidence = share of readings that agree, times a penalty when the winner is not

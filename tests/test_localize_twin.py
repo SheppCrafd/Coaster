@@ -1,0 +1,32 @@
+"""Start-up must not pick the wrong end of the room when the robot starts close to a wall.
+
+The walls alone look the same after a half-turn about the room's centre, so a pose and its
+twin (L - x, W - y, yaw + 180) can be told apart only by the cones. The coarse guess grid is
+not symmetric under that half-turn, so near a wall the twin could land on a grid point while
+the true pose's nearest grid point scored badly and was never refined. Eval seed 10106 (LiDAR,
+random course) did exactly that: the true pose scored higher once refined, but the solver
+never looked there, so the robot drove toward a goal 5.6 m from where it thought it was until
+the time ran out."""
+
+import math
+import unittest
+
+import support  # noqa: F401
+import eval as sim_eval  # noqa: E402
+
+
+class HalfTurnTwin(unittest.TestCase):
+    def test_eval_seed_10106_two_sweeps_are_not_flipped(self):
+        _env, w = support.make_world("lidar", seed=10106)
+        x, y = w.x, w.y                                     # 30 cm from the end wall, facing it
+        known = sim_eval._known_cones_xy(w)
+        loc = sim_eval._spin_acquire(w, known)
+        loc = sim_eval._spin_acquire(w, known, loc=loc)     # the two still sweeps of start-up
+        got = loc.solve()
+        self.assertIsNotNone(got)
+        err = math.hypot(got[0] - x, got[1] - y)
+        self.assertLess(err, 0.20, f"solved {got}, truth {(x, y, w.yaw)}")
+
+
+if __name__ == "__main__":
+    unittest.main()
