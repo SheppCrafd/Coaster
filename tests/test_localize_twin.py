@@ -30,6 +30,19 @@ class HalfTurnTwin(unittest.TestCase):
     def test_eval_seed_10106_two_sweeps_are_not_flipped(self):
         self._two_sweeps(10106)
 
+    def test_ultrasonic_seed_10032_wrong_pose_is_not_trusted(self):
+        # A third place ties the winner here (the wide beam blurs the scan). The old one-rival
+        # check reported 0.79 for a pose 2.6 m off, so the robot drove off from the wrong spot.
+        from localize import STARTUP_CONF_MIN
+        _env, w = support.make_world("sonar", seed=10032)
+        x, y = w.x, w.y
+        known = sim_eval._known_cones_xy(w)
+        loc = sim_eval._spin_acquire(w, known)
+        loc = sim_eval._spin_acquire(w, known, loc=loc)
+        got = loc.solve()
+        if got is not None and got[3] >= STARTUP_CONF_MIN:
+            self.assertLess(math.hypot(got[0] - x, got[1] - y), 0.20, f"trusted a wrong pose {got}")
+
     def _two_sweeps(self, seed):
         _env, w = support.make_world("lidar", seed=seed)
         x, y = w.x, w.y                                     # 30 cm from the end wall, facing it

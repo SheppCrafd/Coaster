@@ -110,6 +110,7 @@ _COARSE_DEG = 5.0
 # silently excluded it, so the matcher could only return a wrong pose.
 _EDGE = 0.15
 _SHORT_M = 3.0             # a reading closer than this is treated as a cone or other near feature ...
+_N_PEAKS = 4               # distinct coarse places refined and compared (the winner and 3 rivals)
 _SHORT_W = 6.0             # ... and counts for more, because it settles which end is which
 
 # --- settings for the tracker that runs while driving (shared by the simulation and the robot; see TrackingLocalizer) -- #
@@ -312,15 +313,17 @@ class SpinLocalizer:
         i = int(np.argmax(score))
         bx, by, bd = X[i], Y[i], D[i]
         s1 = float(score[i])
-        # The best rival: the best guess more than 70 cm away from the winner. If the two
-        # score about the same, the robot cannot tell which spot it is at.
-        far = (np.hypot(X - bx, Y - by) > 0.7)
-        if far.any():
-            far_indices = np.flatnonzero(far)
-            j = int(far_indices[np.argmax(score[far])])
-            rival = (float(X[j]), float(Y[j]), float(D[j]))
-        else:
-            rival = None
+        # The rivals: the best guesses that are each more than 70 cm from every better one
+        # (distinct places in the room). If any of them scores about the same as the winner
+        # once refined, the robot cannot tell which spot it is at. One rival was not enough:
+        # with the ultrasonic's wide beam a third place can tie the winner, and the confidence
+        # then came out high for a wrong pose (eval seed 10032: 0.79, 2.6 m off).
+        peaks = []
+        for j in np.argsort(-score):
+            if len(peaks) >= _N_PEAKS:
+                break
+            if all(math.hypot(X[j] - X[k], Y[j] - Y[k]) > 0.7 for k in peaks):
+                peaks.append(int(j))
 
         def refine(start):
             """Refine one coarse pose and keep its final score for a fair comparison."""
@@ -344,15 +347,15 @@ class SpinLocalizer:
         # equally. Refine both before deciding: comparing a fine winner to an unrefined
         # rival was the source of false "low confidence" answers on the mini course.
         # The walls alone cannot tell a pose from its half-turn twin about the room's centre,
-        # so only the cones can. The coarse grid is not symmetric under that half-turn (its
-        # points start 15 cm from one wall but not the opposite one), so near a wall one twin
-        # can land on a grid point by chance and the true pose's coarse neighbour scores far
-        # worse and is never refined. Always refine the twin too, so the two ends compete on
+        # so only the cones can. Near a wall a small coarse offset costs a lot of score, so
+        # the true pose's coarse neighbour can score far worse than the twin's and never be
+        # refined (eval seed 10106). Always refine the twin too, so the two ends compete on
         # equal terms and the cones decide.
         twin = (self._length - float(bx), self._width - float(by), float(bd) + math.pi)
         candidates = [refine((float(bx), float(by), float(bd))), refine(twin)]
-        if rival is not None and math.hypot(rival[0] - twin[0], rival[1] - twin[1]) > 0.7:
-            candidates.append(refine(rival))
+        for j in peaks[1:]:
+            if math.hypot(X[j] - twin[0], Y[j] - twin[1]) > 0.7:
+                candidates.append(refine((float(X[j]), float(Y[j]), float(D[j]))))
         candidates.sort(key=lambda item: item[3], reverse=True)
         bx, by, bd, s1, best_inl = candidates[0]
         others = [c[3] for c in candidates[1:] if math.hypot(c[0] - bx, c[1] - by) > 0.7]
