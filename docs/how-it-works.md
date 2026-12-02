@@ -159,7 +159,7 @@ of the nearly symmetrical room. A small area can only ever correct small errors,
 ### The close-range safety layer
 
 A small reflex watches only the live distance readings, not the map. If something is very close ahead, it cuts the
-speed. If something is close to one side, it steers away. The planner already keeps clear of every known cone, so this
+speed. If something is close to one side, it slows down but keeps the map-selected steering direction. The planner already keeps clear of every known cone, so this
 safety layer only matters if the position estimate slips.
 
 ### The confidence brake
@@ -298,7 +298,7 @@ range return is transformed into the room frame using the corrected IMU-and-whee
 uniform scale, rotation, and X/Y translation. The fit must improve the dot-to-geometry error, so a stray return cannot move the course. Then
 the common physical cone radius is refined from matching cone dots. A* receives only those fitted wall lines and equal-radius circles, never a
 cloud of raw dots. The close-range safety layer (the `_REACT_*` logic in `Navigator`) still reads the raw beam directly. It slows, stops, or
-steers away when something is close. To follow the path, it steers towards a point a short way ahead (pure pursuit), and slows for sharp turns
+stops and turns away only in a close emergency. To follow the path, it steers towards a point a short way ahead (pure pursuit), and slows for sharp turns
 and near the target.
 
 ### Finding the position

@@ -40,6 +40,15 @@ class EmergencyClearance(unittest.TestCase):
         v, _w = self._action((45.0, 16.0))
         self.assertGreater(v, -1.0)
 
+    def test_side_reading_does_not_override_the_mapped_goal_direction(self):
+        """A mapped cone beside the robot must not hijack A* steering."""
+        nav = Navigator("lidar", room_size=(2.0, 2.0), goal_xy=(1.5, 1.0))
+        nav._feed_beam(45.0, 30.0)  # Old code would turn hard right at this distance.
+        _v, w = nav.action(1.0, 1.0, 0.0, cones=())
+        # The 7 cm A* grid can contribute a tiny normal path correction.  A 30 cm side
+        # reading must not add the old large opposite-direction reflex to it.
+        self.assertLess(abs(w), 0.02)
+
 
 class SmoothPathSteering(unittest.TestCase):
     def test_small_path_error_does_not_saturate_the_turn(self):

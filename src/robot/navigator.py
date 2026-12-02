@@ -33,14 +33,15 @@ through the open squares (the A* search, explained in plain words above _astar b
 steers toward a point 30 cm along that route, slowing down when it has to turn hard or is
 close to the goal.
 
-Third, a safety reflex can overrule the plan. It ignores the map and the position estimate
-and only looks at what the sensor has measured in the last moment. If something is close in
-front, the robot slows, and stops when it is very close; if something is close at the side,
-it steers away. This catches anything the map got wrong: a cone the robot has not
-recognised yet, or a position estimate that has drifted. The whole plan is thrown away and
-made again from scratch on every step, so a newly seen cone is planned around straight away.
-Every safety distance in this file was widened after a real measured collision, and the
-comments next to each number say which one.
+Third, a safety reflex can stop the plan from causing a collision. It ignores the map and
+the position estimate and only looks at what the sensor has measured in the last moment. If
+something is close in front or at a side, the robot slows; only a truly close return makes
+it stop and turn away. Normal steering always stays with the mapped route to the goal. This
+catches anything the map got wrong: a cone the robot has not recognised yet, or a position
+estimate that has drifted. The whole plan is thrown away and made again from scratch on every
+step, so a newly seen cone is planned around straight away. Every safety distance in this
+file was widened after a real measured collision, and the comments next to each number say
+which one.
 
 A NOTE ON THE OUTPUT: v_norm is not a signed speed. -1 means "stopped" and +1 means "full
 speed forward" (see the last line of action()). The robot never asks to reverse.
@@ -98,8 +99,12 @@ _REACT_FWD_ARC = math.radians(30.0)
 # distance buys back that lost reaction time for both sensors. (The LiDAR already had room to spare.)
 _REACT_SLOW_D = 0.40
 _REACT_STOP_D = 0.20
-_REACT_SIDE_D = 0.42
-_REACT_STEER_K = 0.9
+# The map owns steering.  A side return is not proof that the planned route is wrong:
+# on this course, a correctly mapped cone is often deliberately beside the robot while
+# A* passes it.  Side readings therefore only reduce forward speed when they are close;
+# they never replace the map's goal-directed turn.  The 15 cm escape below is still an
+# unconditional stop-and-turn for a genuinely unsafe measurement.
+_REACT_SIDE_SLOW_D = 0.20
 # Absolute last-resort clearance. If a fresh return puts a wall or cone within this
 # distance on the front, left, or right, forward motion is unsafe regardless of the map.
 # Stop first, then turn toward the side with more measured room.
@@ -500,8 +505,8 @@ class Navigator:
         # missed or recognised late. --- #
         #   * Something within 40 cm ahead (within 30 degrees of straight on): slow down,
         #     reaching a full stop at 20 cm.
-        #   * Something within 42 cm at a side (10 to 80 degrees left or right): steer away
-        #     from the closer side, harder the closer it is.
+        #   * Something within 20 cm at a side (10 to 80 degrees left or right): reduce
+        #     forward speed, but leave steering to the mapped A* route.
         #   * Something within 15 cm on any monitored side: stop and turn on the spot toward
         #     the more open side. This covers a wall or cone beside the robot as well as ahead.
         #   * Otherwise, something within 20 cm ahead: stop and turn on the spot toward the
@@ -511,10 +516,10 @@ class Navigator:
             v *= max(0.0, (d_ahead - _REACT_STOP_D) / (_REACT_SLOW_D - _REACT_STOP_D))
         d_left = self._arc_min(math.radians(10.0), math.radians(80.0))
         d_right = self._arc_min(math.radians(-80.0), math.radians(-10.0))
-        if v > 0.0 and min(d_left, d_right) < _REACT_SIDE_D:
-            w_norm += _REACT_STEER_K * (1.0 if d_right < d_left else -1.0) \
-                * (1.0 - min(d_left, d_right) / _REACT_SIDE_D)
-            w_norm = max(-1.0, min(1.0, w_norm))
+        d_side = min(d_left, d_right)
+        if d_side < _REACT_SIDE_SLOW_D:
+            v *= max(0.0, (d_side - _REACT_ESCAPE_D) /
+                     (_REACT_SIDE_SLOW_D - _REACT_ESCAPE_D))
         if min(d_ahead, d_left, d_right) <= _REACT_ESCAPE_D:
             v = 0.0
             w_norm = 1.0 if d_left >= d_right else -1.0

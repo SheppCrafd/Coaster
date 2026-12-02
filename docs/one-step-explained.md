@@ -246,7 +246,7 @@ steps is forgotten).
 ![The reflex's memory: the closest thing seen recently in each direction](figures/step/08_reflex.png)
 
 - Something **within 40 cm ahead** (within 30° of straight on): slow down, reaching a full stop at 20 cm.
-- Something **within 42 cm at a side**: steer away from the closer side, harder the closer it is.
+- Something **within 20 cm at a side**: slow down, while the mapped A* route keeps steering the robot toward the goal.
 - Something **within 20 cm ahead**: stop and turn on the spot toward the more open side.
 
 At this moment nothing was that close, so the reflex left the plan alone. The nearest reading, the cone being
