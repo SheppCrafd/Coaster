@@ -125,9 +125,19 @@ _TRACK_CONF_FLOOR = 0.45
 _TRACK_CONF_EMA = 0.35
 
 # The coarse grid of (x, y, heading) guesses. It is built ONCE (it does not depend on the
-# robot's pose) and reused by every solve(). It holds about 17 x 10 x 72, or 12,000, guesses.
-_GX = np.arange(_EDGE, _L - _EDGE + 1e-6, _COARSE_XY)
-_GY = np.arange(_EDGE, _W - _EDGE + 1e-6, _COARSE_XY)
+# robot's pose) and reused by every solve().
+def _span(size: float) -> np.ndarray:
+    """Evenly spaced guesses from _EDGE off one wall to _EDGE off the opposite one, no more than
+    _COARSE_XY apart. An arange from one wall stopped wherever the steps ran out (43 cm short
+    of the top wall on the standard course), so a start near the top or right wall had no
+    close guess and lost to a wrong one. Spacing from both walls also makes the grid map onto
+    itself under the half-turn that the walls cannot tell apart, so both twins are scored alike."""
+    n = int(math.ceil((size - 2.0 * _EDGE) / _COARSE_XY - 1e-9)) + 1
+    return np.linspace(_EDGE, size - _EDGE, max(2, n))
+
+
+_GX = _span(_L)
+_GY = _span(_W)
 _GD = np.arange(0.0, 2.0 * math.pi, math.radians(_COARSE_DEG))
 _MX, _MY, _MD = (a.ravel() for a in np.meshgrid(_GX, _GY, _GD, indexing="ij"))
 
@@ -161,8 +171,8 @@ class SpinLocalizer:
             self._mcx, self._mcy = arr[:, 0].copy(), arr[:, 1].copy()
         self._mcr = _CONE_R if cone_radius is None else float(cone_radius)
         self._length, self._width = room_size or (_L, _W)
-        gx = np.arange(_EDGE, self._length - _EDGE + 1e-6, _COARSE_XY)
-        gy = np.arange(_EDGE, self._width - _EDGE + 1e-6, _COARSE_XY)
+        gx = _span(self._length)
+        gy = _span(self._width)
         self._mx, self._my, self._md = (
             a.ravel() for a in np.meshgrid(gx, gy, _GD, indexing="ij")
         )

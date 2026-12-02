@@ -16,8 +16,22 @@ import eval as sim_eval  # noqa: E402
 
 
 class HalfTurnTwin(unittest.TestCase):
+    def test_coarse_grid_reaches_every_wall_alike(self):
+        from localize import _EDGE, SpinLocalizer
+        loc = SpinLocalizer(room_size=(6.096, 3.6576))
+        for g, size in ((loc._mx, 6.096), (loc._my, 3.6576)):
+            self.assertAlmostEqual(g.min(), _EDGE, places=6)
+            self.assertAlmostEqual(g.max(), size - _EDGE, places=6)   # not 43 cm short
+
+    def test_eval_seed_10184_near_the_top_wall_is_not_flipped(self):
+        # 20 cm from the top wall: the old grid's closest guess was 23 cm away.
+        self._two_sweeps(10184)
+
     def test_eval_seed_10106_two_sweeps_are_not_flipped(self):
-        _env, w = support.make_world("lidar", seed=10106)
+        self._two_sweeps(10106)
+
+    def _two_sweeps(self, seed):
+        _env, w = support.make_world("lidar", seed=seed)
         x, y = w.x, w.y                                     # 30 cm from the end wall, facing it
         known = sim_eval._known_cones_xy(w)
         loc = sim_eval._spin_acquire(w, known)
