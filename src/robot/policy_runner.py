@@ -362,7 +362,8 @@ def run_policy(
             _T = track_step(tracker, _T, (b_deg, r_cm), (x, y, yaw), steps)
             px, py, pyaw = apply_T(x, y, yaw, _T)          # the position in the room, with drift corrected
             world_map.feed(b_deg, r_cm, px, py, pyaw)
-            fitted_map.fit(world_map.confirmed_points())
+            # No re-fit while driving: the planner uses the pre-made cones and walls exactly, so live
+            # readings can never add or move an obstacle. They only correct the position estimate.
             _cap = speed_cap_from_conf(tracker.conf)       # a speed limit that depends on how sure we are of the position
 
             # 3. Ask the navigator what to do, and send it to the motors. The navigator's -1..+1

@@ -127,7 +127,8 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
         px, py, pyaw = apply_T(x, y, yaw, T)
         cone_map.feed(b_deg, r_cm, px, py, pyaw)
         world_map.feed(b_deg, r_cm, px, py, pyaw)
-        fitted_map.fit(world_map.confirmed_points())
+        # No re-fit while driving: the planner uses the pre-made cones and walls exactly, so live
+        # readings can never add or move an obstacle. They only correct the position estimate.
 
         # The diagnostic cloud of wall and cone calls, in the TRUE room frame (for the viewer only).
         # Store the direction in the TRUE room frame (the raw direction from the robot, plus the true

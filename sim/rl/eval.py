@@ -414,7 +414,8 @@ def main() -> None:
             _T = track_step(tracker, _T, (b_deg, r_cm), (x, y, yaw), _step)
             px, py, pyaw = apply_T(x, y, yaw, _T)
             world_map.feed(b_deg, r_cm, px, py, pyaw)
-            fitted_map.fit(world_map.confirmed_points())
+            # No re-fit while driving: the planner uses the pre-made cones and walls exactly, so live
+            # readings can never add or move an obstacle. They only correct the position estimate.
             _cap = speed_cap_from_conf(tracker.conf)
             act = np.asarray(nav.action(px, py, pyaw,
                                         cones=fitted_map.cones(), walls=fitted_map.walls(),
