@@ -31,7 +31,7 @@ import numpy as np                                          # noqa: E402
 from env import AvoidEnv                                    # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src", "robot"))
 from navigator import Navigator                              # noqa: E402
-from perception import ConeMap, FeatureSightings, FittedCourseMap, WorldMap, classify_scan  # noqa: E402
+from perception import ConeMap, FittedCourseMap, WorldMap, classify_scan  # noqa: E402
 from localize import (TrackingLocalizer, track_step, apply_T,  # noqa: E402
                       speed_cap_from_conf)
 from world2d import DT_NOM, V_MAX, W_MAX, BEAM_MAX_M  # noqa: E402
@@ -111,8 +111,6 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
         (0.0, w.layout.length_m, 0.0, w.layout.width_m),
         _planner_cones(w),
     )
-    sightings = FeatureSightings(sensor, _planner_cones(w),
-                                 (0.0, w.layout.length_m, 0.0, w.layout.width_m))
     cloud = _Cloud()
     class_buf: list[tuple[float, float]] = []   # a rolling window of raw readings for the diagnostic classifier
 
@@ -130,7 +128,6 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
         cone_map.feed(b_deg, r_cm, px, py, pyaw)
         world_map.feed(b_deg, r_cm, px, py, pyaw)
         fitted_map.fit(world_map.confirmed_points())
-        sightings.feed(b_deg, r_cm, px, py, pyaw)
 
         # The diagnostic cloud of wall and cone calls, in the TRUE room frame (for the viewer only).
         # Store the direction in the TRUE room frame (the raw direction from the robot, plus the true
@@ -159,11 +156,9 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
                 cloud.add(wx, wy, label, step)
 
         cap = speed_cap_from_conf(tracker.conf)
-        seen_cones, seen_walls = sightings.counts()
         act = np.asarray(nav.action(px, py, pyaw,
                                     cones=fitted_map.cones(), walls=fitted_map.walls(),
-                                    beam=(b_deg, r_cm), speed_cap=cap,
-                                    seen_cones=seen_cones, seen_walls=seen_walls), np.float32)
+                                    beam=(b_deg, r_cm), speed_cap=cap), np.float32)
 
         frames.append({
             "t": round(w.t, 3),

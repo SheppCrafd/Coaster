@@ -191,9 +191,6 @@ collision caused by small position errors adding up.
 The east wall (right) gets a thinner band than the others, because the goal is only 25 cm from it, and a full
 band would wall the goal off. This map is only rebuilt when the cone list actually changes.
 
-At a directly detected wall, the robot can briefly turn in place until two distinct cone returns and two distinct
-wall returns are recent. A four-second cap prevents a missed return from trapping it in a spin.
-
 > Code: `navigator._Grid`.
 
 ### Step 5. Find the shortest path (A*)

@@ -61,7 +61,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src", "r
 import course                                                 # noqa: E402
 from logging_config import add_logging_arguments, configure_logging  # noqa: E402
 from navigator import Navigator                              # noqa: E402  (SHARED with policy_runner)
-from perception import FeatureSightings, FittedCourseMap, WorldMap  # noqa: E402  (SHARED too)
+from perception import FittedCourseMap, WorldMap             # noqa: E402  (SHARED too)
 from localize import (STARTUP_CONF_MIN, STARTUP_MAX_WINDOWS, STARTUP_MAX_TURNS, STARTUP_TURN_DEG,
                       STARTUP_TURN_RATE, STARTUP_TURN_MAX_S, STARTUP_SETTLE_S, carry_pose, SpinLocalizer, SPIN_SECONDS,           # noqa: E402  (SHARED too)
                       TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
@@ -380,8 +380,6 @@ def main() -> None:
             (0.0, w.layout.length_m, 0.0, w.layout.width_m),
             planner_cones,
         )
-        sightings = FeatureSightings(sensor, planner_cones,
-                                     (0.0, w.layout.length_m, 0.0, w.layout.width_m))
         if view is not None:
             view.fitted_map(fitted_map.walls(), fitted_map.cones())
 
@@ -405,13 +403,10 @@ def main() -> None:
             px, py, pyaw = apply_T(x, y, yaw, _T)
             world_map.feed(b_deg, r_cm, px, py, pyaw)
             fitted_map.fit(world_map.confirmed_points())
-            sightings.feed(b_deg, r_cm, px, py, pyaw)
             _cap = speed_cap_from_conf(tracker.conf)
-            seen_cones, seen_walls = sightings.counts()
             act = np.asarray(nav.action(px, py, pyaw,
                                         cones=fitted_map.cones(), walls=fitted_map.walls(),
-                                        beam=(b_deg, r_cm), speed_cap=_cap,
-                                        seen_cones=seen_cones, seen_walls=seen_walls), np.float32)
+                                        beam=(b_deg, r_cm), speed_cap=_cap), np.float32)
 
             # Convert the simulator's normalized action into physical SI commands.
             cmd_v = (float(act[0]) * 0.5 + 0.5) * V_MAX

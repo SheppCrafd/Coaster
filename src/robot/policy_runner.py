@@ -77,7 +77,7 @@ from . import course
 from .motors import Drive
 from .odometry import Odometry
 from .navigator import Navigator
-from .perception import FeatureSightings, FittedCourseMap, WorldMap
+from .perception import FittedCourseMap, WorldMap
 from .localize import (SpinLocalizer, SPIN_SECONDS, STARTUP_CONF_MIN, STARTUP_MAX_WINDOWS,
                        STARTUP_MAX_TURNS, STARTUP_TURN_DEG, STARTUP_TURN_RATE, STARTUP_TURN_MAX_S,
                        STARTUP_SETTLE_S, carry_pose,
@@ -291,9 +291,6 @@ def run_policy(
         (0.0, course_spec.length_m, 0.0, course_spec.width_m),
         [(cx, cy, course_spec.cone_radius_m) for cx, cy in course_spec.cones_xy],
     )
-    sightings = FeatureSightings(sensor_name,
-                                 [(cx, cy, course_spec.cone_radius_m) for cx, cy in course_spec.cones_xy],
-                                 (0.0, course_spec.length_m, 0.0, course_spec.width_m))
     if view is not None:
         # Show the robot's believed course map immediately; remembered dots fill in as it reads.
         view.fitted_map(fitted_map.walls(), fitted_map.cones())
@@ -340,15 +337,12 @@ def run_policy(
             px, py, pyaw = apply_T(x, y, yaw, _T)          # the position in the room, with drift corrected
             world_map.feed(b_deg, r_cm, px, py, pyaw)
             fitted_map.fit(world_map.confirmed_points())
-            sightings.feed(b_deg, r_cm, px, py, pyaw)
             _cap = speed_cap_from_conf(tracker.conf)       # a speed limit that depends on how sure we are of the position
 
             # 3. Ask the navigator what to do, and send it to the motors. The navigator's -1..+1
             #    speed becomes 0..V_MAX m/s (-1 = stopped), and its turn becomes ±W_MAX rad/s.
-            seen_cones, seen_walls = sightings.counts()
             a = nav.action(px, py, pyaw, cones=fitted_map.cones(), walls=fitted_map.walls(),
-                           beam=(b_deg, r_cm), speed_cap=_cap,
-                           seen_cones=seen_cones, seen_walls=seen_walls)
+                           beam=(b_deg, r_cm), speed_cap=_cap)
 
             v_cmd = (a[0] * 0.5 + 0.5) * V_MAX
             w_cmd = a[1] * W_MAX
