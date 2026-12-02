@@ -101,7 +101,7 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
     env.start_clock()
 
     nav = Navigator(sensor, room_size=(w.layout.length_m, w.layout.width_m),
-                    goal_xy=w.layout.goal_xy)
+                    goal_xy=(w.layout.goal_x, w.layout.goal_y))
     nav.new_episode()
     cone_map = ConeMap(bounds=(0.0, w.layout.length_m, 0.0, w.layout.width_m))
     for cx, cy, radius in _planner_cones(w):

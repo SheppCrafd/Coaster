@@ -202,7 +202,17 @@ def _turn_in_place(sensor, drive, odo, loc=None, odom=(0.0, 0.0, 0.0)):
     return x, y, yaw
 
 
-def _resolve_startup_pose(sensor, drive, odo, sensor_name, course_spec=None):
+def _show_startup(view, loc, guess, odom) -> None:
+    """RANGE 3D: the start-up map placed by the current best guess, and the robot where that
+    guess puts it now. Each new solve moves and turns the whole map to the new guess."""
+    if view is None or guess is None:
+        return
+    view.world_map(loc.room_points(guess[:3]))
+    view.pose(*carry_pose(guess[:3], odom), guess[3])
+    view.status(f"finding its position · confidence {guess[3]:.2f}")
+
+
+def _resolve_startup_pose(sensor, drive, odo, sensor_name, course_spec=None, view=None):
     """Returns (x, y, yaw, confidence), or None if the robot could not find where it is.
 
     The start-up routine in plain words: measure the gyro's offset while still; take a sweep
@@ -228,6 +238,7 @@ def _resolve_startup_pose(sensor, drive, odo, sensor_name, course_spec=None):
                         room_size=(course_spec.length_m, course_spec.width_m))
     odom = (0.0, 0.0, 0.0)
     best = _scan_from_here(sensor, drive, odo, sensor_name, course_spec, loc=loc, odom=odom)
+    _show_startup(view, loc, best, odom)
     _LOG.info("STARTUP initial pose estimate | result=%s", best)
     for _ in range(STARTUP_MAX_TURNS):
         _LOG.info("STARTUP turn decision | current_best=%s", best)
@@ -242,6 +253,7 @@ def _resolve_startup_pose(sensor, drive, odo, sensor_name, course_spec=None):
         s = _scan_from_here(sensor, drive, odo, sensor_name, course_spec, loc=loc, odom=odom)
         if s is not None:
             best = s                                  # the solve of EVERYTHING seen so far
+        _show_startup(view, loc, best, odom)
     if best is not None:
         best = (*carry_pose(best[:3], odom), best[3])  # from where start-up began to where it is now
     _LOG.info("STARTUP pose resolution finished | result=%s", best)
@@ -276,7 +288,7 @@ def run_policy(
     if sensor_override is not None:
         sensor = sensor_override
 
-    resolved = _resolve_startup_pose(sensor, drive, odo, sensor_name, course_spec)
+    resolved = _resolve_startup_pose(sensor, drive, odo, sensor_name, course_spec, view=view)
     motor_fault = getattr(drive, "fault", None)
     if resolved is None or motor_fault is not None:
         try:

@@ -182,6 +182,17 @@ class SpinLocalizer:
         self._arm_m = SONAR_ARM_M if sonar else 0.0
 
     # -------------------------------------------------------------------- #
+    def room_points(self, pose) -> list[tuple[float, float, int]]:
+        """Every reading so far as a dot in the room, if the counting frame's origin is at `pose`
+        (x, y, yaw): the start-up map as the current best guess places it (for RANGE 3D)."""
+        x0, y0, yaw0 = pose
+        c, s = math.cos(yaw0), math.sin(yaw0)
+        out = []
+        for a, r, ox, oy in zip(self._ang, self._rng, self._ox, self._oy):
+            px, py = ox + r * math.cos(a), oy + r * math.sin(a)
+            out.append((x0 + px * c - py * s, y0 + px * s + py * c, 1))
+        return out
+
     def feed(self, bearing_deg: float, range_cm: float,
              oyaw: float, ox: float = 0.0, oy: float = 0.0) -> None:
         if range_cm >= BEAM_MAX_M * 100.0 - 0.5:

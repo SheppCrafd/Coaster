@@ -43,10 +43,20 @@ def _work(sim_name: str, seed: int, course: str, out) -> None:
         seen.append((self.t, b, r, self.x, self.y, self.yaw))
         return b, r
     World.beam_reading = recording
+    from localize import SpinLocalizer
+    maps = []                                   # (time, start-up map placed by that solve's best guess)
+    plain_solve = SpinLocalizer.solve
+
+    def solving(self):
+        guess = plain_solve(self)
+        if guess is not None and seen and type(self) is SpinLocalizer:
+            maps.append((seen[-1][0], self.room_points(guess[:3])))
+        return guess
+    SpinLocalizer.solve = solving
     scene, frames, outcome, _cloud = episode(sim_name, seed, course=course)
     t_drive = frames[0]["t"] if frames else float("inf")
     startup = [s for s in seen if s[0] < t_drive - 1e-9]
-    out.put((startup, frames, outcome))
+    out.put(((startup, maps), frames, outcome))
 
 
 class Job:
@@ -81,11 +91,15 @@ def interrupted(view: RangeView) -> bool:
 
 def play_startup(view: RangeView, startup: list, label: str, speed: float) -> bool:
     """The start-up scans, at real speed, drawn from the robot's true spot (it does not know it yet)."""
+    startup, maps = startup
     if not startup:
         return True
     view.status(f"{label} · finding its position")
     t_start, sim_t0 = time.monotonic(), startup[0][0]
+    maps = list(maps)
     for t, b, r, x, y, yaw in startup:
+        while maps and maps[0][0] <= t:                  # a new solve: the map moves to its new guess
+            view.world_map(maps.pop(0)[1])
         if interrupted(view):
             return False
         wait = (t - sim_t0) / speed - (time.monotonic() - t_start)
