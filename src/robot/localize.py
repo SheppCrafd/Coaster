@@ -108,8 +108,9 @@ _MIN_RETURNS = 14
 _SIGMA_M = 0.16            # how much mismatch the scan match tolerates (metres)
 _INLIER_M = 0.22           # if |predicted - measured| is under this, the reading counts as agreeing (for the confidence)
 _MAX_READINGS = 120        # the most readings one solve uses (spread evenly over all of them)
-_KEEP = 1.18               # the search returns every guess within 18% of the best (the confidence's
-                           # penalty stops at 15%, so a rival further behind cannot change it)
+_KEEP = 1.18               # a rival more than 18% behind the best is not looked for (the confidence's
+                           # penalty stops at 15%, so it could not change it)
+_TIE = 1.03                # a rival within 3% of the best is a tie: the confidence is zero
 _DISTINCT_M = 0.7          # two guesses are different answers if more than 70 cm apart ...
 _DISTINCT_DEG = 30.0       # ... or facing more than 30 degrees apart. (Near the middle of the room the
                            # half-turn twin is almost the same SPOT, facing the other way.)
@@ -120,7 +121,10 @@ _CONE_CLEAR_M = 0.12       # the axle is never closer than this to a cone's edge
 # silently excluded it, so the matcher could only return a wrong pose.
 _EDGE = 0.15
 _SHORT_M = 3.0             # a reading closer than this is treated as a cone or other near feature ...
-_N_PEAKS = 5               # distinct answers polished and compared (the winner and up to 4 rivals)
+_N_LOCAL = 5               # the best peaks polished by exact tracing, if within _LOCAL_KEEP of the best in the table ...
+_LOCAL_KEEP = 1.05         # ... (the table's 5 cm snapping can be worth a few per cent near a wall) ...
+_LOCAL_M = 0.10            # ... and at least 10 cm ...
+_LOCAL_DEG = 4.0           # ... or 4 degrees apart
 _SHORT_W = 6.0             # ... and counts for more, because it settles which end is which
 
 # --- settings for the tracker that runs while driving (shared by the simulation and the robot; see TrackingLocalizer) -- #
@@ -327,26 +331,29 @@ class SpinLocalizer:
             A, R, OX, OY, OYAW = A[sel], R[sel], OX[sel], OY[sel], OYAW[sel]
         Rshort = R < _SHORT_M
 
-        # 1. Every guess in the room within _KEEP of the best, found by branch and bound.
-        X, Y, D, S = scan_match.search(
+        # 1. Every guess in the room within _LOCAL_KEEP of the best, found by branch and bound.
+        match = scan_match.Matcher(
             self._table(), A, R, np.where(Rshort, _SHORT_W, 1.0),
             OX + self._fwd_m * np.cos(OYAW), OY + self._fwd_m * np.sin(OYAW),
             self._arm_m, self._sigma, (_EDGE, self._length - _EDGE, _EDGE, self._width - _EDGE),
-            keep=_KEEP, forbid=[(cx, cy, self._mcr + _CONE_CLEAR_M)
-                                for cx, cy in zip(self._mcx, self._mcy)])
+            forbid=[(cx, cy, self._mcr + _CONE_CLEAR_M) for cx, cy in zip(self._mcx, self._mcy)])
+        X, Y, D, S = match.within(_LOCAL_KEEP)
         if S.size == 0:
             return None
 
-        # 2. The best few DISTINCT answers among them (best first).
+        # 2. The best few peaks among them, at least 10 cm or 4 degrees apart. The table snaps
+        # every sensor position to 5 cm, which matters most next to a wall, where readings are
+        # short: there two poses 17 cm apart tied in the table, and only exact tracing showed the
+        # true one was clearly better (stress seed 30140, ultrasonic, in a corner). So the close
+        # calls are settled by exact tracing.
         picks = []
         for k in range(S.size):
-            if picks and S[k] < S[0] / _KEEP:
+            if len(picks) >= _N_LOCAL:
                 break
             g = (float(X[k]), float(Y[k]), float(D[k]))
-            if all(self._distinct(g, q) for q in picks):
+            if all(math.hypot(g[0] - q[0], g[1] - q[1]) > _LOCAL_M
+                   or abs(_wrap(g[2] - q[2])) > math.radians(_LOCAL_DEG) for q in picks):
                 picks.append(g)
-                if len(picks) >= _N_PEAKS:
-                    break
 
         def refine(start):
             """Polish one answer by exact tracing, and keep its final score for a fair comparison."""
@@ -366,19 +373,28 @@ class SpinLocalizer:
                 bx, by, bd = Xr[i], Yr[i], Dr[i]
             return float(bx), float(by), float(bd), float(score[i]), float(inl[i])
 
-        # 3. Polish them all, then compare the winner with its best DISTINCT rival. If the search
-        # found no rival within _KEEP, every rival scores below best / _KEEP, so the winner is
-        # clearly ahead and there is no penalty.
+        # 3. Polish them all; the best is the answer.
         cands = sorted((refine(g) for g in picks), key=lambda c: c[3], reverse=True)
-        bx, by, bd, s1, best_inl = cands[0]
-        others = [c[3] for c in cands[1:] if self._distinct(c[:3], cands[0][:3])]
-        s2 = max(others) if others else 0.0
+        win = cands[0]
+        # 4. Its best rival: the best guess anywhere that is a DIFFERENT answer (scan_match finds it
+        # by branch and bound, stopping early at a tie). None within _KEEP means the answer is
+        # clearly ahead and there is no penalty.
+        found = match.best_other(win[:3], _DISTINCT_M, _DISTINCT_DEG,
+                                 floor=S[0] / _KEEP, stop=S[0] / _TIE)
+        rivals = [c for c in cands[1:] if self._distinct(c[:3], win[:3])]
+        if found is not None:
+            rivals.append(refine(found[:3]))
+        rivals.sort(key=lambda c: c[3], reverse=True)
+        if rivals and rivals[0][3] > win[3]:                   # exact tracing put the rival ahead
+            win, rivals[0] = rivals[0], win
+        bx, by, bd, s1, best_inl = win
+        s2 = rivals[0][3] if rivals else 0.0
         margin = s1 / (s2 + 1e-6)
 
         # Confidence = share of readings that agree, times a penalty when the winner is not
         # clearly ahead of its rival (winning by 3% or less gives 0; by 15% or more, no penalty).
         conf = best_inl
-        conf *= min(1.0, max(0.0, (margin - 1.03) / 0.12))     # a near tie gives a confidence of about 0
+        conf *= min(1.0, max(0.0, (margin - _TIE) / 0.12))     # a near tie gives a confidence of about 0
         if self.n_returns < 20:
             conf *= 0.7
         conf = float(max(0.0, min(1.0, conf)))

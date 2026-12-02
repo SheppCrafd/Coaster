@@ -149,6 +149,37 @@ class Guarantee(_TempCache):
         self.assertTrue(must <= got, f"missed {len(must - got)} guesses within keep")
         self.assertTrue(got <= may, f"returned {len(got - may)} guesses outside keep")
 
+    def test_best_other_is_the_true_best_different_answer(self):
+        """The rival search must return exactly the best-scoring guess that is a different answer."""
+        fan = list(np.linspace(-14, 14, 9))
+        tab = SM.RangeTable(*ROOM, CONES, CONE_R, fan)
+        rng = np.random.default_rng(7)
+        bounds = (0.15, ROOM[0] - 0.15, 0.15, ROOM[1] - 0.15)
+        for trial in range(3):
+            K = 40
+            A = rng.uniform(-math.pi, math.pi, K)
+            VX, VY = np.full(K, 0.0835), np.zeros(K)
+            x0, y0, d0 = rng.uniform(0.3, 1.3), rng.uniform(0.3, 0.9), rng.uniform(-math.pi, math.pi)
+            px = x0 + math.cos(d0) * 0.0835 + 0.04 * np.cos(d0 + A)
+            py = y0 + math.sin(d0) * 0.0835 + 0.04 * np.sin(d0 + A)
+            R = tab.ranges(px, py, d0 + A) + rng.normal(0, 0.05, K)
+            Wt = np.where(R < 1.0, 6.0, 1.0)
+            m = SM.Matcher(tab, A, R, Wt, VX, VY, 0.04, 0.26, bounds)
+            X, Y, D, S = m.within(1.05)
+            win = (X[0], Y[0], D[0])
+            apart_m, apart_deg = 0.4, 30.0
+            allg = self.brute(tab, A, R, Wt, VX, VY, 0.04, 0.26, bounds, [])
+            others = [sc for sc, i, j, t in allg
+                      if math.hypot(i * SM.RES_M - win[0], j * SM.RES_M - win[1]) > apart_m
+                      or abs((math.radians(t * SM.LEAF_DEG) - win[2] + math.pi) % (2 * math.pi) - math.pi)
+                      > math.radians(apart_deg)]
+            want = max(others)
+            got = m.best_other(win, apart_m, apart_deg, floor=0.0, stop=float("inf"))
+            self.assertIsNotNone(got)
+            self.assertAlmostEqual(got[3], want, delta=1e-3 * want)
+            # and with a floor above every rival, there is none
+            self.assertIsNone(m.best_other(win, apart_m, apart_deg, floor=want * 1.001, stop=float("inf")))
+
     def test_thin_beam(self):
         for seed in range(3):
             self.check([0.0], 0.0, 0.16, seed)

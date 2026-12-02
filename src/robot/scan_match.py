@@ -193,10 +193,12 @@ def grid_span(lo: float, hi: float) -> tuple[int, int]:
     return int(math.ceil(lo / RES_M - 1e-9)), int(math.floor(hi / RES_M + 1e-9))
 
 
-def search(table: RangeTable, A, R, Wt, VX, VY, arm: float, sigma: float, bounds,
-           keep: float = 1.25, forbid=(), stats: dict | None = None):
-    """Every guess (x, y, heading) on the 5 cm / 2 degree lattice that scores at least
-    best / keep, best first, as arrays (X, Y, D, S).
+def _wrap(a):
+    return (a + math.pi) % (2.0 * math.pi) - math.pi
+
+
+class Matcher:
+    """One set of readings, ready to be scored against one room's table.
 
     A, R, Wt  for each reading: the beam's direction in the start frame (radians), the measured
               distance (m), and its weight in the score
@@ -210,102 +212,169 @@ def search(table: RangeTable, A, R, Wt, VX, VY, arm: float, sigma: float, bounds
 
     The score of a guess is sum(Wt * exp(-(predicted - measured)^2 / (2 sigma^2))), the same as
     localize.py's exact score but with the predicted distance looked up in the table."""
-    A = np.asarray(A, float)
-    R = np.asarray(R, np.float32)[None, :]
-    Wt = np.asarray(Wt, np.float32)[None, :]
-    VX = np.asarray(VX, float)
-    VY = np.asarray(VY, float)
-    k2 = np.float32(-1.0 / (2.0 * sigma * sigma))
-    i_lo, i_hi = grid_span(bounds[0], bounds[1])
-    j_lo, j_hi = grid_span(bounds[2], bounds[3])
-    nt = int(round(360.0 / LEAF_DEG))
-    th = np.radians(np.arange(nt) * LEAF_DEG)[:, None]
-    # For each heading and each reading: where its look-up lands, relative to the guess's own
-    # grid point (one flat index per heading and reading; adding a guess's index gives the look-up).
-    phi = th + A[None, :]
-    c, s = np.cos(th), np.sin(th)
-    dx = c * VX - s * VY + arm * np.cos(phi)
-    dy = s * VX + c * VY + arm * np.sin(phi)
-    di = np.clip(np.rint(dx / RES_M), -PAD, PAD).astype(np.int64)
-    dj = np.clip(np.rint(dy / RES_M), -PAD, PAD).astype(np.int64)
-    ia = np.rint(np.degrees(phi) / RES_DEG).astype(np.int64) % N_ANG
-    base = (((di + PAD) * table.nyp + (dj + PAD)) * N_ANG + ia).astype(np.int32)   # (headings, readings)
-    stride = table.nyp * N_ANG
 
-    def offs(I, J):
-        return (I * stride + J * N_ANG).astype(np.int32)[:, None]
+    def __init__(self, table: RangeTable, A, R, Wt, VX, VY, arm: float, sigma: float, bounds,
+                 forbid=()) -> None:
+        self.table = table
+        A = np.asarray(A, float)
+        self.R = np.asarray(R, np.float32)[None, :]
+        self.Wt = np.asarray(Wt, np.float32)[None, :]
+        VX, VY = np.asarray(VX, float), np.asarray(VY, float)
+        self.k2 = np.float32(-1.0 / (2.0 * sigma * sigma))
+        self.i_lo, self.i_hi = grid_span(bounds[0], bounds[1])
+        self.j_lo, self.j_hi = grid_span(bounds[2], bounds[3])
+        self.nt = int(round(360.0 / LEAF_DEG))
+        th = np.radians(np.arange(self.nt) * LEAF_DEG)[:, None]
+        self.th = th[:, 0]
+        # For each heading and each reading: where its look-up lands, relative to the guess's own
+        # grid point (one flat index per heading and reading; adding a guess's index gives the look-up).
+        phi = th + A[None, :]
+        c, s = np.cos(th), np.sin(th)
+        dx = c * VX - s * VY + arm * np.cos(phi)
+        dy = s * VX + c * VY + arm * np.sin(phi)
+        di = np.clip(np.rint(dx / RES_M), -PAD, PAD).astype(np.int64)
+        dj = np.clip(np.rint(dy / RES_M), -PAD, PAD).astype(np.int64)
+        ia = np.rint(np.degrees(phi) / RES_DEG).astype(np.int64) % N_ANG
+        self.base = (((di + PAD) * table.nyp + (dj + PAD)) * N_ANG + ia).astype(np.int32)
+        self.stride = table.nyp * N_ANG
+        self.forbid = [(float(cx), float(cy), float(r)) for cx, cy, r in forbid]
 
-    def score_of(T, I, J, env=None):
+    # -- pieces ---------------------------------------------------------------- #
+    def score_of(self, T, I, J, env=None):
         """Exact (table) scores of guesses, or, with an envelope, the bounds of squares."""
         out = np.empty(T.size, np.float32)
         for k in range(0, T.size, _CHUNK):
             sl = slice(k, k + _CHUNK)
-            idx = base[T[sl]] + offs(I[sl], J[sl])
+            idx = self.base[T[sl]] + (I[sl] * self.stride + J[sl] * N_ANG).astype(np.int32)[:, None]
             if env is None:
-                d = table.flat[idx] - R
+                d = self.table.flat[idx] - self.R
             else:
                 lh = env[idx].astype(np.float32)
-                d = np.maximum(np.maximum(lh[..., 0] - R, R - lh[..., 1]), 0.0)
-            out[sl] = (Wt * np.exp(d * d * k2)).sum(axis=1)
+                d = np.maximum(np.maximum(lh[..., 0] - self.R, self.R - lh[..., 1]), 0.0)
+            out[sl] = (self.Wt * np.exp(d * d * self.k2)).sum(axis=1)
         return out
 
-    def split(T, I, J, m):
+    def split(self, T, I, J, m):
         """Each m-square into its four m/2-squares (dropping those past the far edge)."""
         h = m // 2
         T2 = np.repeat(T, 4)
         I2 = (I[:, None] + np.array([0, 0, h, h])).ravel()
         J2 = (J[:, None] + np.array([0, h, 0, h])).ravel()
-        k = (I2 <= i_hi) & (J2 <= j_hi)
+        k = (I2 <= self.i_hi) & (J2 <= self.j_hi)
         return T2[k], I2[k], J2[k]
 
-    def leaves(T, I, J, m):
+    def leaves(self, T, I, J, m):
         while m > 1:
-            T, I, J = split(T, I, J, m)
+            T, I, J = self.split(T, I, J, m)
             m //= 2
         return T, I, J
 
-    forbid = [(float(cx), float(cy), float(r)) for cx, cy, r in forbid]
-
-    def allowed(I, J):
+    def allowed(self, I, J):
         ok = np.ones(I.shape, bool)
         X, Y = I * RES_M, J * RES_M
-        for cx, cy, r in forbid:
+        for cx, cy, r in self.forbid:
             ok &= (X - cx) ** 2 + (Y - cy) ** 2 >= r * r
         return ok
 
-    best = 0.0
+    def first_squares(self):
+        return (a.ravel() for a in np.meshgrid(np.arange(self.nt),
+                                                np.arange(self.i_lo, self.i_hi + 1, TOP),
+                                                np.arange(self.j_lo, self.j_hi + 1, TOP), indexing="ij"))
 
-    def raise_best(T, I, J, m, ub):
-        """Scores every guess in the most promising squares, to raise the score to beat."""
-        nonlocal best
-        top = np.argsort(-ub)[:SEED_CELLS]
-        t, i, j = leaves(T[top], I[top], J[top], m)
-        ok = allowed(i, j)
-        if ok.any():
-            best = max(best, float(score_of(t[ok], i[ok], j[ok]).max()))
+    # -- the two searches ---------------------------------------------------------- #
+    def within(self, keep: float, stats: dict | None = None, start_best: float = 0.0):
+        """Every guess that scores at least best / keep, best first, as arrays (X, Y, D, S).
+        `start_best` is a score some guess is already known to reach (it makes the search faster)."""
+        best = float(start_best)
+        m = TOP
+        T, I, J = self.first_squares()
+        levels = []
+        while True:
+            ub = self.score_of(T, I, J, self.table.envelope(m))
+            # Score every guess in the most promising squares, to raise the score to beat early.
+            top = np.argsort(-ub)[:SEED_CELLS]
+            t, i, j = self.leaves(T[top], I[top], J[top], m)
+            ok = self.allowed(i, j)
+            if ok.any():
+                best = max(best, float(self.score_of(t[ok], i[ok], j[ok]).max()))
+            k = ub >= best / keep
+            levels.append((m, int(k.size), int(k.sum())))
+            T, I, J = self.split(T[k], I[k], J[k], m)
+            m //= 2
+            if m == 1:
+                break
+        ok = self.allowed(I, J)
+        T, I, J = T[ok], I[ok], J[ok]
+        if stats is not None:
+            stats.update(levels=levels, leaves=int(T.size))
+        if T.size == 0:
+            return np.empty(0), np.empty(0), np.empty(0), np.empty(0)
+        S = self.score_of(T, I, J)
+        k = S >= S.max() / keep
+        order = np.argsort(-S[k])
+        T, I, J, S = T[k][order], I[k][order], J[k][order], S[k][order]
+        return I * RES_M, J * RES_M, self.th[T], S.astype(float)
 
-    m = TOP
-    T, I, J = (a.ravel() for a in np.meshgrid(np.arange(nt), np.arange(i_lo, i_hi + 1, m),
-                                              np.arange(j_lo, j_hi + 1, m), indexing="ij"))
-    levels = []
-    while True:
-        ub = score_of(T, I, J, table.envelope(m))
-        raise_best(T, I, J, m, ub)
-        k = ub >= best / keep
-        levels.append((m, int(k.size), int(k.sum())))
+    def best_other(self, pose, apart_m: float, apart_deg: float, floor: float, stop: float,
+                   stats: dict | None = None):
+        """The best-scoring guess that is a DIFFERENT answer from `pose` (more than apart_m away,
+        or facing more than apart_deg differently), as (x, y, heading, score), or None if none
+        scores above `floor`. It stops as soon as it finds one scoring `stop` or more (by then the
+        confidence is already zero, so the exact best does not matter).
+
+        It is branch and bound for the maximum: the score to beat starts at `floor` and rises
+        with every better rival found, so most of the room is thrown away early."""
+        wx, wy, wd = pose
+        far_head = np.abs(_wrap(self.th - wd)) > math.radians(apart_deg)
+
+        def may_differ(T, I, J, m):
+            """Could the square hold a different answer? (It faces apart, or reaches far enough.)"""
+            fx = np.maximum(np.abs(I * RES_M - wx), np.abs((I + m - 1) * RES_M - wx))
+            fy = np.maximum(np.abs(J * RES_M - wy), np.abs((J + m - 1) * RES_M - wy))
+            return far_head[T] | (np.hypot(fx, fy) > apart_m)
+
+        def differs(T, I, J):
+            return far_head[T] | (np.hypot(I * RES_M - wx, J * RES_M - wy) > apart_m)
+
+        best, found = float(floor), None
+
+        def take(t, i, j):
+            nonlocal best, found
+            ok = self.allowed(i, j) & differs(t, i, j)
+            if ok.any():
+                s = self.score_of(t[ok], i[ok], j[ok])
+                q = int(np.argmax(s))
+                if s[q] > best:
+                    best = float(s[q])
+                    found = (float(i[ok][q] * RES_M), float(j[ok][q] * RES_M), float(self.th[t[ok][q]]), best)
+
+        m = TOP
+        T, I, J = self.first_squares()
+        k = may_differ(T, I, J, m)
         T, I, J = T[k], I[k], J[k]
-        T, I, J = split(T, I, J, m)
-        m //= 2
-        if m == 1:
-            break
-    ok = allowed(I, J)
-    T, I, J = T[ok], I[ok], J[ok]
-    if stats is not None:
-        stats.update(levels=levels, leaves=int(T.size))
-    if T.size == 0:
-        return np.empty(0), np.empty(0), np.empty(0), np.empty(0)
-    S = score_of(T, I, J)
-    k = S >= S.max() / keep
-    order = np.argsort(-S[k])
-    T, I, J, S = T[k][order], I[k][order], J[k][order], S[k][order]
-    return I * RES_M, J * RES_M, th[T, 0], S.astype(float)
+        levels = []
+        while T.size:
+            ub = self.score_of(T, I, J, self.table.envelope(m))
+            top = np.argsort(-ub)[:SEED_CELLS]
+            take(*self.leaves(T[top], I[top], J[top], m))
+            if found is not None and best >= stop:
+                break
+            k = ub > best
+            levels.append((m, int(k.size), int(k.sum())))
+            T, I, J = self.split(T[k], I[k], J[k], m)
+            m //= 2
+            k = may_differ(T, I, J, m)
+            T, I, J = T[k], I[k], J[k]
+            if m == 1:
+                take(T, I, J)
+                break
+        if stats is not None:
+            stats.update(levels=levels)
+        return found
+
+
+def search(table: RangeTable, A, R, Wt, VX, VY, arm: float, sigma: float, bounds,
+           keep: float = 1.25, forbid=(), stats: dict | None = None):
+    """Every guess (x, y, heading) on the 5 cm / 2 degree lattice that scores at least
+    best / keep, best first, as arrays (X, Y, D, S). (See Matcher for the arguments.)"""
+    return Matcher(table, A, R, Wt, VX, VY, arm, sigma, bounds, forbid).within(keep, stats)

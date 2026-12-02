@@ -48,6 +48,22 @@ class HalfTurnTwin(unittest.TestCase):
         if got is not None and got[3] >= STARTUP_CONF_MIN:
             self.assertLess(math.hypot(got[0] - x, got[1] - y), 0.20, f"trusted a wrong pose {got}")
 
+    def test_ultrasonic_corner_close_call_is_settled_by_exact_tracing(self):
+        # Stress seed 30140 (edge starts): in a corner, two poses 17 cm and 10 degrees apart tied in
+        # the 5 cm table, and the wrong one was taken with confidence 0.75. Exact tracing of both
+        # nearby peaks shows the true one is better.
+        import random
+        import loc_stress
+        cls = loc_stress._edge_env_class()
+        env = cls("sonar", pinned=False, course_mode="random", localize_on_reset=False)
+        cls.edge_rng = random.Random(30140 * 7919 + 13)
+        env.reset(seed=30140)
+        w = env.world
+        loc = sim_eval._spin_acquire(w, sim_eval._known_cones_xy(w))
+        got = loc.solve()
+        self.assertLess(math.hypot(got[0] - w.x, got[1] - w.y), 0.08, f"solved {got}")
+        self.assertLess(abs((got[2] - w.yaw + math.pi) % (2 * math.pi) - math.pi), math.radians(5))
+
     def _two_sweeps(self, seed):
         _env, w = support.make_world("lidar", seed=seed)
         x, y = w.x, w.y                                     # 30 cm from the end wall, facing it
