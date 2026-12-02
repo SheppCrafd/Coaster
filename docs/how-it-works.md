@@ -249,10 +249,10 @@ Every stage is hand-written code that follows fixed rules, with no part that lea
 |---|---|---|---|
 | Read the beam | `sensors.py` | none | one `(direction in degrees, distance in cm)` reading |
 | Tell walls from cones | `perception.py` `classify_scan` | a rolling window of readings | wall segments, and cone estimates `(x, y, radius)` in the robot's frame |
-| Update the cone map | `perception.py` `ConeMap` | the recognised cones and the current position | a lasting list of cones in the room's frame, starting with the known layout and adding anything new |
+| Redraw and fit the course map | `perception.py` `WorldMap`, `FittedCourseMap` | the reading and corrected position | persistent room-frame dots, then fitted wall lines and equal-radius cone circles |
 | Find the position at the start | `localize.py` `SpinLocalizer` | about 1.6 s of readings taken while standing still | `(x, y, heading, confidence)` |
 | Correct drift while driving | `localize.py` `TrackingLocalizer` | a rolling window of readings | a small correction to the estimated position |
-| Plan and steer | `navigator.py` `Navigator` | the position, the cone list, the newest reading | a speed and a turn rate `(v, ω)` |
+| Plan and steer | `navigator.py` `Navigator` | the position, fitted wall lines, fitted cone circles, newest reading | a speed and a turn rate `(v, ω)` |
 
 ### Known and perceived
 
@@ -268,12 +268,11 @@ The known cone layout is used in two places:
    symmetrically, so including them in the scan match settles the question directly. `SpinLocalizer._predict` casts rays from
    each guessed position against the walls and the cones together. It gives extra weight to short readings, which carry most
    of the cone information.
-2. **Filling in the planner's map.** `ConeMap` starts every run with the full known layout, so the first plan already avoids
-   every cone on the course.
+2. **Filling in the planner's map.** `FittedCourseMap` starts every run with the full known layout, so the first plan already avoids
+   every cone on the course. While driving it fits that same measured geometry to persistent sensor dots.
 
-The sorter and the cone map still run on every step. Anything the sorter recognises as a new cone, including an obstacle that is
-not one of the 14, is added to the map and planned around. This is what the planned stress-test phase
-([`experiment-design.md`](experiment-design.md), section 11) exercises.
+The raw-dot map is redrawn on every step after the IMU-and-wheel pose correction. It is only a measurement record: raw dots never go
+straight into the planner. The planner gets the compact measured map instead: four wall lines and equal-radius cone circles.
 
 ### Sorting walls from cones
 
@@ -283,20 +282,24 @@ whose width matches a cone, and that bulges towards the robot more than a line w
 unclassified. It is not planned around, and only the close-range safety layer reacts to it.
 
 A partial or grazing view of a cone, or the jump in distance at a corner of the room, can bend the circle fit into a believable but wrong
-cone. `ConeMap` checks each detection against the known map before accepting it. A detection close to a known cone is merged into it (it
-adds a hit and never moves the cone). Anything within 0.3 m of a wall is rejected, because no real cone is placed that close.
+cone. The live planner does not turn those individual shape calls into obstacles. It waits for repeated room-frame dots, then fits the existing
+course geometry only when the full dot cloud improves it. The raw-beam safety layer remains responsible for anything outside the fixed course map.
 
 ### Planning
 
-`Navigator` rebuilds its grid of blocked squares from the current cone list and plans again with A* on every control step. The grid is about
+`Navigator` rebuilds its grid of blocked squares from the fitted wall lines and cone circles and plans again with A* on every control step. The grid is about
 87 × 52 squares of 7 cm, so this is cheap, and the plan never goes stale. Each cone is grown by its own radius, by the radius of a circle
 around the whole robot about its turning centre (`footprint.bounding_radius`, which includes the ultrasonic head's swept circle when that
 sensor is fitted), and by a safety margin.
 
-The path that results avoids every obstacle on the map. From the first step, that includes the whole known course. It does not avoid
-obstacles that are not on the map. For those, the close-range safety layer (the `_REACT_*` logic in `Navigator`) reads the raw beam, with no help
-from the map or the sorter. It slows, stops, or steers away when something is close. To follow the path, it steers towards a point a short
-way ahead (pure pursuit), and slows for sharp turns and near the target.
+The path that results avoids every obstacle on the map. From the first step, that includes the whole known course. During driving, every valid
+range return is transformed into the room frame using the corrected IMU-and-wheel pose. A ray from the same nearby sensor position and within
+2.5 degrees redraws its saved dot. Once there is enough wall coverage, the existing map is allowed up to five small similarity-fit updates:
+uniform scale, rotation, and X/Y translation. The fit must improve the dot-to-geometry error, so a stray return cannot move the course. Then
+the common physical cone radius is refined from matching cone dots. A* receives only those fitted wall lines and equal-radius circles, never a
+cloud of raw dots. The close-range safety layer (the `_REACT_*` logic in `Navigator`) still reads the raw beam directly. It slows, stops, or
+steers away when something is close. To follow the path, it steers towards a point a short way ahead (pure pursuit), and slows for sharp turns
+and near the target.
 
 ### Finding the position
 
@@ -305,10 +308,9 @@ cast against the known map (walls and cones) predicts the measured distances. Th
 confidence combines the share of readings that fit with the margin over the best rival guess in a different place. A near tie gives a low
 confidence, instead of committing to a position that may be wrong.
 
-The start-up does not drive on a low-confidence position. Below a confidence of 0.5 (`localize.STARTUP_CONF_MIN`; wrong positions score about
-0.0 to 0.05, and right ones about 0.9), the robot stays still and adds up to three more sweeps to the same match. If that is still not enough,
-it turns about 70° on the spot, measured by the gyro, settles, and scans again, up to twice. That lets the sensor sample the room along new
-directions. Earlier answers are carried through the turn by the robot's own movement counting, and the most confident one is kept. The gyro's
+The start-up does not drive on a low-confidence position. Below a confidence of 0.70 (`localize.STARTUP_CONF_MIN`; wrong positions score about
+0.0 to 0.05, and right ones about 0.9), the robot takes one confirming sweep. If it is still unsure, it turns about 70° on the spot, measured
+by the gyro, settles, and scans again, up to twice. That gives it a fresh view instead of driving from an ambiguous wall-only match. The gyro's
 constant offset is measured once, before the first sweep, while the robot is still. The simulation and the robot run exactly the same sequence.
 
 `TrackingLocalizer` runs the same scan match while driving, but only over a small area (±0.20 m and ±3°) around the current correction. It is

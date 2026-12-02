@@ -48,6 +48,11 @@ import math
 from collections import deque
 from dataclasses import dataclass
 
+try:                            # direct import in the simulation
+    from obs_spec import LIDAR_FWD_M, SONAR_FWD_M, SONAR_ARM_M
+except ImportError:              # package import on the robot
+    from .obs_spec import LIDAR_FWD_M, SONAR_FWD_M, SONAR_ARM_M
+
 # A cone's physical size is a KNOWN fixed number from the build (about 4 in or 0.1016 m
 # across, which is course.CONE_RADIUS_M*2). Knowing the size is not the same as knowing
 # WHERE the cones are. The limits are generous. They cover the simulation's random cone
@@ -70,12 +75,284 @@ _LINE_RESID_MAX = 0.02     # metres, root-mean-square. At or below this, a group
 _CIRCLE_RESID_MAX = 0.02   # metres, root-mean-square. At or below this, a group fits a circle
 _MAX_CONE_ARC_DEG = 55.0   # a cone is always a small slice of the view
 
+# Persistent raw-dot map.  A map slot is a 12 cm sensor-origin square and a 5 degree ROOM-frame
+# ray sector, so a fresh ray within +/-2.5 degrees from essentially the same viewpoint redraws
+# that dot.  The world-frame angle includes the IMU/odometry heading, which is what makes dots
+# stay put while the robot moves instead of sliding with the body.
+_MAP_ANCHOR_M = 0.12
+_MAP_REDRAW_DEG = 2.5
+_MAP_MERGE_M = 0.12
+_MAP_MAX = 600
+_MAP_CONFIRM_HITS = 2
+
+# A fitted course map is allowed to move only a few, very small times.  The position tracker
+# has already put dots in the room frame; this second fit is deliberately just a correction
+# for the last little bit of IMU/odometry error, not a chance for one odd return to rewrite
+# the course.  It is a similarity transform: uniform scale, rotation, then X/Y translation.
+_FIT_MAX_UPDATES = 5
+_FIT_GATE_M = 0.14
+_FIT_MIN_DOTS = 24
+_FIT_MIN_SPREAD = 0.012
+_FIT_MAX_SHIFT_M = 0.02
+_FIT_MAX_TURN_RAD = math.radians(1.0)
+_FIT_SCALE_LO = 0.99
+_FIT_SCALE_HI = 1.01
+
 
 @dataclass
 class Cone:
     x: float
     y: float
     radius: float
+
+
+class WorldMap:
+    """Persistent raw range dots in the room frame.
+
+    `feed()` is called every control tick after the tracker has combined the IMU, encoders and
+    latest scan evidence into `(px, py, pyaw)`.  It turns the raw bearing and range into a room
+    point from the actual sensor origin.  A repeat from the same nearby origin and within
+    +/-2.5 degrees replaces that dot instead of making a trail of duplicates.  Confirmed
+    The dots are for fitting and for the live viewer.  They are intentionally NOT passed to
+    A*: a cloud of individual range points is not a map of obstacles.  FittedCourseMap turns
+    them back into the known wall lines and cone circles before the planner sees anything.
+    """
+
+    __slots__ = ("_sensor", "_bounds", "_max_cm", "_slots", "_anchors", "_dots")
+
+    def __init__(self, sensor: str, bounds, max_range_cm: float = 1200.0) -> None:
+        self._sensor = sensor
+        self._bounds = tuple(float(v) for v in bounds)
+        self._max_cm = float(max_range_cm)
+        self._slots: dict[tuple[int, int, int], int] = {}
+        self._anchors: set[tuple[int, int]] = set()
+        self._dots: list[list[float]] = []       # x, y, number of confirming redraws
+
+    def feed(self, bearing_deg: float, range_cm: float,
+             px: float, py: float, pyaw: float) -> None:
+        if not 0.0 < range_cm < self._max_cm - 0.5:
+            return
+        a = pyaw + math.radians(bearing_deg)
+        sonar = self._sensor in ("sonar", "ultrasonic")
+        fwd = SONAR_FWD_M if sonar else LIDAR_FWD_M
+        sx = px + fwd * math.cos(pyaw)
+        sy = py + fwd * math.sin(pyaw)
+        if sonar:
+            sx += SONAR_ARM_M * math.cos(a)
+            sy += SONAR_ARM_M * math.sin(a)
+        r = range_cm / 100.0
+        x, y = sx + r * math.cos(a), sy + r * math.sin(a)
+        xmin, xmax, ymin, ymax = self._bounds
+        if not (xmin <= x <= xmax and ymin <= y <= ymax):
+            return
+        # Rounding makes each sector centred on a multiple of 5 degrees: anything within
+        # 2.5 degrees of that earlier ray lands in the same redraw slot.
+        sector = int(round(math.degrees(a) / (2.0 * _MAP_REDRAW_DEG))) % int(360.0 / (2.0 * _MAP_REDRAW_DEG))
+        slot = (int(round(sx / _MAP_ANCHOR_M)), int(round(sy / _MAP_ANCHOR_M)), sector)
+        anchor = slot[:2]
+        i = self._slots.get(slot)
+        redraw = i is not None
+        if i is None:
+            # A new angular sector at THIS viewpoint is a new dot, even if it lands close to
+            # its neighbour.  From a later viewpoint, though, nearby repeat dots merge into
+            # the same world point to keep the map compact as the robot drives.
+            if anchor not in self._anchors:
+                m2 = _MAP_MERGE_M * _MAP_MERGE_M
+                for j, dot in enumerate(self._dots):
+                    if (dot[0] - x) ** 2 + (dot[1] - y) ** 2 < m2:
+                        i = j
+                        redraw = True
+                        break
+            if i is None:
+                if len(self._dots) >= _MAP_MAX:
+                    return
+                i = len(self._dots)
+                self._dots.append([x, y, 1.0])
+            self._slots[slot] = i
+            self._anchors.add(anchor)
+        dot = self._dots[i]
+        if redraw:
+            # A redraw is a fresh measurement, not an ever-growing average that lags behind
+            # a corrected pose estimate.  Keep its confidence as a capped hit count.
+            dot[0], dot[1] = x, y
+            dot[2] = min(255.0, dot[2] + 1.0)
+
+    def points(self) -> list[tuple[float, float, int]]:
+        """All saved dots, including wall dots, for the world-map view."""
+        return [(x, y, int(h)) for x, y, h in self._dots]
+
+    def confirmed_points(self) -> list[tuple[float, float]]:
+        """Repeated dots, suitable for matching against the known course geometry."""
+        return [(x, y) for x, y, hits in self._dots if hits >= _MAP_CONFIRM_HITS]
+
+
+def _closest_on_segment(x, y, a, b):
+    """The nearest point on line segment a--b, plus its distance from (x, y)."""
+    ax, ay = a
+    bx, by = b
+    dx, dy = bx - ax, by - ay
+    d2 = dx * dx + dy * dy
+    if d2 <= 1e-12:
+        return ax, ay, math.hypot(x - ax, y - ay)
+    t = ((x - ax) * dx + (y - ay) * dy) / d2
+    t = max(0.0, min(1.0, t))
+    qx, qy = ax + t * dx, ay + t * dy
+    return qx, qy, math.hypot(x - qx, y - qy)
+
+
+class FittedCourseMap:
+    """Fits the existing course map to persistent sensor dots, then supplies primitives to A*.
+
+    The map starts as the taped, measured rectangle and measured cone centres.  A confirmed
+    dot is matched to its closest wall line or cone circumference.  When enough dots cover
+    more than one direction, a bounded least-squares similarity fit supplies exactly three
+    kinds of correction: scale, rotation, and X/Y translation.  At most five accepted fits
+    are allowed for a whole run.  One shared cone radius is then adjusted from matching cone
+    dots.  Every cone stays the same physical size at all times.  This keeps the planner on
+    compact lines and circles instead of hundreds of little raw-point obstacles.
+    """
+
+    __slots__ = ("_base_walls", "_base_cones", "_radius", "_scale", "_turn", "_tx", "_ty",
+                 "_updates", "_last_count")
+
+    def __init__(self, bounds, cones) -> None:
+        xmin, xmax, ymin, ymax = (float(v) for v in bounds)
+        self._base_walls = (((xmin, ymin), (xmax, ymin)), ((xmax, ymin), (xmax, ymax)),
+                            ((xmax, ymax), (xmin, ymax)), ((xmin, ymax), (xmin, ymin)))
+        self._base_cones = [(float(x), float(y)) for x, y, _r in cones]
+        raw_radii = sorted(float(r) for _x, _y, r in cones)
+        self._radius = raw_radii[len(raw_radii) // 2] if raw_radii else 0.0
+        self._scale = 1.0
+        self._turn = 0.0
+        self._tx = self._ty = 0.0
+        self._updates = 0
+        self._last_count = 0
+
+    def _point(self, x, y):
+        c, s = math.cos(self._turn), math.sin(self._turn)
+        return (self._scale * (c * x - s * y) + self._tx,
+                self._scale * (s * x + c * y) + self._ty)
+
+    def walls(self) -> list[tuple[float, float, float, float]]:
+        return [(*self._point(*a), *self._point(*b)) for a, b in self._base_walls]
+
+    def cones(self) -> list[tuple[float, float, float]]:
+        return [(*self._point(x, y), self._scale * self._radius)
+                for x, y in self._base_cones]
+
+    def fit(self, dots) -> bool:
+        """Accept at most one safe scale/turn/translation update from `dots`.
+
+        Returns True only when the course primitives actually moved.  It runs no more than
+        five accepted times in one run, and ignores a dot set that is too small, too flat, or
+        does not measurably improve its own nearest-geometry error.
+        """
+        if self._updates >= _FIT_MAX_UPDATES:
+            return False
+        # Wait for genuinely new evidence.  Re-fitting the exact same cloud would only make
+        # numerical noise look like movement.
+        if len(dots) <= self._last_count:
+            return False
+        if len(dots) < _FIT_MIN_DOTS:
+            self._last_count = len(dots)
+            self._fit_cone_sizes(dots)
+            return False
+        walls, cones = self.walls(), self.cones()
+        pairs = []
+        for x, y in dots:
+            best = None
+            for x0, y0, x1, y1 in walls:
+                qx, qy, d = _closest_on_segment(x, y, (x0, y0), (x1, y1))
+                if best is None or d < best[0]:
+                    best = (d, qx, qy, -1)
+            for i, (cx, cy, r) in enumerate(cones):
+                dx, dy = x - cx, y - cy
+                d0 = math.hypot(dx, dy)
+                if d0 <= 1e-9:
+                    continue
+                qx, qy = cx + r * dx / d0, cy + r * dy / d0
+                d = abs(d0 - r)
+                if d < best[0]:
+                    best = (d, qx, qy, i)
+            if best is not None and best[0] <= _FIT_GATE_M:
+                pairs.append((best[1], best[2], x, y, best[3], best[0]))
+        # Cone-size evidence is useful on its own, but shifting the entire room from one
+        # cone is not.  Global scale/turn/translation needs a solid set of wall dots too.
+        if len(pairs) < _FIT_MIN_DOTS or sum(p[4] < 0 for p in pairs) < 12:
+            self._last_count = len(dots)
+            self._fit_cone_sizes(dots)
+            return False
+        px = sum(p[0] for p in pairs) / len(pairs)
+        py = sum(p[1] for p in pairs) / len(pairs)
+        qx = sum(p[2] for p in pairs) / len(pairs)
+        qy = sum(p[3] for p in pairs) / len(pairs)
+        den = sum((x - px) ** 2 + (y - py) ** 2 for x, y, *_ in pairs)
+        # A single wall cannot settle scale/turn/sideways translation safely.  Wait until the
+        # dots cover real two-dimensional geometry instead of trying to force a fit.
+        cross = sum((x - px) * (y - py) for x, y, *_ in pairs)
+        spread = (sum((x - px) ** 2 for x, y, *_ in pairs)
+                  * sum((y - py) ** 2 for x, y, *_ in pairs) - cross * cross)
+        if den <= 1e-9 or spread < _FIT_MIN_SPREAD:
+            return False
+        dot = sum((x - px) * (u - qx) + (y - py) * (v - qy)
+                  for x, y, u, v, *_ in pairs)
+        crs = sum((x - px) * (v - qy) - (y - py) * (u - qx)
+                  for x, y, u, v, *_ in pairs)
+        raw_turn = math.atan2(crs, dot)
+        raw_scale = math.hypot(dot, crs) / den
+        turn = max(-_FIT_MAX_TURN_RAD, min(_FIT_MAX_TURN_RAD, raw_turn))
+        scale = max(_FIT_SCALE_LO, min(_FIT_SCALE_HI, raw_scale))
+        c, s = math.cos(turn), math.sin(turn)
+        dx = qx - scale * (c * px - s * py)
+        dy = qy - scale * (s * px + c * py)
+        dlen = math.hypot(dx, dy)
+        if dlen > _FIT_MAX_SHIFT_M:
+            dx, dy = dx * _FIT_MAX_SHIFT_M / dlen, dy * _FIT_MAX_SHIFT_M / dlen
+        before = sum(d for *_rest, d in pairs) / len(pairs)
+        after = sum(math.hypot(scale * (c * x - s * y) + dx - u,
+                               scale * (s * x + c * y) + dy - v)
+                    for x, y, u, v, *_ in pairs) / len(pairs)
+        # A course-scale adjustment has to improve the whole matched cloud, not merely
+        # shuffle it by floating-point dust.  Cone-size fitting below still gets the same
+        # fresh dots even when the rectangle itself correctly stays put.
+        self._last_count = len(dots)
+        if after >= before - 0.0005:
+            self._fit_cone_sizes(dots)
+            return False
+        # Compose the safe incremental fit with the transform accepted earlier in the run.
+        old_scale, old_turn, old_tx, old_ty = self._scale, self._turn, self._tx, self._ty
+        self._scale = scale * old_scale
+        self._turn = old_turn + turn
+        self._tx = scale * (c * old_tx - s * old_ty) + dx
+        self._ty = scale * (s * old_tx + c * old_ty) + dy
+        self._updates += 1
+        self._fit_cone_sizes(dots)
+        return True
+
+    def _fit_cone_sizes(self, dots) -> None:
+        """Refine the ONE physical cone radius from several dots near any cone surface."""
+        cones = self.cones()
+        if not cones:
+            return
+        base_r = self._scale * self._radius
+        values = []
+        for x, y in dots:
+            d = min(math.hypot(x - cx, y - cy) for cx, cy, _r in cones)
+            if 0.70 * base_r <= d <= 1.35 * base_r:
+                values.append(d)
+        if len(values) < 5:
+            return
+        values.sort()
+        observed = values[len(values) // 2]
+        observed = max(0.75 * base_r, min(1.30 * base_r, observed))
+        # The measured build size stays the anchor; several matching dots can nudge it, but
+        # every circle uses this SAME result rather than growing different random radii.
+        adjusted = 0.70 * base_r + 0.30 * observed
+        self._radius = adjusted / self._scale
+
+    def state(self) -> tuple[float, float, float, float, int]:
+        """(scale, turn radians, X shift, Y shift, accepted adjustments), for diagnostics."""
+        return self._scale, self._turn, self._tx, self._ty, self._updates
 
 
 @dataclass

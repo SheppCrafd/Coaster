@@ -12,10 +12,9 @@ The known rectangle of the room AND the known 14-cone map (course.CONES_XY) are 
 directly. They are used to find the position (the lopsided layout of the cones is what
 settles which end of the room is which, which the walls alone cannot do; see the description
 at the top of localize.py). They also fill in the planner's map of obstacles, so the plan
-avoids the whole known course from step 0, not just the parts the robot has passed. The
-perception.ConeMap that they go into ALSO keeps accepting new detections during the
-run. So anything that is not on the known map still gets noticed and avoided, such as an
-extra object put there as a test, or a cone that sits a little off because of build tolerances.
+avoids the whole known course from step 0, not just the parts the robot has passed. Live
+sensor dots can make only five small scale/rotation/translation corrections to that known
+geometry before the fitted wall lines and equal-radius cone circles reach A*.
 
     python sim/rl/eval.py --sensor lidar --course random --episodes 200
     python sim/rl/eval.py --sensor ultrasonic --course hero --episodes 60
@@ -62,7 +61,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src", "r
 import course                                                 # noqa: E402
 from logging_config import add_logging_arguments, configure_logging  # noqa: E402
 from navigator import Navigator                              # noqa: E402  (SHARED with policy_runner)
-from perception import ConeMap                               # noqa: E402  (SHARED too)
+from perception import FittedCourseMap, WorldMap             # noqa: E402  (SHARED too)
 from localize import (STARTUP_CONF_MIN, STARTUP_MAX_WINDOWS, STARTUP_MAX_TURNS, STARTUP_TURN_DEG,
                       STARTUP_TURN_RATE, STARTUP_TURN_MAX_S, STARTUP_SETTLE_S, carry_pose, SpinLocalizer, SPIN_SECONDS,           # noqa: E402  (SHARED too)
                       TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
@@ -354,9 +353,11 @@ def main() -> None:
             view.status("simulation · driving" +
                         (" · physical motors active" if drive is not None else ""))
 
-        cone_map = ConeMap(bounds=(0.0, w.layout.length_m, 0.0, w.layout.width_m))
-        for cn in w.layout.cones:            # the known layout of THIS run (standard, random or unseen)
-            cone_map.seed(cn.x, cn.y, cn.radius, known=True)
+        world_map = WorldMap(sensor, bounds=(0.0, w.layout.length_m, 0.0, w.layout.width_m))
+        fitted_map = FittedCourseMap(
+            (0.0, w.layout.length_m, 0.0, w.layout.width_m),
+            [(cn.x, cn.y, cn.radius) for cn in w.layout.cones],
+        )
 
         tracker = TrackingLocalizer(
             beam_half_deg=course.match_beam_half_deg(sensor), known_cones=known_cones,
@@ -370,15 +371,17 @@ def main() -> None:
         info = {}
         _step = 0
         # The main loop: the same steps, in the same order, as policy_runner.run_policy.
-        #   read -> correct the position -> update the cone map -> plan -> drive.
+        #   read -> correct the position -> redraw/fix the geometry map -> plan -> drive.
         while not done:
             tick_start = time.monotonic()
             b_deg, r_cm = w.beam_reading()
             _T = track_step(tracker, _T, (b_deg, r_cm), (x, y, yaw), _step)
             px, py, pyaw = apply_T(x, y, yaw, _T)
-            cone_map.feed(b_deg, r_cm, px, py, pyaw)
+            world_map.feed(b_deg, r_cm, px, py, pyaw)
+            fitted_map.fit(world_map.confirmed_points())
             _cap = speed_cap_from_conf(tracker.conf)
-            act = np.asarray(nav.action(px, py, pyaw, cones=cone_map.as_list(),
+            act = np.asarray(nav.action(px, py, pyaw,
+                                        cones=fitted_map.cones(), walls=fitted_map.walls(),
                                         beam=(b_deg, r_cm), speed_cap=_cap), np.float32)
 
             # Convert the simulator's normalized action into physical SI commands.
@@ -413,7 +416,9 @@ def main() -> None:
                 view.truth(w.x, w.y, w.yaw)
                 view.drive(cmd_v, cmd_w)
                 if _step % 25 == 0:
-                    view.cones_seen(cone_map.as_list())
+                    view.cones_seen(fitted_map.cones())
+                    view.world_map(world_map.points())
+                    view.fitted_map(fitted_map.walls(), fitted_map.cones())
 
             # The simulator normally runs as fast as the CPU allows.
             # A live viewer / physical motor run must use real control timing.

@@ -31,7 +31,7 @@ import numpy as np                                          # noqa: E402
 from env import AvoidEnv                                    # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src", "robot"))
 from navigator import Navigator                              # noqa: E402
-from perception import ConeMap, classify_scan                # noqa: E402
+from perception import ConeMap, FittedCourseMap, WorldMap, classify_scan  # noqa: E402
 from localize import (TrackingLocalizer, track_step, apply_T,  # noqa: E402
                       speed_cap_from_conf)
 from world2d import DT_NOM, V_MAX, W_MAX, BEAM_MAX_M  # noqa: E402
@@ -100,11 +100,17 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
     w.ox, w.oy, w.oyaw = x, y, yaw
     env.start_clock()
 
-    nav = Navigator(sensor)
+    nav = Navigator(sensor, room_size=(w.layout.length_m, w.layout.width_m),
+                    goal_xy=w.layout.goal_xy)
     nav.new_episode()
     cone_map = ConeMap(bounds=(0.0, w.layout.length_m, 0.0, w.layout.width_m))
     for cn in w.layout.cones:
         cone_map.seed(cn.x, cn.y, cn.radius, known=True)
+    world_map = WorldMap(sensor, bounds=(0.0, w.layout.length_m, 0.0, w.layout.width_m))
+    fitted_map = FittedCourseMap(
+        (0.0, w.layout.length_m, 0.0, w.layout.width_m),
+        [(cn.x, cn.y, cn.radius) for cn in w.layout.cones],
+    )
     cloud = _Cloud()
     class_buf: list[tuple[float, float]] = []   # a rolling window of raw readings for the diagnostic classifier
 
@@ -120,6 +126,8 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
         T = track_step(tracker, T, (b_deg, r_cm), (x, y, yaw), step)
         px, py, pyaw = apply_T(x, y, yaw, T)
         cone_map.feed(b_deg, r_cm, px, py, pyaw)
+        world_map.feed(b_deg, r_cm, px, py, pyaw)
+        fitted_map.fit(world_map.confirmed_points())
 
         # The diagnostic cloud of wall and cone calls, in the TRUE room frame (for the viewer only).
         # Store the direction in the TRUE room frame (the raw direction from the robot, plus the true
@@ -148,7 +156,8 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
                 cloud.add(wx, wy, label, step)
 
         cap = speed_cap_from_conf(tracker.conf)
-        act = np.asarray(nav.action(px, py, pyaw, cones=cone_map.as_list(),
+        act = np.asarray(nav.action(px, py, pyaw,
+                                    cones=fitted_map.cones(), walls=fitted_map.walls(),
                                     beam=(b_deg, r_cm), speed_cap=cap), np.float32)
 
         frames.append({

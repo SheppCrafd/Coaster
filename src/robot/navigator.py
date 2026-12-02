@@ -119,6 +119,17 @@ def _wrap(a: float) -> float:
     return (a + math.pi) % (2.0 * math.pi) - math.pi
 
 
+def _segment_distance(x, y, x0, y0, x1, y1):
+    """Shortest distance from a grid-cell centre to one finite wall line."""
+    dx, dy = x1 - x0, y1 - y0
+    d2 = dx * dx + dy * dy
+    if d2 <= 1e-12:
+        return math.hypot(x - x0, y - y0)
+    t = ((x - x0) * dx + (y - y0) * dy) / d2
+    t = max(0.0, min(1.0, t))
+    return math.hypot(x - (x0 + t * dx), y - (y0 + t * dy))
+
+
 class _Grid:
     """A grid of squares showing which parts of the room are blocked. It covers the known
     rectangle of the room, a band of _WALL_MARGIN along the walls, and a grown-out area
@@ -126,7 +137,7 @@ class _Grid:
     re-plan. That is cheap at this size (see Navigator.action)."""
     __slots__ = ("nx", "ny", "blocked")
 
-    def __init__(self, cones, sensor: str, room_size=None) -> None:
+    def __init__(self, cones, sensor: str, room_size=None, walls=()) -> None:
         length, width = room_size or (_XMAX, _YMAX)
         self.nx = max(2, int(length / _CELL) + 1)
         self.ny = max(2, int(width / _CELL) + 1)
@@ -145,6 +156,23 @@ class _Grid:
                 for j in range(j0, j1 + 1):
                     gy = (j + 0.5) * _CELL
                     if (gx - cx) ** 2 + (gy - cy) ** 2 <= r2:
+                        self.blocked[j * self.nx + i] = 1
+        # The fitted course map supplies actual wall LINES, not raw range dots.  The fixed
+        # rectangular boundary below still owns full body clearance (and its special target
+        # end treatment).  These lines add the small measured alignment correction without
+        # accidentally blocking the goal circle when the far wall is fitted a few cm inward.
+        # This also supports future mapped interior walls with a normal planner margin.
+        wall_pad = _WALL_MARGIN
+        for x0, y0, x1, y1 in walls:
+            ix0 = max(0, int(math.floor((min(x0, x1) - wall_pad) / _CELL)))
+            ix1 = min(self.nx - 1, int(math.floor((max(x0, x1) + wall_pad) / _CELL)))
+            iy0 = max(0, int(math.floor((min(y0, y1) - wall_pad) / _CELL)))
+            iy1 = min(self.ny - 1, int(math.floor((max(y0, y1) + wall_pad) / _CELL)))
+            for i in range(ix0, ix1 + 1):
+                gx = (i + 0.5) * _CELL
+                for j in range(iy0, iy1 + 1):
+                    gy = (j + 0.5) * _CELL
+                    if _segment_distance(gx, gy, x0, y0, x1, y1) <= wall_pad:
                         self.blocked[j * self.nx + i] = 1
         # The north, south and west walls get the full margin (drifting into one of them
         # counts as leaving the arena). The EAST wall gets only a band of half the
@@ -411,11 +439,11 @@ class Navigator:
                 best = min(best, self._clr[i])
         return best
 
-    def action(self, x, y, yaw, cones=(), beam=None, speed_cap=1.0):
+    def action(self, x, y, yaw, cones=(), walls=(), beam=None, speed_cap=1.0):
         """`speed_cap` is between _SPEED_CAP_FLOOR and 1.0 (see localize.speed_cap_from_conf).
-        `cones` is the list of cones detected now, as (x, y, radius) in the room frame. It
-        may be empty early in a run. The grid then holds only the known room rectangle, and the
-        close-range safety layer alone keeps the robot away from anything it has not seen."""
+        `cones` and `walls` are fitted circles and line segments in the room frame.  The grid
+        may be empty early in a run; its fixed room boundary and close-range safety layer then
+        still keep the robot away from anything not yet mapped."""
         if beam is not None:
             self._feed_beam(beam[0], beam[1])
 
@@ -426,9 +454,12 @@ class Navigator:
         # obstacles, not an old saved one.
         # `key` is a short fingerprint of the cone list (positions rounded to the cm). If it
         # matches last step's, the map of blocked squares is reused.
-        key = tuple(sorted((round(cx, 2), round(cy, 2), round(cr, 2)) for cx, cy, cr in cones))
+        key = (tuple(sorted((round(cx, 2), round(cy, 2), round(cr, 2))
+                            for cx, cy, cr in cones)),
+               tuple(sorted((round(x0, 2), round(y0, 2), round(x1, 2), round(y1, 2))
+                            for x0, y0, x1, y1 in walls)))
         if key != self._grid_key or self._grid is None:
-            self._grid = _Grid(cones, self._sensor, self._room_size)
+            self._grid = _Grid(cones, self._sensor, self._room_size, walls=walls)
             self._grid_key = key
         gx, gy = self._goal_xy
         self._path = _astar(self._grid, self._grid.cell(x, y), self._grid.cell(gx, gy)) \

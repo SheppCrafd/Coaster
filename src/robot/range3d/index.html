@@ -268,6 +268,15 @@ function dotTexture() {
 const hits = new THREE.Points(hitGeo, new THREE.PointsMaterial({ size: 0.03, map: dotTexture(), vertexColors: true, transparent: true,
   blending: THREE.AdditiveBlending, depthWrite: false }));
 hits.frustumCulled = false; scene.add(hits);
+const MAPMAX = 600, mapPos = new Float32Array(MAPMAX * 3), mapCol = new Float32Array(MAPMAX * 3);
+const mapGeo = new THREE.BufferGeometry();
+mapGeo.setAttribute("position", new THREE.BufferAttribute(mapPos, 3));
+mapGeo.setAttribute("color", new THREE.BufferAttribute(mapCol, 3));
+const mapDots = new THREE.Points(mapGeo, new THREE.PointsMaterial({ size: 0.025, map: dotTexture(), vertexColors: true,
+  transparent: true, opacity: 0.7, depthWrite: false }));
+mapDots.frustumCulled = false; scene.add(mapDots);
+const ghostMap = new THREE.Group(); scene.add(ghostMap);
+let ghostMapKey = "";
 let blindHalf = -1;
 const blind = new THREE.Mesh(new THREE.CircleGeometry(0.6, 32, 0, 1),
   new THREE.MeshBasicMaterial({ color: 0xff5470, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
@@ -329,6 +338,34 @@ function drawSeen(s) {
     ringMat = new THREE.MeshBasicMaterial({ color: CH, transparent: true, opacity: 0.8 }); }
   while (seenGroup.children.length < list.length) seenGroup.add(new THREE.Mesh(ringGeo, ringMat));
   seenGroup.children.forEach((m, i) => { m.visible = i < list.length; if (m.visible) m.position.set(list[i][0], list[i][1], 0.004); });
+}
+
+function drawWorldMap(s) {
+  const list = s.map_dots || [], n = Math.min(MAPMAX, list.length);
+  for (let i = 0; i < n; i++) {
+    const [x, y, hits] = list[i], k = Math.min(1, hits / 3);
+    mapPos.set([x, y, 0.012], i * 3);
+    mapCol.set([0.12 + 0.18 * k, 0.34 + 0.60 * k, 0.85 + 0.15 * k], i * 3);
+  }
+  mapGeo.setDrawRange(0, n); mapGeo.attributes.position.needsUpdate = mapGeo.attributes.color.needsUpdate = true;
+}
+
+function drawGhostMap(s) {
+  const gm = s.ghost_map || { walls: [], cones: [] }, key = JSON.stringify(gm);
+  if (key === ghostMapKey) return;
+  ghostMapKey = key;
+  disposeTree(ghostMap); ghostMap.clear();
+  const pos = [];
+  for (const [x0, y0, x1, y1] of gm.walls) pos.push(x0, y0, 0.026, x1, y1, 0.026);
+  if (pos.length) {
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    ghostMap.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x63ddff, transparent: true, opacity: 0.62 })));
+  }
+  for (const [x, y, r] of gm.cones) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.002, r - 0.008), r + 0.008, 40),
+      new THREE.MeshBasicMaterial({ color: 0x63ddff, transparent: true, opacity: 0.46, side: THREE.DoubleSide, depthWrite: false }));
+    ring.position.set(x, y, 0.024); ghostMap.add(ring);
+  }
 }
 
 // ---- the sonar head: turns smoothly at the rate its own readings show (sim or real) ----------
@@ -448,6 +485,8 @@ async function poll() {
     }                                                    // no position yet on a real robot: keep the last one shown
     readout(s, drawBeams(s));
     drawSeen(s);
+    drawWorldMap(s);
+    drawGhostMap(s);
   } catch (e) {
     $("status").textContent = "no connection to the robot"; $("status").className = "stamp alarm";
   } finally {

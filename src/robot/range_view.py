@@ -1,8 +1,9 @@
 """RANGE 3D: a live 3D view of the robot, in a browser, while it runs.
 
 It draws the arena (paper walls, the printed wall corners, the 14 cones, the target), the
-robot where it THINKS it is, and every recent reading as a beam from the sensor. Two programs
-feed it:
+robot where it THINKS it is, every recent reading as a beam, remembered sensor dots, and a
+translucent fitted-map ghost (wall lines and cone circles) in that believed room frame. Two
+programs feed it:
 
     hardware/smoke-tests/radar.py      the sensor test (the robot stands still)
     python -m src.robot.run_trial ... --view    a real run, while the robot drives
@@ -62,6 +63,9 @@ class RangeView:
         self._pose = None
         self._cmd = None
         self._cones_seen = []
+        self._map_dots = []
+        self._ghost_walls = []
+        self._ghost_cones = []
         self._status = "starting"
         self._arena = None                # a different arena (the sim's random courses)
         self._arena_id = 0
@@ -91,6 +95,17 @@ class RangeView:
         with self._lock:
             self._cones_seen = [(float(c[0]), float(c[1])) for c in cones]
 
+    def world_map(self, dots) -> None:
+        """Persistent IMU/odometry-referenced raw range dots, as (x, y, redraw_hits)."""
+        with self._lock:
+            self._map_dots = [(float(x), float(y), int(h)) for x, y, h in dots]
+
+    def fitted_map(self, walls, cones) -> None:
+        """The robot's translucent fitted-map overlay: wall lines and equal-radius cones."""
+        with self._lock:
+            self._ghost_walls = [tuple(float(v) for v in wall) for wall in walls]
+            self._ghost_cones = [tuple(float(v) for v in cone) for cone in cones]
+
     def arena(self, room, cones, cone_radius, goal) -> None:
         """Draw a different arena: room (L, W), cones [(x, y)], goal (x, y, r). The sim uses this."""
         with self._lock:
@@ -109,6 +124,9 @@ class RangeView:
             self._beams.clear()
             self._pose = self._truth = self._cmd = None
             self._cones_seen = []
+            self._map_dots = []
+            self._ghost_walls = []
+            self._ghost_cones = []
 
     def status(self, text: str) -> None:
         with self._lock:
@@ -120,7 +138,9 @@ class RangeView:
         with self._lock:
             keep = BEAM_KEEP_S.get(self.sensor_name, 2.0)
             beams = [bm for bm in self._beams if now - bm[2] <= keep]
-            pose, cmd, seen, status = self._pose, self._cmd, list(self._cones_seen), self._status
+            pose, cmd, seen, dots, ghost_walls, ghost_cones, status = (
+                self._pose, self._cmd, list(self._cones_seen), list(self._map_dots),
+                list(self._ghost_walls), list(self._ghost_cones), self._status)
             arena, arena_id, truth = self._arena, self._arena_id, self._truth
         out = {
             "sensor": self.sensor_name,
@@ -142,6 +162,9 @@ class RangeView:
             "pose": None,
             "cmd": cmd,
             "cones_seen": seen,
+            "map_dots": dots,
+            "ghost_map": {"walls": [list(w) for w in ghost_walls],
+                          "cones": [list(c) for c in ghost_cones]},
             "status": status,
             "arena_id": arena_id,
             "can_switch": self.can_switch,

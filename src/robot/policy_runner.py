@@ -2,23 +2,20 @@
 policy_runner.py  --  runs the whole robot program on the real robot, aiming for 50 updates a second.
 The steps are: see (perception), find its position (localize), and plan and steer (navigator).
 
-It uses no neural network. The planner starts with the known cone map of the standard course
-(course.CONES_XY), put into perception.ConeMap at time 0. So it avoids every cone of the known
-course from the very first step. It also keeps accepting NEW detections during the run
-(perception.classify_scan on a rolling window). That way anything that is not on the known map
-still gets noticed and avoided, such as an extra object put there as a test, or a cone that
-sits a little off because of build tolerances. On every control step it does this:
+It uses no neural network. The planner starts with the measured wall-and-cone map of the
+selected course, so it avoids every cone from the first step. The live sensor dots only make
+small, bounded corrections to that existing geometry; a close-range reflex handles anything
+that is not in the course map. On every control step it does this:
   1. Read ONE (direction, distance) reading from the sensor.
   2. Update the position estimate by dead reckoning. This uses exactly the same steps as
      sim/rl/world2d.World.step. It adds up the MEASURED turn rate (gyro) and wheel speed
      (wheel sensors), using the REAL time since the last step, not an assumed fixed time.
      A late step still adds up correctly. It just uses a slightly different time.
-  3. Give the reading to perception.ConeMap (which finds cones in a rolling window and
-     merges them into one lasting list in the room's frame), and to the continuous
-     TrackingLocalizer (which matches the walls to correct drift).
-  4. Navigator.action(pose, cones, beam) returns (v, w). It plans a path on the room
-     rectangle with the cones grown out, re-plans every step, and is backed by the
-     close-range safety layer for anything not yet recognised.
+  3. Give the reading to WorldMap and to the continuous TrackingLocalizer (which matches
+     walls and cones to correct drift). FittedCourseMap turns confirmed dots back into
+     fitted wall lines and equal-radius cone circles.
+  4. Navigator.action(pose, cones, walls, beam) returns (v, w). It plans a path on the
+     fitted geometry, re-plans every step, and is backed by the close-range safety layer.
   5. Send (v, w) to the motors.
 
 At the start (once per run), the robot stands still for about SPIN_SECONDS while the sensor head
@@ -49,9 +46,10 @@ against the known room and cone map (localize.py). If it is not sure enough, it 
 and if that still fails it turns 70 degrees on the spot and tries from a new angle. Once it
 knows where it is, it starts the clock and enters its main loop, which aims to run 50 times a
 second. Each time round it reads one distance, corrects its position estimate slightly
-against the walls and cones, updates its map of cones, asks the navigator for a speed and a
-turn, sends those to the motors, and adds the measured movement (gyro and wheel ticks) to
-its position.
+    against the walls and cones, redraws its persistent raw-dot world map from the corrected
+IMU-and-wheel pose, fits the existing wall-and-cone map to those dots, asks the navigator for
+a speed and a turn, sends those to the motors, and adds the measured movement (gyro and wheel
+ticks) to its position.
 
 The run ends when the robot has stayed inside the goal circle long enough, when it touches
 the edge of the arena, or when time runs out. Every step uses the real time that has passed
@@ -79,7 +77,7 @@ from . import course
 from .motors import Drive
 from .odometry import Odometry
 from .navigator import Navigator
-from .perception import ConeMap
+from .perception import FittedCourseMap, WorldMap
 from .localize import (SpinLocalizer, SPIN_SECONDS, STARTUP_CONF_MIN, STARTUP_MAX_WINDOWS,
                        STARTUP_MAX_TURNS, STARTUP_TURN_DEG, STARTUP_TURN_RATE, STARTUP_TURN_MAX_S,
                        STARTUP_SETTLE_S, carry_pose,
@@ -202,10 +200,9 @@ def _turn_in_place(sensor, drive, odo):
 def _resolve_startup_pose(sensor, drive, odo, sensor_name, course_spec=None):
     """Returns (x, y, yaw, confidence), or None if the robot could not find where it is.
 
-    The start-up routine in plain words: measure the gyro's offset while still; sweep and
-    match (up to 4 sweeps from this spot); if still unsure, turn 70 degrees and try again (up
-    to 2 turns). After each turn, the best answer so far is moved by how far the robot turned,
-    so it is not lost. The most confident answer wins."""
+    The start-up routine in plain words: measure the gyro's offset while still; take a sweep
+    and one confirming sweep; if still unsure, turn 70 degrees and try a fresh view (up to 2
+    turns). The most confident complete scan match wins."""
     # Measure the gyro's constant offset ONCE, while the robot is perfectly still from being
     # put down. Measuring it again after a start-up turn would build the motors' coasting to a
     # stop into the offset for the whole run. (The simulation's gyro offset is also fixed for the whole run.)
@@ -289,9 +286,11 @@ def run_policy(
     nav = Navigator(sensor_name, room_size=(course_spec.length_m, course_spec.width_m),
                     goal_xy=course_spec.goal_xy)
     nav.new_episode()
-    cone_map = ConeMap(bounds=(0.0, course_spec.length_m, 0.0, course_spec.width_m))
-    for cx, cy in course_spec.cones_xy:
-        cone_map.seed(cx, cy, course_spec.cone_radius_m, known=True)
+    world_map = WorldMap(sensor_name, bounds=(0.0, course_spec.length_m, 0.0, course_spec.width_m))
+    fitted_map = FittedCourseMap(
+        (0.0, course_spec.length_m, 0.0, course_spec.width_m),
+        [(cx, cy, course_spec.cone_radius_m) for cx, cy in course_spec.cones_xy],
+    )
 
     tracker = TrackingLocalizer(
         beam_half_deg=course.match_beam_half_deg(sensor_name),
@@ -330,16 +329,17 @@ def run_policy(
                 break
 
             # 2. Nudge the position correction toward what the walls and cones say, then add
-            #    the reading to the cone map.
+            #    the reading to the persistent dot map and refit the course geometry.
             _T = track_step(tracker, _T, (b_deg, r_cm), (x, y, yaw), steps)
             px, py, pyaw = apply_T(x, y, yaw, _T)          # the position in the room, with drift corrected
-            cone_map.feed(b_deg, r_cm, px, py, pyaw)
+            world_map.feed(b_deg, r_cm, px, py, pyaw)
+            fitted_map.fit(world_map.confirmed_points())
             _cap = speed_cap_from_conf(tracker.conf)       # a speed limit that depends on how sure we are of the position
 
             # 3. Ask the navigator what to do, and send it to the motors. The navigator's -1..+1
             #    speed becomes 0..V_MAX m/s (-1 = stopped), and its turn becomes ±W_MAX rad/s.
-            a = nav.action(px, py, pyaw, cones=cone_map.as_list(),
-                          beam=(b_deg, r_cm), speed_cap=_cap)
+            a = nav.action(px, py, pyaw, cones=fitted_map.cones(), walls=fitted_map.walls(),
+                           beam=(b_deg, r_cm), speed_cap=_cap)
 
             v_cmd = (a[0] * 0.5 + 0.5) * V_MAX
             w_cmd = a[1] * W_MAX
@@ -371,7 +371,9 @@ def run_policy(
                 view.beam(b_deg, r_cm)
                 view.drive(v_cmd, w_cmd)
                 if steps % 25 == 0:
-                    view.cones_seen(cone_map.as_list())
+                    view.cones_seen(fitted_map.cones())
+                    view.world_map(world_map.points())
+                    view.fitted_map(fitted_map.walls(), fitted_map.cones())
             steps += 1
 
             # 6. Wait out the rest of this 1/50 s before the next step.

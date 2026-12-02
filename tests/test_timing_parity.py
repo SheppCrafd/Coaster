@@ -66,6 +66,19 @@ class GyroCalibration(unittest.TestCase):
         self.assertEqual(calls[0], "calibrate")
         self.assertIn("turn", calls)
 
+    def test_wall_heavy_mid_confidence_pose_turns_before_driving(self):
+        from src.robot import policy_runner as pr
+        odo = mock.Mock()
+        drive = mock.Mock()
+        drive.fault = None
+        scans = iter(((1.0, 1.0, 0.0, 0.589), (1.0, 1.0, 0.7, 0.90)))
+        with mock.patch.object(pr, "_scan_from_here", side_effect=lambda *_a, **_k: next(scans)) as scan, \
+                mock.patch.object(pr, "_turn_in_place", return_value=(0.0, 0.0, 0.70)) as turn:
+            pose = pr._resolve_startup_pose(mock.Mock(), drive, odo, "lidar")
+        turn.assert_called_once()
+        self.assertEqual(scan.call_count, 2)
+        self.assertEqual(pose, (1.0, 1.0, 0.7, 0.90))
+
     def test_spin_window_does_not_recalibrate(self):
         from src.robot import policy_runner as pr
         from src.robot.sensors import FakeSensor

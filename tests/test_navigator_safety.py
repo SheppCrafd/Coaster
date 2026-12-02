@@ -5,7 +5,7 @@ import unittest
 
 import support  # noqa: F401
 
-from navigator import Navigator
+from navigator import Navigator, _Grid
 
 
 class EmergencyClearance(unittest.TestCase):
@@ -53,6 +53,13 @@ class SmoothPathSteering(unittest.TestCase):
         _v, w = nav.action(1.0, 1.0, 0.0, cones=())
         self.assertGreater(w, 0.0)
         self.assertLess(w, 0.5)
+
+
+class FittedGeometryPlanner(unittest.TestCase):
+    def test_wall_line_blocks_a_grid_strip(self):
+        grid = _Grid((), "lidar", room_size=(2.0, 2.0), walls=((1.0, 0.25, 1.0, 1.75),))
+        self.assertFalse(grid.free(*grid.cell(1.0, 1.0)))
+        self.assertTrue(grid.free(*grid.cell(0.55, 1.0)))
 
 
 if __name__ == "__main__":

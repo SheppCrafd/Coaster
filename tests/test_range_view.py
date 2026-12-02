@@ -17,6 +17,8 @@ class RangeViewTests(unittest.TestCase):
         v.beam(-90.0, sensors.BIG_CM)               # no echo: drawn as a dim ray, no hit
         v.pose(1.0, 2.0, 0.5, 0.9)
         v.drive(0.2, -0.4)
+        v.world_map([(1.1, 2.1, 2)])
+        v.fitted_map([(0.0, 0.0, 1.0, 0.0)], [(0.5, 0.5, 0.05)])
         s = v.state()
         self.assertEqual(s["pose"]["x"], 1.0)
         self.assertEqual([b[:2] for b in s["beams"]], [[30.0, 0.55], [-90.0, None]])
@@ -24,6 +26,9 @@ class RangeViewTests(unittest.TestCase):
         self.assertEqual(s["arm"], 0.04)
         self.assertEqual(s["blind_half_deg"], sensors.SONAR_BLIND_EFF_DEG)
         self.assertEqual(s["cmd"], (0.2, -0.4))
+        self.assertEqual(s["map_dots"], [(1.1, 2.1, 2)])
+        self.assertEqual(s["ghost_map"]["walls"], [[0.0, 0.0, 1.0, 0.0]])
+        self.assertEqual(s["ghost_map"]["cones"], [[0.5, 0.5, 0.05]])
 
     def test_every_file_the_page_needs_exists(self):
         for path, (f, _ctype) in FILES.items():

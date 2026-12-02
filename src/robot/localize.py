@@ -78,15 +78,14 @@ except ImportError:             # an import as a package, on the robot (src.robo
 SPIN_SECONDS = 1.6          # the robot stands STILL; the LD19 makes about 2 turns, so readings come about every 7 degrees
 # The start position is not trusted below this confidence. A wrong one (usually flipped by
 # 180 degrees) scores about 0.0 to 0.05, and a right one about 0.9 or more. Below this
-# value the robot stays still and keeps adding sweeps to the same match, up to
-# STARTUP_MAX_WINDOWS spins.
-STARTUP_CONF_MIN = 0.5
-STARTUP_MAX_WINDOWS = 20
-# If extra sweeps from one direction still leave the match below STARTUP_CONF_MIN, the
-# robot turns on the spot by STARTUP_TURN_DEG (measured by the gyro), settles, and scans
-# again. That way the sensor sees the room along a fresh set of directions. The rule for
-# where the robot is put down keeps every obstacle outside the circle it sweeps when it
-# turns on the spot.
+# value the robot does NOT drive.  Two sweeps at one pose are enough to fill the scan; more
+# identical sweeps do not uncover a cone hidden behind a wall or another cone.
+STARTUP_CONF_MIN = 0.70
+STARTUP_MAX_WINDOWS = 2
+# If those two sweeps still leave the pose ambiguous, the robot turns on the spot by
+# STARTUP_TURN_DEG (measured by the gyro), settles, and scans again from a fresh view.  The
+# rule for where the robot is put down keeps every obstacle outside the circle it sweeps when
+# it turns on the spot.
 STARTUP_MAX_TURNS = 2
 STARTUP_TURN_DEG = 70.0
 STARTUP_TURN_RATE = 1.2     # the turn speed it is commanded to use, in radians per second

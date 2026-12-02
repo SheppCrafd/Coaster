@@ -77,9 +77,9 @@ readings (likely cones) count 6 times more in the score for exactly this reason.
 
 **How sure is it?** The robot's confidence combines two things: how many readings agree with the best guess,
 and how far that guess beats the best guess *somewhere else* in the room. A near tie means "I can't tell", so
-the robot reports almost no confidence instead of a confident wrong answer. If it's unsure, it sweeps again
-(up to 4 times), then turns 70° on the spot and tries from a new angle (up to twice). Here it scored 0.75, well
-above the 0.5 it needs, so it set off.
+the robot reports almost no confidence instead of a confident wrong answer. If it's unsure, it takes one
+confirming sweep, then turns 70° on the spot and tries from a new angle (up to twice). It needs 0.70 before
+it can set off.
 
 > Code: `localize.py` (`SpinLocalizer`), called from `policy_runner._resolve_startup_pose`.
 
@@ -170,21 +170,19 @@ The **right** picture runs the same test on a full sweep, one reading per degree
 see it working. The walls are long rows that fit lines. Each cone shows only its near side, a short curved
 clump. The dashed circle by the bottom-right corner is another false alarm, from the corner of the wall.
 
-**Keeping the cone map clean.** Every cone that's found goes into a running cone map, with these rules:
+**Turning dots back into a map.** The robot keeps the measured wall-and-cone map from the start. Each valid
+reading is redrawn in the room frame; a repeat from the same nearby sensor position and within 2.5° refreshes
+the same dot. Raw dots never become A* obstacles. Once enough dots cover the walls, the existing map gets up
+to five tiny fitting passes: one uniform scale, one rotation, and one X/Y shift per pass. A pass is accepted
+only if it makes the whole dot cloud fit better. Then matching cone dots can refine the one shared physical
+cone radius. Every cone stays exactly the same radius.
 
-- A new cone must be seen **3 times** before the planner is told about it, so one noisy blip can't become a
-  fake obstacle that the robot detours around for the rest of the run.
-- Anything found **within 30 cm of a wall** is thrown away. Real cones are never placed that close, and wall
-  corners often look like cones.
-- Cones from the known map are trusted from the start, and their positions are **locked**. Seeing them again
-  only makes the robot more sure; it never moves them.
-
-> Code: `perception.py` (`classify_scan`, `ConeMap`).
+> Code: `perception.py` (`WorldMap`, `FittedCourseMap`, `classify_scan`).
 
 ### Step 4. Mark the blocked squares
 
-The room is cut into 7 cm squares, 88 along and 53 across. A square is **blocked** if it's too close to a cone or
-a wall. "Too close" for a cone means: the cone's radius, plus the robot's full turning radius (a spinning robot
+The room is cut into 7 cm squares, 88 along and 53 across. A square is **blocked** if it's too close to a fitted cone
+circle or fitted wall line. "Too close" for a cone means: the cone's radius, plus the robot's full turning radius (a spinning robot
 sweeps its corners round), plus a 15 cm safety gap. That gap was widened twice, each time after a measured
 collision caused by small position errors adding up.
 
@@ -318,7 +316,7 @@ All from the same moment (step 120 of the seed-10000 LiDAR run):
 | Start-up | `src/robot/localize.py` | `SpinLocalizer.solve` |
 | 1. One reading | `src/robot/sensors.py`, `src/robot/lidar_ld19.py` | `read_stream`, `poll`, `sample` |
 | 2. Where am I now? | `src/robot/odometry.py`, `src/robot/localize.py` | `Odometry.update`, `track_step` |
-| 3. Cone or wall? | `src/robot/perception.py` | `classify_scan`, `ConeMap` |
+| 3. Cone or wall? | `src/robot/perception.py` | `classify_scan`, `WorldMap`, `FittedCourseMap` |
 | 4–7. Plan, steer, reflex | `src/robot/navigator.py` | `_Grid`, `_astar`, `Navigator.action` |
 | 8. Wheel powers | `src/robot/policy_runner.py`, `src/robot/motors.py` | `run_policy`, `Drive.velocity` |
 | The whole loop | `src/robot/policy_runner.py` (robot), `sim/rl/eval.py` (simulation) | `run_policy`, `main` |
