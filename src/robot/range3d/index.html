@@ -43,7 +43,14 @@
   <h1 class="stamp" id="title">RANGE 3D</h1>
   <span class="sub stamp">where it thinks it is · what it sees</span>
   <span id="modes" style="pointer-events:auto; display:none"><button data-s="lidar">lidar</button> <button data-s="ultrasonic">ultrasonic</button>
-    &nbsp;<button data-c="new">new eval</button> <button data-c="replay">replay</button></span>
+    &nbsp;<button data-c="new">new eval</button></span>
+  <span id="playback" style="pointer-events:auto">
+    <button data-p="replay" title="watch this run again from its start">replay</button>
+    <button data-p="pause" title="freeze the view (the robot keeps going)">pause</button>
+    <button data-p="play" title="carry on from here">play</button>
+    <button data-p="fast" title="catch up faster: 2x, 4x, 8x">fast</button>
+    <span id="pb-label">live</span>
+  </span>
   <span id="clock">0:00:00 on the clock</span>
 </header>
 <div id="hud">
@@ -453,8 +460,53 @@ async function poll() {
   try {
     const r = await fetch("/state", { cache: "no-store" });
     const s = await r.json(); last = s;
-    if (built && s.arena_id !== arenaId) buildArena(s);
-    if (s.truth) { ghost.visible = true; ghost.position.set(s.truth[0], s.truth[1], 0); ghost.rotation.z = s.truth[2]; }
+    if (s.arena_id !== histArena) { history.length = 0; histArena = s.arena_id; }   // a new run: a new recording
+    history.push({ t: performance.now(), s });
+    if (history.length > HIST_MAX) { history.shift(); if (!pb.live) pb.idx = Math.max(0, pb.idx - 1); }
+    if (!built) init(s);
+    if (pb.live) show(s);
+  } catch (e) {
+    $("status").textContent = "no connection to the robot"; $("status").className = "stamp alarm";
+  } finally {
+    pollInFlight = false;
+    setTimeout(poll, 100);
+  }
+}
+
+// ---- the viewer's own recording: pause, play, replay and fast never touch the robot ----------
+const HIST_MAX = 6000;                    // about 10 minutes at 10 updates a second
+const history = [];
+let histArena = null;
+const pb = { live: true, paused: false, idx: 0, rate: 1, acc: 0 };
+function pbLabel() {
+  const behind = history.length && !pb.live ? (history[history.length - 1].t - history[pb.idx].t) / 1000 : 0;
+  $("pb-label").textContent = pb.live ? "live" : pb.paused ? `paused · ${behind.toFixed(0)} s behind`
+    : `replay ${pb.rate}x · ${behind.toFixed(0)} s behind`;
+}
+document.querySelectorAll("#playback button").forEach((b) => b.addEventListener("click", () => {
+  const k = b.dataset.p;
+  if (k === "pause") { if (pb.live) pb.idx = Math.max(0, history.length - 1); pb.live = false; pb.paused = true; }
+  if (k === "play") { pb.paused = false; pb.rate = 1; }
+  if (k === "replay") { pb.live = false; pb.paused = false; pb.idx = 0; pb.rate = 1; pb.acc = 0; }
+  if (k === "fast" && !pb.live) { pb.paused = false; pb.rate = pb.rate >= 8 ? 2 : pb.rate * 2; }
+  if (!pb.live && history[pb.idx]) show(history[pb.idx].s);
+  pbLabel();
+}));
+let pbLast = performance.now();
+function stepPlayback() {
+  const now = performance.now(), dt = now - pbLast; pbLast = now;
+  if (pb.live || pb.paused || !history.length) return;
+  pb.acc += dt * pb.rate;
+  let moved = false;
+  while (pb.idx < history.length - 1 && pb.acc >= history[pb.idx + 1].t - history[pb.idx].t) {
+    pb.acc -= history[pb.idx + 1].t - history[pb.idx].t; pb.idx++; moved = true;
+  }
+  if (pb.idx >= history.length - 1) { pb.live = true; pb.rate = 1; pb.acc = 0; }   // caught up: back to live
+  if (moved) show(history[pb.idx].s);
+  pbLabel();
+}
+
+function init(s) {
     if (!built) {
       const modes = $("modes");
       modes.style.display = s.can_switch ? "inline" : "none";
@@ -471,7 +523,12 @@ async function poll() {
         CH = new THREE.Color(css.getPropertyValue("--sonar").trim()); }
       $("title").textContent = `RANGE 3D · ${s.sensor}`;
       buildArena(s);
-    }
+  }
+}
+
+function show(s) {
+    if (built && s.arena_id !== arenaId) buildArena(s);
+    if (s.truth) { ghost.visible = true; ghost.position.set(s.truth[0], s.truth[1], 0); ghost.rotation.z = s.truth[2]; }
     const at = s.pose || (s.truth && { x: s.truth[0], y: s.truth[1], yaw: s.truth[2] });   // the sim knows the start spot
     if (robot && at) {
       robot.position.set(at.x, at.y, 0); robot.rotation.z = at.yaw;
@@ -488,12 +545,6 @@ async function poll() {
     drawSeen(s);
     drawWorldMap(s);
     drawGhostMap(s);
-  } catch (e) {
-    $("status").textContent = "no connection to the robot"; $("status").className = "stamp alarm";
-  } finally {
-    pollInFlight = false;
-    setTimeout(poll, 100);
-  }
 }
 
 function resize() {
@@ -501,7 +552,7 @@ function resize() {
   renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize); resize();
-renderer.setAnimationLoop(() => { stepHead(); stepWheels(); stepGooglyEyes(); controls.update(); renderer.render(scene, camera); clock(); });
+renderer.setAnimationLoop(() => { stepPlayback(); stepHead(); stepWheels(); stepGooglyEyes(); controls.update(); renderer.render(scene, camera); clock(); });
 poll();
 </script>
 </body>
