@@ -212,13 +212,18 @@ class RoomMapTests(unittest.TestCase):
     def test_finds_a_known_spot_from_one_window_of_lidar_readings(self):
         import math
         course = radar_module.course
+        from localize import LIDAR_FWD_M
         x, y, yaw = 2.0, 1.6, math.radians(30)
+        # The LD19 sits LIDAR_FWD_M ahead of the axle, so its lines start there. (Tracing them
+        # from the axle made data no real robot could produce, and the answer came out 6 cm off
+        # and just under the confidence bar.)
+        sx, sy = x + LIDAR_FWD_M * math.cos(yaw), y + LIDAR_FWD_M * math.sin(yaw)
         # One window of the robot's stream: 80 readings (1.6 s at 50 Hz), 9 degrees apart.
         n = int(round(radar_module.SPIN_SECONDS / radar_module.STREAM_DT_S))
         readings = []
         for k in range(n):
             bearing = (k * 9.0 + 180.0) % 360.0 - 180.0
-            readings.append((bearing, _ray_cm(x, y, yaw + math.radians(bearing), course)))
+            readings.append((bearing, _ray_cm(sx, sy, yaw + math.radians(bearing), course)))
 
         radar = self.bare_radar()
         best, finished = radar.locate_once(radar.new_localizer(), readings, None)

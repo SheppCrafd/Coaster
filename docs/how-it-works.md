@@ -268,11 +268,12 @@ The known cone layout is used in two places:
    symmetrically, so including them in the scan match settles the question directly. `SpinLocalizer._predict` casts rays from
    each guessed position against the walls and the cones together. It gives extra weight to short readings, which carry most
    of the cone information.
-2. **Filling in the planner's map.** `FittedCourseMap` starts every run with the full known layout, so the first plan already avoids
-   every cone on the course. While driving it fits that same measured geometry to persistent sensor dots.
+2. **The planner's map.** `FittedCourseMap` holds the full known layout, so the first plan already avoids every cone on the course.
+   The planner uses that pre-made map exactly for the whole run: live readings never add, move or resize an obstacle. They only
+   correct the position estimate (`TrackingLocalizer`) and feed the close-range safety layer.
 
-The raw-dot map is redrawn on every step after the IMU-and-wheel pose correction. It is only a measurement record: raw dots never go
-straight into the planner. The planner gets the compact measured map instead: four wall lines and equal-radius cone circles.
+The raw-dot map is redrawn on every step after the IMU-and-wheel pose correction. It is only a measurement record for RANGE 3D:
+raw dots never go into the planner.
 
 ### Sorting walls from cones
 
@@ -292,26 +293,42 @@ course geometry only when the full dot cloud improves it. The raw-beam safety la
 around the whole robot about its turning centre (`footprint.bounding_radius`, which includes the ultrasonic head's swept circle when that
 sensor is fitted), and by a safety margin.
 
-The path that results avoids every obstacle on the map. From the first step, that includes the whole known course. During driving, every valid
-range return is transformed into the room frame using the corrected IMU-and-wheel pose. A ray from the same nearby sensor position and within
-2.5 degrees redraws its saved dot. Once there is enough wall coverage, the existing map is allowed up to five small similarity-fit updates:
-uniform scale, rotation, and X/Y translation. The fit must improve the dot-to-geometry error, so a stray return cannot move the course. Then
-the common physical cone radius is refined from matching cone dots. A* receives only those fitted wall lines and equal-radius circles, never a
-cloud of raw dots. The close-range safety layer (the `_REACT_*` logic in `Navigator`) still reads the raw beam directly. It slows, stops, or
+The path that results avoids every obstacle on the map, which is the whole known course from the first step. (The map used to be
+re-fitted to live sensor dots while driving; a misread dot could then add a phantom obstacle or shift a real one, so the planner now
+keeps the pre-made map.) The close-range safety layer (the `_REACT_*` logic in `Navigator`) still reads the raw beam directly. It slows, stops, or
 stops and turns away only in a close emergency. To follow the path, it steers towards a point a short way ahead (pure pursuit), and slows for sharp turns
 and near the target.
 
 ### Finding the position
 
-`SpinLocalizer.solve()` scores a coarse grid of about 12,000 guesses of `(x, y, heading)` that cover the whole room. The score is how well a ray
-cast against the known map (walls and cones) predicts the measured distances. Then it refines the search around the best guess, twice. Its
-confidence combines the share of readings that fit with the margin over the best rival guess in a different place. A near tie gives a low
-confidence, instead of committing to a position that may be wrong.
+`SpinLocalizer.solve()` finds the `(x, y, heading)` whose predicted readings best match the measured ones. A prediction is a ray cast against
+the known map (walls and cones) from where the sensor really was at that reading: 8.35 cm ahead of the axle, along the way the robot faced
+at that moment (plus the ultrasonic transducer's 4 cm arm). It checks every guess in the room, every 5 cm and 2°, without scoring them all
+one at a time (`scan_match.py`):
 
-The start-up does not drive on a low-confidence position. Below a confidence of 0.70 (`localize.STARTUP_CONF_MIN`; wrong positions score about
-0.0 to 0.05, and right ones about 0.9), the robot takes one confirming sweep. If it is still unsure, it turns about 70° on the spot, measured
-by the gyro, settles, and scans again, up to twice. That gives it a fresh view instead of driving from an ambiguous wall-only match. The gyro's
-constant offset is measured once, before the first sweep, while the robot is still. The simulation and the robot run exactly the same sequence.
+- **A range table.** The distance the sensor would read from every point of a 5 cm grid, in every direction (each degree, taking the
+  nearest return across the beam), is worked out once per room and saved in `runs/cache/`. Scoring a guess is then 120 look-ups.
+- **Branch and bound.** For one heading, every reading points a fixed way, so the table can say exactly the nearest and the farthest
+  distance each reading could see from anywhere in a 40 cm square of guesses. That gives the best score any guess in the square could
+  possibly get. A square that cannot beat the best score found so far is dropped whole; the rest are split into four, down to single guesses.
+
+So the best guess on that lattice is never missed (`tests/test_scan_match.py` checks this against scoring every guess). The best few
+distinct answers are then polished by exact ray casting, to 1 cm and 0.25°. Guesses that are impossible (the axle closer than 12 cm to a
+cone's edge; the placement rule keeps it 20 cm away) are not considered.
+
+The confidence is the share of readings within 22 cm of the best guess, times a penalty when the best rival scores within 15% of it. A
+rival is a different place (more than 70 cm away) or the same place facing another way (more than 30° apart): near the middle of the room
+the half-turn twin is almost the same spot. A near tie gives a confidence of about zero instead of committing to a position that may be wrong.
+
+The start-up does not drive on a low-confidence position if it can help it. Below 0.70 (`localize.STARTUP_CONF_MIN`) the robot takes a
+second sweep from the same spot. If it is still unsure, it turns 45° on the spot, measured by the gyro, settles, and sweeps again, up to 8
+times. Every reading, including those taken while turning, goes into ONE start-up map at the pose the odometry gives it, and each solve
+uses all of it. If it is still below 0.70 after the last turn, it drives on its best guess. The gyro's constant offset is measured once,
+before the first sweep, while the robot is still. The simulation and the robot run exactly the same sequence.
+
+`sim/rl/loc_stress.py` tests this start-up on its own, on many starts (including deliberately hard ones next to walls, in corners, next to
+cones and near the middle), and sorts every wrong answer into a search miss (the true pose scores higher but was not found) or a genuine
+ambiguity (the readings really do fit the wrong pose as well).
 
 `TrackingLocalizer` runs the same scan match while driving, but only over a small area (±0.20 m and ±3°) around the current correction. It is
 refreshed every 14 steps, over the last 1.6 s of readings or so. That area is too small to reach the room's mirror image, so once the start-up has

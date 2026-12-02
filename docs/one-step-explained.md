@@ -61,8 +61,11 @@ have been. Then it compares that with what it actually measured:
 - a guess whose predictions are close to the real readings scores high;
 - a guess whose predictions are way off scores low.
 
-It tries about 12,000 guesses spread across the whole room (every 28 cm, every 5°), keeps the best one, and then
-searches finer and finer around it (every 5 cm and 1°, then every 2 cm and 0.3°).
+It checks every guess in the whole room, every 5 cm and every 2°. Doing that one guess at a time would be slow,
+so it uses two tricks: a table of what the sensor would read from every spot (worked out once, ahead of time), and
+a search that looks at a whole 40 cm square of guesses at once and throws it away if not even its best possible
+guess could beat the best found so far. So it never misses the best guess. Then it polishes the best few answers
+to within 1 cm and a quarter of a degree.
 
 ![Score of every spot in the room. Bright means a good match](figures/step/03_guess_scores.png)
 
@@ -76,10 +79,10 @@ laid out symmetrically, so the twin guess predicts cone readings that don't matc
 readings (likely cones) count 6 times more in the score for exactly this reason.
 
 **How sure is it?** The robot's confidence combines two things: how many readings agree with the best guess,
-and how far that guess beats the best guess *somewhere else* in the room. A near tie means "I can't tell", so
-the robot reports almost no confidence instead of a confident wrong answer. If it's unsure, it takes one
-confirming sweep, then turns 70° on the spot and tries from a new angle (up to twice). It needs 0.70 before
-it can set off.
+and how far that guess beats the best guess *somewhere else* in the room (or at the same spot, facing another
+way). A near tie means "I can't tell", so the robot reports almost no confidence instead of a confident wrong
+answer. If it's unsure, it takes a second sweep, then turns 45° on the spot and looks again, up to 8 times,
+adding everything it sees to one start-up map. It wants 0.70 before it sets off.
 
 > Code: `localize.py` (`SpinLocalizer`), called from `policy_runner._resolve_startup_pose`.
 

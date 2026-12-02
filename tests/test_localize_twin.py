@@ -16,12 +16,17 @@ import eval as sim_eval  # noqa: E402
 
 
 class HalfTurnTwin(unittest.TestCase):
-    def test_coarse_grid_reaches_every_wall_alike(self):
-        from localize import _EDGE, SpinLocalizer
-        loc = SpinLocalizer(room_size=(6.096, 3.6576))
-        for g, size in ((loc._mx, 6.096), (loc._my, 3.6576)):
-            self.assertAlmostEqual(g.min(), _EDGE, places=6)
-            self.assertAlmostEqual(g.max(), size - _EDGE, places=6)   # not 43 cm short
+    def test_search_lattice_reaches_every_wall_alike(self):
+        # Every legal start (the axle 0.20 m or more from each wall) has a guess within half a
+        # grid step on each axis, near the top and right walls as much as the bottom and left.
+        # (The old coarse grid stopped 43 cm short of the top wall.)
+        import scan_match
+        from localize import _EDGE
+        for size in (6.096, 3.6576):
+            lo, hi = scan_match.grid_span(_EDGE, size - _EDGE)
+            lattice = [k * scan_match.RES_M for k in range(lo, hi + 1)]
+            for x in [0.20 + k * 0.007 for k in range(int((size - 0.40) / 0.007) + 1)]:
+                self.assertLessEqual(min(abs(x - g) for g in lattice), scan_match.RES_M / 2 + 1e-9)
 
     def test_eval_seed_10184_near_the_top_wall_is_not_flipped(self):
         # 20 cm from the top wall: the old grid's closest guess was 23 cm away.

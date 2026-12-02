@@ -55,9 +55,15 @@ class MiniCourse(unittest.TestCase):
         loc = localize.SpinLocalizer(known_cones=self.spec.cones_xy,
                                      cone_radius=self.spec.cone_radius_m,
                                      room_size=(self.spec.length_m, self.spec.width_m))
+        import scan_match
         sx, sy, _ = self.spec.spawn
-        self.assertLessEqual(min(abs(loc._mx - sx)), localize._COARSE_XY / 2)
-        self.assertLessEqual(min(abs(loc._my - sy)), localize._COARSE_XY / 2)
+        for v, size in ((sx, loc._length), (sy, loc._width)):
+            lo, hi = scan_match.grid_span(localize._EDGE, size - localize._EDGE)
+            self.assertLessEqual(lo * scan_match.RES_M, v + scan_match.RES_M / 2)
+            self.assertGreaterEqual(hi * scan_match.RES_M, v - scan_match.RES_M / 2)
+        # and the start is not inside the area kept clear around a cone
+        self.assertTrue(all(math.hypot(sx - cx, sy - cy) >= self.spec.cone_radius_m + localize._CONE_CLEAR_M
+                            for cx, cy in self.spec.cones_xy))
 
     def test_pi_cli_accepts_the_mini_option(self):
         args = run_trial.build_parser().parse_args(

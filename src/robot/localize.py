@@ -37,14 +37,16 @@ room exactly: how big the rectangle is and where all 14 cones stand. So it stand
 each guess of "I am standing here, facing this way", it works out what the sensor SHOULD have
 read from there in each direction, by tracing a straight line out to the first wall or cone
 it would hit. A guess whose predicted distances match the real readings well scores high.
-It tries about 12,000 guesses spread over the whole room (every 28 cm, every 5 degrees),
-keeps the best, then searches finer and finer around it (5 cm and 1 degree, then 2 cm and
-0.3 degrees). Short readings count 6 times more, because they are usually cones, and the
+It checks EVERY guess in the room, 5 cm and 2 degrees apart, using a table of distances worked
+out ahead of time and a search that throws away whole regions that cannot win (scan_match.py),
+so the best guess is never missed. Then it polishes the best few by exact tracing (to 1 cm and
+0.25 degrees). Short readings count 6 times more, because they are usually cones, and the
 cones are what tell the two ends of the room apart: the walls alone look the same after a
 half-turn.
 
 The confidence it reports has two parts: how many readings agree with the best guess, and
-how far ahead that guess is of the best guess somewhere else in the room. A near tie means
+how far ahead that guess is of the best guess somewhere else in the room (or at the same
+spot facing another way). A near tie means
 "I can't tell which end I'm at", so it reports almost zero rather than a confident wrong
 answer, and the robot scans again or turns to look from a new angle. While driving,
 TrackingLocalizer keeps playing the same game, but only in a small area (20 cm, 3 degrees)
@@ -70,9 +72,11 @@ import numpy as np
 try:                           # a plain import (the simulation puts src/robot on its search path)
     from obs_spec import (COURSE_LEN_X, COURSE_WID_Y, CONES_XY, BEAM_MAX_M,
                           LIDAR_FWD_M, SONAR_FWD_M, SONAR_ARM_M)
+    import scan_match
 except ImportError:             # an import as a package, on the robot (src.robot.policy_runner)
     from .obs_spec import (COURSE_LEN_X, COURSE_WID_Y, CONES_XY, BEAM_MAX_M,
                            LIDAR_FWD_M, SONAR_FWD_M, SONAR_ARM_M)
+    from . import scan_match
 
 # --- how the start-up scan is taken (shared by the simulation and the robot) -- #
 SPIN_SECONDS = 1.6          # the robot stands STILL; the LD19 makes about 2 turns, so readings come about every 7 degrees
@@ -103,14 +107,20 @@ _CONE_R = 0.0508          # the fixed cone radius for the standard course (cours
 _MIN_RETURNS = 14
 _SIGMA_M = 0.16            # how much mismatch the scan match tolerates (metres)
 _INLIER_M = 0.22           # if |predicted - measured| is under this, the reading counts as agreeing (for the confidence)
-_COARSE_XY = 0.28
-_COARSE_DEG = 5.0
+_MAX_READINGS = 120        # the most readings one solve uses (spread evenly over all of them)
+_KEEP = 1.18               # the search returns every guess within 18% of the best (the confidence's
+                           # penalty stops at 15%, so a rival further behind cannot change it)
+_DISTINCT_M = 0.7          # two guesses are different answers if more than 70 cm apart ...
+_DISTINCT_DEG = 30.0       # ... or facing more than 30 degrees apart. (Near the middle of the room the
+                           # half-turn twin is almost the same SPOT, facing the other way.)
+_CONE_CLEAR_M = 0.12       # the axle is never closer than this to a cone's edge (the placement rule says
+                           # 0.20 m), so guesses there are impossible and are not considered
 # A 15 cm search edge includes every legal marked start on both fixed courses.  The
 # mini-course reference start is 17.8 cm from its upper wall; the old 22 cm edge
 # silently excluded it, so the matcher could only return a wrong pose.
 _EDGE = 0.15
 _SHORT_M = 3.0             # a reading closer than this is treated as a cone or other near feature ...
-_N_PEAKS = 4               # distinct coarse places refined and compared (the winner and 3 rivals)
+_N_PEAKS = 5               # distinct answers polished and compared (the winner and up to 4 rivals)
 _SHORT_W = 6.0             # ... and counts for more, because it settles which end is which
 
 # --- settings for the tracker that runs while driving (shared by the simulation and the robot; see TrackingLocalizer) -- #
@@ -124,24 +134,6 @@ _TRACK_STEP_DEG = 1.0
 _TRACK_GAIN = 0.5
 _TRACK_CONF_FLOOR = 0.45
 _TRACK_CONF_EMA = 0.35
-
-# The coarse grid of (x, y, heading) guesses. It is built ONCE (it does not depend on the
-# robot's pose) and reused by every solve().
-def _span(size: float) -> np.ndarray:
-    """Evenly spaced guesses from _EDGE off one wall to _EDGE off the opposite one, no more than
-    _COARSE_XY apart. An arange from one wall stopped wherever the steps ran out (43 cm short
-    of the top wall on the standard course), so a start near the top or right wall had no
-    close guess and lost to a wrong one. Spacing from both walls also makes the grid map onto
-    itself under the half-turn that the walls cannot tell apart, so both twins are scored alike."""
-    n = int(math.ceil((size - 2.0 * _EDGE) / _COARSE_XY - 1e-9)) + 1
-    return np.linspace(_EDGE, size - _EDGE, max(2, n))
-
-
-_GX = _span(_L)
-_GY = _span(_W)
-_GD = np.arange(0.0, 2.0 * math.pi, math.radians(_COARSE_DEG))
-_MX, _MY, _MD = (a.ravel() for a in np.meshgrid(_GX, _GY, _GD, indexing="ij"))
-
 
 def _wrap(a: float) -> float:
     return (a + math.pi) % (2.0 * math.pi) - math.pi
@@ -165,6 +157,7 @@ class SpinLocalizer:
         self._rng: list[float] = []          # the distance (metres)
         self._ox: list[float] = []           # the robot's own-frame position at the reading (metres)
         self._oy: list[float] = []
+        self._oyaw: list[float] = []         # the robot's own-frame heading at the reading (radians)
         if known_cones is None:
             self._mcx, self._mcy = _CX, _CY
         else:
@@ -172,11 +165,6 @@ class SpinLocalizer:
             self._mcx, self._mcy = arr[:, 0].copy(), arr[:, 1].copy()
         self._mcr = _CONE_R if cone_radius is None else float(cone_radius)
         self._length, self._width = room_size or (_L, _W)
-        gx = _span(self._length)
-        gy = _span(self._width)
-        self._mx, self._my, self._md = (
-            a.ravel() for a in np.meshgrid(gx, gy, _GD, indexing="ij")
-        )
         wide = beam_half_deg > 2.0
         if wide:
             self._fan = np.radians(np.linspace(-beam_half_deg, beam_half_deg, 9))
@@ -199,8 +187,10 @@ class SpinLocalizer:
         x0, y0, yaw0 = pose
         c, s = math.cos(yaw0), math.sin(yaw0)
         out = []
-        for a, r, ox, oy in zip(self._ang, self._rng, self._ox, self._oy):
-            px, py = ox + r * math.cos(a), oy + r * math.sin(a)
+        for a, r, ox, oy, oyaw in zip(self._ang, self._rng, self._ox, self._oy, self._oyaw):
+            reach = r + self._arm_m                          # the ultrasonic transducer rides out on its arm
+            px = ox + self._fwd_m * math.cos(oyaw) + reach * math.cos(a)
+            py = oy + self._fwd_m * math.sin(oyaw) + reach * math.sin(a)
             out.append((x0 + px * c - py * s, y0 + px * s + py * c, 1))
         return out
 
@@ -212,19 +202,37 @@ class SpinLocalizer:
         self._rng.append(range_cm / 100.0)
         self._ox.append(ox)
         self._oy.append(oy)
+        self._oyaw.append(oyaw)
 
     @property
     def n_returns(self) -> int:
         return len(self._rng)
 
     # -------------------------------------------------------------------- #
-    def _predict(self, X, Y, D, A, R, Rshort, OX=None, OY=None):
-        """Casts rays against the walls and the 14 known cones, for all guesses at once. X, Y
-        and D are lists of P guessed positions and headings. A and R are lists of K measured beam
-        directions (in the robot's own frame) and distances. Rshort is a list of K true/false
-        values saying which readings to give extra weight (the cone-like ones, which settle the
-        tie). OX and OY are the robot's own-frame positions at each reading. It returns the
-        score of each guess (P values) and the share of agreeing readings for each guess (P values)."""
+    def _predict(self, X, Y, D, A, R, Rshort, OX=None, OY=None, OYAW=None):
+        """Scores guesses against readings. X, Y and D are lists of P guessed positions and
+        headings. A and R are lists of K measured beam directions (in the robot's own frame) and
+        distances. Rshort is a list of K true/false values saying which readings to give extra
+        weight (the cone-like ones, which settle the tie). OX, OY and OYAW are the robot's
+        own-frame position and heading at each reading (OYAW None means it had not turned since
+        the frame began). It returns the score of each guess (P values) and the share of
+        agreeing readings for each guess (P values)."""
+        pred = self._expected(X, Y, D, A, OX, OY, OYAW)
+        # Score each guess. For each reading: predicted minus measured. A perfect match adds
+        # 1 to the score, a miss of about 16 cm adds about 0.6, and a big miss adds about 0.
+        # Short readings (likely cones) add 6 times as much. `inl` is the share of readings
+        # within 22 cm, used for the confidence.
+        f32 = np.float32
+        resid = pred - R[None, :].astype(f32)
+        w = np.where(Rshort[None, :], f32(_SHORT_W), f32(1.0))
+        score = (w * np.exp(-(resid * resid) / f32(2.0 * self._sigma * self._sigma))).sum(axis=1)
+        inl = (np.abs(resid) < _INLIER_M).mean(axis=1)
+        return score, inl
+
+    def _expected(self, X, Y, D, A, OX=None, OY=None, OYAW=None):
+        """What the sensor should read, for every guess (rows) and every reading (columns): casts
+        each reading's beam against the walls and the known cones, from where the sensor was at
+        that reading if the guess were right. The arguments are as for _predict."""
         # This works on every guess and every reading at once: each array below is a table
         # with one row per guess and one column per reading.
         f32 = np.float32
@@ -243,12 +251,18 @@ class SpinLocalizer:
             oyr = OX[None, :].astype(f32) * sd + OY[None, :].astype(f32) * cd
             xs = X[:, None].astype(f32) + oxr
             ys = Y[:, None].astype(f32) + oyr
-        # Shift every ray to the actual sensor origin.  The forward offset turns with the
-        # robot; the ultrasonic arm turns with the reported head bearing (`base`).
-        cd = np.cos(D)[:, None].astype(f32)
-        sd = np.sin(D)[:, None].astype(f32)
-        xs = xs + f32(self._fwd_m) * cd + f32(self._arm_m) * np.cos(base)
-        ys = ys + f32(self._fwd_m) * sd + f32(self._arm_m) * np.sin(base)
+        # Shift every ray to the actual sensor origin.  The forward offset points where the
+        # robot faced AT THAT READING (the guess's heading plus how far it had turned since the
+        # frame began); the ultrasonic arm turns with the reported head bearing (`base`).
+        # (It used to point along the guess's heading alone. After a half-turn that put the
+        # sensor 16.7 cm out, and while driving, where the frame is the room's, it always put the
+        # LiDAR 8.35 cm towards +x, whichever way the robot faced.)
+        if OYAW is None:
+            head = D[:, None].astype(f32)
+        else:
+            head = D[:, None].astype(f32) + OYAW[None, :].astype(f32)
+        xs = xs + f32(self._fwd_m) * np.cos(head) + f32(self._arm_m) * np.cos(base)
+        ys = ys + f32(self._fwd_m) * np.sin(head) + f32(self._arm_m) * np.sin(base)
         pred = None
         # A wide beam (the ultrasonic) is traced as 9 thin lines across its width, and the
         # nearest hit is kept, just as the real sensor reports the nearest echo in its beam.
@@ -276,60 +290,69 @@ class SpinLocalizer:
                 t = -b - np.sqrt(np.where(disc > 0.0, disc, 0.0))
                 np.minimum(best, np.where((disc > 0.0) & (t > 0.0), t, INF), out=best)
             pred = best if pred is None else np.minimum(pred, best)
-        # Score each guess. For each reading: predicted minus measured. A perfect match adds
-        # 1 to the score, a miss of about 16 cm adds about 0.6, and a big miss adds about 0.
-        # Short readings (likely cones) add 6 times as much. `inl` is the share of readings
-        # within 22 cm, used for the confidence.
-        resid = pred - R[None, :].astype(f32)
-        w = np.where(Rshort[None, :], f32(_SHORT_W), f32(1.0))
-        score = (w * np.exp(-(resid * resid) / f32(2.0 * self._sigma * self._sigma))).sum(axis=1)
-        inl = (np.abs(resid) < _INLIER_M).mean(axis=1)
-        return score, inl
+        return pred
 
     # -------------------------------------------------------------------- #
+    def _table(self):
+        """The range table for this room and beam (built once, then shared and cached)."""
+        return scan_match.table_for(self._length, self._width,
+                                    np.stack([self._mcx, self._mcy], axis=1), self._mcr,
+                                    np.degrees(self._fan))
+
+    def _distinct(self, a, b) -> bool:
+        """Are guesses a and b (x, y, heading) different answers? Far apart, or facing apart."""
+        return (math.hypot(a[0] - b[0], a[1] - b[1]) > _DISTINCT_M
+                or abs(_wrap(a[2] - b[2])) > math.radians(_DISTINCT_DEG))
+
     def solve(self):
         """Returns (x in metres, y in metres, heading in radians, confidence), or None.
 
-        The confidence combines two things: the share of readings that agree with the best
-        guess, and how far that guess beats the best rival guess that is somewhere else in the
-        room. A near tie means the cone layout did not settle which end is which from this
-        spot. In that case it reports a low confidence, instead of handing the navigator a
-        confident but wrong start position."""
+        It finds the best guess with a search that cannot miss it (scan_match.search), polishes
+        the best few distinct answers by exact tracing, and then reports a confidence that
+        combines two things: the share of readings that agree with the best guess, and how far
+        that guess beats the best rival answer (somewhere else, or at the same spot facing
+        another way). A near tie means the cones did not settle which spot it is from here. In
+        that case it reports a low confidence, instead of handing the navigator a confident but
+        wrong start position."""
         if self.n_returns < _MIN_RETURNS:
             return None
         A = np.asarray(self._ang, dtype=float)
         R = np.asarray(self._rng, dtype=float)
         OX = np.asarray(self._ox, dtype=float)
         OY = np.asarray(self._oy, dtype=float)
-        # More than 120 readings adds time but little information, so spread 120 evenly.
-        if A.shape[0] > 120:
-            sel =np.linspace(0, A.shape[0] - 1, 120).astype(int)
-            A, R, OX, OY = A[sel], R[sel], OX[sel], OY[sel]
+        OYAW = np.asarray(self._oyaw, dtype=float)
+        # More readings add time but little information, so spread _MAX_READINGS evenly.
+        if A.shape[0] > _MAX_READINGS:
+            sel = np.linspace(0, A.shape[0] - 1, _MAX_READINGS).astype(int)
+            A, R, OX, OY, OYAW = A[sel], R[sel], OX[sel], OY[sel], OYAW[sel]
         Rshort = R < _SHORT_M
 
-        # Round 1: score all ~12,000 coarse guesses over the whole room and keep the best.
-        X, Y, D = self._mx, self._my, self._md
-        score, _inl = self._predict(X, Y, D, A, R, Rshort, OX, OY)
-        i = int(np.argmax(score))
-        bx, by, bd = X[i], Y[i], D[i]
-        s1 = float(score[i])
-        # The rivals: the best guesses that are each more than 70 cm from every better one
-        # (distinct places in the room). If any of them scores about the same as the winner
-        # once refined, the robot cannot tell which spot it is at. One rival was not enough:
-        # with the ultrasonic's wide beam a third place can tie the winner, and the confidence
-        # then came out high for a wrong pose (eval seed 10032: 0.79, 2.6 m off).
-        peaks = []
-        for j in np.argsort(-score):
-            if len(peaks) >= _N_PEAKS:
+        # 1. Every guess in the room within _KEEP of the best, found by branch and bound.
+        X, Y, D, S = scan_match.search(
+            self._table(), A, R, np.where(Rshort, _SHORT_W, 1.0),
+            OX + self._fwd_m * np.cos(OYAW), OY + self._fwd_m * np.sin(OYAW),
+            self._arm_m, self._sigma, (_EDGE, self._length - _EDGE, _EDGE, self._width - _EDGE),
+            keep=_KEEP, forbid=[(cx, cy, self._mcr + _CONE_CLEAR_M)
+                                for cx, cy in zip(self._mcx, self._mcy)])
+        if S.size == 0:
+            return None
+
+        # 2. The best few DISTINCT answers among them (best first).
+        picks = []
+        for k in range(S.size):
+            if picks and S[k] < S[0] / _KEEP:
                 break
-            if all(math.hypot(X[j] - X[k], Y[j] - Y[k]) > 0.7 for k in peaks):
-                peaks.append(int(j))
+            g = (float(X[k]), float(Y[k]), float(D[k]))
+            if all(self._distinct(g, q) for q in picks):
+                picks.append(g)
+                if len(picks) >= _N_PEAKS:
+                    break
 
         def refine(start):
-            """Refine one coarse pose and keep its final score for a fair comparison."""
+            """Polish one answer by exact tracing, and keep its final score for a fair comparison."""
             bx, by, bd = start
-            for span_xy, step_xy, span_d, step_d in ((0.30, 0.05, 6.0, 1.0),
-                                                     (0.08, 0.02, 1.5, 0.3)):
+            for span_xy, step_xy, span_d, step_d in ((0.04, 0.02, 2.0, 1.0),
+                                                     (0.02, 0.01, 1.0, 0.25)):
                 rx = np.clip(np.arange(bx - span_xy, bx + span_xy + 1e-6, step_xy),
                              0.05, self._length - 0.05)
                 ry = np.clip(np.arange(by - span_xy, by + span_xy + 1e-6, step_xy),
@@ -337,33 +360,23 @@ class SpinLocalizer:
                 rd = np.arange(bd - math.radians(span_d), bd + math.radians(span_d) + 1e-6,
                                math.radians(step_d))
                 RX, RY, RD = np.meshgrid(rx, ry, rd, indexing="ij")
-                X, Y, D = RX.ravel(), RY.ravel(), RD.ravel()
-                score, inl = self._predict(X, Y, D, A, R, Rshort, OX, OY)
+                Xr, Yr, Dr = RX.ravel(), RY.ravel(), RD.ravel()
+                score, inl = self._predict(Xr, Yr, Dr, A, R, Rshort, OX, OY, OYAW)
                 i = int(np.argmax(score))
-                bx, by, bd = X[i], Y[i], D[i]
+                bx, by, bd = Xr[i], Yr[i], Dr[i]
             return float(bx), float(by), float(bd), float(score[i]), float(inl[i])
 
-        # A coarse grid is deliberately fast, but it may rate two distant poses almost
-        # equally. Refine both before deciding: comparing a fine winner to an unrefined
-        # rival was the source of false "low confidence" answers on the mini course.
-        # The walls alone cannot tell a pose from its half-turn twin about the room's centre,
-        # so only the cones can. Near a wall a small coarse offset costs a lot of score, so
-        # the true pose's coarse neighbour can score far worse than the twin's and never be
-        # refined (eval seed 10106). Always refine the twin too, so the two ends compete on
-        # equal terms and the cones decide.
-        twin = (self._length - float(bx), self._width - float(by), float(bd) + math.pi)
-        candidates = [refine((float(bx), float(by), float(bd))), refine(twin)]
-        for j in peaks[1:]:
-            if math.hypot(X[j] - twin[0], Y[j] - twin[1]) > 0.7:
-                candidates.append(refine((float(X[j]), float(Y[j]), float(D[j]))))
-        candidates.sort(key=lambda item: item[3], reverse=True)
-        bx, by, bd, s1, best_inl = candidates[0]
-        others = [c[3] for c in candidates[1:] if math.hypot(c[0] - bx, c[1] - by) > 0.7]
+        # 3. Polish them all, then compare the winner with its best DISTINCT rival. If the search
+        # found no rival within _KEEP, every rival scores below best / _KEEP, so the winner is
+        # clearly ahead and there is no penalty.
+        cands = sorted((refine(g) for g in picks), key=lambda c: c[3], reverse=True)
+        bx, by, bd, s1, best_inl = cands[0]
+        others = [c[3] for c in cands[1:] if self._distinct(c[:3], cands[0][:3])]
         s2 = max(others) if others else 0.0
         margin = s1 / (s2 + 1e-6)
 
         # Confidence = share of readings that agree, times a penalty when the winner is not
-        # clearly ahead of its *refined* rival (winning by 3% or less gives 0; by 15% or more, no penalty).
+        # clearly ahead of its rival (winning by 3% or less gives 0; by 15% or more, no penalty).
         conf = best_inl
         conf *= min(1.0, max(0.0, (margin - 1.03) / 0.12))     # a near tie gives a confidence of about 0
         if self.n_returns < 20:
@@ -402,6 +415,7 @@ class TrackingLocalizer(SpinLocalizer):
         self._rng = deque(maxlen=_TRACK_MAXLEN)
         self._ox = deque(maxlen=_TRACK_MAXLEN)
         self._oy = deque(maxlen=_TRACK_MAXLEN)
+        self._oyaw = deque(maxlen=_TRACK_MAXLEN)
         self.conf = 0.70
 
     def feed(self, bearing_deg: float, range_cm: float,
@@ -412,6 +426,7 @@ class TrackingLocalizer(SpinLocalizer):
         self._rng.append(range_cm / 100.0)
         self._ox.append(ox)
         self._oy.append(oy)
+        self._oyaw.append(oyaw)
 
     def refine(self, Tx: float, Ty: float, Td: float):
         """A small scan match around (Tx, Ty, Td). Returns (Tx', Ty', Td', confidence), or None."""
@@ -421,6 +436,7 @@ class TrackingLocalizer(SpinLocalizer):
         R = np.fromiter(self._rng, dtype=float)
         OX = np.fromiter(self._ox, dtype=float)
         OY = np.fromiter(self._oy, dtype=float)
+        OYAW = np.fromiter(self._oyaw, dtype=float)
         Rshort = R < _SHORT_M
 
         rx = np.arange(Tx - _TRACK_SPAN_XY, Tx + _TRACK_SPAN_XY + 1e-6, _TRACK_STEP_XY)
@@ -430,7 +446,7 @@ class TrackingLocalizer(SpinLocalizer):
                        math.radians(_TRACK_STEP_DEG))
         RX, RY, RD = np.meshgrid(rx, ry, rd, indexing="ij")
         X, Y, D = RX.ravel(), RY.ravel(), RD.ravel()
-        score, inl = self._predict(X, Y, D, A, R, Rshort, OX, OY)
+        score, inl = self._predict(X, Y, D, A, R, Rshort, OX, OY, OYAW)
         i = int(np.argmax(score))
         # If under 45% of readings agree even with the best nearby guess, do not trust it:
         # make no correction, and let the confidence sink toward 0.30. Otherwise let the
