@@ -86,8 +86,8 @@ STARTUP_MAX_WINDOWS = 2
 # STARTUP_TURN_DEG (measured by the gyro), settles, and scans again from a fresh view.  The
 # rule for where the robot is put down keeps every obstacle outside the circle it sweeps when
 # it turns on the spot.
-STARTUP_MAX_TURNS = 2
-STARTUP_TURN_DEG = 70.0
+STARTUP_MAX_TURNS = 8
+STARTUP_TURN_DEG = 45.0
 STARTUP_TURN_RATE = 1.2     # the turn speed it is commanded to use, in radians per second
 STARTUP_TURN_MAX_S = 3.0    # give up turning after this long (in case the robot is stuck)
 STARTUP_SETTLE_S = 0.4      # stand still for this long after the turn, before the next scan
