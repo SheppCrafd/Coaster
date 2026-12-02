@@ -299,7 +299,9 @@ uniform scale, rotation, and X/Y translation. The fit must improve the dot-to-ge
 the common physical cone radius is refined from matching cone dots. A* receives only those fitted wall lines and equal-radius circles, never a
 cloud of raw dots. The close-range safety layer (the `_REACT_*` logic in `Navigator`) still reads the raw beam directly. It slows, stops, or
 steers away when something is close. To follow the path, it steers towards a point a short way ahead (pure pursuit), and slows for sharp turns
-and near the target.
+and near the target. A separate feature-recovery rule catches the bad "nose against a wall" case: when a short forward raw return agrees with
+a fitted wall and fewer than four distinct cones have produced matching raw returns in the latest few sensor sweeps, the robot stops and turns
+in place until four cones are live again. A seeded map cone never counts as seen.
 
 ### Finding the position
 

@@ -61,7 +61,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src", "r
 import course                                                 # noqa: E402
 from logging_config import add_logging_arguments, configure_logging  # noqa: E402
 from navigator import Navigator                              # noqa: E402  (SHARED with policy_runner)
-from perception import FittedCourseMap, WorldMap             # noqa: E402  (SHARED too)
+from perception import ConeSightings, FittedCourseMap, WorldMap  # noqa: E402  (SHARED too)
 from localize import (STARTUP_CONF_MIN, STARTUP_MAX_WINDOWS, STARTUP_MAX_TURNS, STARTUP_TURN_DEG,
                       STARTUP_TURN_RATE, STARTUP_TURN_MAX_S, STARTUP_SETTLE_S, carry_pose, SpinLocalizer, SPIN_SECONDS,           # noqa: E402  (SHARED too)
                       TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
@@ -69,10 +69,29 @@ from world2d import DT_NOM                                   # noqa: E402
 
 
 def _known_cones_xy(w):
-    """The cone layout of THIS run (standard, random or unseen), as (x, y) pairs. This is
-    what the position finder must match against. It is NOT the fixed course.CONES_XY list,
-    which is only correct for --course hero."""
+    """The nominal map available to the robot, never a simulated true-state shortcut."""
+    if w.course_mode == "hero":
+        return list(course.STANDARD_COURSE.cones_xy)
+    if w.course_mode == "mini":
+        return list(course.MINI_COURSE.cones_xy)
+    # random/heldout are synthetic stress layouts. They are kept separate from the Pi-parity
+    # Hero/Mini modes until a matching physical layout-file workflow exists on the robot.
     return [(cn.x, cn.y) for cn in w.layout.cones]
+
+
+def _known_cone_radius(w):
+    """The one measured cone radius used by the robot's corresponding course mode."""
+    if w.course_mode == "hero":
+        return course.STANDARD_COURSE.cone_radius_m
+    if w.course_mode == "mini":
+        return course.MINI_COURSE.cone_radius_m
+    return w.layout.cones[0].radius
+
+
+def _planner_cones(w):
+    """Nominal planner circles. Hero/Mini are byte-for-byte the Pi's shared map."""
+    radius = _known_cone_radius(w)
+    return [(x, y, radius) for x, y in _known_cones_xy(w)]
 
 
 def _spin_acquire(w, known_cones, spin_seconds=SPIN_SECONDS, loc=None):
@@ -83,7 +102,7 @@ def _spin_acquire(w, known_cones, spin_seconds=SPIN_SECONDS, loc=None):
         loc = SpinLocalizer(
             beam_half_deg=course.match_beam_half_deg(w.sen.kind),
             known_cones=known_cones,
-            cone_radius=w.layout.cones[0].radius,
+            cone_radius=_known_cone_radius(w),
             room_size=(w.layout.length_m, w.layout.width_m),
         )
     o0 = (w.ox, w.oy, w.oyaw)
@@ -315,7 +334,9 @@ def main() -> None:
             view.clear()
             view.arena(
                 (w.layout.length_m, w.layout.width_m),
-                [(c.x, c.y) for c in w.layout.cones],
+                # The orange scene is the simulator's physical ground truth.  The cyan
+                # fitted-map overlay below deliberately starts from the separate robot map.
+                list(zip((float(x) for x in w._ccx), (float(y) for y in w._ccy))),
                 w.layout.cones[0].radius if w.layout.cones else 0.0508,
                 (w.goal_x, w.goal_y, w.goal_r),
             )
@@ -354,16 +375,18 @@ def main() -> None:
                         (" · physical motors active" if drive is not None else ""))
 
         world_map = WorldMap(sensor, bounds=(0.0, w.layout.length_m, 0.0, w.layout.width_m))
+        planner_cones = _planner_cones(w)
         fitted_map = FittedCourseMap(
             (0.0, w.layout.length_m, 0.0, w.layout.width_m),
-            [(cn.x, cn.y, cn.radius) for cn in w.layout.cones],
+            planner_cones,
         )
+        sightings = ConeSightings(sensor, planner_cones)
         if view is not None:
             view.fitted_map(fitted_map.walls(), fitted_map.cones())
 
         tracker = TrackingLocalizer(
             beam_half_deg=course.match_beam_half_deg(sensor), known_cones=known_cones,
-            cone_radius=w.layout.cones[0].radius,
+            cone_radius=_known_cone_radius(w),
             room_size=(w.layout.length_m, w.layout.width_m),
         )
         _T = (0.0, 0.0, 0.0)
@@ -381,10 +404,12 @@ def main() -> None:
             px, py, pyaw = apply_T(x, y, yaw, _T)
             world_map.feed(b_deg, r_cm, px, py, pyaw)
             fitted_map.fit(world_map.confirmed_points())
+            sightings.feed(b_deg, r_cm, px, py, pyaw)
             _cap = speed_cap_from_conf(tracker.conf)
             act = np.asarray(nav.action(px, py, pyaw,
                                         cones=fitted_map.cones(), walls=fitted_map.walls(),
-                                        beam=(b_deg, r_cm), speed_cap=_cap), np.float32)
+                                        beam=(b_deg, r_cm), speed_cap=_cap,
+                                        seen_cones=sightings.count()), np.float32)
 
             # Convert the simulator's normalized action into physical SI commands.
             cmd_v = (float(act[0]) * 0.5 + 0.5) * V_MAX

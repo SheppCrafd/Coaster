@@ -62,5 +62,24 @@ class FittedGeometryPlanner(unittest.TestCase):
         self.assertTrue(grid.free(*grid.cell(0.55, 1.0)))
 
 
+class WallFeatureRecovery(unittest.TestCase):
+    def test_front_wall_turn_waits_for_four_live_cones(self):
+        nav = Navigator("lidar", room_size=(2.0, 2.0), goal_xy=(1.5, 1.0))
+        wall = ((0.0, 0.0, 0.0, 2.0),)
+        v, w = nav.action(0.20, 1.0, math.pi, walls=wall, beam=(0.0, 20.0), seen_cones=0)
+        self.assertEqual(v, -1.0)
+        self.assertEqual(w, 0.60)
+        nav.action(0.20, 1.0, math.pi, walls=wall, beam=(90.0, 100.0), seen_cones=4)
+        self.assertFalse(nav._feature_turn)
+
+    def test_front_cone_does_not_start_a_wall_feature_turn(self):
+        nav = Navigator("lidar", room_size=(2.0, 2.0), goal_xy=(1.5, 1.0))
+        # The mapped wall is 80 cm ahead, so a 20 cm return is a cone or another object,
+        # not a wall-return match.
+        nav.action(0.20, 1.0, 0.0, walls=((1.0, 0.0, 1.0, 2.0),),
+                   beam=(0.0, 20.0), seen_cones=0)
+        self.assertFalse(nav._feature_turn)
+
+
 if __name__ == "__main__":
     unittest.main()

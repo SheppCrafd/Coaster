@@ -5,7 +5,7 @@ import unittest
 
 import support  # noqa: F401
 
-from perception import FittedCourseMap, WorldMap
+from perception import ConeSightings, FittedCourseMap, WorldMap
 
 
 class WorldMapTests(unittest.TestCase):
@@ -57,6 +57,18 @@ class WorldMapTests(unittest.TestCase):
         self.assertFalse(fitted.fit(dots))     # no wall evidence: the room correctly stays fixed
         self.assertEqual(fitted.state()[-1], 0)
         self.assertGreater(fitted.cones()[0][2], 0.10)
+
+    def test_cone_sighting_needs_a_matching_live_ray_not_a_seeded_map_entry(self):
+        sightings = ConeSightings("lidar", [(2.0, 2.0, 0.05)], keep_steps=2)
+        self.assertEqual(sightings.count(), 0)
+        # LiDAR is 8.35 cm in front of the axle: its ray reaches the near cone face at
+        # 2.00 - 0.05 - (1.00 + 0.0835) = 0.8665 m.
+        sightings.feed(0.0, 86.65, 1.0, 2.0, 0.0)
+        self.assertEqual(sightings.count(), 1)
+        sightings.feed(90.0, 1200.0, 1.0, 2.0, 0.0)
+        sightings.feed(-90.0, 1200.0, 1.0, 2.0, 0.0)
+        sightings.feed(180.0, 1200.0, 1.0, 2.0, 0.0)
+        self.assertEqual(sightings.count(), 0)
 
 
 if __name__ == "__main__":
