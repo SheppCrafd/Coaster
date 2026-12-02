@@ -71,13 +71,15 @@ class GyroCalibration(unittest.TestCase):
         odo = mock.Mock()
         drive = mock.Mock()
         drive.fault = None
-        scans = iter(((1.0, 1.0, 0.0, 0.589), (1.0, 1.0, 0.7, 0.90)))
+        # each solve gives where start-up BEGAN; the code carries it through the 0.7 rad turn
+        scans = iter(((1.0, 1.0, 0.0, 0.589), (1.0, 1.0, 0.0, 0.90)))
         with mock.patch.object(pr, "_scan_from_here", side_effect=lambda *_a, **_k: next(scans)) as scan, \
                 mock.patch.object(pr, "_turn_in_place", return_value=(0.0, 0.0, 0.70)) as turn:
             pose = pr._resolve_startup_pose(mock.Mock(), drive, odo, "lidar")
         turn.assert_called_once()
         self.assertEqual(scan.call_count, 2)
-        self.assertEqual(pose, (1.0, 1.0, 0.7, 0.90))
+        for got, want in zip(pose, (1.0, 1.0, 0.7, 0.90)):
+            self.assertAlmostEqual(got, want)
 
     def test_spin_window_does_not_recalibrate(self):
         from src.robot import policy_runner as pr

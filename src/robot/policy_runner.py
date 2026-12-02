@@ -103,7 +103,7 @@ def _boost_priority() -> None:
 
 
 def _spin_acquire(sensor, drive, odo, sensor_name, spin_seconds=SPIN_SECONDS, loc=None,
-                  course_spec=None):
+                  course_spec=None, odom=(0.0, 0.0, 0.0)):
     """Stand still, sweep, and collect raw readings to match against the known standard
     map. (The real robot only ever runs the standard course, which is what SpinLocalizer's
     default `known_cones=None` already matches.) Returns the SpinLocalizer."""
@@ -124,7 +124,7 @@ def _spin_acquire(sensor, drive, odo, sensor_name, spin_seconds=SPIN_SECONDS, lo
         dt = min(max(n0 - pt, DT_MIN), DT_MAX)
         pt = n0
         b, r = sensor.read_stream(dt)
-        loc.feed(b, r, 0.0, 0.0, 0.0)              # position is unknown: the counter stays at (0, 0, 0) during the sweep
+        loc.feed(b, r, odom[2], odom[0], odom[1])  # where the counter says it is, since start-up began
         slack = DT_NOM - (time.perf_counter() - n0)
         if slack > 0:
             time.sleep(slack)
@@ -135,17 +135,19 @@ def _spin_acquire(sensor, drive, odo, sensor_name, spin_seconds=SPIN_SECONDS, lo
     return loc
 
 
-def _scan_from_here(sensor, drive, odo, sensor_name, course_spec=None):
-    """Takes up to STARTUP_MAX_WINDOWS sweeps while standing still, all facing one direction,
-    and returns the best result."""
-    loc = _spin_acquire(sensor, drive, odo, sensor_name, course_spec=course_spec)
+def _scan_from_here(sensor, drive, odo, sensor_name, course_spec=None, loc=None,
+                    odom=(0.0, 0.0, 0.0)):
+    """Takes up to STARTUP_MAX_WINDOWS sweeps while standing still into `loc` (the start-up's
+    one shared scan map), and returns the best solve of everything seen so far: where the
+    robot was when start-up BEGAN (odometry (0, 0, 0))."""
+    loc = _spin_acquire(sensor, drive, odo, sensor_name, course_spec=course_spec, loc=loc, odom=odom)
     best = loc.solve()
     _LOG.info("STARTUP first solve | result=%s", best)
     for _ in range(STARTUP_MAX_WINDOWS - 1):
         if best is not None and best[3] >= STARTUP_CONF_MIN:
             break
         loc = _spin_acquire(sensor, drive, odo, sensor_name, loc=loc,
-                            course_spec=course_spec)   # stay still and add another sweep
+                            course_spec=course_spec, odom=odom)   # stay still and add another sweep
         s = loc.solve()
         _LOG.info("STARTUP additional solve | result=%s", s)
         if s is not None and (best is None or s[3] > best[3]):
@@ -154,7 +156,7 @@ def _scan_from_here(sensor, drive, odo, sensor_name, course_spec=None):
     return best
 
 
-def _turn_in_place(sensor, drive, odo):
+def _turn_in_place(sensor, drive, odo, loc=None, odom=(0.0, 0.0, 0.0)):
     """Turns left by STARTUP_TURN_DEG, measured by the gyro, then stands still for a moment.
     Returns how far the robot's own position counter moved. It uses the same commands and the
     same position sums as sim/rl/eval._turn_in_place."""
@@ -164,12 +166,15 @@ def _turn_in_place(sensor, drive, odo):
     _LOG.info("STARTUP turn started | target=%.1fdeg", STARTUP_TURN_DEG)
 
     def tick(w_cmd, pt):
+        nonlocal x, y, yaw
         n0 = time.perf_counter()
         dt = min(max(n0 - pt, DT_MIN), DT_MAX)
-        sensor.read_stream(dt)                        # keep the readings flowing, but do not use them
+        b, r = sensor.read_stream(dt)
+        if loc is not None:                           # the turn shows fresh directions: add them to the map
+            cx, cy, cyaw = carry_pose(odom, (x, y, yaw))
+            loc.feed(b, r, cyaw, cx, cy)
         drive.velocity(0.0, w_cmd)
         gyro_w, enc_v, _ = odo.update(dt, 0.0, w_cmd)
-        nonlocal x, y, yaw
         yaw = (yaw + gyro_w * dt + math.pi) % (2 * math.pi) - math.pi
         x += enc_v * math.cos(yaw) * dt
         y += enc_v * math.sin(yaw) * dt
@@ -214,22 +219,31 @@ def _resolve_startup_pose(sensor, drive, odo, sensor_name, course_spec=None):
         "STARTUP gyro calibration finished | elapsed=%.3fs",
         time.perf_counter() - calibration_started,
     )
-    best = _scan_from_here(sensor, drive, odo, sensor_name, course_spec)
+    # ONE scan map for the whole start-up. Every reading goes in at the position the robot's
+    # counter gives for it (since start-up began), including while it turns, so a robot that
+    # starts facing a wall keeps adding what it sees until the walls and cones settle where it is.
+    course_spec = course_spec or course.STANDARD_COURSE
+    loc = SpinLocalizer(beam_half_deg=course.match_beam_half_deg(sensor_name),
+                        known_cones=course_spec.cones_xy, cone_radius=course_spec.cone_radius_m,
+                        room_size=(course_spec.length_m, course_spec.width_m))
+    odom = (0.0, 0.0, 0.0)
+    best = _scan_from_here(sensor, drive, odo, sensor_name, course_spec, loc=loc, odom=odom)
     _LOG.info("STARTUP initial pose estimate | result=%s", best)
     for _ in range(STARTUP_MAX_TURNS):
         _LOG.info("STARTUP turn decision | current_best=%s", best)
         if best is not None and best[3] >= STARTUP_CONF_MIN:
             break
-        d = _turn_in_place(sensor, drive, odo)
+        d = _turn_in_place(sensor, drive, odo, loc=loc, odom=odom)
         if getattr(drive, "fault", None) is not None:
             _LOG.error("Startup turn stopped by motor feedback fault: %s", drive.fault)
             return None
-        _LOG.info("STARTUP rescanning after turn | odometry_delta=%s", d)
-        if best is not None:
-            best = (*carry_pose(best[:3], d), best[3])
-        s = _scan_from_here(sensor, drive, odo, sensor_name, course_spec)
-        if s is not None and (best is None or s[3] > best[3]):
-            best = s
+        odom = carry_pose(odom, d)
+        _LOG.info("STARTUP rescanning after turn | odometry=%s", odom)
+        s = _scan_from_here(sensor, drive, odo, sensor_name, course_spec, loc=loc, odom=odom)
+        if s is not None:
+            best = s                                  # the solve of EVERYTHING seen so far
+    if best is not None:
+        best = (*carry_pose(best[:3], odom), best[3])  # from where start-up began to where it is now
     _LOG.info("STARTUP pose resolution finished | result=%s", best)
     return best if best is not None and best[3] >= STARTUP_CONF_MIN else None
 

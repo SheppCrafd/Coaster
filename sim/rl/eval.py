@@ -94,7 +94,7 @@ def _planner_cones(w):
     return [(x, y, radius) for x, y in _known_cones_xy(w)]
 
 
-def _spin_acquire(w, known_cones, spin_seconds=SPIN_SECONDS, loc=None):
+def _spin_acquire(w, known_cones, spin_seconds=SPIN_SECONDS, loc=None, odom=(0.0, 0.0, 0.0)):
     """A sweep while standing still, collected into a SpinLocalizer. The robot's own position
     counter is held fixed during the sweep, matching what the real robot does (it measures
     the gyro's offset, then holds still)."""
@@ -110,27 +110,27 @@ def _spin_acquire(w, known_cones, spin_seconds=SPIN_SECONDS, loc=None):
     for _ in range(n):
         w.step(0.0, 0.0)
         b_deg, r_cm = w.beam_reading()
-        loc.feed(b_deg, r_cm, o0[2], o0[0], o0[1])
+        loc.feed(b_deg, r_cm, odom[2], odom[0], odom[1])   # as policy_runner: the counter since start-up began
     w.ox, w.oy, w.oyaw = o0
     return loc
 
 
-def _scan_from_here(w, known_cones):
-    """Takes up to STARTUP_MAX_WINDOWS sweeps while standing still, all facing one direction,
-    and returns the best result."""
-    loc = _spin_acquire(w, known_cones)
+def _scan_from_here(w, known_cones, loc=None, odom=(0.0, 0.0, 0.0)):
+    """Takes up to STARTUP_MAX_WINDOWS sweeps while standing still into the start-up's one shared
+    scan map, and returns the best solve of everything seen so far (policy_runner._scan_from_here)."""
+    loc = _spin_acquire(w, known_cones, loc=loc, odom=odom)
     best = loc.solve()
     for _ in range(STARTUP_MAX_WINDOWS - 1):
         if best is not None and best[3] >= STARTUP_CONF_MIN:
             break
-        loc = _spin_acquire(w, known_cones, loc=loc)   # stay still and add another sweep
+        loc = _spin_acquire(w, known_cones, loc=loc, odom=odom)   # stay still and add another sweep
         s = loc.solve()
         if s is not None and (best is None or s[3] > best[3]):
             best = s
     return best
 
 
-def _turn_in_place(w):
+def _turn_in_place(w, loc=None, odom=(0.0, 0.0, 0.0)):
     """Turns left by STARTUP_TURN_DEG, measured by the gyro, then stands still for a moment.
     Returns how far the robot's own position counter moved."""
     w.ox, w.oy, w.oyaw = 0.0, 0.0, 0.0
@@ -139,13 +139,21 @@ def _turn_in_place(w):
         if abs(w.oyaw) >= target:
             break
         w.step(0.0, STARTUP_TURN_RATE)
-        w.beam_reading()                                # keep the readings flowing, but do not use them
+        _feed_turn(w, loc, odom)
     for _ in range(int(round(STARTUP_SETTLE_S / DT_NOM))):
         w.step(0.0, 0.0)
-        w.beam_reading()
+        _feed_turn(w, loc, odom)
     d = (w.ox, w.oy, w.oyaw)
     w.ox, w.oy, w.oyaw = 0.0, 0.0, 0.0
     return d
+
+
+def _feed_turn(w, loc, odom) -> None:
+    """A reading during the start-up turn, added to the map as policy_runner._turn_in_place does."""
+    b, r = w.beam_reading()
+    if loc is not None:
+        cx, cy, cyaw = carry_pose(odom, (w.ox, w.oy, w.oyaw))
+        loc.feed(b, r, cyaw, cx, cy)
 
 
 def _resolve_startup_pose(w, known_cones):
@@ -153,16 +161,20 @@ def _resolve_startup_pose(w, known_cones):
     lopsided layout of the known cone map settles which end of the room is which (a half-turn
     of 180 degrees), which a match against the walls alone cannot do. See the description at the
     top of localize.py."""
-    best = _scan_from_here(w, known_cones)
+    loc = SpinLocalizer(beam_half_deg=course.match_beam_half_deg(w.sen.kind), known_cones=known_cones,
+                        cone_radius=_known_cone_radius(w), room_size=(w.layout.length_m, w.layout.width_m))
+    odom = (0.0, 0.0, 0.0)                              # ONE scan map for the whole start-up, as policy_runner
+    best = _scan_from_here(w, known_cones, loc=loc, odom=odom)
     for _ in range(STARTUP_MAX_TURNS):
         if best is not None and best[3] >= STARTUP_CONF_MIN:
             break
-        d = _turn_in_place(w)
-        if best is not None:
-            best = (*carry_pose(best[:3], d), best[3])
-        s = _scan_from_here(w, known_cones)
-        if s is not None and (best is None or s[3] > best[3]):
+        d = _turn_in_place(w, loc=loc, odom=odom)
+        odom = carry_pose(odom, d)
+        s = _scan_from_here(w, known_cones, loc=loc, odom=odom)
+        if s is not None:
             best = s
+    if best is not None:
+        best = (*carry_pose(best[:3], odom), best[3])
     return best
 
 
