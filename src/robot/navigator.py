@@ -81,7 +81,7 @@ _V_CAP = 0.80
 # grid-path correction look like a sharp 90-degree pivot on the real robot.
 # Normal path errors get a deliberately gentle correction; the close-range emergency
 # reflex below can still command a full turn when a measured obstacle makes that necessary.
-_W_GAIN = 0.125
+_W_GAIN = 0.25
 _V_MAX = 0.30            # this MUST match src/robot/policy_runner.V_MAX and world2d.V_MAX
 _SPEED_CAP_FLOOR = 0.85  # the speed limit that depends on position confidence never goes below this fraction
 
