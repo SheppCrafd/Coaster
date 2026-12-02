@@ -186,29 +186,31 @@ class WorldMap:
         return [(x, y) for x, y, hits in self._dots if hits >= _MAP_CONFIRM_HITS]
 
 
-class ConeSightings:
-    """Counts distinct cones that have produced a live, geometrically matching range return.
+class FeatureSightings:
+    """Recent raw returns that geometrically match distinct known cones and room walls.
 
-    This is deliberately simpler than `classify_scan`: a cone only counts when the current
-    raw ray intersects its known circle at the measured range.  A seeded course entry alone
-    never counts.  That makes wall-front recovery work with real noisy scans without turning
-    a half-visible three-dot cone arc into a fragile circle-fit requirement.
+    A known map entry is not evidence by itself.  A feature is counted only after the current
+    sensor ray reaches that feature at the measured range.  The short rolling memory lets a
+    wall-front recovery ask for a real two-cone/two-wall view without treating old sightings
+    as still visible.
     """
 
-    __slots__ = ("_sensor", "_cones", "_seen_at", "_step", "_keep_steps", "_max_cm", "_tol_m")
+    __slots__ = ("_sensor", "_cones", "_bounds", "_cone_at", "_wall_at", "_step", "_keep",
+                 "_max_cm", "_tol_m")
 
-    def __init__(self, sensor: str, cones, max_range_cm: float = 1200.0,
-                 tolerance_m: float = 0.18, keep_steps: int = 125) -> None:
+    def __init__(self, sensor: str, cones, bounds, *, keep_steps: int = 125,
+                 max_range_cm: float = 1200.0, tolerance_m: float = 0.18) -> None:
         self._sensor = sensor
         self._cones = [(float(x), float(y), float(r)) for x, y, r in cones]
-        self._seen_at: dict[int, int] = {}
+        self._bounds = tuple(float(v) for v in bounds)
+        self._cone_at: dict[int, int] = {}
+        self._wall_at: dict[int, int] = {}
         self._step = 0
-        self._keep_steps = max(1, int(keep_steps))  # about 2.5 s at the shared 50 Hz target
+        self._keep = max(1, int(keep_steps))
         self._max_cm = float(max_range_cm)
         self._tol_m = float(tolerance_m)
 
-    def feed(self, bearing_deg: float, range_cm: float,
-             px: float, py: float, pyaw: float) -> None:
+    def feed(self, bearing_deg: float, range_cm: float, px: float, py: float, pyaw: float) -> None:
         self._step += 1
         if not 0.0 < range_cm < self._max_cm - 0.5:
             return
@@ -220,22 +222,33 @@ class ConeSightings:
             sx += SONAR_ARM_M * math.cos(a)
             sy += SONAR_ARM_M * math.sin(a)
         ux, uy = math.cos(a), math.sin(a)
-        best_i, best_t = None, math.inf
+        best_kind, best_i, best_t = None, -1, math.inf
         for i, (cx, cy, radius) in enumerate(self._cones):
             dx, dy = cx - sx, cy - sy
             along = dx * ux + dy * uy
             disc = along * along - (dx * dx + dy * dy - radius * radius)
-            if disc < 0.0:
+            if disc >= 0.0:
+                t = along - math.sqrt(disc)
+                if 0.0 < t < best_t:
+                    best_kind, best_i, best_t = "cone", i, t
+        xmin, xmax, ymin, ymax = self._bounds
+        for i, (edge, pos, lo, hi, other, other_dir) in enumerate(
+                (("x", xmin, ymin, ymax, sx, ux), ("x", xmax, ymin, ymax, sx, ux),
+                 ("y", ymin, xmin, xmax, sy, uy), ("y", ymax, xmin, xmax, sy, uy))):
+            d = ux if edge == "x" else uy
+            if abs(d) <= 1e-9:
                 continue
-            t = along - math.sqrt(disc)
-            if 0.0 < t < best_t:
-                best_i, best_t = i, t
-        if best_i is not None and abs(range_cm / 100.0 - best_t) <= self._tol_m:
-            self._seen_at[best_i] = self._step
+            t = (pos - other) / d
+            cross = sy + t * uy if edge == "x" else sx + t * ux
+            if 0.0 < t < best_t and lo - 1e-9 <= cross <= hi + 1e-9:
+                best_kind, best_i, best_t = "wall", i, t
+        if abs(range_cm / 100.0 - best_t) <= self._tol_m:
+            (self._cone_at if best_kind == "cone" else self._wall_at)[best_i] = self._step
 
-    def count(self) -> int:
-        """Distinct cones with a matching raw return in the latest few sensor sweeps."""
-        return sum(self._step - seen_at <= self._keep_steps for seen_at in self._seen_at.values())
+    def counts(self) -> tuple[int, int]:
+        """(distinct recent cones, distinct recent walls)."""
+        recent = lambda values: sum(self._step - at <= self._keep for at in values.values())
+        return recent(self._cone_at), recent(self._wall_at)
 
 
 def _closest_on_segment(x, y, a, b):
@@ -622,23 +635,19 @@ class ConeMap:
     _WALL_EXCLUDE_M = 0.3
 
     def __init__(self, window: int = 25, merge_dist_m: float = 0.22, bounds=None,
-                confirm_hits: int = 3, classify_every: int = 1) -> None:
+                confirm_hits: int = 3) -> None:
         self._buf: deque[tuple[float, float]] = deque(maxlen=window)
         self._merge = merge_dist_m
         self._bounds = bounds       # optional (xmin, xmax, ymin, ymax). A real cone cannot be
                                     # outside the known room, so anything placed out there is
                                     # a wrong guess, not a discovery
         self._confirm = confirm_hits
-        self._classify_every = max(1, int(classify_every))
-        self._feed_count = 0
         self._origin = (0.0, 0.0)   # the room-frame point that the points in the CURRENT window are measured from
         self.cones: list[tuple[float, float, float]] = []   # (x, y, radius), in the room's frame
         self.hits: list[int] = []   # how many detections were merged into each entry. This shows how
                                     # sure we are (the viewer also uses it for its fade-in)
         self._locked: list[bool] = []   # True once an entry's position came from the known
                                         # course map (see seed())
-        self._seen_hits: list[int] = [] # live circle-fit sightings of each known cone, separate
-                                         # from `hits` (which starts trusted for the fixed map)
 
     def feed(self, bearing_deg: float, range_cm: float,
              px: float, py: float, pyaw: float) -> None:
@@ -648,12 +657,9 @@ class ConeMap:
         does not build up across the window either."""
         # Store the reading with its direction turned into the room's frame (see above).
         self._buf.append((math.degrees(pyaw) + bearing_deg, range_cm))
-        self._feed_count += 1
         self._origin = (px, py)
         # Wait until the window is at least half full before looking for cones in it.
         if len(self._buf) < max(6, self._buf.maxlen // 2):
-            return
-        if self._feed_count % self._classify_every:
             return
         # Sort the window into walls and cones, and add each cone found to the map.
         _walls, cones, _labels = classify_scan(list(self._buf))
@@ -714,13 +720,11 @@ class ConeMap:
                     best_i, best_d = i, d
             if best_i is not None:
                 self.hits[best_i] += 1
-                self._seen_hits[best_i] += 1
                 return
         for i, (ex, ey, er) in enumerate(self.cones):
             if math.hypot(ex - x, ey - y) < self._merge:
                 if self._locked[i]:
                     self.hits[i] += 1        # the position stays exact; only the confidence grows
-                    self._seen_hits[i] += 1  # but this is an actual fresh sensor sighting
                 else:
                     self.cones[i] = (0.5 * (ex + x), 0.5 * (ey + y), 0.5 * (er + r))
                     self.hits[i] += 1
@@ -731,7 +735,6 @@ class ConeMap:
         self.cones.append((x, y, r))
         self.hits.append(self._confirm if known else 1)
         self._locked.append(known)
-        self._seen_hits.append(0)
 
     def as_list(self) -> list[tuple[float, float, float]]:
         """What the planner sees: the known cones, plus anything detected often enough
@@ -746,11 +749,3 @@ class ConeMap:
         (it has no confidence left to build, because its hits start at `confirm_hits`)
         from a live candidate that is still building up."""
         return [(x, y, r, h, lk) for (x, y, r), h, lk in zip(self.cones, self.hits, self._locked)]
-
-    def seen_known_count(self) -> int:
-        """How many distinct course cones have a live circle-fit sighting this run.
-
-        This does not count a seeded map entry as "seen".  It only counts after a real scan
-        window recognised a cone arc and snapped that arc to the matching known cone.
-        """
-        return sum(locked and seen > 0 for locked, seen in zip(self._locked, self._seen_hits))

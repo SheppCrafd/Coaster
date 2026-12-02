@@ -105,10 +105,12 @@ _REACT_STEER_K = 0.9
 # Stop first, then turn toward the side with more measured room.
 _REACT_ESCAPE_D = 0.15
 _WALL_MARGIN = 0.11      # the planner keeps the robot this far away from every wall
-_FEATURE_WALL_D = 0.45   # a directly-ahead wall this close triggers the feature-turn recovery
+_FEATURE_WALL_D = 0.45
 _FEATURE_BEARING_DEG = 12.0
-_FEATURE_CONES = 4
+_FEATURE_CONES = 2
+_FEATURE_WALLS = 2
 _FEATURE_TURN = 0.60
+_FEATURE_MAX_TICKS = 200  # no missed return may create an endless in-place spin
 
 _XMAX, _YMAX = course.COURSE_LEN_X, course.COURSE_WID_Y
 _GX, _GY = course.GOAL_XY
@@ -135,7 +137,6 @@ def _segment_distance(x, y, x0, y0, x1, y1):
 
 
 def _ray_segment_range(x, y, a, x0, y0, x1, y1):
-    """Forward ray distance to a wall segment, or infinity if it does not cross it."""
     rx, ry = math.cos(a), math.sin(a)
     sx, sy = x1 - x0, y1 - y0
     den = rx * sy - ry * sx
@@ -413,6 +414,7 @@ class Navigator:
         self._clr = [_BEAM_MAX_M] * _REACT_BINS
         self._age = [10 ** 6] * _REACT_BINS
         self._feature_turn = False
+        self._feature_ticks = 0
         self.want_relocalize = False
         self._relocalized = False
 
@@ -423,6 +425,7 @@ class Navigator:
         self._clr = [_BEAM_MAX_M] * _REACT_BINS
         self._age = [10 ** 6] * _REACT_BINS
         self._feature_turn = False
+        self._feature_ticks = 0
         self.want_relocalize = False
         self._relocalized = False
 
@@ -459,12 +462,6 @@ class Navigator:
         return best
 
     def _front_wall(self, x, y, yaw, walls, beam):
-        """True only for a fresh, short, forward return that agrees with a mapped wall.
-
-        A nearby cone does not start this recovery: its range will be well short of the wall
-        raycast.  The raw reading is still the trigger, so a drifted pose cannot invent a wall
-        turn merely from the map.
-        """
         if beam is None or abs(_wrap(math.radians(beam[0]))) > math.radians(_FEATURE_BEARING_DEG):
             return False
         measured = beam[1] / 100.0
@@ -475,7 +472,7 @@ class Navigator:
         return abs(predicted - measured) <= 0.18
 
     def action(self, x, y, yaw, cones=(), walls=(), beam=None, speed_cap=1.0,
-               seen_cones=0):
+               seen_cones=0, seen_walls=0):
         """`speed_cap` is between _SPEED_CAP_FLOOR and 1.0 (see localize.speed_cap_from_conf).
         `cones` and `walls` are fitted circles and line segments in the room frame.  The grid
         may be empty early in a run; its fixed room boundary and close-range safety layer then
@@ -483,15 +480,18 @@ class Navigator:
         if beam is not None:
             self._feed_beam(beam[0], beam[1])
 
-        if self._front_wall(x, y, yaw, walls, beam) and seen_cones < _FEATURE_CONES:
+        enough_features = seen_cones >= _FEATURE_CONES and seen_walls >= _FEATURE_WALLS
+        if (not self._feature_turn and self._front_wall(x, y, yaw, walls, beam)
+                and not enough_features):
             self._feature_turn = True
+            self._feature_ticks = 0
         if self._feature_turn:
-            if seen_cones >= _FEATURE_CONES:
+            if enough_features or self._feature_ticks >= _FEATURE_MAX_TICKS:
                 self._feature_turn = False
             else:
-                # Stop and scan from new body angles.  The ConeMap count is made only from
-                # actual circle-fit scan returns, never from the seeded course map.
+                self._feature_ticks += 1
                 return -1.0, _FEATURE_TURN
+
 
         # Rebuild the grid of blocked squares only when the set of detected cones has really
         # changed (a cheap check). Re-plan the path from the CURRENT position on every step

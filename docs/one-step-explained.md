@@ -191,9 +191,8 @@ collision caused by small position errors adding up.
 The east wall (right) gets a thinner band than the others, because the goal is only 25 cm from it, and a full
 band would wall the goal off. This map is only rebuilt when the cone list actually changes.
 
-If a short forward reading matches a fitted wall while fewer than four cone returns are live, the robot stops and
-turns in place until four different cone circles have matched recent raw rays. This prevents it from trying to
-drive onward from a wall-only view of the room.
+At a directly detected wall, the robot can briefly turn in place until two distinct cone returns and two distinct
+wall returns are recent. A four-second cap prevents a missed return from trapping it in a spin.
 
 > Code: `navigator._Grid`.
 

@@ -5,7 +5,7 @@ import unittest
 
 import support  # noqa: F401
 
-from navigator import Navigator, _Grid
+from navigator import Navigator, _FEATURE_MAX_TICKS, _Grid
 
 
 class EmergencyClearance(unittest.TestCase):
@@ -63,21 +63,22 @@ class FittedGeometryPlanner(unittest.TestCase):
 
 
 class WallFeatureRecovery(unittest.TestCase):
-    def test_front_wall_turn_waits_for_four_live_cones(self):
+    def test_front_wall_turn_needs_two_cones_and_two_walls(self):
         nav = Navigator("lidar", room_size=(2.0, 2.0), goal_xy=(1.5, 1.0))
         wall = ((0.0, 0.0, 0.0, 2.0),)
-        v, w = nav.action(0.20, 1.0, math.pi, walls=wall, beam=(0.0, 20.0), seen_cones=0)
-        self.assertEqual(v, -1.0)
-        self.assertEqual(w, 0.60)
-        nav.action(0.20, 1.0, math.pi, walls=wall, beam=(90.0, 100.0), seen_cones=4)
+        v, w = nav.action(0.20, 1.0, math.pi, walls=wall, beam=(0.0, 20.0),
+                          seen_cones=1, seen_walls=2)
+        self.assertEqual((v, w), (-1.0, 0.60))
+        nav.action(0.20, 1.0, math.pi, walls=wall, beam=(90.0, 100.0),
+                   seen_cones=2, seen_walls=2)
         self.assertFalse(nav._feature_turn)
 
-    def test_front_cone_does_not_start_a_wall_feature_turn(self):
+    def test_missed_features_cannot_restart_the_scan_timer_forever(self):
         nav = Navigator("lidar", room_size=(2.0, 2.0), goal_xy=(1.5, 1.0))
-        # The mapped wall is 80 cm ahead, so a 20 cm return is a cone or another object,
-        # not a wall-return match.
-        nav.action(0.20, 1.0, 0.0, walls=((1.0, 0.0, 1.0, 2.0),),
-                   beam=(0.0, 20.0), seen_cones=0)
+        wall = ((0.0, 0.0, 0.0, 2.0),)
+        for _ in range(_FEATURE_MAX_TICKS + 1):
+            nav.action(0.20, 1.0, math.pi, walls=wall, beam=(0.0, 20.0),
+                       seen_cones=0, seen_walls=0)
         self.assertFalse(nav._feature_turn)
 
 
