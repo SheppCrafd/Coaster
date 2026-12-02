@@ -272,8 +272,8 @@ const MAPMAX = 600, mapPos = new Float32Array(MAPMAX * 3), mapCol = new Float32A
 const mapGeo = new THREE.BufferGeometry();
 mapGeo.setAttribute("position", new THREE.BufferAttribute(mapPos, 3));
 mapGeo.setAttribute("color", new THREE.BufferAttribute(mapCol, 3));
-const mapDots = new THREE.Points(mapGeo, new THREE.PointsMaterial({ size: 0.025, map: dotTexture(), vertexColors: true,
-  transparent: true, opacity: 0.7, depthWrite: false }));
+const mapDots = new THREE.Points(mapGeo, new THREE.PointsMaterial({ size: 0.045, map: dotTexture(), vertexColors: true,
+  transparent: true, opacity: 0.92, depthWrite: false }));
 mapDots.frustumCulled = false; scene.add(mapDots);
 const ghostMap = new THREE.Group(); scene.add(ghostMap);
 let ghostMapKey = "";
@@ -344,8 +344,8 @@ function drawWorldMap(s) {
   const list = s.map_dots || [], n = Math.min(MAPMAX, list.length);
   for (let i = 0; i < n; i++) {
     const [x, y, hits] = list[i], k = Math.min(1, hits / 3);
-    mapPos.set([x, y, 0.012], i * 3);
-    mapCol.set([0.12 + 0.18 * k, 0.34 + 0.60 * k, 0.85 + 0.15 * k], i * 3);
+    mapPos.set([x, y, 0.065], i * 3);
+    mapCol.set([0.15 + 0.18 * k, 0.72 + 0.25 * k, 1.0], i * 3);
   }
   mapGeo.setDrawRange(0, n); mapGeo.attributes.position.needsUpdate = mapGeo.attributes.color.needsUpdate = true;
 }
@@ -355,16 +355,17 @@ function drawGhostMap(s) {
   if (key === ghostMapKey) return;
   ghostMapKey = key;
   disposeTree(ghostMap); ghostMap.clear();
-  const pos = [];
-  for (const [x0, y0, x1, y1] of gm.walls) pos.push(x0, y0, 0.026, x1, y1, 0.026);
-  if (pos.length) {
-    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    ghostMap.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x63ddff, transparent: true, opacity: 0.62 })));
+  for (const [x0, y0, x1, y1] of gm.walls) {
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
+    if (len < 1e-6) continue;
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(len, 0.035, 0.012),
+      new THREE.MeshBasicMaterial({ color: 0x35dfff, transparent: true, opacity: 0.58, depthWrite: false }));
+    strip.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0.068); strip.rotation.z = Math.atan2(dy, dx); ghostMap.add(strip);
   }
   for (const [x, y, r] of gm.cones) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.002, r - 0.008), r + 0.008, 40),
-      new THREE.MeshBasicMaterial({ color: 0x63ddff, transparent: true, opacity: 0.46, side: THREE.DoubleSide, depthWrite: false }));
-    ring.position.set(x, y, 0.024); ghostMap.add(ring);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r + 0.012, r + 0.038, 40),
+      new THREE.MeshBasicMaterial({ color: 0x35dfff, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }));
+    ring.position.set(x, y, 0.070); ghostMap.add(ring);
   }
 }
 

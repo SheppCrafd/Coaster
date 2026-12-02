@@ -358,6 +358,8 @@ def main() -> None:
             (0.0, w.layout.length_m, 0.0, w.layout.width_m),
             [(cn.x, cn.y, cn.radius) for cn in w.layout.cones],
         )
+        if view is not None:
+            view.fitted_map(fitted_map.walls(), fitted_map.cones())
 
         tracker = TrackingLocalizer(
             beam_half_deg=course.match_beam_half_deg(sensor), known_cones=known_cones,
@@ -415,7 +417,7 @@ def main() -> None:
                 view.beam(b_deg, r_cm, at=(px, py, pyaw))
                 view.truth(w.x, w.y, w.yaw)
                 view.drive(cmd_v, cmd_w)
-                if _step % 25 == 0:
+                if _step % 10 == 0:
                     view.cones_seen(fitted_map.cones())
                     view.world_map(world_map.points())
                     view.fitted_map(fitted_map.walls(), fitted_map.cones())

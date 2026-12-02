@@ -291,6 +291,9 @@ def run_policy(
         (0.0, course_spec.length_m, 0.0, course_spec.width_m),
         [(cx, cy, course_spec.cone_radius_m) for cx, cy in course_spec.cones_xy],
     )
+    if view is not None:
+        # Show the robot's believed course map immediately; remembered dots fill in as it reads.
+        view.fitted_map(fitted_map.walls(), fitted_map.cones())
 
     tracker = TrackingLocalizer(
         beam_half_deg=course.match_beam_half_deg(sensor_name),
@@ -370,7 +373,7 @@ def run_policy(
                 view.pose(cx, cy, cyaw, tracker.conf)
                 view.beam(b_deg, r_cm)
                 view.drive(v_cmd, w_cmd)
-                if steps % 25 == 0:
+                if steps % 10 == 0:
                     view.cones_seen(fitted_map.cones())
                     view.world_map(world_map.points())
                     view.fitted_map(fitted_map.walls(), fitted_map.cones())
