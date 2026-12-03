@@ -14,12 +14,18 @@ from __future__ import annotations
 
 import time
 
+try:                           # the robot imports this as a package; the simulation imports it plainly
+    from . import calibration as _cal
+except ImportError:
+    import calibration as _cal
+
 LEFT = (5, 6, 12)     # (IN1 forward, IN2 backward, ENA speed pin)
 RIGHT = (13, 19, 18)   # (IN3 forward, IN4 backward, ENB speed pin)
 
-DRIVE_SPEED = 0.55    # motor power from 0 to 1. Calibration sets it; then it stays fixed
-LEFT_TRIM = 1.00     # multiplies the left speed (go below 1.0 if the robot pulls to the right)
-RIGHT_TRIM = 1.00    # multiplies the right speed (go below 1.0 if the robot pulls to the left)
+# Saved by `python -m src.robot.calibrate motors` in calibration.json; then they stay fixed.
+DRIVE_SPEED = _cal.get("DRIVE_SPEED", 0.55)   # motor power from 0 to 1
+LEFT_TRIM = _cal.get("LEFT_TRIM", 1.00)       # multiplies the left speed (below 1.0 if the robot pulls to the right)
+RIGHT_TRIM = _cal.get("RIGHT_TRIM", 1.00)     # multiplies the right speed (below 1.0 if the robot pulls to the left)
 PIVOT_SPEED = 0.60
 PIVOT_MS = 350        # duration of one turn step in milliseconds; record any change with the evaluated revision
 

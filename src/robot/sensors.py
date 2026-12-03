@@ -27,6 +27,7 @@ import threading
 import time
 from dataclasses import dataclass
 
+from . import calibration as _cal
 from . import lidar_ld19
 from .sensor_timing import (LD19_WINDOW_DEG, SONAR_MAX_DISTANCE_M, SONAR_PING_PERIOD_S, SONAR_NO_ECHO_PULSE_S,
                             SPEED_OF_SOUND_MPS)
@@ -40,11 +41,11 @@ CRSERVO_PIN = 25
 AS5600_ADDR = 0x36
 AS5600_I2C_BUS = 1
 
-# ---- values set by calibration (src/robot/calibrate.py) ---------------- #
-LIDAR_FORWARD_OFFSET_DEG = -90.0
-SONAR_FORWARD_OFFSET_DEG = 0.0
-SONAR_SPIN_VALUE = -0.50    # the servo setting. Its sign makes the head turn anticlockwise
-SONAR_SPIN_SIGN = +1        # which way the AS5600's raw count must be read so that anticlockwise is positive
+# ---- values saved by calibration (src/robot/calibrate.py) in calibration.json ---------------- #
+LIDAR_FORWARD_OFFSET_DEG = _cal.get("LIDAR_FORWARD_OFFSET_DEG", -90.0)
+SONAR_FORWARD_OFFSET_DEG = _cal.get("SONAR_FORWARD_OFFSET_DEG", 0.0)
+SONAR_SPIN_VALUE = _cal.get("SONAR_SPIN_VALUE", -0.50)   # the servo setting. Its sign makes the head turn anticlockwise
+SONAR_SPIN_SIGN = _cal.get("SONAR_SPIN_SIGN", 1)        # which way the AS5600's raw count must be read so that anticlockwise is positive
 # Nominal head speed in turns per second. Verify it with `calibrate spin` on the assembled
 # robot. The simulation uses the same nominal value through `sonar_spin_hz`.
 SONAR_SPIN_HZ = 1.0

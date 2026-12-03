@@ -386,9 +386,11 @@ def main() -> None:
           taper is not None and abs(float(taper.group(1)) / float(taper.group(2)) - P.CONE_TOP_D / P.CONE_BASE_D) < 1e-6,
           taper.group(0) if taper else "missing")
     odo = (ROOT / "src" / "robot" / "odometry.py").read_text(encoding="utf-8")
-    cpr = [float(v) for v in re.findall(r"^ENC_CPR = ([0-9.]+)", odo, flags=re.M)]
-    check("odometry ENC_CPR == params ENC_COUNTS_PER_WHEEL_REV", cpr == [P.ENC_COUNTS_PER_WHEEL_REV],
-          f"odometry {cpr} vs params {P.ENC_COUNTS_PER_WHEEL_REV}")
+    cal = json.loads((ROOT / "src" / "robot" / "calibration.json").read_text(encoding="utf-8"))
+    check("calibration.json ENC_CPR == params ENC_COUNTS_PER_WHEEL_REV",
+          float(cal.get("ENC_CPR", -1)) == P.ENC_COUNTS_PER_WHEEL_REV,
+          f"calibration {cal.get('ENC_CPR')} vs params {P.ENC_COUNTS_PER_WHEEL_REV}")
+    check("odometry.py reads ENC_CPR from calibration.json", 'ENC_CPR = _cal.get("ENC_CPR"' in odo, "")
     rad = [float(v) for v in re.findall(r"^WHEEL_RADIUS_M = ([0-9.]+)", odo, flags=re.M)]
     check("odometry WHEEL_RADIUS_M == params WHEEL_DIAMETER / 2", len(rad) == 1 and abs(rad[0] - P.WHEEL_DIAMETER / 2 * mm) < 1e-6,
           f"odometry {rad} vs params {P.WHEEL_DIAMETER / 2 * mm}")

@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import time
 
+from . import calibration
 from . import sensors as S
 from .logging_config import add_logging_arguments, configure_logging
 from .motors import Drive, DRIVE_SPEED
@@ -47,10 +48,9 @@ def cal_motors() -> None:
                 break
     finally:
         d.close()
-    print("\n  # --> motors.py")
-    print(f"  DRIVE_SPEED = {speed:.2f}")
-    print(f"  LEFT_TRIM   = {lt:.2f}")
-    print(f"  RIGHT_TRIM  = {rt:.2f}")
+    path = calibration.save({"DRIVE_SPEED": round(speed, 2), "LEFT_TRIM": round(lt, 2), "RIGHT_TRIM": round(rt, 2)})
+    print(f"\n  DRIVE_SPEED = {speed:.2f}   LEFT_TRIM = {lt:.2f}   RIGHT_TRIM = {rt:.2f}")
+    print(f"  saved in {path} -- copy it to the laptop and commit it (see calibration.py)")
 
 
 # --------------------------------------------------------------------------- #
@@ -84,8 +84,9 @@ def cal_lidar_offset() -> None:
         print("  !! the LiDAR's angle direction doesn't match the robot frame (left should be +90).")
         print("     Check lidar_ld19.robot_bearing before running any trial.")
         return
-    print("\n  # --> sensors.py")
-    print(f"  LIDAR_FORWARD_OFFSET_DEG = {a:.1f}")
+    path = calibration.save({"LIDAR_FORWARD_OFFSET_DEG": round(a, 1)})
+    print(f"\n  LIDAR_FORWARD_OFFSET_DEG = {a:.1f}")
+    print(f"  saved in {path} -- copy it to the laptop and commit it (see calibration.py)")
 
 
 # --------------------------------------------------------------------------- #
@@ -117,9 +118,10 @@ def cal_sonar_dir() -> None:
     if moved < 30.0:
         print(f"  !! the encoder only moved {moved:.0f} deg -- turn it further and retry")
         return
-    S.SONAR_SPIN_SIGN = direction_sign(r0, r1)      # later steps in this run use it
-    print("\n  # --> sensors.py")
-    print(f"  SONAR_SPIN_SIGN = {S.SONAR_SPIN_SIGN:+d}")
+    S.SONAR_SPIN_SIGN = direction_sign(r0, r1)      # later steps in this run use it ...
+    path = calibration.save({"SONAR_SPIN_SIGN": S.SONAR_SPIN_SIGN})   # ... and so do later runs
+    print(f"\n  SONAR_SPIN_SIGN = {S.SONAR_SPIN_SIGN:+d}")
+    print(f"  saved in {path} -- copy it to the laptop and commit it (see calibration.py)")
 
 
 def cal_spin() -> None:
@@ -178,8 +180,9 @@ def cal_spin() -> None:
         servo.value = 0.0
         servo.detach()
         bus.close()
-    print("\n  # --> sensors.py")
-    print(f"  SONAR_SPIN_VALUE = {val:.2f}")
+    path = calibration.save({"SONAR_SPIN_VALUE": round(val, 2)})
+    print(f"\n  SONAR_SPIN_VALUE = {val:.2f}")
+    print(f"  saved in {path} -- copy it to the laptop and commit it (see calibration.py)")
 
 
 # --------------------------------------------------------------------------- #
@@ -192,8 +195,9 @@ def cal_sonar_offset() -> None:
     bus.close()
     # This is the offset that makes sensors.sonar_bearing() read 0 here, for either sign
     a = S.sonar_bearing(raw, offset_deg=0.0)
-    print("\n  # --> sensors.py")
-    print(f"  SONAR_FORWARD_OFFSET_DEG = {a:.1f}")
+    path = calibration.save({"SONAR_FORWARD_OFFSET_DEG": round(a, 1)})
+    print(f"\n  SONAR_FORWARD_OFFSET_DEG = {a:.1f}")
+    print(f"  saved in {path} -- copy it to the laptop and commit it (see calibration.py)")
 
 
 # --------------------------------------------------------------------------- #
@@ -231,13 +235,10 @@ def cal_odometry() -> None:
         deg = math.degrees(ang)
         gs = O.GYRO_SIGN * (1 if deg > 0 else -1)
         print(f"  gyro integrated {deg:+.0f} deg (expect +360; {abs(deg) / 360.0:.1%} of a turn)")
-        print("\n  # --> odometry.py")
-        print(f"  ENC_CPR = {cpr:.1f}")
-        print(f"  ENC_LEFT_SIGN = {sl:+d}")
-        print(f"  ENC_RIGHT_SIGN = {sr:+d}")
-        print(f"  GYRO_SIGN = {gs:+d}")
-        print("  # --> hardware/params.py")
-        print(f"  ENC_COUNTS_PER_WHEEL_REV = {cpr:.1f}")
+        path = calibration.save({"ENC_CPR": round(cpr, 1), "ENC_LEFT_SIGN": sl,
+                                 "ENC_RIGHT_SIGN": sr, "GYRO_SIGN": gs})
+        print(f"\n  ENC_CPR = {cpr:.1f}   ENC_LEFT_SIGN = {sl:+d}   ENC_RIGHT_SIGN = {sr:+d}   GYRO_SIGN = {gs:+d}")
+        print(f"  saved in {path} -- copy it to the laptop and commit it (see calibration.py)")
     finally:
         odo.close()
 

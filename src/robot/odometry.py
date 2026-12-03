@@ -62,6 +62,11 @@ from __future__ import annotations
 import time
 import threading
 
+try:                           # the robot imports this as a package; the simulation imports it plainly
+    from . import calibration as _cal
+except ImportError:
+    import calibration as _cal
+
 # --- turn sensor (IMU) -------------------------------------------------- #
 MPU_ADDR = 0x68
 MPU_PWR_MGMT_1 = 0x6B
@@ -76,13 +81,13 @@ GYRO_BIAS_CAL_S = 1.0            # at power-on, average the gyro for this long w
 # Pi GPIO pin numbers. They do not overlap the pins in motors.py (5, 6, 12, 13, 19, 18) or sensors.py (23, 24, 25).
 ENC_LEFT_A, ENC_LEFT_B = 16, 20
 ENC_RIGHT_A, ENC_RIGHT_B = 21, 26
-ENC_CPR = 1440.0                 # counts per WHEEL turn, as counted below. Calibration sets it
+ENC_CPR = _cal.get("ENC_CPR", 1440.0)   # counts per WHEEL turn, as counted below (calibration.json)
 # The two drive motors are mirror images, so one wheel sensor counts "backwards" when the
 # robot drives forward. These signs fix that: forward travel counts up on both sides, and
 # a turn to the left (seen from above) gives a positive turn rate.
-ENC_LEFT_SIGN = +1               # set by calibration: python -m src.robot.calibrate odometry
-ENC_RIGHT_SIGN = -1              # set by calibration
-GYRO_SIGN = +1                   # set by calibration
+ENC_LEFT_SIGN = _cal.get("ENC_LEFT_SIGN", 1)     # saved by: python -m src.robot.calibrate odometry
+ENC_RIGHT_SIGN = _cal.get("ENC_RIGHT_SIGN", -1)
+GYRO_SIGN = _cal.get("GYRO_SIGN", 1)
 WHEEL_RADIUS_M = 0.035          # radius of the TT wheel: 70 mm across / 2 (measured; hardware/params.py WHEEL_DIAMETER)
 _WHEEL_M_PER_COUNT = (2.0 * 3.141592653589793 * WHEEL_RADIUS_M) / ENC_CPR
 

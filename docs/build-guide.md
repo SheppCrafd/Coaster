@@ -376,7 +376,7 @@ python -m src.robot.calibrate odometry
 ```
 With the motors switched off, push the robot by hand along a 1.00 m line. Then turn it one full turn
 anticlockwise. The script prints how many counts make one wheel turn, and which way each wheel sensor and
-the turn sensor count. Paste those numbers into `odometry.py` and `hardware/params.py`.
+the turn sensor count, and saves them in `src/robot/calibration.json`.
 
 ---
 
@@ -415,10 +415,20 @@ python -m src.robot.policy_runner fake     # runs the whole program with no hard
 python -m src.robot.run_trial --sensor lidar --controller policy --session 0 --run 00   # a practice run; session 0 is thrown away
 ```
 
-`calibrate` goes through each step, and prints the numbers to paste into `odometry.py`, `motors.py`,
-`sensors.py` and `hardware/params.py`. You can also run one step on its own, for example
+`calibrate` goes through each step and SAVES every number it measures in `src/robot/calibration.json`.
+`odometry.py`, `sensors.py`, `motors.py`, `hardware/params.py` and the simulation all read them from that one
+file, so there is nothing to paste. You can also run one step on its own, for example
 `python -m src.robot.calibrate odometry`. The other steps are `motors`, `lidar`, `sonar-dir`, `spin` and
-`sonar-offset`. Run the three ultrasonic ones in that order.
+`sonar-offset`. Run the three ultrasonic ones in that order (each one reads what the one before saved).
+
+Then copy the file to the laptop and commit it, so it is kept and the simulation uses the same numbers.
+On the laptop, in the repo folder:
+```bash
+scp -i ~/.ssh/id_ed25519_robot sheppcrafd@<the Pi's address>:robot/src/robot/calibration.json src/robot/
+git add src/robot/calibration.json && git commit -m "Calibration from the robot" && git push
+```
+Then, on the Pi, `git checkout -- src/robot/calibration.json && git pull` (the pulled file is the same one).
+`run_trial` warns about any value that has never been measured on the robot.
 
 ---
 

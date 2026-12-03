@@ -35,7 +35,11 @@ MOTOR_X0       = -18.0   # (MEASURED) the rear end of the TT motor
 MOTOR_X1       = 65.0    # (MEASURED) the front end of the motor (its wheel sensor)
 MOTOR_IN_Y     = 20.5    # (MEASURED) the innermost point of each motor, as |Y|
 MOTOR_Z0       = 20.0    # (MEASURED) the lowest point of the motor body
-ENC_COUNTS_PER_WHEEL_REV = 1440.0   # (MEASURE, then keep fixed) the counts per wheel turn, the way odometry.py counts them
+# The counts per wheel turn, the way odometry.py counts them: measured by `calibrate odometry`
+# and saved in src/robot/calibration.json (read from there, so there is only one copy).
+ENC_COUNTS_PER_WHEEL_REV = float(__import__("json").loads(
+    (__import__("pathlib").Path(__file__).resolve().parents[1] / "src" / "robot" / "calibration.json")
+    .read_text(encoding="utf-8")).get("ENC_CPR", 1440.0))
 
 CHASSIS_TOP_Z = PLATE_TOP_Z          # the names that sim/gen_urdf.py and sim/gen_usd.py use
 CHASSIS_PLATE_THICKNESS = PLATE_T

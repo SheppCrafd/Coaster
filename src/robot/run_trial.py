@@ -73,6 +73,13 @@ def main(args: argparse.Namespace | None = None) -> None:
         parser.error("--mini-course currently requires --controller policy")
     course_spec = course.get_course("mini" if args.mini_course else "hero")
 
+    from . import calibration
+    missing = calibration.unmeasured()
+    if missing:
+        print("  !! never measured on this robot (still the starting guesses): " + ", ".join(missing))
+        print("     run `python -m src.robot.calibrate` first; its numbers are saved in src/robot/calibration.json")
+        logger.warning("uncalibrated values | %s", ",".join(missing))
+
     problem = header_problem(CSV_PATH)
     if problem:
         logger.error("trial data header rejected | %s", problem.replace("\n", " "))
