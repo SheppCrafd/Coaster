@@ -271,7 +271,7 @@ def main() -> None:
             except KeyboardInterrupt:
                 logger.warning("calibration step skipped | step=%s", name)
                 print("  (skipped)")
-    print("\nPaste the printed constants into the files shown, then re-run the selftests.")
+    print("\nSaved in src/robot/calibration.json. Copy it to the laptop and commit it, then re-run the selftests.")
     logger.info("calibration finished | step=%s", which)
 
 
