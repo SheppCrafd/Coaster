@@ -36,6 +36,11 @@ from pathlib import Path
 
 import numpy as np
 
+try:                           # the simulation imports it plainly; the robot as a package
+    import sonar_model
+except ImportError:
+    from . import sonar_model
+
 RES_M = 0.05            # the table holds one value per 5 cm of sensor position ...
 RES_DEG = 1.0           # ... and per degree of direction
 THIN_DEG = 0.5          # thin lines are traced every half degree, then the beam's nearest return is taken
@@ -48,7 +53,7 @@ SEED_CELLS = 32         # the most promising squares at each level are scored in
                         # score to beat rises early and more squares can be thrown away
 _CHUNK = 8192           # guesses scored at once (keeps the memory small on the Pi)
 _FAR = 20.0             # stands in for "no surface in that direction" (never happens inside a closed room)
-_TABLE_VERSION = 2
+_TABLE_VERSION = 3
 
 _CACHE_DIR = Path(__file__).resolve().parents[2] / "runs" / "cache"
 _TABLES: dict = {}
@@ -85,7 +90,9 @@ class RangeTable:
     in the direction a degrees, in the room frame: the nearest of the walls and the cones, across
     the beam's width (`fan_deg` lists the thin lines that make up the beam, as in localize.py)."""
 
-    def __init__(self, length: float, width: float, cones_xy, cone_r: float, fan_deg) -> None:
+    def __init__(self, length: float, width: float, cones_xy, cone_r: float, fan_deg,
+                 mirror_walls: bool = False) -> None:
+        self.mirror_walls = bool(mirror_walls)    # the ultrasonic: walls by sonar_model, not by lines
         self.length, self.width = float(length), float(width)
         self.nx = int(math.ceil(self.length / RES_M - 1e-9)) + 1     # grid points inside the room
         self.ny = int(math.ceil(self.width / RES_M - 1e-9)) + 1
@@ -96,7 +103,7 @@ class RangeTable:
         desc = repr((round(self.length, 6), round(self.width, 6),
                      [(round(float(x), 6), round(float(y), 6)) for x, y in self.cones],
                      round(self.cone_r, 6), [round(f, 6) for f in self.fan],
-                     RES_M, RES_DEG, THIN_DEG, PAD, _TABLE_VERSION))
+                     RES_M, RES_DEG, THIN_DEG, PAD, _TABLE_VERSION, self.mirror_walls))
         self.key = hashlib.sha1(desc.encode()).hexdigest()[:16]
         E = self._load()
         if E is None:
@@ -141,9 +148,12 @@ class RangeTable:
         with np.errstate(divide="ignore", invalid="ignore"):
             ty = np.where(s > 1e-9, (self.width - ys) / s, np.where(s < -1e-9, -ys / s, np.inf))
             ty = np.where(ty > 0.0, ty, np.inf)
+            wall_phi = np.radians(np.arange(N_ANG) * RES_DEG)[None, :]
             for i, px in enumerate(xs):                    # one column of grid points at a time
                 tx = np.where(c > 1e-9, (self.length - px) / c, np.where(c < -1e-9, -px / c, np.inf))
                 t = np.minimum(np.where(tx > 0.0, tx, np.inf), ty)
+                if self.mirror_walls:
+                    t = np.full(t.shape, np.inf)           # walls come from the mirror model below
                 for cx, cy in self.cones:                  # where a line crosses a circle (as localize.py)
                     ox, oy = px - cx, ys - cy
                     b = ox * c + oy * s
@@ -153,7 +163,10 @@ class RangeTable:
                 f = t
                 for o in offs:                             # the nearest return across the beam
                     f = np.minimum(f, np.roll(t, -o, axis=1))
-                E[i] = np.minimum(f[:, ::step], _FAR)
+                f = f[:, ::step]
+                if self.mirror_walls:
+                    f = np.minimum(f, sonar_model.wall_echo(px, ys, wall_phi, self.length, self.width))
+                E[i] = np.minimum(f, _FAR)
         return E
 
     # -- looking distances up -------------------------------------------------- #
@@ -175,16 +188,16 @@ class RangeTable:
         return self._env[m]
 
 
-def table_for(length, width, cones_xy, cone_r, fan_deg) -> RangeTable:
+def table_for(length, width, cones_xy, cone_r, fan_deg, mirror_walls: bool = False) -> RangeTable:
     """One table per room and beam, shared by every SpinLocalizer in this program."""
     key = (round(float(length), 6), round(float(width), 6),
            tuple((round(float(x), 6), round(float(y), 6))
                  for x, y in np.asarray(cones_xy, float).reshape(-1, 2)),
-           round(float(cone_r), 6), tuple(round(float(f), 6) for f in fan_deg))
+           round(float(cone_r), 6), tuple(round(float(f), 6) for f in fan_deg), bool(mirror_walls))
     if key not in _TABLES:
         if len(_TABLES) >= 4:
             _TABLES.clear()
-        _TABLES[key] = RangeTable(length, width, cones_xy, cone_r, fan_deg)
+        _TABLES[key] = RangeTable(length, width, cones_xy, cone_r, fan_deg, mirror_walls)
     return _TABLES[key]
 
 

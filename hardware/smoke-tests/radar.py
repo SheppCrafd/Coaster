@@ -32,7 +32,7 @@ PI_IPV4_ADDRESS = "10.0.0.177"
 LOG = logging.getLogger("robot.radar")
 
 
-def format_cloud(cloud, now: float, freshness_s: float, no_echo_cm: float):
+def format_cloud(cloud, now: float, freshness_s: float, no_echo_cm: float, arcs: bool = False):
     points = []
     for angle in range(-180, 180):
         reading = cloud.get(angle)
@@ -46,6 +46,17 @@ def format_cloud(cloud, now: float, freshness_s: float, no_echo_cm: float):
             "distance": reading[0] if valid else None,
             "valid": valid,
         })
+    if arcs:
+        # The ultrasonic draws each reflector as an arc of equal distances. Keep only the middle
+        # of each arc, which is where the echo really came from (sonar_model.arc_centres), so a
+        # wall shows as a straight line of points instead of a curve.
+        from robot import sonar_model
+        live = [p for p in points if p["valid"]]
+        keep = {live[k]["angle"] for k, _b, _d in sonar_model.arc_centres(
+            [p["angle"] for p in live], [p["distance"] / 100.0 for p in live])}
+        for p in live:
+            if p["angle"] not in keep:
+                p.update(valid=False, distance=None, arc=True)
     return points
 
 
@@ -147,7 +158,8 @@ class Radar:
             with self._lock:
                 cloud = dict(self._cloud)
 
-        return format_cloud(cloud, now, self.freshness_s, self.no_echo_cm)
+        return format_cloud(cloud, now, self.freshness_s, self.no_echo_cm,
+                            arcs=self.sensor_name == "ultrasonic")
 
     # -- where the robot thinks it is ---------------------------------------- #
     def new_localizer(self) -> SpinLocalizer:

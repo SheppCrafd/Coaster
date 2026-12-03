@@ -73,10 +73,12 @@ try:                           # a plain import (the simulation puts src/robot o
     from obs_spec import (COURSE_LEN_X, COURSE_WID_Y, CONES_XY, BEAM_MAX_M,
                           LIDAR_FWD_M, SONAR_FWD_M, SONAR_ARM_M)
     import scan_match
+    import sonar_model
 except ImportError:             # an import as a package, on the robot (src.robot.policy_runner)
     from .obs_spec import (COURSE_LEN_X, COURSE_WID_Y, CONES_XY, BEAM_MAX_M,
                            LIDAR_FWD_M, SONAR_FWD_M, SONAR_ARM_M)
     from . import scan_match
+    from . import sonar_model
 
 # --- how the start-up scan is taken (shared by the simulation and the robot) -- #
 SPIN_SECONDS = 1.6          # the robot stands STILL; the LD19 makes about 2 turns, so readings come about every 7 degrees
@@ -191,7 +193,13 @@ class SpinLocalizer:
         x0, y0, yaw0 = pose
         c, s = math.cos(yaw0), math.sin(yaw0)
         out = []
-        for a, r, ox, oy, oyaw in zip(self._ang, self._rng, self._ox, self._oy, self._oyaw):
+        rows = list(zip(self._ang, self._rng, self._ox, self._oy, self._oyaw))
+        if self._arm_m > 0.0:
+            # The ultrasonic draws each reflector as an arc; keep only where each echo really came
+            # from (the middle of its arc), so walls come out straight (sonar_model.arc_centres).
+            keep = sonar_model.arc_centres([math.degrees(a) for a, *_ in rows], [r for _a, r, *_ in rows])
+            rows = [(rows[k][0], d, *rows[k][2:]) for k, _b, d in keep]
+        for a, r, ox, oy, oyaw in rows:
             reach = r + self._arm_m                          # the ultrasonic transducer rides out on its arm
             px = ox + self._fwd_m * math.cos(oyaw) + reach * math.cos(a)
             py = oy + self._fwd_m * math.sin(oyaw) + reach * math.sin(a)
@@ -282,6 +290,8 @@ class SpinLocalizer:
                 ty = np.where(s > 1e-6, (self._width - ys) / s,
                               np.where(s < -1e-6, (0.0 - ys) / s, INF))
             best = np.minimum(np.where(tx > 0, tx, INF), np.where(ty > 0, ty, INF))
+            if self._arm_m > 0.0:
+                best = np.full(best.shape, INF, dtype=f32)  # the ultrasonic hears walls by the mirror model (below)
             # Then check every cone: does the line hit its circle, and is that closer than the
             # wall? (This is the school formula for where a line crosses a circle; `disc` below
             # zero means it misses.)
@@ -294,6 +304,11 @@ class SpinLocalizer:
                 t = -b - np.sqrt(np.where(disc > 0.0, disc, 0.0))
                 np.minimum(best, np.where((disc > 0.0) & (t > 0.0), t, INF), out=best)
             pred = best if pred is None else np.minimum(pred, best)
+        if self._arm_m > 0.0:
+            # The ultrasonic hears a wall like a mirror: its square-on distance, whenever that
+            # point is heard (sonar_model.py, shared with the simulation).
+            wall = sonar_model.wall_echo(xs, ys, base, self._length, self._width).astype(f32)
+            pred = np.minimum(pred, np.where(np.isfinite(wall), wall, INF))
         return pred
 
     # -------------------------------------------------------------------- #
@@ -301,7 +316,7 @@ class SpinLocalizer:
         """The range table for this room and beam (built once, then shared and cached)."""
         return scan_match.table_for(self._length, self._width,
                                     np.stack([self._mcx, self._mcy], axis=1), self._mcr,
-                                    np.degrees(self._fan))
+                                    np.degrees(self._fan), mirror_walls=self._arm_m > 0.0)
 
     def _distinct(self, a, b) -> bool:
         """Are guesses a and b (x, y, heading) different answers? Far apart, or facing apart."""

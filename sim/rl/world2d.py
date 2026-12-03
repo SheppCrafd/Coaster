@@ -58,6 +58,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))    # sim/
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "robot"))
 import footprint                                                 # noqa: E402  (shared by the simulation and the robot)
+import sonar_model                                               # noqa: E402  (shared: how the ultrasonic hears a wall)
 from sensor_timing import (                                      # noqa: E402  (shared by the simulation and the robot)
     SPEED_OF_SOUND_MPS, SONAR_PING_PERIOD_S, SONAR_MAX_DISTANCE_M, SONAR_NO_ECHO_PULSE_S,
     SONAR_TRIGGER_S, LD19_SCAN_HZ, LD19_MAX_AGE_S, LD19_WINDOW_DEG)
@@ -642,7 +643,18 @@ class World:
         # ultrasonic sensor, and rounding to the sensor's step size.
         s = self.sen
         sox, soy = self._scan_origin(bearing, x, y, yaw)
-        rng_m = self._cast_cone(sox, soy, bearing, half_deg, yaw)
+        if s.kind == "sonar":
+            # Cones and clutter by the beam's fan of lines; the WALLS by the mirror model
+            # (src/robot/sonar_model.py): a wall answers with its square-on distance whenever
+            # that point is heard, which is what makes the real sensor's arcs.
+            rng_m = self._cast_cone(sox, soy, bearing, half_deg, yaw, walls=False)
+            wx0, wx1, wy0, wy1 = self._wall_bounds
+            wall = sonar_model.wall_echo_one(sox - wx0, soy - wy0, yaw + math.radians(bearing),
+                                             wx1 - wx0, wy1 - wy0)
+            if wall < rng_m:
+                rng_m, self._last_hit_name = wall, "wall"
+        else:
+            rng_m = self._cast_cone(sox, soy, bearing, half_deg, yaw)
         hit = self._last_hit_name
         if s.kind == "lidar" and hit == "cone" and self.rng.random() < s.dark_dropout:
             rng_m = BEAM_MAX_M
@@ -709,7 +721,7 @@ class World:
         return sox, soy
 
     def _cast_cone(self, ox: float, oy: float, bearing_deg: float, half_deg: float,
-                   yaw: float = None) -> float:
+                   yaw: float = None, walls: bool = True) -> float:
         # This uses direct formulas for a ray meeting a circle and a ray meeting a box, in a plain
         # loop (14 cones and about 10 boxes are far too few for numpy to be worth using). The ray
         # starts at the SCAN start point (ox, oy), not at the robot's centre; see beam_reading.
@@ -833,7 +845,7 @@ class World:
                     if hb < best:
                         best, self._last_hit_name = hb, "clutter"
 
-            if wall_sb:
+            if wall_sb and walls:
                 wall = _ray_walls(x0, y0, dx, dy, self.bounds, wall_sb)
                 if wall is not None and wall < best:
                     best, self._last_hit_name = wall, "wall"
