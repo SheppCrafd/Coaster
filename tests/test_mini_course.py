@@ -22,11 +22,7 @@ class MiniCourse(unittest.TestCase):
         self.assertEqual((self.spec.length_m, self.spec.width_m), (3.048, 1.8288))
         self.assertEqual(len(self.spec.cones_xy), 7)
         self.assertEqual(self.spec.goal_xy, (2.794, 0.9144))
-        hero = course.STANDARD_COURSE
-        self.assertAlmostEqual(self.spec.spawn[0] / self.spec.length_m,
-                               hero.spawn[0] / hero.length_m)
-        self.assertAlmostEqual(self.spec.spawn[1] / self.spec.width_m,
-                               hero.spawn[1] / hero.width_m)
+        self.assertEqual(self.spec.spawn, (0.45, 0.90, 0.0))       # spot B, the marked start
 
     def test_hero_reference_uses_even_inches(self):
         layout, _ = build_hero_course()

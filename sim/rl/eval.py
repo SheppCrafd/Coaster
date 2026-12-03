@@ -66,7 +66,7 @@ from localize import (STARTUP_CONF_MIN, STARTUP_MAX_WINDOWS, STARTUP_MAX_TURNS, 
                       STARTUP_TURN_RATE, STARTUP_TURN_MAX_S, STARTUP_SETTLE_S, carry_pose, SpinLocalizer, SPIN_SECONDS,           # noqa: E402  (SHARED too)
                       TrackingLocalizer, track_step, apply_T, speed_cap_from_conf)
 from world2d import DT_NOM                                   # noqa: E402
-from sensor_timing import raw_stop_cm                        # noqa: E402  (shared with policy_runner)
+from sensor_timing import RawStop                            # noqa: E402  (shared with policy_runner)
 
 
 def _known_cones_xy(w):
@@ -407,12 +407,13 @@ def main() -> None:
         reaction = ""
         info = {}
         _step = 0
+        raw_stop = RawStop(sensor)
         # The main loop: the same steps, in the same order, as policy_runner.run_policy.
         #   read -> correct the position -> redraw/fix the geometry map -> plan -> drive.
         while not done:
             tick_start = time.monotonic()
             b_deg, r_cm = w.beam_reading()
-            if 0.0 < r_cm <= raw_stop_cm(sensor):   # the robot's last-resort stop (policy_runner), here too
+            if raw_stop.update(r_cm):               # the robot's last-resort stop (policy_runner), here too
                 info = dict(info, outcome="sensor_too_close", t_s=w.t - env._t_drive0)
                 break
             _T = track_step(tracker, _T, (b_deg, r_cm), (x, y, yaw), _step)

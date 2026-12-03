@@ -25,10 +25,16 @@ class _Drive:
     def stop(self):
         self.stops += 1
 
+    def velocity(self, v, w):          # the run keeps driving until the close reading has persisted
+        pass
+
 
 class _Odom:
     def close(self):
         pass
+
+    def update(self, dt, v, w):        # a robot standing still (gyro, speed, smoothed turn)
+        return 0.0, 0.0, 0.0
 
 
 class PhysicalStopRules(unittest.TestCase):
@@ -47,3 +53,14 @@ class PhysicalStopRules(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RawStopNeedsPersistence(unittest.TestCase):
+    def test_one_false_short_reading_does_not_stop_three_in_a_row_do(self):
+        from sensor_timing import RawStop, RAW_STOP_COUNT
+        s = RawStop("lidar")
+        self.assertFalse(s.update(3.0))                 # a single bounce reading
+        self.assertFalse(s.update(40.0))
+        hits = [s.update(4.0) for _ in range(RAW_STOP_COUNT)]
+        self.assertEqual(hits[-1], True)
+        self.assertFalse(any(hits[:-1]))

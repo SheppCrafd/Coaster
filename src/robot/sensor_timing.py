@@ -37,8 +37,26 @@ SONAR_MIN_VALID_CM = 5.0
 # The last-resort stop, on the robot AND in the simulation: any raw reading this close ends the run
 # (policy_runner.run_policy, sim/rl/eval.py) as "sensor_too_close".
 RAW_STOP_CM = 5.0                # the LiDAR (Micah's choice, 2026-12-02; was 9, then 7)
-RAW_STOP_CM_ULTRASONIC = 3.0     # Micah's choice for the ultrasonic (2026-12-02); below SONAR_MIN_VALID_CM, so in
+RAW_STOP_CM_ULTRASONIC = 2.0     # Micah's choice for the ultrasonic (2026-12-03; was 3); below SONAR_MIN_VALID_CM, so in
                                  # practice it never fires: an ultrasonic run ends on the video's collision call
+
+
+RAW_STOP_COUNT = 3               # the close reading must persist this many readings in a row (~60 ms): a single
+                                 # false-short reading (an LD19 bounce reads 10-60% of the true distance) does
+                                 # not end a run; something really that close keeps reading close
+
+
+class RawStop:
+    """The last-resort stop, shared by policy_runner and sim/rl/eval.py: update() with each raw
+    reading; it returns True once RAW_STOP_COUNT readings in a row are at or under the distance."""
+
+    def __init__(self, sensor: str) -> None:
+        self.cm = raw_stop_cm(sensor)
+        self.run = 0
+
+    def update(self, r_cm: float) -> bool:
+        self.run = self.run + 1 if 0.0 < r_cm <= self.cm else 0
+        return self.run >= RAW_STOP_COUNT
 
 
 def raw_stop_cm(sensor: str) -> float:

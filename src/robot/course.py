@@ -107,13 +107,12 @@ MINI_CONES_XY = (
     (0.66, 0.41), (1.09, 1.37), (1.37, 0.73), (1.71, 1.43),
     (2.06, 0.38), (2.36, 1.31), (2.57, 0.34),
 )
-# The mini arena is exactly half the standard arena in both directions, so its fixed
-# reference start keeps the same relative X/Y position as the standard-course reference.
-MINI_HERO_SPAWN = (
-    EXAMPLE_SPAWN[0] * MINI_COURSE_LEN_X / COURSE_LEN_X,
-    EXAMPLE_SPAWN[1] * MINI_COURSE_WID_Y / COURSE_WID_Y,
-    EXAMPLE_SPAWN[2],
-)
+# The marked start for data collection, "spot B": the axle 17.7 in (0.45 m) from the start-end
+# wall and 35.4 in (0.90 m) from the bottom wall, facing the goal end. Chosen 2026-12-02 from a
+# sim search of the third of the course farthest from the goal: both sensors find their position
+# there every time. (The old start, scaled from the standard course, sat 17.8 cm from the top
+# wall, where the ultrasonic hears little but that wall.)
+MINI_HERO_SPAWN = (0.45, 0.90, 0.0)
 MINI_COURSE = CourseSpec(
     "mini", MINI_COURSE_LEN_X, MINI_COURSE_WID_Y, MINI_GOAL_XY, GOAL_RADIUS_M,
     MINI_CONES_XY, CONE_RADIUS_M, CONE_HEIGHT_M,
