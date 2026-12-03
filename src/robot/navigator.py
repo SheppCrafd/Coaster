@@ -75,7 +75,7 @@ _CELL = 0.07
 # this rule-based method cannot fully rule out. (The small local search puts a firm limit on the
 # error, in return for never reaching a wrong answer.) So the margin around each cone has to
 # cover it.
-_MARGIN = 0.15           # extra gap added beyond the robot's half-width and the cone's radius
+_MARGIN = 0.10           # extra gap beyond the robot's half-width and the cone's radius (covers ~10 cm of drift)
 _LOOKAHEAD = 0.30
 _V_CAP = 0.80
 # The old gain reached full turn at only 30 degrees of path error. That makes a
@@ -148,11 +148,13 @@ class _Grid:
         self.ny = max(2, int(width / _CELL) + 1)
         self.blocked = bytearray(self.nx * self.ny)
         for cx, cy, cr in cones:
-            # Use the outline's full radius around the turning centre, not half its width.
-            # As the robot turns, its farthest point (the edge of the plate, or the circle
-            # swept by the ultrasonic head) sweeps that whole radius. Using the full bounding
-            # radius keeps the complete outline outside the intended keep-out area.
-            rad = cr + footprint.bounding_radius(sensor) + _MARGIN
+            # The robot drives ALONG the route, so what must clear a cone is its half-width plus
+            # a margin for drift and corner-cutting. (It used to be the full radius it sweeps
+            # when spinning on the spot, 14 cm, plus a 15 cm margin: a 68 cm wide keep-out per
+            # cone that closed real gaps on the mini course and sent A* the long way round.
+            # Turning on the spot right next to a cone is covered by the close-range reflex,
+            # which stops it 15 cm from anything at its side and 20 cm ahead.)
+            rad = cr + footprint.half_width(sensor) + _MARGIN
             r2 = rad * rad
             i0 = max(0, int((cx - rad) / _CELL)); i1 = min(self.nx - 1, int((cx + rad) / _CELL))
             j0 = max(0, int((cy - rad) / _CELL)); j1 = min(self.ny - 1, int((cy + rad) / _CELL))
