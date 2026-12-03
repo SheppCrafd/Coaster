@@ -250,6 +250,7 @@ class UltrasonicSensor:
         try:
             self._servo.value = 0.0
             self._servo.detach()
+            self._servo.close()          # release GPIO25, so the next sensor (after run_trial's pre-check) can claim it
         finally:
             self._thread.join(timeout=1.0)
             self._echo_cb.cancel()
