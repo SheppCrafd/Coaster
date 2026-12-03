@@ -104,8 +104,15 @@ def caster(name, x, y):
   </joint>"""
 
 
+# The parts below with their own masses (kg): 2 wheels, the caster, the tub expander, the LiDAR, the
+# ultrasonic rotor and the HC-SR04. The body block carries the rest of the MEASURED total, so the
+# simulated robot weighs what the real one does (it used to be a 1.15 kg guess: 1.381 kg in all).
+_PART_KG = 2 * 0.05 + 0.01 + P.EXPANDER_MASS_G / 1000 + 0.047 + 0.020 + 0.010
+BODY_KG = P.ROBOT_MASS_MEASURED_G / 1000 - _PART_KG
+
+
 def main() -> None:
-    bxx, byy, bzz = box_inertia(1.15, BODY_L, BODY_W, BODY_H)
+    bxx, byy, bzz = box_inertia(BODY_KG, BODY_L, BODY_W, BODY_H)
     ex = box_inertia(P.EXPANDER_MASS_G / 1000, m(P.REAR_ROOF_X1 - P.REAR_ROOF_X0), m(2 * P.BODY_HW), m(P.EXPANDER_H))
     half = P.SENSOR_PLANE_Z  # used in the comments below
 
@@ -130,7 +137,7 @@ def main() -> None:
     </collision>
     <inertial>
       <origin xyz="{BODY_CX:.4f} 0 {BODY_CZ:.4f}"/>
-      <mass value="1.15"/>
+      <mass value="{BODY_KG:.4f}"/>
       <inertia ixx="{bxx:.6f}" iyy="{byy:.6f}" izz="{bzz:.6f}" ixy="0" ixz="0" iyz="0"/>
     </inertial>
   </link>

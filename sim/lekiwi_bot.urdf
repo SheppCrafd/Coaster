@@ -19,8 +19,8 @@
     </collision>
     <inertial>
       <origin xyz="0.0365 0 0.0350"/>
-      <mass value="1.15"/>
-      <inertia ixx="0.000996" iyy="0.004024" izz="0.004870" ixy="0" ixz="0" iyz="0"/>
+      <mass value="0.7440"/>
+      <inertia ixx="0.000644" iyy="0.002604" izz="0.003150" ixy="0" ixz="0" iyz="0"/>
     </inertial>
   </link>
 

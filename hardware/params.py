@@ -204,4 +204,9 @@ def rear_roof_shadow_half_deg(arm_r: float, can_offsets: tuple, beam_half_deg: i
 REAR_ROOF_X0 = BODY_X0
 EXPANDER_Z0 = 93.0        # it stands on the tub's top lip; the roof sits on it
 EXPANDER_H = 40.0
+# (MEASURED 2026-12-02 on the kitchen scale) the whole robot, ready to run. Without a sensor module it
+# weighs 869 g; with the LiDAR module 959 g (module 90 g); with the ultrasonic module 975 g (module 106 g).
+# The LiDAR module's weight box is filled until both read within 10 g, so both run at about 975 g.
+# sim/gen_urdf.py sizes the body so the simulated robot weighs exactly this.
+ROBOT_MASS_MEASURED_G = 975.0
 EXPANDER_MASS_G = 44.0    # tub_expander.stl: 35.8 cm^3 of thin wall, printed solid, PLA 1.24 g/cm^3

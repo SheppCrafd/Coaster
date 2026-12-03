@@ -364,7 +364,7 @@ def main() -> None:
                 "run_id": f"RL{ep:04d}", "date": dt.date.today().isoformat(),
                 "session": f"rl_{course_mode}" + ("_pinned" if args.pinned else ""),
                 "sensor": sensor, "controller": "policy", "lighting_lux": 400,
-                "battery_v_start": 7.6, "robot_mass_g": 1180,
+                "battery_v_start": 7.6, "robot_mass_g": 975,
                 "outcome": "localization_failed", "robot_outcome": "localization_failed",
                 "collision": 0, "min_clearance_cm": "",          # it never drove, so there is no clearance
                 "reaction_dist_cm": "", "time_s": 0.0, "scan_latency_ms": 0.0,
@@ -484,7 +484,7 @@ def main() -> None:
             "run_id": f"RL{ep:04d}", "date": dt.date.today().isoformat(),
             "session": f"rl_{course_mode}" + ("_pinned" if args.pinned else ""),
             "sensor": sensor, "controller": "policy", "lighting_lux": 400,
-            "battery_v_start": 7.6, "robot_mass_g": 1180,
+            "battery_v_start": 7.6, "robot_mass_g": 975,
             "outcome": outcome, "robot_outcome": outcome, "collision": coll,
             "min_clearance_cm": 0.0 if coll else round(min_clear, 1),
             "reaction_dist_cm": reaction,
