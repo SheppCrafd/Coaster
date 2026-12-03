@@ -29,6 +29,14 @@ SPEED_OF_SOUND_MPS = 343.26          # the speed of sound that gpiozero's Distan
 
 SONAR_PING_PERIOD_S = 0.030          # shortest time from one ping to the next (a 4 m echo is back in 23 ms)
 SONAR_MAX_DISTANCE_M = 4.0           # the farthest distance the ultrasonic sensor class reports
+# Ultrasonic readings below this are the robot hearing ITSELF (its own body at the edge of the blind
+# arc read 2 to 3.6 cm on the real robot, 2026-12-02) or the transducer still ringing just after a
+# ping; nothing in the course can be that close to the transducer without already touching the
+# robot. They count as no echo, on the robot and in the simulation.
+SONAR_MIN_VALID_CM = 5.0
+# The last-resort stop, on the robot AND in the simulation: any raw reading this close ends the run
+# (policy_runner.run_policy, sim/rl/eval.py) as "sensor_too_close".
+RAW_STOP_CM = 9.0
 SONAR_NO_ECHO_PULSE_S = 0.038        # how long the HC-SR04's echo signal lasts when no echo returns
 SONAR_TRIGGER_S = 0.0005             # the trigger pulse, plus the time for the echo line to go high
 

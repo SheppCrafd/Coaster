@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from . import calibration as _cal
 from . import lidar_ld19
 from .sensor_timing import (LD19_WINDOW_DEG, SONAR_MAX_DISTANCE_M, SONAR_PING_PERIOD_S, SONAR_NO_ECHO_PULSE_S,
-                            SPEED_OF_SOUND_MPS)
+                            SPEED_OF_SOUND_MPS, SONAR_MIN_VALID_CM)
 from .avoidance import FRONT_ARC, SIDE_MIN, SIDE_MAX
 
 # ---- pins and bus (Pi GPIO numbers) ------------------------------------- #
@@ -114,7 +114,7 @@ def _echo_distance_cm(rise: int | None, fall: int | None) -> float:
 
     dt_us = (fall - rise) & 0xFFFFFFFF
     distance_cm = dt_us * 1e-6 * SPEED_OF_SOUND_MPS / 2.0 * 100.0
-    if 2.0 < distance_cm < SONAR_MAX_DISTANCE_M * 100.0 - 5.0:
+    if SONAR_MIN_VALID_CM < distance_cm < SONAR_MAX_DISTANCE_M * 100.0 - 5.0:
         return distance_cm
     return BIG_CM
 

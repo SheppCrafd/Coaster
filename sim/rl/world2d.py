@@ -61,7 +61,7 @@ import footprint                                                 # noqa: E402  (
 import sonar_model                                               # noqa: E402  (shared: how the ultrasonic hears a wall)
 from sensor_timing import (                                      # noqa: E402  (shared by the simulation and the robot)
     SPEED_OF_SOUND_MPS, SONAR_PING_PERIOD_S, SONAR_MAX_DISTANCE_M, SONAR_NO_ECHO_PULSE_S,
-    SONAR_TRIGGER_S, LD19_SCAN_HZ, LD19_MAX_AGE_S, LD19_WINDOW_DEG)
+    SONAR_TRIGGER_S, LD19_SCAN_HZ, LD19_MAX_AGE_S, LD19_WINDOW_DEG, SONAR_MIN_VALID_CM)
 from course_generator import (                                   # noqa: E402
     CourseGeneratorCfg, CourseLayout, generate_course,
     TRAIN_SEED_UPPER, TOTAL_SEEDS,
@@ -566,7 +566,7 @@ class World:
                 bearing, r_cm = self._noisy_bearing(), BEAM_MAX_M * 100.0
             else:
                 bearing, r_cm = self._ping_bearing, self._ping_cm
-            if self._blind(bearing) or not (2.0 < r_cm < SONAR_MAX_DISTANCE_M * 100.0 - 5.0):
+            if self._blind(bearing) or not (SONAR_MIN_VALID_CM < r_cm < SONAR_MAX_DISTANCE_M * 100.0 - 5.0):
                 r_cm = BEAM_MAX_M * 100.0
         else:
             # LD19: the nearest stored reading within +-LD19_WINDOW_DEG whole-degree slots. Each
