@@ -212,12 +212,12 @@ def cal_odometry() -> None:
         print("Motors OFF (battery switch off). Put the robot's axle on the start of the 1 m line.")
         input("  ENTER, then PUSH it straight forward by hand exactly 1.00 m ... ")
         l0, r0 = odo._lcnt, odo._rcnt
-        input("  ENTER when the axle is on (or near) the 1.00 m mark ")
+        input("  ENTER when the axle is on (or near) the 1.00 m mark (39 3/8 in) ")
         dl, dr = odo._lcnt - l0, odo._rcnt - r0
         # Nobody stops exactly on the mark: measure where the axle really is and type it in.
-        got = input("  how far did the axle really move, in cm? (measure it; ENTER for 100) ").strip()
-        dist_m = float(got) / 100.0 if got else 1.0
-        if not 0.3 <= dist_m <= 3.0:
+        got = input("  how far did the axle really move, in INCHES? (measure it, e.g. 39.5; ENTER for 39.37 = 1 m) ").strip()
+        dist_m = float(got) * 0.0254 if got else 1.0
+        if not 0.3 <= dist_m <= 3.0:                     # 12 to 118 inches
             print(f"  !! {dist_m:.2f} m looks wrong -- push again")
             return
         if dl == 0 or dr == 0:
