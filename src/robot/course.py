@@ -107,12 +107,13 @@ MINI_CONES_XY = (
     (0.66, 0.41), (1.09, 1.37), (1.37, 0.73), (1.71, 1.43),
     (2.06, 0.38), (2.36, 1.31), (2.57, 0.34),
 )
-# The marked start for data collection, "spot B": the axle 17.7 in (0.45 m) from the start-end
-# wall and 35.4 in (0.90 m) from the bottom wall, facing the goal end. Chosen 2026-12-02 from a
-# sim search of the third of the course farthest from the goal: both sensors find their position
-# there every time. (The old start, scaled from the standard course, sat 17.8 cm from the top
-# wall, where the ultrasonic hears little but that wall.)
-MINI_HERO_SPAWN = (0.45, 0.90, 0.0)
+# The marked start for data collection: the axle 17 in (0.432 m) from the start-end wall and
+# 10 in from the TOP wall (62 in = 1.575 m from the bottom wall), facing the goal end. Chosen
+# 2026-12-03 by an exhaustive search of the third of the course farthest from the goal: every square
+# inch scored by how far the true spot beats the best wrong place for BOTH sensors; the best four
+# tried at every 5 degrees of heading (this one: right and sure at 72/72 headings for both); then full
+# driving runs (15 per sensor, all cleared; closest pass 3.7 cm LiDAR, 9.1 cm ultrasonic).
+MINI_HERO_SPAWN = (0.432, 1.575, 0.0)
 MINI_COURSE = CourseSpec(
     "mini", MINI_COURSE_LEN_X, MINI_COURSE_WID_Y, MINI_GOAL_XY, GOAL_RADIUS_M,
     MINI_CONES_XY, CONE_RADIUS_M, CONE_HEIGHT_M,
