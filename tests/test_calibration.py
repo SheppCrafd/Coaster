@@ -29,8 +29,12 @@ class Saved(unittest.TestCase):
         self.assertEqual(odometry.ENC_CPR, float(cal["ENC_CPR"]))
         self.assertEqual(odometry.GYRO_SIGN, int(cal["GYRO_SIGN"]))
         self.assertEqual(motors.DRIVE_SPEED, float(cal["DRIVE_SPEED"]))
-        self.assertEqual(sensors.LIDAR_FORWARD_OFFSET_DEG, float(cal["LIDAR_FORWARD_OFFSET_DEG"]))
         self.assertEqual(sensors.SONAR_SPIN_SIGN, int(cal["SONAR_SPIN_SIGN"]))
+
+    def test_lidar_arrow_reads_left(self):
+        # The LD19's arrow (its 0 degrees) is mounted pointing 90 degrees left, the only way it fits.
+        from src.robot import lidar_ld19, sensors
+        self.assertAlmostEqual(lidar_ld19.robot_bearing(0.0, sensors.LIDAR_FORWARD_OFFSET_DEG), 90.0)
 
     def test_the_simulation_uses_the_calibrated_encoder(self):
         import math

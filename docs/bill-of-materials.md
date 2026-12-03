@@ -314,7 +314,6 @@ If you do not own something, buy or borrow it before you start.
 | Callipers | Measuring your parts, for the `MEASURE` numbers in `sensorbot.scad` |
 | 30 cm ruler and a long tape measure | Measuring, and the ruler in the video |
 | Pen, and a permanent marker | Marking the cone positions |
-| Wooden dowel (a pencil works) | Calibrating the LiDAR's forward direction |
 
 ### Materials you use up
 

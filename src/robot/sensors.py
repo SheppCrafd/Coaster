@@ -42,7 +42,10 @@ AS5600_ADDR = 0x36
 AS5600_I2C_BUS = 1
 
 # ---- values saved by calibration (src/robot/calibrate.py) in calibration.json ---------------- #
-LIDAR_FORWARD_OFFSET_DEG = _cal.get("LIDAR_FORWARD_OFFSET_DEG", -90.0)
+# The LD19's 0 degrees is the arrow on its top. Its mount only fits one way, with the arrow pointing
+# 90 degrees to the robot's LEFT, so this is fixed by the build, not calibrated. (robot_bearing =
+# -raw - offset: the arrow must read +90, so the offset is -90.) The LiDAR selftest checks it.
+LIDAR_FORWARD_OFFSET_DEG = -90.0
 SONAR_FORWARD_OFFSET_DEG = _cal.get("SONAR_FORWARD_OFFSET_DEG", 0.0)
 SONAR_SPIN_VALUE = _cal.get("SONAR_SPIN_VALUE", -0.50)   # the servo setting. Its sign makes the head turn anticlockwise
 SONAR_SPIN_SIGN = _cal.get("SONAR_SPIN_SIGN", 1)        # which way the AS5600's raw count must be read so that anticlockwise is positive

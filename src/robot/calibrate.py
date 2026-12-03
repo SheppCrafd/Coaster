@@ -54,41 +54,6 @@ def cal_motors() -> None:
 
 
 # --------------------------------------------------------------------------- #
-def cal_lidar_offset() -> None:
-    print("\n== LiDAR FORWARD OFFSET ==")
-    print("Stand a dowel ~50 cm DEAD AHEAD of the robot centre. Nothing else within 1 m.")
-    input("  ENTER to read the LiDAR")
-    from . import lidar_ld19
-    dev = lidar_ld19.LD19(S.LIDAR_PORT, forward_offset_deg=0.0)
-    hit = dev.nearest_bearing(timeout_s=3.0)
-    dev.close()
-    if hit is None:
-        print("  !! no return in the 20-80 cm band -- reposition the dowel and retry")
-        return
-    a, dcm = hit
-    print(f"  nearest return: {dcm:.0f} cm at bearing {a:.1f} deg")
-
-    # Direction check. A forward offset alone cannot tell a mirrored scan from a correct
-    # one, so check that a target on the LEFT reads about +90 degrees.
-    print("\nNow move the dowel ~50 cm to the robot's LEFT (90 deg counter-clockwise from ahead).")
-    input("  ENTER to read the LiDAR")
-    dev = lidar_ld19.LD19(S.LIDAR_PORT, forward_offset_deg=0.0)
-    left = dev.nearest_bearing(timeout_s=3.0)
-    dev.close()
-    if left is None:
-        print("  !! no return in the 20-80 cm band -- reposition the dowel and retry")
-        return
-    lb = ((left[0] - a + 180.0) % 360.0) - 180.0    # its direction once the offset is applied
-    print(f"  left dowel reads {lb:+.1f} deg (expect +90)")
-    if abs(lb - 90.0) > 15.0:
-        print("  !! the LiDAR's angle direction doesn't match the robot frame (left should be +90).")
-        print("     Check lidar_ld19.robot_bearing before running any trial.")
-        return
-    path = calibration.save({"LIDAR_FORWARD_OFFSET_DEG": round(a, 1)})
-    print(f"\n  LIDAR_FORWARD_OFFSET_DEG = {a:.1f}")
-    print(f"  saved in {path} -- copy it to the laptop and commit it (see calibration.py)")
-
-
 # --------------------------------------------------------------------------- #
 def _as5600_raw(bus) -> int:
     hi = bus.read_byte_data(S.AS5600_ADDR, 0x0C)
@@ -249,7 +214,7 @@ def cal_odometry() -> None:
         odo.close()
 
 
-STEPS = {"odometry": cal_odometry, "motors": cal_motors, "lidar": cal_lidar_offset,
+STEPS = {"odometry": cal_odometry, "motors": cal_motors,
          "sonar-dir": cal_sonar_dir, "spin": cal_spin, "sonar-offset": cal_sonar_offset}
 
 

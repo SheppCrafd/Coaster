@@ -64,8 +64,8 @@ def robot_bearing(raw_deg: float, offset_deg: float = 0.0) -> float:
     this a "left-handed coordinate system"). The robot, its position tracking, the
     position-finding step and the simulation all count ANTICLOCKWISE, where +90 is to
     the left. So the angle is flipped here. `offset_deg` is the anticlockwise direction
-    that the LD19 reports for a target straight ahead (find it with
-    python -m src.robot.calibrate lidar)."""
+    that the LD19 reports for a target straight ahead (sensors.LIDAR_FORWARD_OFFSET_DEG: -90,
+    because the mount only fits with the LD19's arrow, its 0 degrees, pointing 90 degrees left)."""
     return ((-raw_deg - offset_deg + 180.0) % 360.0) - 180.0
 
 

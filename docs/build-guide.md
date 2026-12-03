@@ -321,10 +321,10 @@ comes with it.
    (3 screws, M2.5 × 6), with its forward mark pointing ahead. Fill the weight wells and press on
    `lidar_lid`. Slide the jumper housings into the socket. Then lower the module straight down
    onto the robot's body until both clips click.
-5. Run `python -m src.robot.calibrate lidar`. It asks you to hold a dowel straight ahead and measures
-   the remaining angle error (`LIDAR_FORWARD_OFFSET_DEG`). Then it asks you to hold the dowel on the
-   robot's left and checks it reads +90°. The LD19 counts angles clockwise and the robot counts
-   anticlockwise, so this check confirms that the program's conversion is right on your hardware.
+5. There is nothing to calibrate. The LD19's mount only fits one way, with the arrow on its top
+   pointing 90° to the robot's left, so its direction is fixed in the code
+   (`sensors.LIDAR_FORWARD_OFFSET_DEG = -90`). The selftest below confirms it: a hand straight ahead
+   must read about 0°, and on the left about +90°.
 
 Then test the sensor:
 ```bash
@@ -418,7 +418,7 @@ python -m src.robot.run_trial --sensor lidar --controller policy --session 0 --r
 `calibrate` goes through each step and SAVES every number it measures in `src/robot/calibration.json`.
 `odometry.py`, `sensors.py`, `motors.py`, `hardware/params.py` and the simulation all read them from that one
 file, so there is nothing to paste. You can also run one step on its own, for example
-`python -m src.robot.calibrate odometry`. The other steps are `motors`, `lidar`, `sonar-dir`, `spin` and
+`python -m src.robot.calibrate odometry`. The other steps are `motors`, `sonar-dir`, `spin` and
 `sonar-offset`. Run the three ultrasonic ones in that order (each one reads what the one before saved).
 
 Then copy the file to the laptop and commit it, so it is kept and the simulation uses the same numbers.

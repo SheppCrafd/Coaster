@@ -22,7 +22,7 @@ from pathlib import Path
 
 PATH = Path(__file__).with_name("calibration.json")
 # Values a trial needs measured on the real robot before its data can be trusted.
-REQUIRED = ("ENC_CPR", "ENC_LEFT_SIGN", "ENC_RIGHT_SIGN", "GYRO_SIGN", "LIDAR_FORWARD_OFFSET_DEG",
+REQUIRED = ("ENC_CPR", "ENC_LEFT_SIGN", "ENC_RIGHT_SIGN", "GYRO_SIGN",
             "SONAR_FORWARD_OFFSET_DEG", "SONAR_SPIN_VALUE", "SONAR_SPIN_SIGN", "DRIVE_SPEED",
             "LEFT_TRIM", "RIGHT_TRIM")
 

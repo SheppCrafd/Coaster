@@ -4,8 +4,8 @@ The shared radar app displays live LD19 returns in a browser. It supports wheel 
 click/touch-drag rotation. Run it on the Pi from `~/robot`, then open
 <http://10.0.0.177:8080> on a device on the same network. This is the Pi's current address;
 if it changes, check it with `hostname -I` after connecting over SSH. The radar uses the forward
-offset in `src/robot/sensors.py` (`LIDAR_FORWARD_OFFSET_DEG`, set by `calibrate lidar`), the
-same one the robot drives with, so there is nothing to change here after recalibrating.
+offset in `src/robot/sensors.py` (`LIDAR_FORWARD_OFFSET_DEG = -90`: the mount only fits one way,
+with the LD19's arrow pointing 90° left), the same one the robot drives with.
 
 Below the radar, **ROOM / WHERE IT THINKS IT IS** runs the robot's own start-up position finder
 on the same readings and draws the arena, the 14 cones, the target circle and the robot where it
