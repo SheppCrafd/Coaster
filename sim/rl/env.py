@@ -330,9 +330,15 @@ class AvoidEnv(gym.Env):
             # about 0.0035 rad/s (which averages out). BUILD.md says: once the parts arrive, run
             # tools/imu_bias_check and a wheel-radius calibration, and put the measured numbers here. The
             # SAME values are used for both sensors (the robot's position tracking does not depend on the sensor).
-            gyro_scale=1.0 if z else r.uniform(0.996, 1.004),
-            gyro_bias=0.0 if z else r.gauss(0.0, 0.0010),
-            gyro_noise=0.0 if z else 0.0035,
+            # Widened 2026-12-03 (Micah: noise wherever feasible, IMU): the MPU-6050's sensitivity
+            # tolerance is +-3% (datasheet); the real robot's measured +0.5% (362 deg for a 360 deg
+            # turn), so +-1.5%. The offset left after calibration is ~0.1 deg/s (warm-up, vibration),
+            # and it DRIFTS during the run (gyro_bias_walk, a random walk). The noise on each reading
+            # varies with how much the chassis shakes.
+            gyro_scale=1.0 if z else r.uniform(0.985, 1.015),
+            gyro_bias=0.0 if z else r.gauss(0.0, 0.0020),
+            gyro_bias_walk=0.0 if z else r.uniform(0.0002, 0.0010),
+            gyro_noise=0.0 if z else r.uniform(0.002, 0.008),
             # Wheel sensors (Hall-effect, two channels): the scale error comes from the wheel-radius
             # tolerance (about +-0.8% when set with calipers). That is about 0.04 m along the path over a 5 m
             # trip. The noise comes from jitter at the signal edges.

@@ -144,6 +144,7 @@ class Dynamics:
     gyro_scale: float = 1.0          # the error in the size of the turn rate (about 1%)
     gyro_bias: float = 0.0           # the constant offset left over after the start-up calibration, in radians per second
     gyro_noise: float = 0.0          # random noise on each step, in radians per second
+    gyro_bias_walk: float = 0.0      # how fast the offset wanders during a run (rad/s per sqrt(second)): temperature and age
     # WHEEL SENSORS (ENCODERS), the turn sensor's partner. The robot's forward speed comes from the
     # measured wheel turning, not the motor command model. So the estimated position drifts by
     # about 1 to 2% of the distance travelled (about 0.1 m over 5 m), instead of the model's
@@ -417,6 +418,7 @@ class World:
         self._enc_sl = self._enc_sr = 0.0
         self._enc_cl = self._enc_cr = 0
         self._gyro_f = 0.0
+        self._gyro_bias_drift = 0.0
         self._boxes_s = [(float(cx), float(cy), float(bc), float(bs), float(hx), float(hy), bool(tall))
                          for cx, cy, bc, bs, hx, hy, tall in
                          zip(self._bcx, self._bcy, self._bc, self._bs, self._bhx, self._bhy, btall)]
@@ -492,7 +494,9 @@ class World:
         # the motor command model. The HEADING adds up the measured turn rate (from the gyro: its
         # scale error, offset and noise, then the chip's filter and its 16-bit output). The SPEED is
         # the measured wheel turning in whole counts (plus scale error and noise).
-        gyro_w = self.w * d.gyro_scale + d.gyro_bias
+        if d.gyro_bias_walk:                        # the offset wanders slowly (a random walk)
+            self._gyro_bias_drift += self.rng.gauss(0.0, d.gyro_bias_walk * math.sqrt(dt))
+        gyro_w = self.w * d.gyro_scale + d.gyro_bias + self._gyro_bias_drift
         if d.gyro_noise:
             gyro_w += self.rng.gauss(0.0, d.gyro_noise)
         if d.gyro_dlpf_hz:                          # the chip's own smoothing filter (first order)
