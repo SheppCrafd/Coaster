@@ -257,7 +257,10 @@ def _resolve_startup_pose(sensor, drive, odo, sensor_name, course_spec=None, vie
     if best is not None:
         best = (*carry_pose(best[:3], odom), best[3])  # from where start-up began to where it is now
     _LOG.info("STARTUP pose resolution finished | result=%s", best)
-    return best if best is not None and best[3] >= STARTUP_CONF_MIN else None
+    # Still unsure after the last turn: drive on the best guess, exactly as the simulation does
+    # (sim/rl/eval._resolve_startup_pose). It used to refuse here, so the robot and the sim
+    # followed different rules; a guess that is wrong shows up as a failed run, for either sensor.
+    return best
 
 
 def run_policy(
