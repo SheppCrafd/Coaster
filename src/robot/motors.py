@@ -29,7 +29,10 @@ RIGHT_TRIM = _cal.get("RIGHT_TRIM", 1.00)     # multiplies the right speed (belo
 PIVOT_SPEED = 0.60
 PIVOT_MS = 350        # duration of one turn step in milliseconds; record any change with the evaluated revision
 
-V_REF = 0.25          # metres per second that the robot really travels at DRIVE_SPEED (from calibrate.py)
+# Metres per second the robot really travels at FULL power. Measured 2026-12-02 from the wheel
+# encoders on a real run (calibrated ENC_CPR): power 0.49-0.79 gave 0.25-0.41 m/s in a straight
+# line, about 0.5 m/s per unit of power. It was 0.25, so the robot drove ~1.6x faster than asked.
+V_REF = 0.50
 WHEEL_BASE = 0.132    # metres between the centres of the two wheels (measured: 132 mm; hardware/params.py TRACK_WIDTH)
 
 

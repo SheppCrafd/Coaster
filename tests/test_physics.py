@@ -59,11 +59,11 @@ class Physics(unittest.TestCase):
         import world2d as W
         _e, w = make_world("lidar")
         plain(w)
-        drive(w, W.V_REF, 0.0, 6)                      # 6 steps of ~20 ms: about one motor_tau
-        self.assertGreater(w.v, 0.5 * W.V_REF)
-        self.assertLess(w.v, 0.8 * W.V_REF)
-        drive(w, W.V_REF, 0.0, 100)
-        self.assertAlmostEqual(w.v, W.V_REF, delta=0.005)
+        drive(w, min(W.V_REF, W.V_MAX), 0.0, 6)                      # 6 steps of ~20 ms: about one motor_tau
+        self.assertGreater(w.v, 0.5 * min(W.V_REF, W.V_MAX))
+        self.assertLess(w.v, 0.8 * min(W.V_REF, W.V_MAX))
+        drive(w, min(W.V_REF, W.V_MAX), 0.0, 100)
+        self.assertAlmostEqual(w.v, min(W.V_REF, W.V_MAX), delta=0.005)
         self.assertAlmostEqual(w._wheel_l, w.v, delta=1e-9)   # no slip: the wheel rolls with the ground
 
     def test_a_slippery_floor_spins_the_wheels_and_fools_the_encoders(self):
@@ -78,11 +78,11 @@ class Physics(unittest.TestCase):
         import world2d as W
         _e, w = make_world("lidar")
         plain(w)
-        drive(w, W.V_REF, 0.0, 4)
+        drive(w, min(W.V_REF, W.V_MAX), 0.0, 4)
         light = w.v
         _e, w = make_world("lidar")
         plain(w, mass=W.ROBOT_MASS_KG * 1.5)
-        drive(w, W.V_REF, 0.0, 4)
+        drive(w, min(W.V_REF, W.V_MAX), 0.0, 4)
         self.assertLess(w.v, light)
 
     def test_spin_in_place_reaches_the_commanded_turn_rate(self):
@@ -104,7 +104,7 @@ class Physics(unittest.TestCase):
         _e, w = make_world("lidar")
         plain(w)
         w.dyn.heading_bias = 0.8
-        drive(w, W.V_REF, 0.0, 50)
+        drive(w, min(W.V_REF, W.V_MAX), 0.0, 50)
         self.assertGreater(w.yaw, 0.5)
 
 
