@@ -398,15 +398,32 @@ class Navigator:
         self._path = None
         self._grid = None
         self._grid_key = None
+        self._carrot = None
         self._clr = [_BEAM_MAX_M] * _REACT_BINS
         self._age = [10 ** 6] * _REACT_BINS
         self.want_relocalize = False
         self._relocalized = False
 
+    def plan_view(self) -> dict | None:
+        """What the planner is thinking, for RANGE 3D: the grid of blocked squares (sent with a
+        key that changes only when the grid does), the route A* picked through it, and the carrot
+        the robot is steering at."""
+        if self._grid is None or self._path is None:
+            return None
+        g = self._grid
+        if getattr(self, "_grid_view", None) is None:
+            self._grid_view = {"key": f"{g.nx}x{g.ny}:{hash(self._grid_key) & 0xffffffff:x}",
+                               "cell": _CELL, "nx": g.nx, "ny": g.ny,
+                               "blocked": [k for k, b in enumerate(g.blocked) if b]}
+        return {"grid": self._grid_view,
+                "path": [[round(px, 3), round(py, 3)] for px, py in self._path],
+                "carrot": [round(self._carrot[0], 3), round(self._carrot[1], 3)] if self._carrot else None}
+
     def new_episode(self):
         self._path = None
         self._grid = None
         self._grid_key = None
+        self._carrot = None
         self._clr = [_BEAM_MAX_M] * _REACT_BINS
         self._age = [10 ** 6] * _REACT_BINS
         self.want_relocalize = False
@@ -468,6 +485,7 @@ class Navigator:
         if key != self._grid_key or self._grid is None:
             self._grid = _Grid(cones, self._sensor, self._room_size, walls=walls)
             self._grid_key = key
+            self._grid_view = None
         gx, gy = self._goal_xy
         self._path = _astar(self._grid, self._grid.cell(x, y), self._grid.cell(gx, gy)) \
             or [(gx, gy)]
@@ -484,6 +502,7 @@ class Navigator:
                 if math.hypot(px - x, py - y) >= _LOOKAHEAD:
                     carrot = (px, py)
                     break
+        self._carrot = carrot
 
         # How far off the robot's heading is from the direction of the carrot (radians;
         # positive means the carrot is to the left).

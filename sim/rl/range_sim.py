@@ -126,6 +126,8 @@ def play(view: RangeView, frames: list, label: str, speed: float) -> bool:
         view.truth(f["x"], f["y"], f["yaw"])
         view.drive((f["cmd_v"] * 0.5 + 0.5) * V_MAX, f["cmd_w"] * W_MAX)
         view.cones_seen([(c[0], c[1]) for c in f["cone_map"]])
+        if f.get("plan"):
+            view.plan(f["plan"])
     return True
 
 

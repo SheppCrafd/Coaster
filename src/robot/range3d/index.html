@@ -358,6 +358,43 @@ function drawWorldMap(s) {
   mapGeo.setDrawRange(0, n); mapGeo.attributes.position.needsUpdate = mapGeo.attributes.color.needsUpdate = true;
 }
 
+// ---- the planner: blocked squares, the route A* picked, its nodes, and the carrot ----------
+const planGroup = new THREE.Group(); scene.add(planGroup);
+let planGridKey = "", planGrid = null;
+const routeLine = new THREE.Line(new THREE.BufferGeometry(),
+  new THREE.LineBasicMaterial({ color: 0xffc94d, transparent: true, opacity: 0.95 }));
+routeLine.frustumCulled = false; planGroup.add(routeLine);
+const routeNodes = new THREE.Points(new THREE.BufferGeometry(),
+  new THREE.PointsMaterial({ color: 0xffc94d, size: 0.028, sizeAttenuation: true }));
+routeNodes.frustumCulled = false; planGroup.add(routeNodes);
+const carrot = new THREE.Mesh(new THREE.RingGeometry(0.025, 0.04, 24),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+planGroup.add(carrot);
+function drawPlan(s) {
+  const p = s.plan;
+  planGroup.visible = !!p;
+  if (!p) return;
+  if (p.grid && p.grid.key !== planGridKey) {          // the grid changes only with the map
+    planGridKey = p.grid.key;
+    if (planGrid) { planGrid.geometry.dispose(); planGrid.material.dispose(); planGroup.remove(planGrid); }
+    const c = p.grid.cell, n = p.grid.blocked.length;
+    planGrid = new THREE.InstancedMesh(new THREE.PlaneGeometry(c * 0.9, c * 0.9),
+      new THREE.MeshBasicMaterial({ color: 0xff5470, transparent: true, opacity: 0.13, depthWrite: false }), n);
+    const m = new THREE.Matrix4();
+    p.grid.blocked.forEach((k, idx) => {
+      const i = k % p.grid.nx, j = Math.floor(k / p.grid.nx);
+      m.makeTranslation((i + 0.5) * c, (j + 0.5) * c, 0.004); planGrid.setMatrixAt(idx, m);
+    });
+    planGrid.instanceMatrix.needsUpdate = true; planGroup.add(planGrid);
+  }
+  const pts = (p.path || []).flatMap(([x, y]) => [x, y, 0.022]);
+  const arr = new Float32Array(pts);
+  routeLine.geometry.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+  routeNodes.geometry.setAttribute("position", new THREE.BufferAttribute(arr.slice(), 3));
+  carrot.visible = !!p.carrot;
+  if (p.carrot) carrot.position.set(p.carrot[0], p.carrot[1], 0.025);
+}
+
 function drawGhostMap(s) {
   const gm = s.ghost_map || { walls: [], cones: [] }, key = JSON.stringify(gm);
   if (key === ghostMapKey) return;
@@ -546,6 +583,7 @@ function show(s) {
     drawSeen(s);
     drawWorldMap(s);
     drawGhostMap(s);
+    drawPlan(s);
 }
 
 function resize() {

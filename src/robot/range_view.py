@@ -106,6 +106,11 @@ class RangeView:
             self._ghost_walls = [tuple(float(v) for v in wall) for wall in walls]
             self._ghost_cones = [tuple(float(v) for v in cone) for cone in cones]
 
+    def plan(self, plan) -> None:
+        """The planner's grid, route and carrot (navigator.Navigator.plan_view()), or None."""
+        with self._lock:
+            self._plan = plan
+
     def arena(self, room, cones, cone_radius, goal) -> None:
         """Draw a different arena: room (L, W), cones [(x, y)], goal (x, y, r). The sim uses this."""
         with self._lock:
@@ -127,6 +132,7 @@ class RangeView:
             self._map_dots = []
             self._ghost_walls = []
             self._ghost_cones = []
+            self._plan = None
 
     def status(self, text: str) -> None:
         with self._lock:
@@ -142,6 +148,7 @@ class RangeView:
                 self._pose, self._cmd, list(self._cones_seen), list(self._map_dots),
                 list(self._ghost_walls), list(self._ghost_cones), self._status)
             arena, arena_id, truth = self._arena, self._arena_id, self._truth
+            plan = getattr(self, "_plan", None)
         out = {
             "sensor": self.sensor_name,
             "max_range_m": self.max_range_cm / 100.0,
@@ -169,6 +176,7 @@ class RangeView:
             "arena_id": arena_id,
             "can_switch": self.can_switch,
             "truth": truth,
+            "plan": plan,
         }
         if arena is not None:
             out["room"], out["cones"], out["cone_radius"], out["goal"] = arena

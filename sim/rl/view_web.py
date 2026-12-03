@@ -176,6 +176,7 @@ def episode(sensor: str, seed: int, *, course: str = "hero", pinned: bool = Fals
             "cone_map": [[round(cx, 3), round(cy, 3), round(cr, 3), h, lk]
                         for cx, cy, cr, h, lk in cone_map.as_list_with_hits()],
             "hold": 0,
+            "plan": nav.plan_view() if len(frames) % 5 == 0 else None,   # the planner's route (grid sent once)
         })
 
         _o, _r, term, trunc, info = env.step(act)

@@ -456,6 +456,7 @@ def main() -> None:
                     view.cones_seen(fitted_map.cones())
                     view.world_map(world_map.points())
                     view.fitted_map(fitted_map.walls(), fitted_map.cones())
+                    view.plan(nav.plan_view())
 
             # The simulator normally runs as fast as the CPU allows.
             # A live viewer / physical motor run must use real control timing.

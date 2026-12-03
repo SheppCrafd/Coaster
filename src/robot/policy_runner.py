@@ -404,6 +404,7 @@ def run_policy(
                     view.cones_seen(fitted_map.cones())
                     view.world_map(world_map.points())
                     view.fitted_map(fitted_map.walls(), fitted_map.cones())
+                    view.plan(nav.plan_view())
             steps += 1
 
             # 6. Wait out the rest of this 1/50 s before the next step.
