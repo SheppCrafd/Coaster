@@ -212,16 +212,22 @@ def cal_odometry() -> None:
         print("Motors OFF (battery switch off). Put the robot's axle on the start of the 1 m line.")
         input("  ENTER, then PUSH it straight forward by hand exactly 1.00 m ... ")
         l0, r0 = odo._lcnt, odo._rcnt
-        input("  ENTER when the axle is on the 1.00 m mark ")
+        input("  ENTER when the axle is on (or near) the 1.00 m mark ")
         dl, dr = odo._lcnt - l0, odo._rcnt - r0
+        # Nobody stops exactly on the mark: measure where the axle really is and type it in.
+        got = input("  how far did the axle really move, in cm? (measure it; ENTER for 100) ").strip()
+        dist_m = float(got) / 100.0 if got else 1.0
+        if not 0.3 <= dist_m <= 3.0:
+            print(f"  !! {dist_m:.2f} m looks wrong -- push again")
+            return
         if dl == 0 or dr == 0:
             print(f"  !! left {dl} / right {dr} counts -- an encoder isn't wired (GPIO16/20, 21/26) or pigpiod is off")
             return
         sl = O.ENC_LEFT_SIGN * (1 if dl > 0 else -1)
         sr = O.ENC_RIGHT_SIGN * (1 if dr > 0 else -1)
-        per_m = (abs(dl) + abs(dr)) / 2.0
+        per_m = (abs(dl) + abs(dr)) / 2.0 / dist_m
         cpr = per_m * 2.0 * math.pi * O.WHEEL_RADIUS_M
-        print(f"  left {dl:+d} counts, right {dr:+d} counts over 1.00 m  ({abs(dl - dr) / per_m:.1%} apart)")
+        print(f"  left {dl:+d} counts, right {dr:+d} counts over {dist_m:.3f} m  ({abs(dl - dr) / (per_m * dist_m):.1%} apart)")
         input("\n  Hold the robot dead still for the gyro bias, ENTER ")
         odo.calibrate()
         print("  You now have 8 s: turn the robot ONE full turn COUNTER-CLOCKWISE (seen from above), in place.")
