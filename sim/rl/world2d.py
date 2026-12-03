@@ -718,7 +718,11 @@ class World:
             for cx, cy, r0, _r02, r1, h in self._cones_s:
                 if zs >= h:
                     continue
-                cone = sonar_model.cone_echo_one(sox, soy, phi, ((cx, cy),), r0 + (r1 - r0) / h * zs)
+                # the cone itself, and (sonar_model.CONE_WALL_IMAGES) its mirror images in the four walls
+                where = [(cx, cy)]
+                if sonar_model.CONE_WALL_IMAGES:
+                    where += [(2.0 * wx0 - cx, cy), (2.0 * wx1 - cx, cy), (cx, 2.0 * wy0 - cy), (cx, 2.0 * wy1 - cy)]
+                cone = sonar_model.cone_echo_one(sox, soy, phi, where, r0 + (r1 - r0) / h * zs)
                 if cone < rng_m:
                     rng_m, self._last_hit_name = cone, "cone"
         else:

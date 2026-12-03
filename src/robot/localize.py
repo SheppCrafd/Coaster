@@ -145,6 +145,33 @@ def _wrap(a: float) -> float:
     return (a + math.pi) % (2.0 * math.pi) - math.pi
 
 
+_SPREAD_BIN_DEG = 3.0
+
+
+def _spread_by_direction(A, n):
+    """Indices of n readings spread evenly over direction: the readings are grouped into
+    _SPREAD_BIN_DEG bins of room-frame angle A, and picked one per bin in turn (oldest first in
+    each bin), round and round, until n are chosen. Returned in their original order."""
+    bins = np.floor(np.mod(A, 2.0 * np.pi) / np.radians(_SPREAD_BIN_DEG)).astype(int)
+    groups = {}
+    for i, b in enumerate(bins):
+        groups.setdefault(int(b), []).append(i)
+    queues = [groups[b] for b in sorted(groups)]
+    picked, depth = [], 0
+    while len(picked) < n:
+        took = False
+        for q in queues:
+            if depth < len(q):
+                picked.append(q[depth])
+                took = True
+                if len(picked) == n:
+                    break
+        if not took:
+            break
+        depth += 1
+    return np.sort(np.asarray(picked, dtype=int))
+
+
 class SpinLocalizer:
     """Call feed() with one raw reading per control step while the robot stands still to
     scan. Then call solve() once at the end. It returns (x in metres, y in metres, heading in
@@ -183,6 +210,7 @@ class SpinLocalizer:
         # travels around it as the head turns.  These values are shared with the simulator
         # through obs_spec, so a scan has the same origin on the Pi and in evaluation.
         sonar = beam_half_deg > 8.0
+        self._sonar = sonar
         self._fwd_m = SONAR_FWD_M if sonar else LIDAR_FWD_M
         self._arm_m = SONAR_ARM_M if sonar else 0.0
 
@@ -340,9 +368,12 @@ class SpinLocalizer:
         OX = np.asarray(self._ox, dtype=float)
         OY = np.asarray(self._oy, dtype=float)
         OYAW = np.asarray(self._oyaw, dtype=float)
-        # More readings add time but little information, so spread _MAX_READINGS evenly.
+        # More readings add time but little information, so keep _MAX_READINGS, spread evenly BY
+        # DIRECTION: the real ultrasonic head pauses twice per turn (measured 2026-12-03), so evenly
+        # in time would give the directions it pauses at several times the weight of the rest.
         if A.shape[0] > _MAX_READINGS:
-            sel = np.linspace(0, A.shape[0] - 1, _MAX_READINGS).astype(int)
+            sel = (_spread_by_direction(A, _MAX_READINGS) if self._sonar      # the LiDAR: unchanged
+                   else np.linspace(0, A.shape[0] - 1, _MAX_READINGS).astype(int))
             A, R, OX, OY, OYAW = A[sel], R[sel], OX[sel], OY[sel], OYAW[sel]
         Rshort = R < _SHORT_M
 

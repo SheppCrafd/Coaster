@@ -53,7 +53,7 @@ SEED_CELLS = 32         # the most promising squares at each level are scored in
                         # score to beat rises early and more squares can be thrown away
 _CHUNK = 8192           # guesses scored at once (keeps the memory small on the Pi)
 _FAR = 20.0             # stands in for "no surface in that direction" (never happens inside a closed room)
-_TABLE_VERSION = 4
+_TABLE_VERSION = 5          # 5: hollow cut cones echo from centre + 3 cm (sonar_model, 2026-12-03)
 
 _CACHE_DIR = Path(__file__).resolve().parents[2] / "runs" / "cache"
 _TABLES: dict = {}
@@ -103,7 +103,12 @@ class RangeTable:
         desc = repr((round(self.length, 6), round(self.width, 6),
                      [(round(float(x), 6), round(float(y), 6)) for x, y in self.cones],
                      round(self.cone_r, 6), [round(f, 6) for f in self.fan],
-                     RES_M, RES_DEG, THIN_DEG, PAD, _TABLE_VERSION, self.mirror_walls))
+                     RES_M, RES_DEG, THIN_DEG, PAD, _TABLE_VERSION, self.mirror_walls,
+                     # the ultrasonic's echo model: a changed number must never reuse an old table
+                     (sonar_model.WALL_BEAM_SIGMA_DEG, sonar_model.HEAR_THRESHOLD,
+                      sonar_model.CONE_ECHO_PAST_CENTRE_M, sonar_model.CONE_BEAM_SIGMA_DEG,
+                      sonar_model.CONE_WALL_IMAGES)
+                     if self.mirror_walls else None))
         self.key = hashlib.sha1(desc.encode()).hexdigest()[:16]
         E = self._load()
         if E is None:
