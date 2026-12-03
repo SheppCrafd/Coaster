@@ -159,12 +159,12 @@ LIDAR_ROOF_BLANK_DEG = ROOF_BLIND_HALF_DEG_LIDAR + LD19_WINDOW_DEG   # = sensors
 
 # THE SHARED FIELD OF VIEW. Measured 2026-12-02 on the assembled robot, in open space: the
 # ultrasonic head hears the robot ITSELF (the raised rear roof, and something on its right side)
-# from +115 degrees round the back to -65 degrees. Its readings there are thrown away. So that the
+# from +103 degrees round the back to -77 degrees (with the head's angle offset corrected to 26.5). Its readings there are thrown away. So that the
 # two sensors see exactly the same part of the room (a fair comparison; Micah's decision), the LiDAR
-# is blanked over the SAME arc. With 5 degrees of margin: from +110 anticlockwise round the back to
-# +300 (= -60). It covers each sensor's own shadows (the roof arcs and the gantry slice). Equal to src/robot/sensors.FOV_BLIND_* (tests check it).
-FOV_BLIND_FROM_DEG, FOV_BLIND_TO_DEG = 110.0, 300.0
-FOV_BLIND_CENTER_DEG = (FOV_BLIND_FROM_DEG + FOV_BLIND_TO_DEG) / 2.0      # 205
+# is blanked over the SAME arc. With 5 degrees of margin: from +98 anticlockwise round the back to
+# +288 (= -72). It covers each sensor's own shadows (the roof arcs and the gantry slice). Equal to src/robot/sensors.FOV_BLIND_* (tests check it).
+FOV_BLIND_FROM_DEG, FOV_BLIND_TO_DEG = 98.0, 288.0
+FOV_BLIND_CENTER_DEG = (FOV_BLIND_FROM_DEG + FOV_BLIND_TO_DEG) / 2.0      # 193
 FOV_BLIND_HALF_DEG = (FOV_BLIND_TO_DEG - FOV_BLIND_FROM_DEG) / 2.0        # 95
 # The raised rear roof, in the robot's frame (m, origin at the middle of the driven axle). The
 # sonar's pings in the blind arc echo off it, quickly, exactly as on the robot (hardware/params.py).

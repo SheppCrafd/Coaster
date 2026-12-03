@@ -82,12 +82,12 @@ LIDAR_BLIND_EFF_DEG = max(LIDAR_BLIND_HALF_DEG, ROOF_BLIND_HALF_DEG_LIDAR + LD19
 
 # THE SHARED FIELD OF VIEW. Measured 2026-12-02 on the assembled robot, in open space: the
 # ultrasonic head hears the robot ITSELF (the raised rear roof, and something on its right side)
-# from +115 degrees round the back to -65 degrees. Its readings there are thrown away. So that the
+# from +103 degrees round the back to -77 degrees (with the head's angle offset corrected to 26.5). Its readings there are thrown away. So that the
 # two sensors see exactly the same part of the room (a fair comparison; Micah's decision), the LiDAR
-# is blanked over the SAME arc. With 5 degrees of margin: from +110 anticlockwise round the back to
-# +300 (= -60). It covers each sensor's own shadows (the roof arcs and the gantry slice above).
-FOV_BLIND_FROM_DEG, FOV_BLIND_TO_DEG = 110.0, 300.0
-FOV_BLIND_CENTER_DEG = (FOV_BLIND_FROM_DEG + FOV_BLIND_TO_DEG) / 2.0      # 205
+# is blanked over the SAME arc. With 5 degrees of margin: from +98 anticlockwise round the back to
+# +288 (= -72). It covers each sensor's own shadows (the roof arcs and the gantry slice above).
+FOV_BLIND_FROM_DEG, FOV_BLIND_TO_DEG = 98.0, 288.0
+FOV_BLIND_CENTER_DEG = (FOV_BLIND_FROM_DEG + FOV_BLIND_TO_DEG) / 2.0      # 193
 FOV_BLIND_HALF_DEG = (FOV_BLIND_TO_DEG - FOV_BLIND_FROM_DEG) / 2.0        # 95
 for _c, _h in ((SONAR_BLIND_CENTER_DEG, SONAR_BLIND_EFF_DEG), (LIDAR_BLIND_CENTER_DEG, LIDAR_BLIND_EFF_DEG)):
     assert FOV_BLIND_FROM_DEG <= _c - _h and _c + _h <= FOV_BLIND_TO_DEG, "the shared arc must cover each sensor's own shadow"

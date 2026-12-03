@@ -30,8 +30,8 @@ class RearRoofTests(unittest.TestCase):
             self.assertLessEqual(blanked, shadow + 3.0)
 
     def test_both_sensors_share_one_field_of_view_in_robot_and_sim(self):
-        # Measured 2026-12-02: the ultrasonic hears the robot itself from +115 round the back to -65.
-        # Both sensors are blanked from +110 round the back to -60, in the robot and in the simulation.
+        # Measured 2026-12-02: the ultrasonic hears the robot itself from +103 round the back to -77.
+        # Both sensors are blanked from +98 round the back to -72, in the robot and in the simulation.
         self.assertEqual((sensors.FOV_BLIND_CENTER_DEG, sensors.FOV_BLIND_HALF_DEG),
                          (dr.FOV_BLIND_CENTER_DEG, dr.FOV_BLIND_HALF_DEG))
         _e, wl = __import__("support").make_world("lidar")
@@ -40,9 +40,9 @@ class RearRoofTests(unittest.TestCase):
             self.assertEqual((w.sen.blind_center_deg, w.sen.blind_half_deg),
                              (sensors.FOV_BLIND_CENTER_DEG, sensors.FOV_BLIND_HALF_DEG))
         arc = lambda b: sensors._in_blind_arc(b, sensors.FOV_BLIND_CENTER_DEG, sensors.FOV_BLIND_HALF_DEG)
-        for b in (115.0, 180.0, -65.0, -90.0, -110.0):      # where the head heard itself
+        for b in (103.0, 180.0, -77.0, -90.0, -110.0):      # where the head heard itself (offset 26.5)
             self.assertTrue(arc(b), b)
-        for b in (0.0, 90.0, 105.0, -55.0, -30.0):          # the front and the sides that are kept
+        for b in (0.0, 90.0, 95.0, -65.0, -30.0):           # the front and the sides that are kept
             self.assertFalse(arc(b), b)
 
     def test_the_roof_really_is_above_the_sensor_plane(self):

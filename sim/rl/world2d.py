@@ -647,12 +647,21 @@ class World:
             # Cones and clutter by the beam's fan of lines; the WALLS by the mirror model
             # (src/robot/sonar_model.py): a wall answers with its square-on distance whenever
             # that point is heard, which is what makes the real sensor's arcs.
-            rng_m = self._cast_cone(sox, soy, bearing, half_deg, yaw, walls=False)
+            # Clutter by the beam's fan of lines; walls AND cones by the closest-point model
+            # (measured on the real robot: whatever is closest and heard wins).
+            rng_m = self._cast_cone(sox, soy, bearing, half_deg, yaw, walls=False, cones=False)
+            phi = yaw + math.radians(bearing)
             wx0, wx1, wy0, wy1 = self._wall_bounds
-            wall = sonar_model.wall_echo_one(sox - wx0, soy - wy0, yaw + math.radians(bearing),
-                                             wx1 - wx0, wy1 - wy0)
+            wall = sonar_model.wall_echo_one(sox - wx0, soy - wy0, phi, wx1 - wx0, wy1 - wy0)
             if wall < rng_m:
                 rng_m, self._last_hit_name = wall, "wall"
+            zs = s.beam_z_m
+            for cx, cy, r0, _r02, r1, h in self._cones_s:
+                if zs >= h:
+                    continue
+                cone = sonar_model.cone_echo_one(sox, soy, phi, ((cx, cy),), r0 + (r1 - r0) / h * zs)
+                if cone < rng_m:
+                    rng_m, self._last_hit_name = cone, "cone"
         else:
             rng_m = self._cast_cone(sox, soy, bearing, half_deg, yaw)
         hit = self._last_hit_name
@@ -721,7 +730,7 @@ class World:
         return sox, soy
 
     def _cast_cone(self, ox: float, oy: float, bearing_deg: float, half_deg: float,
-                   yaw: float = None, walls: bool = True) -> float:
+                   yaw: float = None, walls: bool = True, cones: bool = True) -> float:
         # This uses direct formulas for a ray meeting a circle and a ray meeting a box, in a plain
         # loop (14 cones and about 10 boxes are far too few for numpy to be worth using). The ray
         # starts at the SCAN start point (ox, oy), not at the robot's centre; see beam_reading.
@@ -739,7 +748,7 @@ class World:
         self._last_hit_name = ""
         x0, y0 = ox, oy
         yaw = self.yaw if yaw is None else yaw
-        cones, boxes, wall_sb = self._cones_s, self._boxes_s, self.wall_setback
+        cones, boxes, wall_sb = (self._cones_s if cones else ()), self._boxes_s, self.wall_setback
         rad, cos, sin, sqrt = math.radians, math.cos, math.sin, math.sqrt
         INF = math.inf
         zs = self.sen.beam_z_m

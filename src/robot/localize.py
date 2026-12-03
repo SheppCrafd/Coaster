@@ -275,8 +275,15 @@ class SpinLocalizer:
             head = D[:, None].astype(f32) + OYAW[None, :].astype(f32)
         xs = xs + f32(self._fwd_m) * np.cos(head) + f32(self._arm_m) * np.cos(base)
         ys = ys + f32(self._fwd_m) * np.sin(head) + f32(self._arm_m) * np.sin(base)
+        if self._arm_m > 0.0:
+            # The ultrasonic: every wall and cone echoes from its closest point, heard while that
+            # point is inside the beam strongly enough (sonar_model.py, shared with the simulation
+            # and measured on the real robot). The nearest heard echo is the reading.
+            e = sonar_model.echo(xs, ys, base, self._length, self._width,
+                                 list(zip(self._mcx, self._mcy)), self._mcr)
+            return np.where(np.isfinite(e), e, INF).astype(f32)
         pred = None
-        # A wide beam (the ultrasonic) is traced as 9 thin lines across its width, and the
+        # A wide beam is traced as 9 thin lines across its width, and the
         # nearest hit is kept, just as the real sensor reports the nearest echo in its beam.
         for off in self._fan:
             ang = base + f32(off)
@@ -290,8 +297,6 @@ class SpinLocalizer:
                 ty = np.where(s > 1e-6, (self._width - ys) / s,
                               np.where(s < -1e-6, (0.0 - ys) / s, INF))
             best = np.minimum(np.where(tx > 0, tx, INF), np.where(ty > 0, ty, INF))
-            if self._arm_m > 0.0:
-                best = np.full(best.shape, INF, dtype=f32)  # the ultrasonic hears walls by the mirror model (below)
             # Then check every cone: does the line hit its circle, and is that closer than the
             # wall? (This is the school formula for where a line crosses a circle; `disc` below
             # zero means it misses.)
@@ -304,11 +309,6 @@ class SpinLocalizer:
                 t = -b - np.sqrt(np.where(disc > 0.0, disc, 0.0))
                 np.minimum(best, np.where((disc > 0.0) & (t > 0.0), t, INF), out=best)
             pred = best if pred is None else np.minimum(pred, best)
-        if self._arm_m > 0.0:
-            # The ultrasonic hears a wall like a mirror: its square-on distance, whenever that
-            # point is heard (sonar_model.py, shared with the simulation).
-            wall = sonar_model.wall_echo(xs, ys, base, self._length, self._width).astype(f32)
-            pred = np.minimum(pred, np.where(np.isfinite(wall), wall, INF))
         return pred
 
     # -------------------------------------------------------------------- #

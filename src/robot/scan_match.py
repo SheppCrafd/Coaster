@@ -53,7 +53,7 @@ SEED_CELLS = 32         # the most promising squares at each level are scored in
                         # score to beat rises early and more squares can be thrown away
 _CHUNK = 8192           # guesses scored at once (keeps the memory small on the Pi)
 _FAR = 20.0             # stands in for "no surface in that direction" (never happens inside a closed room)
-_TABLE_VERSION = 3
+_TABLE_VERSION = 4
 
 _CACHE_DIR = Path(__file__).resolve().parents[2] / "runs" / "cache"
 _TABLES: dict = {}
@@ -152,8 +152,6 @@ class RangeTable:
             for i, px in enumerate(xs):                    # one column of grid points at a time
                 tx = np.where(c > 1e-9, (self.length - px) / c, np.where(c < -1e-9, -px / c, np.inf))
                 t = np.minimum(np.where(tx > 0.0, tx, np.inf), ty)
-                if self.mirror_walls:
-                    t = np.full(t.shape, np.inf)           # walls come from the mirror model below
                 for cx, cy in self.cones:                  # where a line crosses a circle (as localize.py)
                     ox, oy = px - cx, ys - cy
                     b = ox * c + oy * s
@@ -164,8 +162,9 @@ class RangeTable:
                 for o in offs:                             # the nearest return across the beam
                     f = np.minimum(f, np.roll(t, -o, axis=1))
                 f = f[:, ::step]
-                if self.mirror_walls:
-                    f = np.minimum(f, sonar_model.wall_echo(px, ys, wall_phi, self.length, self.width))
+                if self.mirror_walls:                      # the ultrasonic: everything by sonar_model
+                    f = sonar_model.echo(px, ys, wall_phi, self.length, self.width,
+                                         [tuple(c) for c in self.cones], self.cone_r)
                 E[i] = np.minimum(f, _FAR)
         return E
 

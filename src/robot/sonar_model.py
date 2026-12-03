@@ -15,8 +15,9 @@ one only nearly head-on.
 
 The two numbers are fitted to the real robot (2026-12-02): a wall 22.7 cm away was still heard
 52 degrees off its square-on direction, and the HC-SR04 hears a wall head-on out to about 4 m.
-Cones are small and curved, so their echo is far weaker; they keep the narrow beam model in
-localize.py and world2d.py (a cone 40 cm away was heard only about 10 degrees either side).
+CONES echo from their closest point in exactly the same way (measured 2026-12-02 at a known spot:
+a cone 54 cm away was heard from 20 degrees one side to 50 the other, another 43 cm away over 65
+degrees), so the same rule covers them: cone_echo below. Whatever is closest and heard wins.
 """
 from __future__ import annotations
 
@@ -24,7 +25,8 @@ import math
 
 import numpy as np
 
-WALL_BEAM_SIGMA_DEG = 21.7       # the width of the two-way beam shape (degrees)
+WALL_BEAM_SIGMA_DEG = 23.0       # the width of the two-way beam shape (degrees); fitted to a wall
+                                 # (52 deg off at 23 cm) and two cones (about 50 deg off at 45-55 cm)
 HEAR_THRESHOLD = 0.125           # head-on, a wall is heard out to 1 / (2 * 0.125) = 4 m
 
 
@@ -93,3 +95,40 @@ def arc_centres(bearings_deg, ranges_m, tol_m: float = ARC_TOL_M, gap_deg: float
         run = [k]
     close_run()
     return out
+
+
+def cone_echo(px, py, phi, cones, radius: float):
+    """The distance the sonar reads off the cones (closest surface point, heard while the cone's
+    direction is within the same half-angle as a wall at that distance), or inf if none is heard.
+    `cones` is a list of (x, y) centres. Works on numpy arrays like wall_echo."""
+    px, py, phi = (np.asarray(v, dtype=float) for v in (px, py, phi))
+    best = np.full(np.broadcast(px, py, phi).shape, np.inf)
+    for cx, cy in cones:
+        dx, dy = cx - px, cy - py
+        d = np.hypot(dx, dy) - radius
+        off = np.degrees(np.abs((phi - np.arctan2(dy, dx) + math.pi) % (2.0 * math.pi) - math.pi))
+        heard = (d > 0.0) & (off <= np.nan_to_num(wall_half_angle_deg(d), nan=-1.0))
+        best = np.where(heard & (d < best), d, best)
+    return best
+
+
+def echo(px, py, phi, length: float, width: float, cones, radius: float):
+    """Everything in the room: the nearest heard echo of the walls and the cones (inf: none)."""
+    return np.minimum(wall_echo(px, py, phi, length, width), cone_echo(px, py, phi, cones, radius))
+
+
+def cone_echo_one(px: float, py: float, phi: float, cones, radius: float) -> float:
+    """cone_echo for one reading, as a plain float (for the simulation's inner loop)."""
+    best = math.inf
+    for cx, cy in cones:
+        dx, dy = cx - px, cy - py
+        d = math.hypot(dx, dy) - radius
+        if d <= 0.0 or d >= best:
+            continue
+        x = 1.0 / (HEAR_THRESHOLD * 2.0 * d)
+        if x < 1.0:
+            continue
+        off = abs((phi - math.atan2(dy, dx) + math.pi) % (2.0 * math.pi) - math.pi)
+        if math.degrees(off) <= WALL_BEAM_SIGMA_DEG * math.sqrt(2.0 * math.log(x)):
+            best = d
+    return best
