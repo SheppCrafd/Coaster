@@ -133,13 +133,15 @@ class RobotFeedbackInTheSim(unittest.TestCase):
         drive(w, W.V_MAX, 0.0, 500)                   # 10 s straight
         return w._wheel_r - w._wheel_l
 
-    def test_feedback_evens_out_unequal_motors(self):
-        # At V_MAX (0.20 m/s) each wheel's power is 0.40, above motors.MIN_MOVING_POWER (0.30), so the
-        # feedback can lower the stronger wheel as well as raise the weaker one.
+    def test_feedback_narrows_unequal_motors_but_the_floor_limits_it(self):
+        # At V_MAX (0.15 m/s) each wheel's power is exactly motors.MIN_MOVING_POWER, so the feedback
+        # cannot LOWER the stronger wheel (the floor lifts it back): it can only raise the weaker one.
+        # The gap shrinks but stays; the heading steering (gyro) cancels the remaining pull.
         open_loop = abs(self._straight(False))
         closed = abs(self._straight(True))
         self.assertGreater(open_loop, 0.010)          # without it the stronger wheel runs ahead
-        self.assertLess(closed, open_loop / 4)        # with it the wheels match
+        self.assertLess(closed, 0.75 * open_loop)     # with it the gap narrows
+        self.assertGreater(closed, 0.002)             # but the floor keeps part of it
 
     def test_env_runs_the_robot_feedback_by_default(self):
         _e, w = make_world("lidar")
