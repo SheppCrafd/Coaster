@@ -156,6 +156,16 @@ ROOF_BLIND_HALF_DEG_LIDAR = 41.0
 ROOF_BLIND_HALF_DEG_SONAR = 57.0
 LD19_WINDOW_DEG = 4               # src/robot/sensor_timing.LD19_WINDOW_DEG (tests check they match)
 LIDAR_ROOF_BLANK_DEG = ROOF_BLIND_HALF_DEG_LIDAR + LD19_WINDOW_DEG   # = sensors.LIDAR_BLIND_EFF_DEG
+
+# THE SHARED FIELD OF VIEW. Measured 2026-12-02 on the assembled robot, in open space: the
+# ultrasonic head hears the robot ITSELF (the raised rear roof, and something on its right side)
+# from +115 degrees round the back to -65 degrees. Its readings there are thrown away. So that the
+# two sensors see exactly the same part of the room (a fair comparison; Micah's decision), the LiDAR
+# is blanked over the SAME arc. With 5 degrees of margin: from +110 anticlockwise round the back to
+# +300 (= -60). It covers each sensor's own shadows (the roof arcs and the gantry slice). Equal to src/robot/sensors.FOV_BLIND_* (tests check it).
+FOV_BLIND_FROM_DEG, FOV_BLIND_TO_DEG = 110.0, 300.0
+FOV_BLIND_CENTER_DEG = (FOV_BLIND_FROM_DEG + FOV_BLIND_TO_DEG) / 2.0      # 205
+FOV_BLIND_HALF_DEG = (FOV_BLIND_TO_DEG - FOV_BLIND_FROM_DEG) / 2.0        # 95
 # The raised rear roof, in the robot's frame (m, origin at the middle of the driven axle). The
 # sonar's pings in the blind arc echo off it, quickly, exactly as on the robot (hardware/params.py).
 ROOF_X0_M, ROOF_X1_M, ROOF_HW_M = -0.0735, 0.024, 0.0478
@@ -220,10 +230,10 @@ def lidar_postprocess(pairs, cfg, moving: bool, rng: random.Random,
     LiDAR. It returns a new list with realistic noise, dropouts and shake applied."""
     out = []
     pitch = math.radians(cfg.lidar_pitch_err_deg)
-    blind = max(getattr(cfg, "lidar_blind_half_deg", 0.0), LIDAR_ROOF_BLANK_DEG)
+    blind = FOV_BLIND_HALF_DEG                       # the shared field of view (covers the roof arc)
     for a, d in pairs:
         # The LD19 sees its own cable exit in this slice, so there is no return
-        if blind and abs((a - LIDAR_BLIND_CENTER_DEG + 180) % 360 - 180) <= blind:
+        if blind and abs((a - FOV_BLIND_CENTER_DEG + 180) % 360 - 180) <= blind:
             out.append((a, CLEAR_CM))
             continue
         clear = d >= CLEAR_CM
@@ -264,12 +274,12 @@ def sonar_postprocess(angle_meas_deg: float, dist_m, cfg, moving: bool,
     if moving:
         eff_angle += _g(rng, cfg.vib_angle_noise_deg)
 
-    _blind = max(getattr(cfg, "sonar_blind_half_deg", 0.0), ROOF_BLIND_HALF_DEG_SONAR)
+    _blind = FOV_BLIND_HALF_DEG                      # the shared field of view (covers the gantry and roof)
     lost = (no_echo or dist_m is None or dist_m >= 3.99
             or (hard_angled and rng.random() < getattr(cfg, "sonar_specular_dropout", 0.0))
             or (soft and rng.random() < cfg.sonar_absorb_dropout)
             # the blind slice: the angle-sensor gantry, a fixed arc behind the robot, in the robot's frame
-            or (_blind and abs((angle_meas_deg - SONAR_BLIND_CENTER_DEG + 180) % 360 - 180) <= _blind))
+            or (_blind and abs((angle_meas_deg - FOV_BLIND_CENTER_DEG + 180) % 360 - 180) <= _blind))
     if lost:
         # Ringing can still cause a false near reading just after a ping
         if rng.random() < cfg.sonar_multipath_prob * 0.4:

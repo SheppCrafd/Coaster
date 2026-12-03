@@ -154,8 +154,8 @@ class RangeView:
             "plane_z": SENSOR_PLANE_M,
             "arm": SONAR_ARM_M if self.sensor_name == "ultrasonic" else 0.0,
             "roof": ROOF_BOX_M,
-            "blind_half_deg": (sensors.SONAR_BLIND_EFF_DEG if self.sensor_name == "ultrasonic"
-                               else sensors.LIDAR_BLIND_EFF_DEG),
+            "blind_half_deg": sensors.FOV_BLIND_HALF_DEG,       # the shared field of view (both sensors)
+            "blind_center_deg": sensors.FOV_BLIND_CENTER_DEG,
             "beams": [[round(b, 1), (round(d / 100.0, 3) if d < sensors.BIG_CM else None), round(now - t, 2)]
                       + ([round(p[0], 3), round(p[1], 3), round(p[2], 4)] if p else [])
                       for b, d, t, p in beams],

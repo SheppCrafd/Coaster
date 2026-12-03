@@ -88,6 +88,7 @@ GRAVITY = 9.81
 WHEEL_BASE_M = 0.132         # distance between the wheel centres, in metres (src/robot/motors.WHEEL_BASE)
 MOTOR_TAU_ODO = 0.12         # the fixed motor delay that the robot's own position tracking assumes (src/robot/policy_runner.MOTOR_TAU)
 DT_NOM = 1.0 / 50.0         # the usual time per step (the target rate); see HZ in src/robot/policy_runner.py
+SELF_ECHO_M = 0.03           # the ultrasonic hears the robot itself this close inside the blanked arc (measured)
 DT_MIN, DT_MAX = 1.0e-3, 0.10   # the lowest and highest time per step. The SAME limits are used in the simulation and on the robot (policy_runner)
 LIDAR_STREAM_SWEEP_DPS = 450.0   # the speed of the pretend single beam. This MUST match STREAM_SWEEP_DPS in src/robot/sensors.py
 
@@ -619,6 +620,10 @@ class World:
             # then thrown away in beam_reading, as src/robot/sensors.py does.
             r_m = self._roof_echo_m(bearing) if self._blind(bearing) else self._echo_m(
                 bearing, self.sen.beam_half_deg, self.x, self.y, self.yaw)
+            if self._blind(bearing) and r_m >= BEAM_MAX_M:
+                # Outside the roof box but inside the blanked arc, the real head still hears the robot
+                # itself about 3 cm away (measured 2026-12-02), so the ping comes back at once.
+                r_m = SELF_ECHO_M
             if r_m < SONAR_MAX_DISTANCE_M:
                 pulse = 2.0 * r_m / SPEED_OF_SOUND_MPS
                 r_cm = r_m * 100.0

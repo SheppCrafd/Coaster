@@ -371,8 +371,8 @@ class AvoidEnv(gym.Env):
                               # so it stays on in pinned mode. The simulation must match the robot exactly:
                               # src/robot/sensors.py blanks out the identical angles, and hardware/verify_fit.py
                               # checks that the half-angle equals the shadow in the 3D design.
-                              blind_half_deg=max(cfg.sonar_blind_half_deg, dr.ROOF_BLIND_HALF_DEG_SONAR),   # the gantry or the raised rear roof
-                              blind_center_deg=dr.SONAR_BLIND_CENTER_DEG,
+                              blind_half_deg=dr.FOV_BLIND_HALF_DEG,       # the shared field of view: the head hears the
+                              blind_center_deg=dr.FOV_BLIND_CENTER_DEG,   # robot itself there (measured), both sensors blanked alike
                               jitter_v_ref=0.2, **common)
         else:
             sen = SensorModel(kind="lidar",
@@ -393,8 +393,8 @@ class AvoidEnv(gym.Env):
                               # obstacles that reflect little light. The 14-cone course has none.
                               dark_dropout=0.0 if z else r.uniform(0.0, 0.06),
                               jitter_moving_deg=0.1 if z else r.uniform(0.3, 1.3),
-                              blind_half_deg=max(cfg.lidar_blind_half_deg, dr.LIDAR_ROOF_BLANK_DEG),   # the cable exit or the raised rear roof
-                              blind_center_deg=dr.LIDAR_BLIND_CENTER_DEG,
+                              blind_half_deg=dr.FOV_BLIND_HALF_DEG,       # the shared field of view, the same as the
+                              blind_center_deg=dr.FOV_BLIND_CENTER_DEG,   # ultrasonic's (a fair comparison)
                               jitter_v_ref=0.2, **common)
 
         # The arena is a closed 12 by 20 ft box made of coroplast, with a wall on all FOUR sides

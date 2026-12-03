@@ -308,7 +308,8 @@ function drawBeams(s) {
     const c = Math.cos(p.yaw), sn = Math.sin(p.yaw);
     const ax = p.x + s.spin_axis_x * c, ay = p.y + s.spin_axis_x * sn, z = s.plane_z;
     for (const [b, d, age, bx = p.x, by = p.y, byaw = p.yaw] of s.beams) {   // each beam from where the robot was then
-      const blindHere = Math.abs(((b - 180 + 540) % 360) - 180) <= s.blind_half_deg;
+      const bcen = s.blind_center_deg ?? 180;
+      const blindHere = Math.abs(((b - bcen + 540) % 360) - 180) <= s.blind_half_deg;
       const bc = Math.cos(byaw), bs = Math.sin(byaw);
       const a = byaw + b * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
       const ox = bx + s.spin_axis_x * bc + s.arm * ca, oy = by + s.spin_axis_x * bs + s.arm * sa;
@@ -330,7 +331,7 @@ function drawBeams(s) {
     const h = s.blind_half_deg * Math.PI / 180;                      // the blind arc behind the robot
     blind.visible = h > 0.01;
     if (h !== blindHalf) { blind.geometry.dispose(); blind.geometry = new THREE.CircleGeometry(0.6, 32, Math.PI - h, 2 * h); blindHalf = h; }
-    blind.rotation.z = p.yaw;
+    blind.rotation.z = p.yaw + ((s.blind_center_deg ?? 180) - 180) * Math.PI / 180;
     blind.position.set(ax, ay, z - 0.002);
   } else blind.visible = false;
   rayGeo.setDrawRange(0, nr * 2); rayGeo.attributes.position.needsUpdate = rayGeo.attributes.color.needsUpdate = true;
