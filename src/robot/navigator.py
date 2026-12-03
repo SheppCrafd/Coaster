@@ -85,7 +85,7 @@ _V_CAP = 0.80
 # Normal path errors get a deliberately gentle correction; the close-range emergency
 # reflex below can still command a full turn when a measured obstacle makes that necessary.
 _W_GAIN = 0.25
-_V_MAX = 0.30            # this MUST match src/robot/policy_runner.V_MAX and world2d.V_MAX
+_V_MAX = 0.15            # (halved 2026-12-03, Micah) this MUST match src/robot/policy_runner.V_MAX and world2d.V_MAX
 _SPEED_CAP_FLOOR = 0.85  # the speed limit that depends on position confidence never goes below this fraction
 
 # --- close-range safety layer (drift cannot fool it: it reads the real beam, not the map) -- #

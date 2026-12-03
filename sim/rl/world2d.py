@@ -69,7 +69,7 @@ from course_generator import (                                   # noqa: E402
 )
 from render_course_map import build_hero_course                  # noqa: E402
 
-V_MAX = 0.30                 # the top forward speed of a command. This MUST match V_MAX in src/robot/policy_runner.py
+V_MAX = 0.15                 # the top forward speed of a command (halved 2026-12-03). This MUST match V_MAX in src/robot/policy_runner.py
 W_MAX = 2.2                  # the top turn speed of a command. This MUST match W_MAX in src/robot/policy_runner.py
 BEAM_MAX_M = 12.0            # the LDROBOT LD19's rated range (0.02 to 12 m). It is the longest distance and
                             #   also the "no echo" value. It equals BEAM_MAX_CM / 100 in src/robot/policy_runner.py.
