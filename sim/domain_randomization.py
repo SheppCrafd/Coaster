@@ -87,7 +87,7 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "motor_cog_noise":         (0.00,  0.06,  "run",   "ripple in the TT motors' pull: small random changes in speed and heading on each tick"),
     "heading_bias_deg_per_s":  (-0.6,  0.6,   "build", "the constant sideways pull left over AFTER the LEFT_TRIM and RIGHT_TRIM calibration in motors.py"),
     "floor_friction":          (0.55,  1.00,  "world", "grip between the wheels and the floor; set in the world file, and varied between campaigns"),
-    "motor_deadband":          (0.04,  0.14,  "build", "the motor power per wheel (0 to 1) below which friction in the TT gearbox swallows the command"),
+    "motor_deadband":          (0.20,  0.29,  "build", "the motor power per wheel (0 to 1) below which friction in the TT gearbox swallows the command (measured on the real robot ~0.25-0.30; motors.MIN_MOVING_POWER lifts every moving command above it)"),
     # (There is no turn_stiction or turn_scrub term. A robot with two driven wheels and a free
     #  front caster has no tyre scrub. If the real caster ever shows sticking, add a limited term then.)
 

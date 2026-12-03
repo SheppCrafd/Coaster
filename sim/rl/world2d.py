@@ -59,6 +59,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))    # sim/
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "robot"))
 import footprint                                                 # noqa: E402  (shared by the simulation and the robot)
 import sonar_model                                               # noqa: E402  (shared: how the ultrasonic hears a wall)
+from motors import floor_power                                   # noqa: E402  (shared: the minimum moving power)
 from sensor_timing import (                                      # noqa: E402  (shared by the simulation and the robot)
     SPEED_OF_SOUND_MPS, SONAR_PING_PERIOD_S, SONAR_MAX_DISTANCE_M, SONAR_NO_ECHO_PULSE_S,
     SONAR_TRIGGER_S, LD19_SCAN_HZ, LD19_MAX_AGE_S, LD19_WINDOW_DEG, SONAR_MIN_VALID_CM)
@@ -440,8 +441,8 @@ class World:
         #     rate here, the same as on the robot. Capping the two separately never did.
         vn = max(0.0, min(V_MAX, v_cmd)) / V_REF
         wn = max(-W_MAX, min(W_MAX, w_cmd)) * (d.wheel_base / 2.0) / V_REF
-        lw = max(-1.0, min(1.0, vn - wn))
-        rw = max(-1.0, min(1.0, vn + wn))
+        lw = floor_power(max(-1.0, min(1.0, vn - wn)))     # the robot's minimum moving power (motors.py)
+        rw = floor_power(max(-1.0, min(1.0, vn + wn)))
         db = d.motor_deadband                     # friction in the gearbox swallows a small amount of motor power
         if db:
             if -db < lw < db: lw = 0.0
