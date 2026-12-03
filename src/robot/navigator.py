@@ -403,6 +403,7 @@ class Navigator:
         self._grid = None
         self._grid_key = None
         self._carrot = None
+        self._escape_dir = None
         self._clr = [_BEAM_MAX_M] * _REACT_BINS
         self._age = [10 ** 6] * _REACT_BINS
         self.want_relocalize = False
@@ -428,6 +429,7 @@ class Navigator:
         self._grid = None
         self._grid_key = None
         self._carrot = None
+        self._escape_dir = None
         self._clr = [_BEAM_MAX_M] * _REACT_BINS
         self._age = [10 ** 6] * _REACT_BINS
         self.want_relocalize = False
@@ -543,12 +545,17 @@ class Navigator:
         if d_side < _REACT_SIDE_SLOW_D:
             v *= max(0.0, (d_side - _REACT_ESCAPE_D) /
                      (_REACT_SIDE_SLOW_D - _REACT_ESCAPE_D))
-        if min(d_ahead, d_left, d_right) <= _REACT_ESCAPE_D:
+        # Once an escape turn starts, keep turning the SAME way until it is over. Choosing the more
+        # open side afresh every step made a wide-beam sensor (whose two sides swap as the head
+        # sweeps) flip left-right-left on the spot and never get out (real ultrasonic run, 2026-12-02).
+        escaping = min(d_ahead, d_left, d_right) <= _REACT_ESCAPE_D or d_ahead < _REACT_STOP_D
+        if escaping:
+            if self._escape_dir is None:
+                self._escape_dir = 1.0 if d_left >= d_right else -1.0
             v = 0.0
-            w_norm = 1.0 if d_left >= d_right else -1.0
-        elif d_ahead < _REACT_STOP_D:
-            v = 0.0
-            w_norm = 1.0 if d_left >= d_right else -1.0
+            w_norm = self._escape_dir
+        else:
+            self._escape_dir = None
 
         # Turn the speed (0 to _V_MAX m/s) into the -1..+1 range the motors code expects:
         # -1 = stopped, +1 = full speed. (policy_runner turns it back with (a + 1) / 2 * V_MAX.)
