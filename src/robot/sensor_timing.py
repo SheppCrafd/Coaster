@@ -37,6 +37,13 @@ SONAR_MIN_VALID_CM = 5.0
 # The last-resort stop, on the robot AND in the simulation: any raw reading this close ends the run
 # (policy_runner.run_policy, sim/rl/eval.py) as "sensor_too_close".
 RAW_STOP_CM = 9.0
+RAW_STOP_CM_ULTRASONIC = 3.0     # Micah's choice for the ultrasonic (2026-12-02); below SONAR_MIN_VALID_CM, so in
+                                 # practice it never fires: an ultrasonic run ends on the video's collision call
+
+
+def raw_stop_cm(sensor: str) -> float:
+    """The raw-reading stop distance for this sensor (the robot and the simulation use the same)."""
+    return RAW_STOP_CM_ULTRASONIC if sensor in ("ultrasonic", "sonar") else RAW_STOP_CM
 SONAR_NO_ECHO_PULSE_S = 0.038        # how long the HC-SR04's echo signal lasts when no echo returns
 SONAR_TRIGGER_S = 0.0005             # the trigger pulse, plus the time for the echo line to go high
 

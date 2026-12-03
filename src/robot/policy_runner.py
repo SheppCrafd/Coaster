@@ -78,7 +78,7 @@ from .motors import Drive
 from .odometry import Odometry
 from .navigator import Navigator
 from .perception import FittedCourseMap, WorldMap
-from .sensor_timing import RAW_STOP_CM
+from .sensor_timing import raw_stop_cm
 from .localize import (SpinLocalizer, SPIN_SECONDS, STARTUP_CONF_MIN, STARTUP_MAX_WINDOWS,
                        STARTUP_MAX_TURNS, STARTUP_TURN_DEG, STARTUP_TURN_RATE, STARTUP_TURN_MAX_S,
                        STARTUP_SETTLE_S, carry_pose,
@@ -355,9 +355,9 @@ def run_policy(
 
             # This is the real last-resort stop: unlike a map or odometry estimate,
             # it comes straight from the sensor that is seeing the obstacle now.
-            if 0.0 < r_cm <= RAW_STOP_CM:                # the same rule as sim/rl/eval.py
+            if 0.0 < r_cm <= raw_stop_cm(sensor_name):   # the same rule as sim/rl/eval.py
                 outcome = "sensor_too_close"
-                _LOG.warning("Ending run: raw sensor range %.1f cm is at or below %.0f cm", r_cm, RAW_STOP_CM)
+                _LOG.warning("Ending run: raw sensor range %.1f cm is at or below %.0f cm", r_cm, raw_stop_cm(sensor_name))
                 drive.stop()
                 break
 
