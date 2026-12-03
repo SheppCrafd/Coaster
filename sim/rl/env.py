@@ -317,6 +317,10 @@ class AvoidEnv(gym.Env):
             latency_spike_prob=0.0 if z else cfg.latency_tail_prob,
             gain_sag=0.0 if z else cfg.drift_battery,
             motor_deadband=0.0 if z else cfg.motor_deadband,
+            wheel_imbalance=0.0 if z else cfg.wheel_imbalance,
+            deadband_imbalance=0.0 if z else cfg.deadband_imbalance,
+            load_sag=0.0 if z else cfg.load_sag,
+            motor_feedback=True,                 # policy_runner's default: the robot's own MotorFeedbackDrive
             # Errors of the turn sensor (gyro). The numbers below are for a part of the MPU-6050 class after
             # its constant offset is measured at power-on. A conservative guess: about 0.4% scale error,
             # about 0.1 degrees per second of leftover offset (from the offset and from temperature), which is
@@ -364,6 +368,14 @@ class AvoidEnv(gym.Env):
                               fwd_offset_m=0.0835 if z else cfg.sonar_fwd_offset_m,
                               arm_m=0.0400 if z else cfg.sonar_arm_m,
                               sweep_wobble=0.0 if z else cfg.sonar_spin_wobble,
+                              sweep_lumpy=0.0 if z else cfg.sonar_spin_lumpy,
+                              sweep_lumpy_phase_deg=r.uniform(-180.0, 180.0),
+                              sweep_hitch_prob=0.0 if z else cfg.sonar_spin_hitch_prob,
+                              enc_ecc1_deg=0.0 if z else cfg.encoder_ecc1_deg,
+                              enc_ecc1_phase_deg=r.uniform(-180.0, 180.0),
+                              enc_ecc2_deg=0.0 if z else cfg.encoder_ecc2_deg,
+                              enc_ecc2_phase_deg=r.uniform(-180.0, 180.0),
+                              enc_steps=4096,                # the AS5600's 12-bit angle
                               beam_half_deg=14.0 if z else cfg.sonar_half_angle_deg,
                               bearing_read_err_deg=0.0 if z else cfg.encoder_angle_err_deg,
                               range_scale=1.0 if z else cfg.sos_temp_scale,

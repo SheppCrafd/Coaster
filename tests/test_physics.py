@@ -12,6 +12,8 @@ def plain(w, mu=0.9, mass=None):
     d.motor_gain, d.motor_tau, d.heading_bias, d.gain_sag = 1.0, 0.12, 0.0, 0.0
     d.motor_deadband, d.ctrl_hz_jitter, d.latency_spike_prob = 0.0, 0.0, 0.0
     d.mu = mu
+    d.wheel_imbalance = d.deadband_imbalance = d.load_sag = 0.0
+    w.wheel_ctrl = None                  # the bare motors: no MotorFeedbackDrive (tested on its own below)
     if mass is not None:
         d.mass_kg = mass
     w.v = w.w = 0.0
@@ -115,3 +117,30 @@ class Physics(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RobotFeedbackInTheSim(unittest.TestCase):
+    """The robot's own MotorFeedbackDrive runs in the sim (policy_runner's default)."""
+
+    def _straight(self, feedback):
+        from motor_feedback import MotorFeedbackDrive
+        import world2d as W
+        _e, w = make_world("lidar")
+        plain(w)
+        w.dyn.wheel_imbalance = 0.08                  # the right motor 8% stronger
+        if feedback:
+            w.wheel_ctrl = MotorFeedbackDrive(W._SimMotors(w), W._SimWheelSensors(w), clock=lambda: w.t)
+        drive(w, W.V_MAX, 0.0, 500)                   # 10 s straight
+        return w._wheel_r - w._wheel_l
+
+    def test_feedback_evens_out_unequal_motors(self):
+        # At V_MAX (0.20 m/s) each wheel's power is 0.40, above motors.MIN_MOVING_POWER (0.30), so the
+        # feedback can lower the stronger wheel as well as raise the weaker one.
+        open_loop = abs(self._straight(False))
+        closed = abs(self._straight(True))
+        self.assertGreater(open_loop, 0.010)          # without it the stronger wheel runs ahead
+        self.assertLess(closed, open_loop / 4)        # with it the wheels match
+
+    def test_env_runs_the_robot_feedback_by_default(self):
+        _e, w = make_world("lidar")
+        self.assertIsNotNone(w.wheel_ctrl)

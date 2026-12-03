@@ -445,6 +445,9 @@ def main() -> None:
                 drive.velocity(cmd_v, cmd_w)
 
             _o, _r, term, trunc, info = env.step(sim_act)
+            if w.wheel_ctrl is not None and w.wheel_ctrl.fault is not None:   # policy_runner: "motor_fault"
+                info = dict(info, outcome="motor_fault", t_s=w.t - env._t_drive0)
+                break
             # Keep the estimated (x, y, yaw) moving forward the SAME way the real robot's
             # position tracking adds up its own movements. (world2d already moved its own
             # w.ox, w.oy and w.oyaw in exactly the same way, so reuse them.)

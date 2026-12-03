@@ -60,6 +60,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "robot"))
 import footprint                                                 # noqa: E402  (shared by the simulation and the robot)
 import sonar_model                                               # noqa: E402  (shared: how the ultrasonic hears a wall)
 from motors import floor_power                                   # noqa: E402  (shared: the minimum moving power)
+from motor_feedback import MotorFeedbackDrive                    # noqa: E402  (the robot's own wheel-speed feedback)
 from sensor_timing import (                                      # noqa: E402  (shared by the simulation and the robot)
     SPEED_OF_SOUND_MPS, SONAR_PING_PERIOD_S, SONAR_MAX_DISTANCE_M, SONAR_NO_ECHO_PULSE_S,
     SONAR_TRIGGER_S, LD19_SCAN_HZ, LD19_MAX_AGE_S, LD19_WINDOW_DEG, SONAR_MIN_VALID_CM)
@@ -69,7 +70,7 @@ from course_generator import (                                   # noqa: E402
 )
 from render_course_map import build_hero_course                  # noqa: E402
 
-V_MAX = 0.15                 # the top forward speed of a command (halved 2026-12-03). This MUST match V_MAX in src/robot/policy_runner.py
+V_MAX = 0.20                 # the top forward speed of a command (0.20 m/s, Micah 2026-12-03). This MUST match V_MAX in src/robot/policy_runner.py
 W_MAX = 2.2                  # the top turn speed of a command. This MUST match W_MAX in src/robot/policy_runner.py
 BEAM_MAX_M = 12.0            # the LDROBOT LD19's rated range (0.02 to 12 m). It is the longest distance and
                             #   also the "no echo" value. It equals BEAM_MAX_CM / 100 in src/robot/policy_runner.py.
@@ -128,6 +129,12 @@ class Dynamics:
     latency_spike_prob: float = 0.0    # the chance that this step takes 2 to 4 times as long
     gain_sag: float = 0.0             # motor strength gets multiplied by (1 - gain_sag * t/T) over the run (battery sag)
     motor_deadband: float = 0.0       # the motor power (0 to 1) that gearbox friction swallows, per wheel
+    # The two TT motors are not twins: one is a little stronger, one gearbox a little stiffer. The robot's
+    # LEFT/RIGHT_TRIM are 1.0, so its live wheel-speed feedback (motor_feedback.py) does the correcting.
+    wheel_imbalance: float = 0.0      # right motor strength / left - 1 (split evenly: L x (1 - k/2), R x (1 + k/2))
+    deadband_imbalance: float = 0.0   # the left wheel's deadband minus the right's (power units, split evenly)
+    load_sag: float = 0.0             # the battery's voltage dips under load: strength x (1 - load_sag x mean |power|)
+    motor_feedback: bool = False      # run the robot's own MotorFeedbackDrive (policy_runner's default)
     # The physics. Each wheel's motor pushes with a force that falls as the wheel speeds up (a DC
     # motor), capped by grip: the weight on that wheel times the floor's friction. The pushes move
     # the robot's mass and turn its inertia. Push beyond grip and the wheel spins (the encoder sees it).
@@ -167,6 +174,17 @@ class SensorModel:
     fwd_offset_m: float = 0.0         # how far ahead of the robot's centre the scan starts (the LiDAR pedestal or the ultrasonic head)
     arm_m: float = 0.0               # ultrasonic only: how far the HC-SR04 sits from the spin axis
     sweep_wobble: float = 0.0         # ultrasonic: how much the time for one turn varies from turn to turn, as a fraction (the continuous-turn servo)
+    sweep_lumpy: float = 0.0          # ultrasonic: the servo's speed varies WITH ANGLE (cable and gear drag): x (1 + a sin(angle + phase))
+    sweep_lumpy_phase_deg: float = 0.0
+    sweep_hitch_prob: float = 0.0     # ultrasonic: the chance on each step that the head snags and stops for 50-200 ms
+    # The AS5600's SYSTEMATIC errors (the random part is bearing_read_err_deg): a magnet off the chip's
+    # centre gives an error that repeats every turn (once- and twice-per-turn sine waves), and the
+    # output is 12-bit (4096 steps a turn).
+    enc_ecc1_deg: float = 0.0
+    enc_ecc1_phase_deg: float = 0.0
+    enc_ecc2_deg: float = 0.0
+    enc_ecc2_phase_deg: float = 0.0
+    enc_steps: int = 0                # 0 = no rounding; 4096 for the AS5600
     beam_half_deg: float = 0.5        # the half-width of the beam: a thin pencil for the LiDAR, a wide cone for the ultrasonic (random for each run)
     bearing_bias_deg: float = 0.0     # the mounting angle error for this run
     bearing_read_err_deg: float = 0.0 # the error in reading the angle on each step (ultrasonic: from the AS5600, the slip ring and the delay)
@@ -417,8 +435,15 @@ class World:
         # the state of the position sensors (whole wheel counts, and the filtered gyro)
         self._enc_sl = self._enc_sr = 0.0
         self._enc_cl = self._enc_cr = 0
+        self._ovl = self._ovr = 0.0                 # each wheel's measured speed (odometry.wheel_speeds)
+        self._gyro_meas = 0.0                       # the gyro's measured turn rate (odometry.motion_feedback)
+        self._wheel_power = (0.0, 0.0)
+        # The robot's own wheel-speed feedback, on the simulated clock, reading the simulated encoders.
+        self.wheel_ctrl = (MotorFeedbackDrive(_SimMotors(self), _SimWheelSensors(self), clock=lambda: self.t)
+                           if self.dyn.motor_feedback else None)
         self._gyro_f = 0.0
         self._gyro_bias_drift = 0.0
+        self._hitch_until = -1.0                    # the ultrasonic head's current snag ends at this time
         self._boxes_s = [(float(cx), float(cy), float(bc), float(bs), float(hx), float(hy), bool(tall))
                          for cx, cy, bc, bs, hx, hy, tall in
                          zip(self._bcx, self._bcy, self._bc, self._bs, self._bhx, self._bhy, btall)]
@@ -441,14 +466,24 @@ class World:
         #     src/robot/motors.Drive.velocity does. Then we work back to the speeds the robot
         #     really gets. A hard forward-and-turn command loses forward speed OR turn
         #     rate here, the same as on the robot. Capping the two separately never did.
-        vn = max(0.0, min(V_MAX, v_cmd)) / V_REF
-        wn = max(-W_MAX, min(W_MAX, w_cmd)) * (d.wheel_base / 2.0) / V_REF
-        lw = floor_power(max(-1.0, min(1.0, vn - wn)))     # the robot's minimum moving power (motors.py)
-        rw = floor_power(max(-1.0, min(1.0, vn + wn)))
+        if self.wheel_ctrl is not None:           # the robot's path: MotorFeedbackDrive -> Drive.set_wheel_power
+            self.wheel_ctrl.velocity(max(0.0, min(V_MAX, v_cmd)), max(-W_MAX, min(W_MAX, w_cmd)))
+            lw, rw = self._wheel_power
+        else:                                     # Drive.velocity (no feedback)
+            vn = max(0.0, min(V_MAX, v_cmd)) / V_REF
+            wn = max(-W_MAX, min(W_MAX, w_cmd)) * (d.wheel_base / 2.0) / V_REF
+            lw = floor_power(max(-1.0, min(1.0, vn - wn)))     # the robot's minimum moving power (motors.py)
+            rw = floor_power(max(-1.0, min(1.0, vn + wn)))
         db = d.motor_deadband                     # friction in the gearbox swallows a small amount of motor power
         if db:
-            if -db < lw < db: lw = 0.0
-            if -db < rw < db: rw = 0.0
+            db_l = db + d.deadband_imbalance / 2.0
+            db_r = db - d.deadband_imbalance / 2.0
+            if -db_l < lw < db_l: lw = 0.0
+            if -db_r < rw < db_r: rw = 0.0
+        if d.load_sag:                            # the pack's voltage dips while the motors pull current
+            gain *= 1.0 - d.load_sag * (abs(lw) + abs(rw)) / 2.0
+        gain_l = gain * (1.0 - d.wheel_imbalance / 2.0)
+        gain_r = gain * (1.0 + d.wheel_imbalance / 2.0)
         v_eff = (lw + rw) / 2.0 * V_REF
         w_eff = (rw - lw) / max(d.wheel_base, 1e-3) * V_REF
         # Two driven wheels plus a caster: no loss from tyres scrubbing, and no minimum turn rate
@@ -466,11 +501,11 @@ class World:
         f_stall = ROBOT_MASS_KG * V_REF / (2.0 * max(d.motor_tau, 1e-3))   # the motors, sized on the NOMINAL robot
         grip = d.mu * d.mass_kg * GRAVITY * d.drive_load_frac / 2.0      # the most force one wheel can pass to the floor
         forces, spins = [], []
-        for pw, ground in ((lw, self.v - self.w * half_b), (rw, self.v + self.w * half_b)):
-            f = f_stall * (pw * gain - ground / V_REF)
+        for pw, ground, g in ((lw, self.v - self.w * half_b, gain_l), (rw, self.v + self.w * half_b, gain_r)):
+            f = f_stall * (pw * g - ground / V_REF)
             if abs(f) > grip:                       # it slips: the floor takes only the grip, and the wheel spins
                 f = math.copysign(grip, f)          # at the speed where the motor's force equals that grip
-                spins.append(V_REF * (pw * gain - f / f_stall))
+                spins.append(V_REF * (pw * g - f / f_stall))
             else:
                 spins.append(ground)
             forces.append(f)
@@ -507,6 +542,7 @@ class World:
             raw = round(math.degrees(gyro_w) * d.gyro_lsb_dps)
             raw = -32768 if raw < -32768 else (32767 if raw > 32767 else raw)
             gyro_w = math.radians(raw / d.gyro_lsb_dps)
+        self._gyro_meas = gyro_w
         if d.enc_m_per_count:                       # whole counts for each wheel, as odometry.update sees them
             half_b = d.wheel_base / 2.0
             self._enc_sl += self._wheel_l * d.enc_scale * dt
@@ -515,8 +551,11 @@ class World:
             cr = math.floor(self._enc_sr / d.enc_m_per_count)
             dl, dr = cl - self._enc_cl, cr - self._enc_cr
             self._enc_cl, self._enc_cr = cl, cr
+            self._ovl = dl * d.enc_m_per_count / max(dt, 1e-4)      # odometry.update's per-wheel speeds
+            self._ovr = dr * d.enc_m_per_count / max(dt, 1e-4)
             self.ov = 0.5 * (dl + dr) * d.enc_m_per_count / max(dt, 1e-4)
         else:
+            self._ovl, self._ovr = self._wheel_l * d.enc_scale, self._wheel_r * d.enc_scale
             self.ov = 0.5 * (self._wheel_l + self._wheel_r) * d.enc_scale
         if d.enc_noise:
             self.ov += self.rng.gauss(0.0, d.enc_noise)
@@ -531,6 +570,14 @@ class World:
         adv = self.sen.sweep_dps * dt
         if self.sen.sweep_wobble:
             adv *= 1.0 + self.rng.uniform(-self.sen.sweep_wobble, self.sen.sweep_wobble)
+        if self.sen.sweep_lumpy:                    # drag that depends on where the head points
+            adv *= 1.0 + self.sen.sweep_lumpy * math.sin(math.radians(self.bearing_deg + self.sen.sweep_lumpy_phase_deg))
+        if self.sen.sweep_hitch_prob:               # a snag: the head stops for a moment (the AS5600 still reads true)
+            if self.t < self._hitch_until:
+                adv = 0.0
+            elif self.rng.random() < self.sen.sweep_hitch_prob:
+                self._hitch_until = self.t + self.rng.uniform(0.05, 0.20)
+                adv = 0.0
         self.bearing_deg = (self.bearing_deg + adv + 180.0) % 360.0 - 180.0
         self._hist.append((self.t, self.x, self.y, self.yaw))
         while len(self._hist) > 2 and self._hist[1][0] < self.t - LD19_MAX_AGE_S - 0.05:
@@ -553,8 +600,15 @@ class World:
         shake = abs(self.v) + s.omega_shake * abs(self.w)
         speed_frac = min(shake / max(s.jitter_v_ref, 1e-3), 1.5)
         jit = s.jitter_still_deg + (s.jitter_moving_deg - s.jitter_still_deg) * speed_frac
-        return (self.bearing_deg + s.bearing_bias_deg
-                + _g(self.rng, jit) + _g(self.rng, s.bearing_read_err_deg))
+        b = self.bearing_deg
+        if s.enc_ecc1_deg or s.enc_ecc2_deg:        # the off-centre magnet: the same error at the same angle every turn
+            b += (s.enc_ecc1_deg * math.sin(math.radians(b + s.enc_ecc1_phase_deg))
+                  + s.enc_ecc2_deg * math.sin(math.radians(2.0 * b + s.enc_ecc2_phase_deg)))
+        b += _g(self.rng, s.bearing_read_err_deg)   # the chip's noise, the slip ring, and the read delay
+        if s.enc_steps:                             # 12-bit output
+            step = 360.0 / s.enc_steps
+            b = round(b / step) * step
+        return b + s.bearing_bias_deg + _g(self.rng, jit)
 
     def _blind(self, bearing: float) -> bool:
         s = self.sen
@@ -950,3 +1004,33 @@ def _ray_walls(px, py, dx, dy, bounds, setback):
         if t > 1e-6 and (best is None or t < best):
             best = t
     return best
+
+
+class _SimMotors:
+    """The simulated motor driver, seen by MotorFeedbackDrive exactly as it sees motors.Drive:
+    set_wheel_power applies the same clip and minimum moving power, and stop sets both to 0."""
+    simulate = True                       # MotorFeedbackDrive: learn nothing and save nothing in the sim
+
+    def __init__(self, world):
+        self._w = world
+
+    def set_wheel_power(self, left, right):
+        self._w._wheel_power = (floor_power(max(-1.0, min(1.0, float(left)))),
+                                floor_power(max(-1.0, min(1.0, float(right)))))
+
+    def stop(self):
+        self._w._wheel_power = (0.0, 0.0)
+
+
+class _SimWheelSensors:
+    """The simulated odometry, seen by MotorFeedbackDrive as it sees odometry.Odometry: each
+    wheel's speed from whole encoder counts, and the gyro's measured turn rate."""
+
+    def __init__(self, world):
+        self._w = world
+
+    def wheel_speeds(self):
+        return self._w._ovl, self._w._ovr
+
+    def motion_feedback(self):
+        return self._w._ovl, self._w._ovr, self._w._gyro_meas

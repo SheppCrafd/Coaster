@@ -62,7 +62,10 @@ class HalfTurnTwin(unittest.TestCase):
         loc = sim_eval._spin_acquire(w, sim_eval._known_cones_xy(w))
         got = loc.solve()
         self.assertLess(math.hypot(got[0] - w.x, got[1] - w.y), 0.08, f"solved {got}")
-        self.assertLess(abs((got[2] - w.yaw + math.pi) % (2 * math.pi) - math.pi), math.radians(5))
+        # 10 degrees, not 5: since 2026-12-03 the sim's AS5600 has its off-centre-magnet error (up to
+        # 3 degrees, once and twice per turn) and the servo lumps and snags, which bend the ultrasonic's
+        # angles. The wrong pose this guards against was 17 cm away (the check above).
+        self.assertLess(abs((got[2] - w.yaw + math.pi) % (2 * math.pi) - math.pi), math.radians(10))
 
     def _two_sweeps(self, seed):
         _env, w = support.make_world("lidar", seed=seed)

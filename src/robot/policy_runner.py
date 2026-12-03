@@ -87,7 +87,7 @@ from .localize import (SpinLocalizer, SPIN_SECONDS, STARTUP_CONF_MIN, STARTUP_MA
 HZ = 50.0                  # the TARGET number of steps per second (it only sets the pace; see the description at the top)
 DT_NOM = 1.0 / HZ
 DT_MIN, DT_MAX = 1.0e-3, 0.10   # the lowest and highest time per step we accept. This is the SAME as sim/rl/world2d
-V_MAX = 0.15     # the top forward speed (halved 2026-12-03, Micah); MUST match world2d.V_MAX and navigator._V_MAX
+V_MAX = 0.20     # the top forward speed (0.20 m/s, Micah 2026-12-03); MUST match world2d.V_MAX and navigator._V_MAX
 W_MAX = 2.2
 MOTOR_TAU = 0.12           # this MUST match world2d.Dynamics.motor_tau (the usual value) and MOTOR_TAU_ODO
 

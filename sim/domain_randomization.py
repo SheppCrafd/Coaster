@@ -70,7 +70,11 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "sonar_multipath_prob":    (0.02,  0.12,  "run",   "the chance of a ghost echo: the reading comes out 1.3 to 2.2 times too long (sometimes too short)"),
     "sonar_ring_min_cm":       (3.0,   6.0,   "run",   "the transducer keeps ringing just after a ping (a dead zone); anything closer than this is unreliable"),
     "sonar_spin_hz":           (0.85,  1.20,  "run",   "the head's turn speed (turns per second); MEASURED 0.91 to 1.13 on the real FS90R (it speeds up a little as it warms). Centred on sensors.SONAR_SPIN_HZ"),
+    "sonar_spin_lumpy":        (0.00,  0.25,  "build", "how much the continuous servo's speed varies with the head's angle (cable and gear drag), as a fraction"),
+    "sonar_spin_hitch_prob":   (0.000, 0.004, "run",   "the chance on each step that the head snags and stops for 50-200 ms (about one snag every 5-30 s at the top)"),
     "sonar_spin_wobble":       (0.00,  0.15,  "run",   "how much the time for one turn varies from turn to turn, as a fraction (the continuous-turn servo)"),
+    "encoder_ecc1_deg":        (0.0,   3.0,   "build", "the AS5600 magnet sits off the chip's centre: an angle error that repeats once per turn (degrees, peak)"),
+    "encoder_ecc2_deg":        (0.0,   1.0,   "build", "the same, twice per turn (a tilted magnet or chip; degrees, peak)"),
     "encoder_angle_err_deg":   (0.3,   3.0,   "run",   "the error in the head's angle, from reading the AS5600, wobble in the slip ring, and delay"),
     "sos_temp_scale":          (0.982, 1.018, "build", "how the speed of sound changes with room temperature (10 to 28 C); the HC-SR04 assumes 20 C"),
     "sonar_blind_half_deg":    (2.5,   3.4,   "build", "the sound shadow of the angle-sensor gantry, straight behind (degrees, half-width); the 3D design says 2.92 (see hardware/params.SONAR_BLIND_HALF_DEG and verify_fit)"),
@@ -87,6 +91,9 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "motor_cog_noise":         (0.00,  0.06,  "run",   "ripple in the TT motors' pull: small random changes in speed and heading on each tick"),
     "heading_bias_deg_per_s":  (-0.6,  0.6,   "build", "the constant sideways pull left over AFTER the LEFT_TRIM and RIGHT_TRIM calibration in motors.py"),
     "floor_friction":          (0.55,  1.00,  "world", "grip between the wheels and the floor; set in the world file, and varied between campaigns"),
+    "wheel_imbalance":         (-0.08, 0.08,  "build", "how much stronger the right TT motor is than the left (a fraction); the trims are 1.0, so the live wheel-speed feedback corrects it"),
+    "deadband_imbalance":      (-0.04, 0.04,  "build", "how much stiffer the left gearbox is than the right (power units); one gearbox rubbed on the real robot"),
+    "load_sag":                (0.00,  0.06,  "run",   "how far the pack's voltage (so motor strength) dips while both motors pull full power"),
     "motor_deadband":          (0.20,  0.29,  "build", "the motor power per wheel (0 to 1) below which friction in the TT gearbox swallows the command (measured on the real robot ~0.25-0.30; motors.MIN_MOVING_POWER lifts every moving command above it)"),
     # (There is no turn_stiction or turn_scrub term. A robot with two driven wheels and a free
     #  front caster has no tyre scrub. If the real caster ever shows sticking, add a limited term then.)
@@ -124,6 +131,8 @@ _PINNED = {
     "sonar_half_angle_deg": 14.0, "sonar_absorb_dropout": 0.0,
     "sonar_multipath_prob": 0.0, "sonar_ring_min_cm": 2.0,
     "sonar_spin_hz": 1.0, "sonar_spin_wobble": 0.0, "encoder_angle_err_deg": 0.0,
+    "sonar_spin_lumpy": 0.0, "sonar_spin_hitch_prob": 0.0,
+    "encoder_ecc1_deg": 0.0, "encoder_ecc2_deg": 0.0,
     "sos_temp_scale": 1.0,
     # The blind slice is part of the BUILD, not noise. So the usual shadow stays ON even
     # in the "perfect simulation" baseline (the angle-sensor gantry is physically there in every run).
@@ -132,6 +141,7 @@ _PINNED = {
     "motor_gain": 1.0, "motor_cog_noise": 0.0, "heading_bias_deg_per_s": 0.0,
     "floor_friction": 0.9,
     "motor_deadband": 0.0,
+    "wheel_imbalance": 0.0, "deadband_imbalance": 0.0, "load_sag": 0.0,
     "control_latency_ms": 20.0, "latency_tail_prob": 0.0,
     "sensor_mount_height_m": 0.101, "start_yaw_noise_deg": 0.0, "mass_delta_g": 0.0,
     "lidar_fwd_offset_m": 0.0835, "sonar_fwd_offset_m": 0.0835, "sonar_arm_m": 0.0400,

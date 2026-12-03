@@ -11,7 +11,10 @@ import logging
 import time
 from pathlib import Path
 
-from . import motors as motor_cfg
+try:                       # a plain import (the simulation puts src/robot on its search path)
+    import motors as motor_cfg
+except ImportError:        # an import as a package, on the robot
+    from . import motors as motor_cfg
 
 _LOG = logging.getLogger("robot.motor_feedback")
 
@@ -32,7 +35,9 @@ class MotorFeedbackDrive:
         ki: float = 0.45,
         max_correction: float = 0.18,
         stall_timeout_s: float = 1.0,
+        clock=time.perf_counter,
     ):
+        self._clock = clock        # the simulation passes its own clock (sim/rl/world2d.py)
         self.real = drive
         self.odo = odometry
         self.simulate = bool(getattr(drive, "simulate", False))
@@ -53,7 +58,7 @@ class MotorFeedbackDrive:
         self._stall_since = [None, None]
         self._reverse_since = [None, None]
 
-        now = time.perf_counter()
+        now = self._clock()
         self._last_time = now
         self._last_report = now
         self._yaw_mismatch_since = None
@@ -224,7 +229,7 @@ class MotorFeedbackDrive:
             self.real.stop()
             return
 
-        now = time.perf_counter()
+        now = self._clock()
         dt = _clip(now - self._last_time, 0.005, 0.10)
         self._last_time = now
 
