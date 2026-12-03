@@ -9,7 +9,8 @@ class _NearSensor:
     last_scan_latency_ms = 0.0
 
     def read_stream(self, _dt):
-        return 0.0, 9.0
+        from sensor_timing import RAW_STOP_CM
+        return 0.0, RAW_STOP_CM              # right at the LiDAR's stop distance
 
     def close(self):
         pass
