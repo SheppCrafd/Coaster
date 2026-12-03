@@ -36,7 +36,7 @@ SONAR_MAX_DISTANCE_M = 4.0           # the farthest distance the ultrasonic sens
 SONAR_MIN_VALID_CM = 5.0
 # The last-resort stop, on the robot AND in the simulation: any raw reading this close ends the run
 # (policy_runner.run_policy, sim/rl/eval.py) as "sensor_too_close".
-RAW_STOP_CM = 7.0                # the LiDAR (Micah's choice, 2026-12-02; was 9)
+RAW_STOP_CM = 5.0                # the LiDAR (Micah's choice, 2026-12-02; was 9, then 7)
 RAW_STOP_CM_ULTRASONIC = 3.0     # Micah's choice for the ultrasonic (2026-12-02); below SONAR_MIN_VALID_CM, so in
                                  # practice it never fires: an ultrasonic run ends on the video's collision call
 
