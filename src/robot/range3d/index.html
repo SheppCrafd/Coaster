@@ -223,7 +223,8 @@ function loadRobot(s) {
 const EYE_R = 0.005, EYE_T = 0.0015, PUPIL_R = 0.00325, PUPIL_T = 0.0003;
 const PUPIL_X = EYE_T + 0.0005 + PUPIL_T / 2;   // a real 0.5 mm gap in front of the white: never z-fights
 function addGooglyEyes(parent) {
-  const white = new THREE.MeshStandardMaterial({ color: 0xf7f7f2, roughness: 0.28 });
+  // a little self-light: facing the camera the white is lit edge-on and otherwise reads as grey plastic
+  const white = new THREE.MeshStandardMaterial({ color: 0xf7f7f2, roughness: 0.28, emissive: 0x4a4a46 });
   const black = new THREE.MeshStandardMaterial({ color: 0x08090a, roughness: 0.38,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });   // and pulled toward the camera
   // CylinderGeometry stands along Y; turned a quarter about Z its faces point along +X (forward)
@@ -231,8 +232,10 @@ function addGooglyEyes(parent) {
   const pupilGeometry = new THREE.CylinderGeometry(PUPIL_R, PUPIL_R, PUPIL_T, 24).rotateZ(Math.PI / 2);
   for (const side of [-1, 1]) {
     const eye = new THREE.Group();
-    // +X faces forward; Y=+/-27 mm is midway between the clip edge and body edge.
-    eye.position.set(0.132, side * 0.027, 0.070);
+    // +X faces forward; Y=+/-27 mm is midway between the clip edge and body edge. They sit on the grey
+    // base's front face, which the view model puts at x = 125.4 mm (+Y) / 124.4 mm (-Y) between
+    // z = 49 and 70 mm (the blue module plate starts at 70), so z = 59.5 mm is its middle.
+    eye.position.set(side > 0 ? 0.1254 : 0.1244, side * 0.027, 0.0595);
     const disc = new THREE.Mesh(eyeGeometry, white);
     disc.position.x = EYE_T / 2;                   // its back face on the nose
     eye.add(disc);
