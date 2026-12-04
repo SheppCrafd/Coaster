@@ -45,10 +45,10 @@
   <span id="modes" style="pointer-events:auto; display:none"><button data-s="lidar">lidar</button> <button data-s="ultrasonic">ultrasonic</button>
     &nbsp;<button data-c="new">new eval</button></span>
   <span id="playback" style="pointer-events:auto">
-    <button data-p="replay" title="watch this run again from its start">replay</button>
-    <button data-p="pause" title="freeze the view (the robot keeps going)">pause</button>
-    <button data-p="play" title="carry on from here">play</button>
-    <button data-p="fast" title="catch up faster: 2x, 4x, 8x">fast</button>
+    <button data-p="replay" title="watch this run again from its start (key R)">replay</button>
+    <button data-p="pause" title="freeze the view, the robot keeps going (space)">pause</button>
+    <button data-p="play" title="carry on from here (space)">play</button>
+    <button data-p="fast" title="catch up faster: 2x, 4x, 8x (key F)">fast</button>
     <span id="pb-label">live</span>
   </span>
   <span id="clock">0:00:00 on the clock</span>
@@ -62,9 +62,10 @@
   <div class="row"><span class="k stamp">readings shown</span><span class="v" id="r-n">  --</span></div>
 </div>
 <div id="views">
-  <button data-v="orbit" class="on">orbit</button>
-  <button data-v="follow">follow</button>
-  <button data-v="top">top</button>
+  <button data-v="orbit" class="on" title="the whole course from the side (key 1)">orbit</button>
+  <button data-v="follow" title="ride behind the robot (key 2)">follow</button>
+  <button data-v="top" title="straight down from above (key 3)">top</button>
+  <button data-v="googly" title="stand in front of the robot and look it in the eyes (key 4)">googly</button>
 </div>
 <script type="module">
 import * as THREE from "three";
@@ -307,7 +308,8 @@ function drawBeams(s) {
   if (p) {
     const c = Math.cos(p.yaw), sn = Math.sin(p.yaw);
     const ax = p.x + s.spin_axis_x * c, ay = p.y + s.spin_axis_x * sn, z = s.plane_z;
-    for (const [b, d, age, bx = p.x, by = p.y, byaw = p.yaw] of s.beams) {   // each beam from where the robot was then
+    const beams = s.beams.length > MAXB ? s.beams.slice(-MAXB) : s.beams;   // the buffers hold MAXB: keep the newest
+    for (const [b, d, age, bx = p.x, by = p.y, byaw = p.yaw] of beams) {   // each beam from where the robot was then
       const bcen = s.blind_center_deg ?? 180;
       const blindHere = Math.abs(((b - bcen + 540) % 360) - 180) <= s.blind_half_deg;
       const bc = Math.cos(byaw), bs = Math.sin(byaw);
@@ -465,9 +467,39 @@ function setView(v, s = last) {
   const [L, W] = s.room;
   if (v === "top") { camera.position.set(L / 2, W / 2 - 0.01, 7.5); controls.target.set(L / 2, W / 2, 0); }
   if (v === "orbit") { camera.position.set(L / 2, -3.6, 4.2); controls.target.set(L / 2, W / 2, 0); }
+  if (robot && robot.visible) rideAlong({ x: robot.position.x, y: robot.position.y, yaw: robot.rotation.z });  // jump there now, even paused
   controls.update();
 }
+
+// The two views that move with the robot. "googly" stands 45 cm ahead of its nose, a little above
+// eye level, and looks back at it, so you see what is coming at it and its eyes reacting.
+function rideAlong(at) {
+  const c = Math.cos(at.yaw), sn = Math.sin(at.yaw);
+  if (mode === "follow") {
+    camera.position.set(at.x - 0.9 * c, at.y - 0.9 * sn, 0.55);
+    controls.target.set(at.x + 0.6 * c, at.y + 0.6 * sn, 0.08);
+  }
+  if (mode === "googly") {
+    camera.position.set(at.x + 0.45 * c, at.y + 0.45 * sn, 0.13);
+    controls.target.set(at.x + 0.06 * c, at.y + 0.06 * sn, 0.06);
+  }
+}
 document.querySelectorAll("#views button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.v)));
+
+// ---- keyboard: 1-4 pick a view, space pauses and plays, r replays, f goes faster ----------
+const VIEW_KEYS = { "1": "orbit", "2": "follow", "3": "top", "4": "googly" };
+const pbButton = (k) => document.querySelector(`#playback button[data-p="${k}"]`);
+addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;              // leave browser shortcuts alone
+  if (e.target.closest && e.target.closest("input, textarea, select")) return;
+  const k = e.key.toLowerCase();
+  if (VIEW_KEYS[k]) setView(VIEW_KEYS[k]);
+  else if (k === " ") pbButton(pb.paused ? "play" : "pause").click();
+  else if (k === "r") pbButton("replay").click();
+  else if (k === "f") pbButton("fast").click();
+  else return;
+  e.preventDefault();                                                     // space would otherwise scroll or press a focused button
+});
 
 // ---- the readout -----------------------------------------------------------------------
 const $ = (id) => document.getElementById(id);
@@ -573,11 +605,7 @@ function show(s) {
       robot.visible = true;
       trackWheels(at);
       trackHead(s);
-      if (mode === "follow") {
-        const c = Math.cos(at.yaw), sn = Math.sin(at.yaw);
-        camera.position.set(at.x - 0.9 * c, at.y - 0.9 * sn, 0.55);
-        controls.target.set(at.x + 0.6 * c, at.y + 0.6 * sn, 0.08);
-      }
+      rideAlong(at);
     }                                                    // no position yet on a real robot: keep the last one shown
     readout(s, drawBeams(s));
     drawSeen(s);
