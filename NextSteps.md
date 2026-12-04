@@ -49,8 +49,7 @@ experiment and for the "limitations" part of the write-up.
   the other runs read 76-78 cm. Something was in front of the robot during the check.
 - **The head angle wasn't checked after module swaps.** After the swap to the ultrasonic, the
   head-angle check (`python -m src.robot.sensors --selftest ultrasonic`: a book straight ahead
-  should read about 0°, on the left about +90°) was not repeated. See 4.1. Add it to the swap
-  routine.
+  should read about 0°, on the left about +90°) was not repeated. Add it to the swap routine.
 
 ## 3. LiDAR behaviour to improve
 
@@ -68,21 +67,28 @@ experiment and for the "limitations" part of the write-up.
 
 ## 4. Ultrasonic behaviour to improve
 
-1. **The start-up settles on the wrong place.** In 21/1 and 21/2 the robot sat on the true start,
-   but the start-up search ended near the goal cones at about (2.25, 0.62) both times. Its
-   confidence was 0.00 on every solve, from about 680 readings. A 30 s still scan from the same
-   start on 2026-12-03 solved to within 3 cm, so something changed in between. The main suspect is
-   the head-angle offset after the module swap; this was **not checked**.
-2. **It drives with no confidence.** After the 8 turns the robot drives on its best guess even
+1. **The beam hears the floor.** The transducer sits about 10 cm above the floor and its beam
+   is a cone about ±15° wide, so its lower edge reaches the floor about 0.4-0.8 m away. The floor
+   is the same distance away in every direction, so the readings form full circles around the
+   robot (seen in RANGE 3D on 2026-12-02 and in every session 21 start-up). The LiDAR's thin
+   horizontal beam never touches the floor. The simulation has no floor echo, which is why it
+   predicted 99.5% for the ultrasonic. This is a sim-to-real gap.
+2. **The start-up settles on the wrong place.** In session 21 runs 1-4 the robot sat on the true
+   start, but every start-up search ended near the goal cones at about (2.25, 0.62), with
+   confidence 0.00. A ring of floor echoes at one distance in every direction fits "objects all
+   around me", and the cluster of cones by the goal fits that best. Fixes: tilt the sensor up a
+   few degrees or mount it higher, check in open space that the ring is gone, and add a floor
+   echo to the simulation so that it predicts this.
+3. **It drives with no confidence.** After the 8 turns the robot drives on its best guess even
    when the confidence is 0.00 (21/2 then stalled against an object). Next time, refuse to drive
    below a minimum confidence and keep searching, or end the run as `localization_failed`.
-3. **The wide beam sees few walls.** From the real scan: walls echo only when the head points
+4. **The wide beam sees few walls.** From the real scan: walls echo only when the head points
    almost straight at them, while hollow cones are heard across about ±36° and also bounce off the
    walls (mirror images). From the start, the robot mostly hears cones, so a "cones around me"
    pattern can match the wrong cluster of cones. Next time, find the position from wall distances
    first, or use longer still scans before the first solve. Each 1.6 s start-up sweep collects only
    about 36 readings.
-4. **The head pauses twice per turn**, so readings bunch up at some angles. The solver already
+5. **The head pauses twice per turn**, so readings bunch up at some angles. The solver already
    spreads them out evenly by angle; a smoother servo or a steadier spin speed would help.
 
 ## 5. Robot and Pi
@@ -109,10 +115,8 @@ experiment and for the "limitations" part of the write-up.
 
 ## 6. The RANGE 3D viewer
 
-- **Rings during an ultrasonic start-up.** The viewer draws each reading from the pose the robot
-  currently believes. While the facing estimate swings (21/1: 123°, 98°, 119°, 144° between turns),
-  each echo is redrawn at the same distance but a different angle, and the readings smear into full
-  circles. Add a view of the raw scan in the robot's own frame during start-up, so it is clear what
-  the sensor really sees.
+- **Show the raw scan.** The rings in the viewer are real readings (floor echoes, see 4.1), not a
+  drawing fault. A view of the raw scan in the robot's own frame during start-up would have shown
+  this straight away.
 - **Mark "unsure" more clearly.** At confidence below about 0.1, the robot model could be drawn
   faded, so viewers don't read its position as real.
