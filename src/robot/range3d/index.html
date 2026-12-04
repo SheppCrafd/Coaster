@@ -218,19 +218,26 @@ function loadRobot(s) {
 }
 
 // Two 10 mm adhesive googly eyes sit on the nose, outside the 12 mm-wide front module clip.
-// Their 6.5 mm pupils remain attached to the robot and lag slightly while it moves.
+// Like the real ones they are flat: a white disc 1.5 mm thick, and a loose 6.5 mm black pupil disc
+// that slides on its face and lags slightly while the robot moves.
+const EYE_R = 0.005, EYE_T = 0.0015, PUPIL_R = 0.00325, PUPIL_T = 0.0003;
+const PUPIL_X = EYE_T + 0.0005 + PUPIL_T / 2;   // a real 0.5 mm gap in front of the white: never z-fights
 function addGooglyEyes(parent) {
   const white = new THREE.MeshStandardMaterial({ color: 0xf7f7f2, roughness: 0.28 });
-  const black = new THREE.MeshStandardMaterial({ color: 0x08090a, roughness: 0.38 });
-  const eyeGeometry = new THREE.SphereGeometry(0.005, 20, 14);
-  const pupilGeometry = new THREE.SphereGeometry(0.00325, 16, 12);
+  const black = new THREE.MeshStandardMaterial({ color: 0x08090a, roughness: 0.38,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });   // and pulled toward the camera
+  // CylinderGeometry stands along Y; turned a quarter about Z its faces point along +X (forward)
+  const eyeGeometry = new THREE.CylinderGeometry(EYE_R, EYE_R, EYE_T, 28).rotateZ(Math.PI / 2);
+  const pupilGeometry = new THREE.CylinderGeometry(PUPIL_R, PUPIL_R, PUPIL_T, 24).rotateZ(Math.PI / 2);
   for (const side of [-1, 1]) {
     const eye = new THREE.Group();
     // +X faces forward; Y=+/-27 mm is midway between the clip edge and body edge.
     eye.position.set(0.132, side * 0.027, 0.070);
-    eye.add(new THREE.Mesh(eyeGeometry, white));
+    const disc = new THREE.Mesh(eyeGeometry, white);
+    disc.position.x = EYE_T / 2;                   // its back face on the nose
+    eye.add(disc);
     const pupil = new THREE.Mesh(pupilGeometry, black);
-    pupil.position.set(0.0039, 0, 0);
+    pupil.position.set(PUPIL_X, 0, 0);
     eye.add(pupil); parent.add(eye);
     googlyEyes.push({ pupil, phase: side * 1.7, y: 0, z: 0 });
   }
@@ -248,8 +255,7 @@ function stepGooglyEyes() {
     const targetY = THREE.MathUtils.clamp(-turn * 0.012 + Math.sin(t * 13 + eye.phase) * 0.00045, -0.0013, 0.0013);
     const targetZ = THREE.MathUtils.clamp(-speed * 0.004 + Math.cos(t * 11 + eye.phase) * 0.00045, -0.0013, 0.0013);
     eye.y += (targetY - eye.y) * 0.16; eye.z += (targetZ - eye.z) * 0.16;
-    const x = Math.sqrt(Math.max(0, 0.0039 ** 2 - eye.y ** 2 - eye.z ** 2));
-    eye.pupil.position.set(x, eye.y, eye.z);
+    eye.pupil.position.set(PUPIL_X, eye.y, eye.z);   // slides flat; the 1.3 mm clamp keeps it inside the white
   }
 }
 
