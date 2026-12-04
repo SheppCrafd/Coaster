@@ -11,7 +11,10 @@ run 2) refer to rows in `data/runs.csv`.
   away. The floor is the same distance away in every direction, so the scan shows a ring of
   echoes around the robot. That ring caused every ultrasonic control run to fail (21/1-4): the
   start-up search matched it to the cluster of cones by the goal and ended at about (2.25, 0.62),
-  with confidence 0.00. Tilt the sensor up a few degrees or mount it higher, then check in open
+  with confidence 0.00. The start moved on 2026-12-03 from spot B (0.45, 0.90) to (0.432, 1.575),
+  25 cm from the top wall, a spot chosen by searching in the simulation, which has no floor echo.
+  The earlier ultrasonic practice runs from spot B mostly localized near the right place. Tilt the
+  sensor up a few degrees or mount it higher, then check in open
   space that `python -m src.robot.sensors --selftest ultrasonic` reports no echo in any direction.
 - [ ] **Add the floor echo to the simulation.** The simulation has no floor, which is why it
   predicted 99.5% for the ultrasonic. This is a sim-to-real gap. Model the beam's lower edge
@@ -83,8 +86,8 @@ run 2) refer to rows in `data/runs.csv`.
 - [ ] **Check the wheel speed readings.** The measured wheel speed is often about twice the target
   (target 0.12 m/s, measured 0.25 m/s, at very low power). Check the encoder counts and the speed
   controller against a timed 1 m drive.
-- [ ] **Set the Pi's clock.** The logs ran about 3 h behind real time. Set the time zone and turn
-  on network time.
+- [ ] **Set the Pi's time zone.** The Pi runs on US Pacific time, so its logs read 3 h behind the
+  laptop's Eastern time. Set it with `sudo timedatectl set-timezone America/New_York`.
 
 ## RANGE 3D viewer
 
