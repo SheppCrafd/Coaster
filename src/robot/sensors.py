@@ -65,7 +65,7 @@ STREAM_SWEEP_DPS = 450.0     # the speed of the pretend single beam, in degrees 
 # same angles. hardware/verify_fit.py checks that SONAR_BLIND_HALF_DEG equals the shadow in
 # the 3D design, and that this file and the simulation use the same value.
 # Ultrasonic: the AS5600 gantry blocks the view. LiDAR: the place where the LD19's ribbon cable leaves it.
-SONAR_BLIND_HALF_DEG = 2.92
+SONAR_BLIND_HALF_DEG = 2.74
 SONAR_BLIND_CENTER_DEG = 180.0      # straight behind, in the raw AS5600 frame (the head relative to the base)
 LIDAR_BLIND_HALF_DEG = 0.0
 LIDAR_BLIND_CENTER_DEG = 180.0

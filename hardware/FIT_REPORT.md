@@ -1,6 +1,6 @@
 # Fit verification report
 
-**149/149 checks passed** (ALL PASS)
+**156/156 checks passed** (ALL PASS)
 
 | ok | check | detail |
 |:--:|---|---|
@@ -18,7 +18,7 @@
 | PASS | [undertray] fits the 250 mm bed | 22 x 92 x 167 mm |
 | PASS | [driver_tray] one watertight solid | watertight=True, 1 bodies |
 | PASS | [driver_tray] sits on the bed (z min = 0) | z min 0.00 |
-| PASS | [driver_tray] fits the 250 mm bed | 12 x 53 x 54 mm |
+| PASS | [driver_tray] fits the 250 mm bed | 18 x 53 x 54 mm |
 | PASS | [us_base] one watertight solid | watertight=True, 1 bodies |
 | PASS | [us_base] sits on the bed (z min = 0) | z min 0.00 |
 | PASS | [us_base] fits the 250 mm bed | 32 x 95 x 104 mm |
@@ -36,7 +36,7 @@
 | PASS | [us_pinion] fits the 250 mm bed | 4 x 29 x 29 mm |
 | PASS | [us_extender] one watertight solid | watertight=True, 1 bodies |
 | PASS | [us_extender] sits on the bed (z min = 0) | z min 0.00 |
-| PASS | [us_extender] fits the 250 mm bed | 11 x 43 x 49 mm |
+| PASS | [us_extender] fits the 250 mm bed | 11 x 26 x 48 mm |
 | PASS | [lidar_base] one watertight solid | watertight=True, 1 bodies |
 | PASS | [lidar_base] sits on the bed (z min = 0) | z min 0.00 |
 | PASS | [lidar_base] fits the 250 mm bed | 19 x 95 x 104 mm |
@@ -74,6 +74,11 @@
 | PASS | CAD us_can_cc == params | CAD 26.0 vs params 26.0 |
 | PASS | CAD us_can_d == params | CAD 16.0 vs params 16.0 |
 | PASS | CAD SONAR_SWEPT_R == params | CAD 45.1774 vs params 45.17742799230607 |
+| PASS | CAD EXT_SWEPT_R == params | CAD 50.1667 vs params 50.166695227938646 |
+| PASS | CAD EXT_TILT == params | CAD 15.0 vs params 15.0 |
+| PASS | CAD EXT_XF == params | CAD 36.0 vs params 36.0 |
+| PASS | CAD EXT_ZF == params | CAD 96.5 vs params 96.5 |
+| PASS | CAD EXT_BEAM_Z == params | CAD 109.265 vs params 109.26508680412094 |
 | PASS | CAD MOD_Z0 == params | CAD 70.0 vs params 70.0 |
 | PASS | CAD ROOF_Z1 == params | CAD 95.5 vs params 95.5 |
 | PASS | CAD BODY_X0 == params | CAD -73.5 vs params -73.5 |
@@ -85,14 +90,16 @@
 | PASS | LiDAR build: no printed parts pass through each other | clear |
 | PASS | LiDAR build: no printed part runs into the kit or a part you buy | clear |
 | PASS | LiDAR build: the parts you buy have room, clear of each other and of the kit | clear |
+| PASS | with us_extender, the cans pass the plate's front edge by no more than 4 mm (accepted) | 3.67 mm past x = 130.0 |
 | PASS | nothing reaches past the edge of the clear plate (seen from above) | all inside |
 | PASS | the turning head and the small gear clear everything through 360 deg | clear at every 5 deg |
-| PASS | SONAR_SWEPT_R == the transducer can rim, and covers the printed head parts | can rim 45.18 mm, printed parts 42.72 mm, params 45.18 mm |
+| PASS | SONAR_SWEPT_R_HEAD == the transducer can rim, and covers the printed head parts | can rim 45.18 mm, printed parts 42.72 mm, params 45.18 mm |
+| PASS | SONAR_SWEPT_R (us_extender fitted) covers the head without it | 50.17 >= 45.18 mm (verify_us_extender.py checks the extender itself) |
 | PASS | the head's lowest point == SONAR_HEAD_Z0 | 90.20 vs 90.2 |
 | PASS | LD19 window at SENSOR_PLANE_Z (seat + optic height) | seat 73.00 + 28.0 = 101.00 |
 | PASS | LiDAR build: nothing but the LD19 reaches the band the sensors see | all below z 96 |
 | PASS | ultrasonic build: only the head, its stub and the angle-sensor gantry reach the band | clear |
-| PASS | ultrasonic blind slice (ray-cast) == params.SONAR_BLIND_HALF_DEG | 2.92 deg half-angle centred at 180.00 vs 2.92 at 180.0 |
+| PASS | ultrasonic blind slice (ray-cast) == params.SONAR_BLIND_HALF_DEG | 2.74 deg half-angle centred at 180.00 vs 2.74 at 180.0 |
 | PASS | [body] inside the collision outline at every height (lowest 49.0) | 0.0 mm^2 outside |
 | PASS | [roof] inside the collision outline at every height (lowest 91.0) | 0.0 mm^2 outside |
 | PASS | [undertray] inside the collision outline at every height (lowest 23.5) | 0.0 mm^2 outside |
@@ -128,9 +135,9 @@
 | PASS | footprint WHEEL_LEFT == params | (0.0, 0.066, 0.035, 0.0125) vs (0.0, 0.066, 0.035, 0.0125) |
 | PASS | footprint WHEEL_RIGHT == params | (0.0, -0.066, 0.035, 0.0125) vs (0.0, -0.066, 0.035, 0.0125) |
 | PASS | footprint CASTER == params | (0.113, 0.0, 0.028, 0.0) vs (0.113, 0.0, 0.028, 0.0) |
-| PASS | footprint sonar head == params | (0.0835, 0.04518, 0.0902) vs (0.0835, 0.04518, 0.0902) |
-| PASS | sim/domain_randomization.py sonar blind half-angle == params (2.92) | found [2.92] |
-| PASS | src/robot/sensors.py sonar blind half-angle == params (2.92) | found [2.92] |
+| PASS | footprint sonar head == params | (0.0835, 0.05017, 0.0902) vs (0.0835, 0.05017, 0.0902) |
+| PASS | sim/domain_randomization.py sonar blind half-angle == params (2.74) | found [2.74] |
+| PASS | src/robot/sensors.py sonar blind half-angle == params (2.74) | found [2.74] |
 | PASS | randomised blind half-angle range brackets params | "sonar_blind_half_deg":    (2.5,   3.4 |
 | PASS | sim pinned sensor_mount_height_m == params (0.1010 m) | found [0.101] |
 | PASS | sim randomised sensor_mount_height_m range is centred on params (within 0.5 mm) | "sensor_mount_height_m":   (0.096, 0.106 |
@@ -138,10 +145,10 @@
 | PASS | sim randomised lidar_fwd_offset_m range is centred on params (within 0.5 mm) | "lidar_fwd_offset_m":      (0.0785, 0.0885 |
 | PASS | sim pinned sonar_fwd_offset_m == params (0.0835 m) | found [0.0835] |
 | PASS | sim randomised sonar_fwd_offset_m range is centred on params (within 0.5 mm) | "sonar_fwd_offset_m":      (0.0785, 0.0885 |
-| PASS | sim pinned sonar_arm_m == params (0.0400 m) | found [0.04] |
-| PASS | sim randomised sonar_arm_m range is centred on params (within 0.5 mm) | "sonar_arm_m":             (0.037, 0.043 |
-| PASS | sim/rl/env.py fixed sensor offsets == params | forward [0.0835, 0.0835], arm [0.04] |
-| PASS | src/robot/obs_spec.py sensor offsets == params | {'LIDAR_FWD_M': 0.0835, 'SONAR_FWD_M': 0.0835, 'SONAR_ARM_M': 0.04} |
+| PASS | sim pinned sonar_arm_m == params (0.0450 m) | found [0.045] |
+| PASS | sim randomised sonar_arm_m range is centred on params (within 0.5 mm) | "sonar_arm_m":             (0.042, 0.048 |
+| PASS | sim/rl/env.py fixed sensor offsets == params | forward [0.0835, 0.0835], arm [0.045] |
+| PASS | src/robot/obs_spec.py sensor offsets == params | {'LIDAR_FWD_M': 0.0835, 'SONAR_FWD_M': 0.0835, 'SONAR_ARM_M': 0.045} |
 | PASS | sim SCAN_PLANE_M == params SENSOR_PLANE_Z | SCAN_PLANE_M = 0.101 |
 | PASS | sim cone taper == params CONE_TOP_D / CONE_BASE_D | CONE_TOP_RATIO = 30.0 / 101.6 |
 | PASS | calibration.json ENC_CPR == params ENC_COUNTS_PER_WHEEL_REV | calibration 604.1 vs params 604.1 |
@@ -150,8 +157,8 @@
 | PASS | src/robot/motors.py wheel base == params TRACK_WIDTH | found [0.132] vs 0.132 |
 | PASS | sim/rl/world2d.py wheel base == params TRACK_WIDTH | found [0.132] vs 0.132 |
 | PASS | sim/rl/world2d.py wheel base == params TRACK_WIDTH | found [0.132] vs 0.132 |
-| PASS | the LiDAR module's weight box can take enough nuts to match the ultrasonic module (within the 10 g the sim allows) | at 60% plastic: ultrasonic 114 g, LiDAR 89 g; at 100% plastic: ultrasonic 160 g, LiDAR 115 g; the box takes up to 52 g of M3 nuts (planned fill 26 g) |
-| PASS | ultrasonic build: the caster stays down at the simulation's hardest start (2.5 m/s^2) | 60%: 813 g, centre of mass X 16.1 Y -1.1 Z 57.1 mm, caster lifts above 2.77 m/s^2; 100%: 931 g, centre of mass X 18.1 Y -0.9 Z 59.3 mm, caster lifts above 2.99 m/s^2 (estimated from the part weights in verify_fit.py) |
+| PASS | the LiDAR module's weight box can take enough nuts to match the ultrasonic module (within the 10 g the sim allows) | at 60% plastic: ultrasonic 113 g, LiDAR 89 g; at 100% plastic: ultrasonic 160 g, LiDAR 115 g; the box takes up to 52 g of M3 nuts (planned fill 26 g) |
+| PASS | ultrasonic build: the caster stays down at the simulation's hardest start (2.5 m/s^2) | 60%: 812 g, centre of mass X 16.1 Y -1.1 Z 57.1 mm, caster lifts above 2.77 m/s^2; 100%: 931 g, centre of mass X 18.0 Y -0.9 Z 59.3 mm, caster lifts above 2.99 m/s^2 (estimated from the part weights in verify_fit.py) |
 | PASS | LiDAR build: the caster stays down at the simulation's hardest start (2.5 m/s^2) | 60%: 824 g, centre of mass X 14.7 Y -1.0 Z 56.3 mm, caster lifts above 2.56 m/s^2; 100%: 942 g, centre of mass X 15.7 Y -0.9 Z 57.9 mm, caster lifts above 2.66 m/s^2 (estimated from the part weights in verify_fit.py) |
 
 ## Printed parts
@@ -163,14 +170,14 @@ Every part prints in the orientation it is exported in, without supports.
 | fit_test | 84 x 64 x 17 | 18.4 cm³ | 22.9 g |
 | body | 202 x 96 x 44 | 95.4 cm³ | 118.3 g |
 | roof | 98 x 96 x 4 | 21.4 cm³ | 26.5 g |
-| undertray | 167 x 92 x 22 | 19.8 cm³ | 24.5 g |
-| driver_tray | 53 x 54 x 12 | 3.5 cm³ | 4.4 g |
+| undertray | 167 x 92 x 22 | 23.4 cm³ | 29.1 g |
+| driver_tray | 53 x 54 x 18 | 4.4 cm³ | 5.4 g |
 | us_base | 104 x 95 x 32 | 45.3 cm³ | 56.2 g |
-| us_gantry | 72 x 68 x 22 | 11.4 cm³ | 14.2 g |
+| us_gantry | 72 x 68 x 22 | 11.0 cm³ | 13.6 g |
 | us_rotor | 40 x 40 x 48 | 15.8 cm³ | 19.6 g |
 | us_head | 69 x 49 x 24 | 20.2 cm³ | 25.0 g |
 | us_pinion | 29 x 29 x 4 | 1.2 cm³ | 1.5 g |
-| us_extender | 11 x 49 x 43 | 2.2 cm³ | 2.7 g |
+| us_extender | 11 x 48 x 26 | 2.9 cm³ | 3.6 g |
 | lidar_base | 104 x 95 x 19 | 48.7 cm³ | 60.4 g |
 | lidar_lid | 31 x 61 x 2 | 3.6 cm³ | 4.5 g |
 | cone | 102 x 102 x 229 | 36.4 cm³ | 45.1 g |

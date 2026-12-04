@@ -366,7 +366,7 @@ class AvoidEnv(gym.Env):
                               sweep_dps=cfg.sonar_spin_hz * 360.0,
                               max_range_m=4.0,               # the HC-SR04's reliable limit (the same as the 395 cm cut-off in sensors.py)
                               fwd_offset_m=0.0835 if z else cfg.sonar_fwd_offset_m,
-                              arm_m=0.0400 if z else cfg.sonar_arm_m,
+                              arm_m=0.0450 if z else cfg.sonar_arm_m,
                               sweep_wobble=0.0 if z else cfg.sonar_spin_wobble,
                               sweep_lumpy=0.0 if z else cfg.sonar_spin_lumpy,
                               sweep_lumpy_phase_deg=r.uniform(-180.0, 180.0),

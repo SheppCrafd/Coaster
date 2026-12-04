@@ -35,7 +35,7 @@ WALL_H_M = 0.30                   # the paper walls' height (change it to your p
 # Where the sensors sit on the robot (hardware/params.py), in metres from the middle of the driven axle
 SPIN_AXIS_X_M = 0.0835
 SENSOR_PLANE_M = 0.101
-SONAR_ARM_M = 0.040
+SONAR_ARM_M = 0.045
 ROOF_BOX_M = (-0.0735, 0.024, 0.0478)   # the raised rear roof: x from, x to, half width (hardware/params.py)
 
 FILES = {   # the only paths served, so nothing else on the Pi can be read through this page

@@ -113,23 +113,38 @@ GOOGLY_EYE_DIAMETER = 10.0       # mm, adhesive accessory on each side of the fr
 GOOGLY_PUPIL_DIAMETER = 6.5      # mm, free-moving pupil inside each eye
 GOOGLY_EYE_CENTER_Y = 27.0       # mm, midpoint between the front clip edge and body edge
 GOOGLY_EYE_CENTER_Z = 70.0       # mm, centred on the module-plate level
-SONAR_ARM_RADIUS = 40.0  # the distance from the spin axis to the faces of the HC-SR04's transducers
+ORBIT_R_HEAD = 40.0      # in the head's own board channel: the spin axis to the faces of the HC-SR04's transducers
+# The HC-SR04 runs in us_extender (sensorbot.scad, 2026-12-04): an upside-down V that clips into the head's channel
+# and holds the board tilted EXT_TILT_DEG up, in front of the channel, so its beam stops hearing the floor.
+EXT_TILT_DEG = 15.0      # how far the board leans back
+EXT_XF, EXT_ZF = 36.0, 96.5   # the board's front-bottom edge: from the spin axis, and its height
 
 HCSR04_PCB_L, HCSR04_PCB_W = 45.0, 20.0
 HCSR04_CAN_D     = 16.0
 HCSR04_CAN_H     = 12.0  # how far a transducer "can" sticks out from the board's front face
 HCSR04_CAN_PITCH = 26.0  # the distance between the centres of the two cans
-HCSR04_BOARD_FRONT_R = SONAR_ARM_RADIUS - HCSR04_CAN_H   # 28.0: the distance from the spin axis to the board's front face
-# The outermost point of the turning head is the front rim of a can:
-SONAR_SWEPT_R = ((HCSR04_BOARD_FRONT_R + HCSR04_CAN_H) ** 2
-                 + (HCSR04_CAN_PITCH / 2 + HCSR04_CAN_D / 2) ** 2) ** 0.5    # 45.18
+HCSR04_CAN_Z    = 10.0  # the cans' centre line, up the board from its bottom edge
+HCSR04_BOARD_FRONT_R = ORBIT_R_HEAD - HCSR04_CAN_H   # 28.0: the spin axis to the board's front face, in the head's channel
+# Without the extender, the outermost point of the turning head is the front rim of a can:
+SONAR_SWEPT_R_HEAD = ((HCSR04_BOARD_FRONT_R + HCSR04_CAN_H) ** 2
+                      + (HCSR04_CAN_PITCH / 2 + HCSR04_CAN_D / 2) ** 2) ** 0.5    # 45.18
+_EA = math.radians(EXT_TILT_DEG)
+# In the extender: where the ping starts (the cans' front faces, seen from above), and the circle the cans sweep
+# (the bottom of each front rim swings out with the tilt). EXT_SWEPT_R in sensorbot.scad.
+SONAR_ARM_RADIUS = round(EXT_XF + HCSR04_CAN_H * math.cos(_EA) - HCSR04_CAN_Z * math.sin(_EA), 1)   # 45.0 (45.003)
+SONAR_SWEPT_R = max(math.hypot(EXT_XF + HCSR04_CAN_H * math.cos(_EA)
+                               - (HCSR04_CAN_Z + HCSR04_CAN_D / 2 * math.sin(math.radians(p))) * math.sin(_EA),
+                               HCSR04_CAN_PITCH / 2 + HCSR04_CAN_D / 2 * math.cos(math.radians(p)))
+                    for p in range(360))    # 50.17
+SONAR_BEAM_Z = EXT_ZF + HCSR04_CAN_H * math.sin(_EA) + HCSR04_CAN_Z * math.cos(_EA)    # 109.3: the sound axis's height
 SONAR_HEAD_Z0 = 90.2     # the lowest point of the turning head (Z_HEAD0 in sensorbot.scad)
 
 # The blind slice: the slice behind the ultrasonic head that is blocked by the neck of the
 # angle-sensor gantry. verify_fit.py measures it on the finished parts by casting rays. The code
-# in src/robot/sensors.py and the simulation blank out the same slice.
+# in src/robot/sensors.py and the simulation blank out the same slice. (2.92 before the neck was set
+# back for us_extender; it lies inside the shared rear blind arc either way.)
 SONAR_BLIND_CENTER_DEG = 180.0
-SONAR_BLIND_HALF_DEG   = 2.92
+SONAR_BLIND_HALF_DEG   = 2.74
 LIDAR_BLIND_HALF_DEG   = 0.0
 
 LIDAR_BODY_L = LIDAR_BODY_W = 38.59     # (from the DATASHEET) the LD19

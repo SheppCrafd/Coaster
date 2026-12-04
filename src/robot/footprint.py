@@ -70,9 +70,10 @@ RECTS = tuple(b[:4] for b in BOXES) + WHEELS
 # The caster: the circle its fork sweeps around the swivel axis, down to the floor
 CASTER = (0.113, 0.0, 0.028, 0.0)                 # (centre_x, centre_y, radius, z0)
 # The ultrasonic module: the spin axis (params SPIN_AXIS_X), the radius it sweeps
-# (params SONAR_SWEPT_R, the front rim of a sound transducer), and the lowest point of the head
+# (params SONAR_SWEPT_R, the front rim of a sound transducer, with the board in us_extender), and the lowest point
+# of the head
 SONAR_AXIS_X = 0.0835
-SONAR_SWEPT_R = 0.04518
+SONAR_SWEPT_R = 0.050167
 SONAR_HEAD_Z0 = 0.0902
 
 

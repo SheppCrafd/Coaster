@@ -87,7 +87,7 @@ VALUES = ["plate_top", "plate_t", "x_front", "x_rear", "half_w", "track", "wheel
           "CG_Z0", "L298_Z0", "l298_h", "POST_X0", "POST_X1", "NECK_W", "NECK_Z0", "NECK_Z1",
           "CW_X0", "CW_X1", "CW_HW", "BAL_M3", "BAL_M25", "NUT_G", "NUT25_G", "BAL_COLS",
           "BAL_ROWS", "BAL_N", "PIN_TOP", "SK_HSG0", "dp_pin", "BODY_X0", "BODY_IN", "REAR_X1",
-          "EXT_TILT", "EXT_ZF"]
+          "EXT_TILT", "EXT_ZF", "EXT_XF", "EXT_SWEPT_R", "EXT_BEAM_Z", "NECK_X1"]
 
 
 def openscad() -> str:

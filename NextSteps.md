@@ -13,8 +13,12 @@ run 2) refer to rows in `data/runs.csv`.
   start-up search matched it to the cluster of cones by the goal and ended at about (2.25, 0.62),
   with confidence 0.00. The start moved on 2026-12-03 from spot B (0.45, 0.90) to (0.432, 1.575),
   25 cm from the top wall, a spot chosen by searching in the simulation, which has no floor echo.
-  The earlier ultrasonic practice runs from spot B mostly localized near the right place. Tilt the
-  sensor up a few degrees or mount it higher, then check in open
+  The earlier ultrasonic practice runs from spot B mostly localized near the right place. The fix
+  is designed but not yet tested on the robot: `hardware/stl/us_extender.stl`, an upside-down V that
+  clips into the head and holds the board tilted 15° up (`python hardware/verify_us_extender.py`
+  checks it). It needs the reprinted `us_gantry.stl`, whose neck is set back 3 mm so the cans clear
+  it, and the branch `us-extender-v`, whose robot code and sim use the new sensor position (arm
+  45 mm, swept circle 50.2 mm). Print both, fit them, then check in open
   space that `python -m src.robot.sensors --selftest ultrasonic` reports no echo in any direction.
 - [ ] **Add the floor echo to the simulation.** The simulation has no floor, which is why it
   predicted 99.5% for the ultrasonic. This is a sim-to-real gap. Model the beam's lower edge

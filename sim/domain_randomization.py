@@ -77,7 +77,7 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "encoder_ecc2_deg":        (0.0,   1.0,   "build", "the same, twice per turn (a tilted magnet or chip; degrees, peak)"),
     "encoder_angle_err_deg":   (0.3,   3.0,   "run",   "the error in the head's angle, from reading the AS5600, wobble in the slip ring, and delay"),
     "sos_temp_scale":          (0.982, 1.018, "build", "how the speed of sound changes with room temperature (10 to 28 C); the HC-SR04 assumes 20 C"),
-    "sonar_blind_half_deg":    (2.5,   3.4,   "build", "the sound shadow of the angle-sensor gantry, straight behind (degrees, half-width); the 3D design says 2.92 (see hardware/params.SONAR_BLIND_HALF_DEG and verify_fit)"),
+    "sonar_blind_half_deg":    (2.5,   3.4,   "build", "the sound shadow of the angle-sensor gantry, straight behind (degrees, half-width); the 3D design says 2.74 (see hardware/params.SONAR_BLIND_HALF_DEG and verify_fit)"),
 
     # ---- the part of its own mount the LiDAR sees ----
     "lidar_blind_half_deg":    (0.0,   3.0,   "build", "the small blind slice where the LD19's cable leaves it (degrees, half-width)"),
@@ -107,7 +107,7 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "sensor_mount_height_m":   (0.096, 0.106, "build", "the real height of the sensor level (metres); the usual value is 0.101, and it varies with printing and assembly"),
     "lidar_fwd_offset_m":      (0.0785, 0.0885, "build", "how far ahead of the driven axle the LiDAR scan starts (FRONT_MOUNT_CENTER_X = 83.5 mm; MEASURE this)"),
     "sonar_fwd_offset_m":      (0.0785, 0.0885, "build", "how far ahead of the driven axle the ultrasonic head's spin axis is. It uses the same front mount as the LiDAR (FRONT_MOUNT_CENTER_X = 83.5 mm)"),
-    "sonar_arm_m":             (0.037, 0.043, "build", "how far the HC-SR04 transducer is from the spin axis (SONAR_ARM_RADIUS = 40.0 mm). The ping starts from a point that travels round this circle"),
+    "sonar_arm_m":             (0.042, 0.048, "build", "how far the HC-SR04 transducer is from the spin axis (SONAR_ARM_RADIUS = 45.0 mm, in us_extender). The ping starts from a point that travels round this circle"),
     "start_yaw_noise_deg":     (0.0,   2.0,   "run",   "the error in the start direction when the robot is put down (degrees)"),
     "mass_delta_g":            (-10.0, 10.0,  "build", "the leftover weight difference between the LiDAR build and the ultrasonic build, within the +-10 g limit"),
 
@@ -136,7 +136,7 @@ _PINNED = {
     "sos_temp_scale": 1.0,
     # The blind slice is part of the BUILD, not noise. So the usual shadow stays ON even
     # in the "perfect simulation" baseline (the angle-sensor gantry is physically there in every run).
-    "sonar_blind_half_deg": 2.92, "lidar_blind_half_deg": 0.0,
+    "sonar_blind_half_deg": 2.74, "lidar_blind_half_deg": 0.0,
     "vib_range_noise_m": 0.0, "vib_angle_noise_deg": 0.0,
     "motor_gain": 1.0, "motor_cog_noise": 0.0, "heading_bias_deg_per_s": 0.0,
     "floor_friction": 0.9,
@@ -144,7 +144,7 @@ _PINNED = {
     "wheel_imbalance": 0.0, "deadband_imbalance": 0.0, "load_sag": 0.0,
     "control_latency_ms": 20.0, "latency_tail_prob": 0.0,
     "sensor_mount_height_m": 0.101, "start_yaw_noise_deg": 0.0, "mass_delta_g": 0.0,
-    "lidar_fwd_offset_m": 0.0835, "sonar_fwd_offset_m": 0.0835, "sonar_arm_m": 0.0400,
+    "lidar_fwd_offset_m": 0.0835, "sonar_fwd_offset_m": 0.0835, "sonar_arm_m": 0.0450,
     "obstacle_pos_noise_m": 0.0, "obstacle_yaw_noise_deg": 0.0,
     "venue_wall_setback_m": 0.0,
     "drift_battery": 0.0, "drift_friction": 0.0,

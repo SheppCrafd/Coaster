@@ -162,10 +162,11 @@ def main() -> None:
                       ("track", P.TRACK_WIDTH), ("wheel_d", P.WHEEL_DIAMETER), ("wheel_w", P.WHEEL_WIDTH),
                       ("caster_r", P.CASTER_SWEEP_R), ("motor_x0", P.MOTOR_X0), ("motor_x1", P.MOTOR_X1),
                       ("motor_in_y", P.MOTOR_IN_Y), ("motor_z0", P.MOTOR_Z0),
-                      ("Z_PLANE", P.SENSOR_PLANE_Z), ("AXIS_X", P.SPIN_AXIS_X), ("ORBIT_R", P.SONAR_ARM_RADIUS),
+                      ("Z_PLANE", P.SENSOR_PLANE_Z), ("AXIS_X", P.SPIN_AXIS_X), ("ORBIT_R", P.ORBIT_R_HEAD),
                       ("Z_HEAD0", P.SONAR_HEAD_Z0), ("HC_PF", P.HCSR04_BOARD_FRONT_R),
                       ("us_can_h", P.HCSR04_CAN_H), ("us_can_cc", P.HCSR04_CAN_PITCH), ("us_can_d", P.HCSR04_CAN_D),
-                      ("SONAR_SWEPT_R", P.SONAR_SWEPT_R), ("MOD_Z0", P.MODULE_PLATE_Z), ("ROOF_Z1", P.ROOF_TOP_Z),
+                      ("SONAR_SWEPT_R", P.SONAR_SWEPT_R_HEAD), ("EXT_SWEPT_R", P.SONAR_SWEPT_R), ("EXT_TILT", P.EXT_TILT_DEG),
+                      ("EXT_XF", P.EXT_XF), ("EXT_ZF", P.EXT_ZF), ("EXT_BEAM_Z", P.SONAR_BEAM_Z), ("MOD_Z0", P.MODULE_PLATE_Z), ("ROOF_Z1", P.ROOF_TOP_Z),
                       ("BODY_X0", P.BODY_X0)]:
         check(f"CAD {key} == params", close(cad[key], want, 1e-3), f"CAD {cad[key]} vs params {want}")   # (OpenSCAD prints 6 digits)
     check("the caster's position: params (the ruler) is within 0.5 of the plate model (the photos)",
@@ -221,10 +222,15 @@ def main() -> None:
         a = plan(kit[k]).difference(edge).area
         if a > 0.5:
             over.append(f"{k} ({a:.1f} mm^2)")
-    head = Point(cad["AXIS_X"], 0).buffer(P.SONAR_SWEPT_R, 256)
+    head = Point(cad["AXIS_X"], 0).buffer(P.SONAR_SWEPT_R_HEAD, 256)
     a = head.difference(edge).area
     if a > 0.5:
         over.append(f"the ultrasonic head's swept circle ({a:.1f} mm^2)")
+    # Accepted 2026-12-04: with us_extender fitted, the cans' circle passes the plate's front edge. Reported, and
+    # held to what was accepted (4 mm), so it can't grow unnoticed.
+    ext_over = cad["AXIS_X"] + P.SONAR_SWEPT_R - P.PLATE_X1
+    check("with us_extender, the cans pass the plate's front edge by no more than 4 mm (accepted)", ext_over <= 4.0,
+          f"{ext_over:.2f} mm past x = {P.PLATE_X1}")
     check("nothing reaches past the edge of the clear plate (seen from above)", not over, ", ".join(over) or "all inside")
 
     # ---- 5. the head through a full turn ------------------------------------ #
@@ -249,9 +255,11 @@ def main() -> None:
           "; ".join(sorted(set(hits))[:4]) or "clear at every 5 deg")
     swept = max(float(np.hypot(asm[p].vertices[:, 0] - ax, asm[p].vertices[:, 1]).max()) for p in US_ROTOR)
     can_r = math.hypot(cad["HC_PF"] + cad["us_can_h"], cad["us_can_cc"] / 2 + cad["us_can_d"] / 2)
-    check("SONAR_SWEPT_R == the transducer can rim, and covers the printed head parts",
-          close(P.SONAR_SWEPT_R, can_r, 0.01) and swept <= P.SONAR_SWEPT_R,
-          f"can rim {can_r:.2f} mm, printed parts {swept:.2f} mm, params {P.SONAR_SWEPT_R:.2f} mm")
+    check("SONAR_SWEPT_R_HEAD == the transducer can rim, and covers the printed head parts",
+          close(P.SONAR_SWEPT_R_HEAD, can_r, 0.01) and swept <= P.SONAR_SWEPT_R_HEAD,
+          f"can rim {can_r:.2f} mm, printed parts {swept:.2f} mm, params {P.SONAR_SWEPT_R_HEAD:.2f} mm")
+    check("SONAR_SWEPT_R (us_extender fitted) covers the head without it", P.SONAR_SWEPT_R >= P.SONAR_SWEPT_R_HEAD,
+          f"{P.SONAR_SWEPT_R:.2f} >= {P.SONAR_SWEPT_R_HEAD:.2f} mm (verify_us_extender.py checks the extender itself)")
     head_z0 = min(float(asm[p].bounds[0][2]) for p in US_ROTOR if p != "us_rotor")
     check("the head's lowest point == SONAR_HEAD_Z0", close(head_z0, P.SONAR_HEAD_Z0), f"{head_z0:.2f} vs {P.SONAR_HEAD_Z0}")
 

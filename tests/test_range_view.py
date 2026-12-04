@@ -23,7 +23,7 @@ class RangeViewTests(unittest.TestCase):
         self.assertEqual(s["pose"]["x"], 1.0)
         self.assertEqual([b[:2] for b in s["beams"]], [[30.0, 0.55], [-90.0, None]])
         self.assertEqual(len(s["cones"]), 14)
-        self.assertEqual(s["arm"], 0.04)
+        self.assertEqual(s["arm"], 0.045)   # the HC-SR04 in us_extender
         self.assertEqual(s["blind_half_deg"], sensors.FOV_BLIND_HALF_DEG)
         self.assertEqual(s["cmd"], (0.2, -0.4))
         self.assertEqual(s["map_dots"], [(1.1, 2.1, 2)])
