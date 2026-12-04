@@ -1,11 +1,12 @@
 """
-build_us_extender.py -- a thin slot-on extender that holds the HC-SR04 tilted up, on top of the printed us_head.
+verify_us_extender.py -- checks us_extender (sensorbot.scad), the slot-on piece that holds the HC-SR04 tilted up.
 
-    python hardware/build_us_extender.py [--deg 15]
+    python hardware/build_stl.py              # makes it, with every other part
+    python hardware/verify_us_extender.py
 
-Why: the HC-SR04 sits about 10 cm above the floor and its beam is about +/-15 deg wide, so it hears the floor at the
-same range in every direction (the "rings" in the start-up scans). Tilting the board back by about the beam's
-half-width lifts the bottom of the beam off the floor.
+Why the part exists: the HC-SR04 sits about 10 cm above the floor and its beam is about +/-15 deg wide, so it hears the
+floor at the same range in every direction (the "rings" in the start-up scans). Tilting the board back by about the
+beam's half-width lifts the bottom of the beam off the floor.
 
 How it fits:
   * The bottom is a tongue shaped like the HC-SR04's board. It slides down into the head's 1.9 mm board channel and
@@ -24,14 +25,16 @@ Printing: upright, the tongue's bottom edge on the bed (use a brim: it stands on
 underside is at 45 deg or steeper, so it needs no supports, and the bed edge is chamfered 0.4 mm against
 elephant's foot.
 
-It writes hardware/stl/us_extender_tilt<deg>.stl and checks the fit against the real meshes of the head, the rotor
-and the gantry (hardware/build/assembled/*.stl, which build_stl.py makes from sensorbot.scad).
+It reads the extender exactly as OpenSCAD made it (hardware/build/assembled/us_extender.stl and
+hardware/stl/us_extender.stl) and checks it against the real meshes of the head, the rotor and the gantry, and against
+the board as build_stl's b_hcsr04 draws it. The numbers below must match the EXT_ values in sensorbot.scad.
 """
 
 from __future__ import annotations
 
-import argparse
+import json
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -40,6 +43,7 @@ from manifold3d import Manifold, Mesh
 
 HW = Path(__file__).resolve().parent
 ASM = HW / "build" / "assembled"
+VALUES = HW / "build" / "cad_values.json"
 AXIS_X = 83.5
 
 # ---- the head's board carrier, in the head's own frame (x along the beam from the spin axis), from sensorbot.scad ----
@@ -88,12 +92,6 @@ def load(name) -> Manifold:
     return to_manifold(trimesh.load(ASM / f"{name}.stl").apply_translation([-AXIS_X, 0, 0]))
 
 
-def frustum(x0, x1, y0, y1, z0, grow_y=True, h=60.0):
-    """Everything above a rectangle at z0 that a 45-deg overhang can reach: prints without supports."""
-    g = h if grow_y else 0.0
-    return Manifold.hull(box(x0, x1, y0, y1, z0, z0 + 0.01) + box(x0 - h, x1 + h, y0 - g, y1 + g, z0 + h, z0 + h + 0.01))
-
-
 class Board:
     """The board's own frame: u along the beam from its front face, v up the board from its bottom edge.
     head x = HC_PF + u cos(a) - v sin(a);  head z = zf + u sin(a) + v cos(a)."""
@@ -123,19 +121,6 @@ def head_keepout(g):
             + box(HC_X0 - g, HC_X0 + HC_BK + g, -HC_W - g, HC_W + g, 80, CAR_TOP + g))
 
 
-def seat_height(deg):
-    """The lowest board seat (its front-bottom edge) that keeps the board 0.3 clear of the head's carrier."""
-    keep = head_keepout(0.3)
-    lo, hi = 105.0, 125.0
-    for _ in range(40):
-        mid = (lo + hi) / 2
-        if (Board(deg, mid).hcsr04() ^ keep).volume() > 1e-6:
-            lo = mid
-        else:
-            hi = mid
-    return math.ceil(hi * 100) / 100
-
-
 def catches(b: Board, sg):
     """A catch on the post: a wedge over the board's front-face edge. Flat behind (it holds the board), sloped in
     front (the board pushes the post aside on its way back), and 45 deg underneath (it prints)."""
@@ -144,42 +129,6 @@ def catches(b: Board, sg):
     pts = [(t, yo, v0), (t + 1.2, yo, v0), (t, yo, v1), (t + 1.2, yo, v1),
            (t, yi, v0 + 3 * CATCH_IN), (t + 0.3, yi, v0 + 3 * CATCH_IN), (t, yi, v1), (t + 0.3, yi, v1)]
     return b.place(Manifold.hull_points(pts))
-
-
-def build(deg):
-    zf = seat_height(deg)
-    b = Board(deg, zf)
-    below_seat = b.lbox(-60, 60, -60, 60, -80, 0)
-    # the tongue: board-shaped, chamfered at the bed; the snaps click over its shoulders at 110.85
-    tongue = (Manifold.hull(box(X_T0 + FOOT, X_T1 - FOOT, -Y_T + FOOT, Y_T - FOOT, Z_FLOOR, Z_FLOOR + 0.01)
-                            + box(X_T0, X_T1, -Y_T, Y_T, Z_FLOOR + FOOT, Z_FLOOR + FOOT + 0.01))
-              + box(X_T0, X_T1, -Y_T, Y_T, Z_FLOOR + FOOT, Z_SNAP - 0.15)
-              + box(X_T0, X_T1, -Y_NECK, Y_NECK, Z_SNAP - 0.2, SNAP_TOP + 0.2)                  # the neck, past the snaps
-              + Manifold.hull(box(X_T0, X_T1, -Y_NECK, Y_NECK, SNAP_TOP + 0.2, SNAP_TOP + 0.21)  # wide again above them,
-                              + box(X_T0, X_T1, -Y_T, Y_T, SNAP_TOP + 0.8, SNAP_TOP + 0.81))     # by a 45-deg step
-              + (box(X_T0, X_T1, -Y_T, Y_T, SNAP_TOP + 0.8, 140) ^ below_seat))
-    # the cradles: seat, rib and post behind and beside each edge of the board, a lip in front, and the catches
-    lip_top = box(-60, 60, -60, 60, CAR_TOP + LIP_RISE, 200)
-    u_back, u_front = -1.6 - T_BOARD - RIB_T, T_BOARD + LIP_T
-    cradles = Manifold()
-    for sg in (1, -1):
-        ys = lambda a, c: sorted((sg * a, sg * c))
-        c = b.lbox(u_back, -1.6 - T_BOARD, *ys(SIDE_Y0, HC_W), RIB_V0, POST_V)                    # the rib
-        c += b.lbox(u_back, u_front, *ys(SIDE_Y0, HC_W), -8, 0)                                  # the seat
-        c += b.lbox(u_back, u_front, *ys(22.5 + T_BOARD, HC_W), -8, POST_V)                      # the post
-        c += b.lbox(u_back, -1.6 - T_BOARD - 0.6, *ys(SIDE_Y0, HC_W), -8, RIB_V0 + 0.01)         # the rib's foot, set back,
-        c += Manifold.hull(b.lbox(u_back, -1.6 - T_BOARD - 0.6, *ys(SIDE_Y0, HC_W), RIB_V0 - 1.5, RIB_V0)   # with a slope
-                           + b.lbox(u_back, -1.6 - T_BOARD, *ys(SIDE_Y0, HC_W), RIB_V0, RIB_V0 + 0.01))  # up to the rib
-        c += b.lbox(T_BOARD, u_front, *ys(CAN_Y, HC_W), -8, 20) - lip_top                        # the lip
-        c -= b.lbox(-1.6 - T_BOARD, T_BOARD, -(22.5 + T_BOARD), 22.5 + T_BOARD, 0, 100)         # the new channel
-        c -= b.lbox(u_back - 1, -1.6 - T_BOARD + 0.01, *ys(22.5 + T_BOARD - SLIT, 22.5 + T_BOARD + 0.01), SLIT_V0, 100)  # frees the post
-        cradles += c + catches(b, sg)
-    # only what prints without supports: 45-deg undersides from the tongue (below the head's post tops only
-    # between the posts), and 45-deg undersides from the neck above the posts
-    printable = (frustum(X_T0, X_T1, -CAN_Y, CAN_Y, 107.0, grow_y=False)
-                 + frustum(X_T0, X_T1, -Y_T, Y_T, CAR_TOP + GAP))
-    ext = tongue + ((cradles ^ printable) - head_keepout(GAP))
-    return ext ^ box(-60, 60, -60, 60, Z_FLOOR, 200), b, zf
 
 
 def lean(m: Manifold, b: Board, ddeg):
@@ -272,14 +221,18 @@ def report(ext, b, zf, deg):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
-    ap.add_argument("--deg", type=float, default=15.0)
-    args = ap.parse_args()
-    ext, b, zf = build(args.deg)
-    ok = report(ext, b, zf, args.deg)
-    out = HW / "stl" / f"us_extender_tilt{args.deg:g}.stl"
-    to_trimesh(ext.translate([0, 0, -Z_FLOOR])).export(out)          # printed upright, the tongue's bottom on the bed
-    print(("all checks pass: " if ok else "CHECKS FAILED: ") + str(out))
+    if not (ASM / "us_extender.stl").exists() or not VALUES.exists():
+        sys.exit("Rendered parts missing -- run  python hardware/build_stl.py  first.")
+    cad = json.loads(VALUES.read_text(encoding="utf-8"))
+    deg, zf = cad["EXT_TILT"], cad["EXT_ZF"]
+    ext, b = load("us_extender"), Board(deg, zf)
+    ok = report(ext, b, zf, deg)
+    bed = trimesh.load(HW / "stl" / "us_extender.stl")
+    same = abs(bed.volume - ext.volume()) < 0.01 and abs(bed.bounds[0, 2]) < 0.01
+    print(f"  [{'ok' if same else 'FAIL'}] the print file is the same part, on the bed: volume {bed.volume:.2f} mm3, "
+          f"z min {bed.bounds[0, 2]:.2f}")
+    print("all checks pass" if ok and same else "CHECKS FAILED")
+    sys.exit(0 if ok and same else 1)
 
 
 if __name__ == "__main__":

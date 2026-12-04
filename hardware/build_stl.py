@@ -42,6 +42,7 @@ PRINT_PARTS = [
     "body", "roof", "undertray", "driver_tray",
     # the ultrasonic module
     "us_base", "us_gantry", "us_rotor", "us_head", "us_pinion",
+    "us_extender",          # optional: clips into us_head and tilts the HC-SR04 up
     # the LiDAR module
     "lidar_base", "lidar_lid",
     # props for the course
@@ -50,6 +51,7 @@ PRINT_PARTS = [
 BASE = ["body", "roof", "undertray", "driver_tray"]
 US_STATIC = ["us_base", "us_gantry"]
 US_ROTOR = ["us_rotor", "us_head"]          # the turning parts, around the spin axis, with rot_a = 0
+US_OPTIONAL = ["us_extender"]              # turns with the head, but not in the GLB or the fit checks (verify_us_extender.py checks it)
 LIDAR = ["lidar_base", "lidar_lid"]
 ASSEMBLED = BASE + US_STATIC + US_ROTOR + ["us_pinion"] + LIDAR
 
@@ -84,7 +86,8 @@ VALUES = ["plate_top", "plate_t", "x_front", "x_rear", "half_w", "track", "wheel
           "ROOF_Z1", "FLOOR_TOP", "BANK_X0", "BANK_X1", "BANK_HY", "BANK_Z0", "BANK_Z1",
           "CG_Z0", "L298_Z0", "l298_h", "POST_X0", "POST_X1", "NECK_W", "NECK_Z0", "NECK_Z1",
           "CW_X0", "CW_X1", "CW_HW", "BAL_M3", "BAL_M25", "NUT_G", "NUT25_G", "BAL_COLS",
-          "BAL_ROWS", "BAL_N", "PIN_TOP", "SK_HSG0", "dp_pin", "BODY_X0", "BODY_IN", "REAR_X1"]
+          "BAL_ROWS", "BAL_N", "PIN_TOP", "SK_HSG0", "dp_pin", "BODY_X0", "BODY_IN", "REAR_X1",
+          "EXT_TILT", "EXT_ZF"]
 
 
 def openscad() -> str:
@@ -105,7 +108,7 @@ def wrapper() -> Path:
     lines = [f'include <{SCAD.as_posix()}>']
     for p in BASE + US_STATIC + LIDAR:
         lines.append(f'if (part=="A_{p}") {p}();')
-    for p in US_ROTOR:
+    for p in US_ROTOR + US_OPTIONAL:
         lines.append(f'if (part=="A_{p}") translate([AXIS_X,0,0]) {p}();')
     lines.append('if (part=="A_us_pinion") translate([SV_X,0,0]) rotate([0,0,PIN_PHASE]) '
                  'translate([-SV_X,0,0]) us_pinion();')
@@ -142,7 +145,7 @@ def main() -> None:
         (BUILD / d).mkdir(parents=True, exist_ok=True)
     w = wrapper()
     jobs = [(SCAD, p, STL / f"{p}.stl") for p in PRINT_PARTS]
-    jobs += [(w, f"A_{p}", BUILD / "assembled" / f"{p}.stl") for p in ASSEMBLED]
+    jobs += [(w, f"A_{p}", BUILD / "assembled" / f"{p}.stl") for p in ASSEMBLED + US_OPTIONAL]
     jobs += [(w, f"K_{k}", BUILD / "kit" / f"{k}.stl") for k in KIT]
     jobs.append((w, "A_values", BUILD / "values.stl"))
     jobs.append((w, "A_fasteners", BUILD / "fasteners_probe.stl"))

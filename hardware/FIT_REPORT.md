@@ -1,6 +1,6 @@
 # Fit verification report
 
-**145/145 checks passed** (ALL PASS)
+**149/149 checks passed** (ALL PASS)
 
 | ok | check | detail |
 |:--:|---|---|
@@ -18,7 +18,7 @@
 | PASS | [undertray] fits the 250 mm bed | 22 x 92 x 167 mm |
 | PASS | [driver_tray] one watertight solid | watertight=True, 1 bodies |
 | PASS | [driver_tray] sits on the bed (z min = 0) | z min 0.00 |
-| PASS | [driver_tray] fits the 250 mm bed | 18 x 53 x 54 mm |
+| PASS | [driver_tray] fits the 250 mm bed | 12 x 53 x 54 mm |
 | PASS | [us_base] one watertight solid | watertight=True, 1 bodies |
 | PASS | [us_base] sits on the bed (z min = 0) | z min 0.00 |
 | PASS | [us_base] fits the 250 mm bed | 32 x 95 x 104 mm |
@@ -34,6 +34,9 @@
 | PASS | [us_pinion] one watertight solid | watertight=True, 1 bodies |
 | PASS | [us_pinion] sits on the bed (z min = 0) | z min 0.00 |
 | PASS | [us_pinion] fits the 250 mm bed | 4 x 29 x 29 mm |
+| PASS | [us_extender] one watertight solid | watertight=True, 1 bodies |
+| PASS | [us_extender] sits on the bed (z min = 0) | z min 0.00 |
+| PASS | [us_extender] fits the 250 mm bed | 11 x 43 x 49 mm |
 | PASS | [lidar_base] one watertight solid | watertight=True, 1 bodies |
 | PASS | [lidar_base] sits on the bed (z min = 0) | z min 0.00 |
 | PASS | [lidar_base] fits the 250 mm bed | 19 x 95 x 104 mm |
@@ -141,7 +144,8 @@
 | PASS | src/robot/obs_spec.py sensor offsets == params | {'LIDAR_FWD_M': 0.0835, 'SONAR_FWD_M': 0.0835, 'SONAR_ARM_M': 0.04} |
 | PASS | sim SCAN_PLANE_M == params SENSOR_PLANE_Z | SCAN_PLANE_M = 0.101 |
 | PASS | sim cone taper == params CONE_TOP_D / CONE_BASE_D | CONE_TOP_RATIO = 30.0 / 101.6 |
-| PASS | odometry ENC_CPR == params ENC_COUNTS_PER_WHEEL_REV | odometry [1440.0] vs params 1440.0 |
+| PASS | calibration.json ENC_CPR == params ENC_COUNTS_PER_WHEEL_REV | calibration 604.1 vs params 604.1 |
+| PASS | odometry.py reads ENC_CPR from calibration.json |  |
 | PASS | odometry WHEEL_RADIUS_M == params WHEEL_DIAMETER / 2 | odometry [0.035] vs params 0.035 |
 | PASS | src/robot/motors.py wheel base == params TRACK_WIDTH | found [0.132] vs 0.132 |
 | PASS | sim/rl/world2d.py wheel base == params TRACK_WIDTH | found [0.132] vs 0.132 |
@@ -159,13 +163,14 @@ Every part prints in the orientation it is exported in, without supports.
 | fit_test | 84 x 64 x 17 | 18.4 cm³ | 22.9 g |
 | body | 202 x 96 x 44 | 95.4 cm³ | 118.3 g |
 | roof | 98 x 96 x 4 | 21.4 cm³ | 26.5 g |
-| undertray | 167 x 92 x 22 | 23.4 cm³ | 29.1 g |
-| driver_tray | 53 x 54 x 18 | 4.4 cm³ | 5.4 g |
+| undertray | 167 x 92 x 22 | 19.8 cm³ | 24.5 g |
+| driver_tray | 53 x 54 x 12 | 3.5 cm³ | 4.4 g |
 | us_base | 104 x 95 x 32 | 45.3 cm³ | 56.2 g |
 | us_gantry | 72 x 68 x 22 | 11.4 cm³ | 14.2 g |
 | us_rotor | 40 x 40 x 48 | 15.8 cm³ | 19.6 g |
 | us_head | 69 x 49 x 24 | 20.2 cm³ | 25.0 g |
 | us_pinion | 29 x 29 x 4 | 1.2 cm³ | 1.5 g |
+| us_extender | 11 x 49 x 43 | 2.2 cm³ | 2.7 g |
 | lidar_base | 104 x 95 x 19 | 48.7 cm³ | 60.4 g |
 | lidar_lid | 31 x 61 x 2 | 3.6 cm³ | 4.5 g |
 | cone | 102 x 102 x 229 | 36.4 cm³ | 45.1 g |
