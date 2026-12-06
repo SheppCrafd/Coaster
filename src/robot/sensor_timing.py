@@ -27,6 +27,31 @@ within +/-LD19_WINDOW_DEG of it.
 
 SPEED_OF_SOUND_MPS = 343.26          # the speed of sound that gpiozero's DistanceSensor uses
 
+# THE ULTRASONIC HEAD SWEEPS BACK AND FORTH (2026-12-06). A full turn made the extender bonk the
+# AS5600 gantry behind the head, and there was no time to change the hardware (Micah). The head
+# only ever used the shared field of view anyway (sensors.FOV_BLIND_*: readings from +98 round the
+# back to -72 are thrown away), so it now sweeps exactly that arc and never goes round the back.
+# A thread polls the head's angle every SONAR_SWEEP_POLL_S and reverses the continuous-turn servo
+# once the head has passed an edge (sweep_direction). The servo takes a moment to stop and turn
+# round, so the head overshoots a little into the blanked arc: still far (about 80 degrees) from
+# the gantry. The simulation (sim/rl/world2d) uses this same rule and poll time.
+SONAR_SWEEP_FROM_DEG = -72.0         # the clockwise edge: sensors.FOV_BLIND_TO_DEG - 360
+SONAR_SWEEP_TO_DEG = 98.0            # the anticlockwise edge: sensors.FOV_BLIND_FROM_DEG
+SONAR_SWEEP_POLL_S = 0.005           # how often the sweep thread reads the head's angle
+
+
+def sweep_direction(angle_deg: float, direction: int) -> int:
+    """Which way the head should turn next (+1 anticlockwise, -1 clockwise), given its angle in
+    degrees (-180 to 180, anticlockwise from straight ahead) and the way it is turning now. Past
+    the anticlockwise edge, anywhere up to straight behind, it turns back clockwise; past the
+    clockwise edge it turns back anticlockwise. So from any start it heads into the field of view
+    the short way, never through the back where the gantry is."""
+    if angle_deg > SONAR_SWEEP_TO_DEG:
+        return -1
+    if angle_deg < SONAR_SWEEP_FROM_DEG:
+        return 1
+    return direction
+
 SONAR_PING_PERIOD_S = 0.030          # shortest time from one ping to the next (a 4 m echo is back in 23 ms)
 SONAR_MAX_DISTANCE_M = 4.0           # the farthest distance the ultrasonic sensor class reports
 # Ultrasonic readings below this are the robot hearing ITSELF (its own body at the edge of the blind

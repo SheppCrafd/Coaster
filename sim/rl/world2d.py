@@ -63,7 +63,8 @@ from motors import floor_power                                   # noqa: E402  (
 from motor_feedback import MotorFeedbackDrive                    # noqa: E402  (the robot's own wheel-speed feedback)
 from sensor_timing import (                                      # noqa: E402  (shared by the simulation and the robot)
     SPEED_OF_SOUND_MPS, SONAR_PING_PERIOD_S, SONAR_MAX_DISTANCE_M, SONAR_NO_ECHO_PULSE_S,
-    SONAR_TRIGGER_S, LD19_SCAN_HZ, LD19_MAX_AGE_S, LD19_WINDOW_DEG, SONAR_MIN_VALID_CM)
+    SONAR_TRIGGER_S, LD19_SCAN_HZ, LD19_MAX_AGE_S, LD19_WINDOW_DEG, SONAR_MIN_VALID_CM,
+    SONAR_SWEEP_FROM_DEG, SONAR_SWEEP_TO_DEG, SONAR_SWEEP_POLL_S, sweep_direction)
 from course_generator import (                                   # noqa: E402
     CourseGeneratorCfg, CourseLayout, generate_course,
     TRAIN_SEED_UPPER, TOTAL_SEEDS,
@@ -177,6 +178,9 @@ class SensorModel:
     sweep_lumpy: float = 0.0          # ultrasonic: the servo's speed varies WITH ANGLE (cable and gear drag): x (1 + a sin(angle + phase))
     sweep_lumpy_phase_deg: float = 0.0
     sweep_hitch_prob: float = 0.0     # ultrasonic: the chance on each step that the head snags and stops for 50-200 ms
+    sweep_back_forth: bool = False    # ultrasonic: the head sweeps the field of view back and forth (sensor_timing.sweep_direction)
+    sweep_reverse_s: float = 0.0      # ... the servo's time to go from full speed one way to full speed the other
+    sweep_back_scale: float = 1.0     # ... its clockwise speed as a fraction of its anticlockwise speed
     # The AS5600's SYSTEMATIC errors (the random part is bearing_read_err_deg): a magnet off the chip's
     # centre gives an error that repeats every turn (once- and twice-per-turn sine waves), and the
     # output is 12-bit (4096 steps a turn).
@@ -385,7 +389,11 @@ class World:
         # (0, 0, 0) here means "position not found yet", just as on the robot at power-on.
         self.ox, self.oy, self.oyaw = 0.0, 0.0, 0.0
         self.ov = self.ow = 0.0
-        self.bearing_deg = r.uniform(-180.0, 180.0)
+        self.bearing_deg = (r.uniform(SONAR_SWEEP_FROM_DEG, SONAR_SWEEP_TO_DEG) if self.sen.sweep_back_forth
+                            else r.uniform(-180.0, 180.0))
+        self._head_dir = sweep_direction(self.bearing_deg, 1)   # the sweeping head: the way it is told to turn,
+        self._head_speed = float(self._head_dir)                # its actual speed (-1 to 1, of full speed),
+        self._sweep_poll_t = 0.0                                # and when the robot's sweep thread next reads it
         self.t = 0.0
         self.hold_steps = 0
         self._last_reading = (0.0, BEAM_MAX_M * 100.0)
@@ -578,7 +586,10 @@ class World:
             elif self.rng.random() < self.sen.sweep_hitch_prob:
                 self._hitch_until = self.t + self.rng.uniform(0.05, 0.20)
                 adv = 0.0
-        self.bearing_deg = (self.bearing_deg + adv + 180.0) % 360.0 - 180.0
+        if self.sen.sweep_back_forth:
+            self._sweep_head(adv / dt if dt > 0 else 0.0, dt)
+        else:
+            self.bearing_deg = (self.bearing_deg + adv + 180.0) % 360.0 - 180.0
         self._hist.append((self.t, self.x, self.y, self.yaw))
         while len(self._hist) > 2 and self._hist[1][0] < self.t - LD19_MAX_AGE_S - 0.05:
             self._hist.pop(0)
@@ -590,6 +601,26 @@ class World:
         # edge of the target cannot keep resetting a robot that IS parked
         self.hold_steps = (self.hold_steps + 1 if self.in_goal()
                            else max(0, self.hold_steps - 1))
+
+    def _sweep_head(self, dps: float, dt: float) -> None:
+        """The ultrasonic head sweeping back and forth, in 1 ms slices over the step: the robot's
+        sweep thread reads the angle every SONAR_SWEEP_POLL_S and reverses the servo past an edge
+        (sensor_timing.sweep_direction), and the servo then takes sweep_reverse_s to turn round."""
+        s, h = self.sen, 0.001
+        t0, n = self.t - dt, max(1, int(round(dt / h)))
+        h = dt / n
+        for k in range(n):
+            tk = t0 + k * h
+            if tk >= self._sweep_poll_t:
+                self._head_dir = sweep_direction(self.bearing_deg, self._head_dir)
+                self._sweep_poll_t = tk + SONAR_SWEEP_POLL_S
+            if s.sweep_reverse_s > 0.0:
+                step = 2.0 * h / s.sweep_reverse_s
+                self._head_speed += max(-step, min(step, self._head_dir - self._head_speed))
+            else:
+                self._head_speed = float(self._head_dir)
+            scale = s.sweep_back_scale if self._head_speed < 0.0 else 1.0
+            self.bearing_deg = (self.bearing_deg + dps * self._head_speed * scale * h + 180.0) % 360.0 - 180.0
 
     # -- the distance beam ------------------------------------------------- #
     def _noisy_bearing(self) -> float:

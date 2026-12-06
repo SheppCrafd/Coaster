@@ -30,7 +30,8 @@ from dataclasses import dataclass
 from . import calibration as _cal
 from . import lidar_ld19
 from .sensor_timing import (LD19_WINDOW_DEG, SONAR_MAX_DISTANCE_M, SONAR_PING_PERIOD_S, SONAR_NO_ECHO_PULSE_S,
-                            SPEED_OF_SOUND_MPS, SONAR_MIN_VALID_CM)
+                            SPEED_OF_SOUND_MPS, SONAR_MIN_VALID_CM, SONAR_SWEEP_FROM_DEG, SONAR_SWEEP_TO_DEG,
+                            SONAR_SWEEP_POLL_S, sweep_direction)
 from .avoidance import FRONT_ARC, SIDE_MIN, SIDE_MAX
 
 # ---- pins and bus (Pi GPIO numbers) ------------------------------------- #
@@ -91,6 +92,9 @@ FOV_BLIND_CENTER_DEG = (FOV_BLIND_FROM_DEG + FOV_BLIND_TO_DEG) / 2.0      # 193
 FOV_BLIND_HALF_DEG = (FOV_BLIND_TO_DEG - FOV_BLIND_FROM_DEG) / 2.0        # 95
 for _c, _h in ((SONAR_BLIND_CENTER_DEG, SONAR_BLIND_EFF_DEG), (LIDAR_BLIND_CENTER_DEG, LIDAR_BLIND_EFF_DEG)):
     assert FOV_BLIND_FROM_DEG <= _c - _h and _c + _h <= FOV_BLIND_TO_DEG, "the shared arc must cover each sensor's own shadow"
+# The ultrasonic head sweeps exactly the shared field of view (sensor_timing.sweep_direction).
+assert (SONAR_SWEEP_TO_DEG, SONAR_SWEEP_FROM_DEG) == (FOV_BLIND_FROM_DEG, FOV_BLIND_TO_DEG - 360.0), \
+    "the sweep's edges must be the shared field of view's edges"
 
 
 def sonar_bearing(raw_counts: int, sign: int = None, offset_deg: float = None) -> float:
@@ -170,11 +174,29 @@ class UltrasonicSensor:
         self._latest = (0.0, BIG_CM)          # (the head's direction when pinged, the distance in cm)
         self._latest_at = time.monotonic()
         self._running = True
-        self._servo.value = SONAR_SPIN_VALUE
+        self._bus_lock = threading.Lock()     # the sweep and ping threads both read the AS5600
+        # The head sweeps the field of view back and forth (sensor_timing.sweep_direction): it starts
+        # whichever way leads into the field of view the short way, and the sweep thread turns it round.
+        self._dir = sweep_direction(self.angle_deg(), 1)
+        self.reversals = 0                    # how many times the head has turned round (read() counts passes with it)
+        self._servo.value = SONAR_SPIN_VALUE * self._dir     # SONAR_SPIN_VALUE's sign turns it anticlockwise
         self.last_scan_latency_ms = 0.0
+        self._sweep_thread = threading.Thread(target=self._sweep_loop, daemon=True)
+        self._sweep_thread.start()
         time.sleep(1.0)                       # wait for the head to reach full speed
         self._thread = threading.Thread(target=self._ping_loop, daemon=True)
         self._thread.start()
+
+    def _sweep_loop(self) -> None:
+        """Every SONAR_SWEEP_POLL_S: read the head's angle and, once it is past an edge of the field
+        of view, reverse the servo. sim/rl/world2d models exactly this."""
+        while self._running:
+            new = sweep_direction(self.angle_deg(), self._dir)
+            if new != self._dir:
+                self._dir = new
+                self._servo.value = SONAR_SPIN_VALUE * new
+                self.reversals += 1
+            time.sleep(SONAR_SWEEP_POLL_S)
 
     def _on_echo_edge(self, gpio, level, tick):
         if level == 1:
@@ -208,16 +230,19 @@ class UltrasonicSensor:
             return self._latest[0], self._latest[1], self._latest_at
 
     def angle_deg(self) -> float:
-        hi = self._bus.read_byte_data(AS5600_ADDR, 0x0C)
-        lo = self._bus.read_byte_data(AS5600_ADDR, 0x0D)
+        with self._bus_lock:
+            hi = self._bus.read_byte_data(AS5600_ADDR, 0x0C)
+            lo = self._bus.read_byte_data(AS5600_ADDR, 0x0D)
         return sonar_bearing(((hi & 0x0F) << 8) | lo)
 
     def read(self) -> tuple[float, float, float]:
+        """The simple reference program's reading: one whole pass of the field of view (the head
+        turns round twice, so every direction in it has been crossed), as the smallest distance in
+        front, on the left and on the right."""
         t0 = time.perf_counter()
         f = l = r = BIG_CM
-        prev = self.angle_deg()
-        unwrapped = 0.0
-        while abs(unwrapped) < 362.0 and (time.perf_counter() - t0) < 3.0:
+        start = self.reversals
+        while self.reversals - start < 2 and (time.perf_counter() - t0) < 3.0:
             a, d_cm, _sampled_at = self.latest_reading()
             if d_cm < BIG_CM and not _in_blind_arc(a, FOV_BLIND_CENTER_DEG, FOV_BLIND_HALF_DEG):
                 if -FRONT_ARC <= a <= FRONT_ARC:
@@ -226,8 +251,6 @@ class UltrasonicSensor:
                     l = min(l, d_cm)
                 elif -SIDE_MAX <= a <= -SIDE_MIN:
                     r = min(r, d_cm)
-            unwrapped += ((a - prev + 180) % 360) - 180
-            prev = a
         self.last_scan_latency_ms = (time.perf_counter() - t0) * 1000.0
         return f, l, r
 
@@ -253,6 +276,7 @@ class UltrasonicSensor:
             self._servo.close()          # release GPIO25, so the next sensor (after run_trial's pre-check) can claim it
         finally:
             self._thread.join(timeout=1.0)
+            self._sweep_thread.join(timeout=1.0)
             self._echo_cb.cancel()
             self._pi.stop()
             self._bus.close()

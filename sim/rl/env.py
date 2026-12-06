@@ -371,6 +371,9 @@ class AvoidEnv(gym.Env):
                               sweep_lumpy=0.0 if z else cfg.sonar_spin_lumpy,
                               sweep_lumpy_phase_deg=r.uniform(-180.0, 180.0),
                               sweep_hitch_prob=0.0 if z else cfg.sonar_spin_hitch_prob,
+                              sweep_back_forth=True,     # it sweeps the field of view (sensor_timing.sweep_direction)
+                              sweep_reverse_s=cfg.sonar_reverse_s,
+                              sweep_back_scale=1.0 if z else 1.0 + cfg.sonar_sweep_asym,
                               enc_ecc1_deg=0.0 if z else cfg.encoder_ecc1_deg,
                               enc_ecc1_phase_deg=r.uniform(-180.0, 180.0),
                               enc_ecc2_deg=0.0 if z else cfg.encoder_ecc2_deg,
