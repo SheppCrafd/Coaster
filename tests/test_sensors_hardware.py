@@ -104,6 +104,7 @@ class UltrasonicSensorTests(unittest.TestCase):
     def test_hardware_constructor_uses_expected_pins_and_bus(self):
         servo = Mock()
         bus = Mock()
+        bus.read_byte_data.return_value = 0          # the head points straight ahead: it starts sweeping anticlockwise
         pi = Mock()
         callback = Mock()
         pi.callback.return_value = callback
@@ -129,7 +130,7 @@ class UltrasonicSensorTests(unittest.TestCase):
             S.ECHO_PIN, modules["pigpio"].EITHER_EDGE, sensor._on_echo_edge
         )
         self.assertEqual(servo.value, S.SONAR_SPIN_VALUE)
-        thread.return_value.start.assert_called_once()
+        self.assertEqual(thread.return_value.start.call_count, 2)   # the sweep thread and the ping thread
 
     def test_close_stops_servo_callback_pi_and_i2c_bus(self):
         sensor = self.bare_sensor()

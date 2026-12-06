@@ -158,6 +158,8 @@ class LidarSensor:
 
 # --------------------------------------------------------------------------- #
 class UltrasonicSensor:
+    _bus_lock = threading.Lock()   # one I2C bus: the sweep and ping threads both read the AS5600
+    _sweep_thread = None
     def __init__(self):
         from gpiozero import Servo
         import pigpio
@@ -174,7 +176,6 @@ class UltrasonicSensor:
         self._latest = (0.0, BIG_CM)          # (the head's direction when pinged, the distance in cm)
         self._latest_at = time.monotonic()
         self._running = True
-        self._bus_lock = threading.Lock()     # the sweep and ping threads both read the AS5600
         # The head sweeps the field of view back and forth (sensor_timing.sweep_direction): it starts
         # whichever way leads into the field of view the short way, and the sweep thread turns it round.
         self._dir = sweep_direction(self.angle_deg(), 1)
@@ -276,7 +277,8 @@ class UltrasonicSensor:
             self._servo.close()          # release GPIO25, so the next sensor (after run_trial's pre-check) can claim it
         finally:
             self._thread.join(timeout=1.0)
-            self._sweep_thread.join(timeout=1.0)
+            if self._sweep_thread is not None:
+                self._sweep_thread.join(timeout=1.0)
             self._echo_cb.cancel()
             self._pi.stop()
             self._bus.close()
