@@ -73,7 +73,7 @@ RANGES: dict[str, tuple[float, float, str, str]] = {
     "sonar_spin_lumpy":        (0.00,  0.25,  "build", "how much the continuous servo's speed varies with the head's angle (cable and gear drag), as a fraction"),
     "sonar_spin_hitch_prob":   (0.000, 0.004, "run",   "the chance on each step that the head snags and stops for 50-200 ms (about one snag every 5-30 s at the top)"),
     "sonar_spin_wobble":       (0.00,  0.15,  "run",   "how much the time for one turn varies from turn to turn, as a fraction (the continuous-turn servo)"),
-    "sonar_reverse_s":         (0.04,  0.15,  "run",   "the head sweeps back and forth: the servo's time to go from full speed one way to full speed the other. NOT MEASURED YET; a guess for an FS90R"),
+    "sonar_reverse_s":         (0.05,  0.30,  "run",   "the head sweeps back and forth: the servo's time to go from full speed one way to full speed the other. MEASURED 2026-12-06 on the robot: it overshoots the right edge by 22 deg and the left by 6 deg at ~2.5 turn-rounds a second, i.e. about 0.07 to 0.25 s"),
     "sonar_sweep_asym":        (-0.10, 0.10,  "build", "the continuous servo turns a little faster one way than the other: clockwise speed = anticlockwise x (1 + this). NOT MEASURED YET"),
     "encoder_ecc1_deg":        (0.0,   3.0,   "build", "the AS5600 magnet sits off the chip's centre: an angle error that repeats once per turn (degrees, peak)"),
     "encoder_ecc2_deg":        (0.0,   1.0,   "build", "the same, twice per turn (a tilted magnet or chip; degrees, peak)"),

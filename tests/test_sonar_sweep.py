@@ -40,8 +40,8 @@ class SimHead(unittest.TestCase):
                 lo, hi = min(lo, b), max(hi, b)
                 if w._head_dir != last:
                     flips, last = flips + 1, w._head_dir
-            self.assertLess(hi, 140.0, f"seed {seed}: went to {hi:.0f}")
-            self.assertGreater(lo, -115.0, f"seed {seed}: went to {lo:.0f}")
+            self.assertLess(hi, 150.0, f"seed {seed}: went to {hi:.0f}")
+            self.assertGreater(lo, -130.0, f"seed {seed}: went to {lo:.0f}")
             self.assertLess(hi, 180.0)
             self.assertGreater(flips, 12, "it should turn round about twice a second")
             self.assertLess(SONAR_SWEEP_TO_DEG - 5, hi)
