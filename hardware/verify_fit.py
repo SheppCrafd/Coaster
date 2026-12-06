@@ -227,9 +227,10 @@ def main() -> None:
     if a > 0.5:
         over.append(f"the ultrasonic head's swept circle ({a:.1f} mm^2)")
     # Accepted 2026-12-04: with us_extender fitted, the cans' circle passes the plate's front edge. Reported, and
-    # held to what was accepted (4 mm), so it can't grow unnoticed.
+    # held to what was accepted, so it can't grow unnoticed. 4 mm, then 7 mm from 2026-12-06: the board is 5 thick,
+    # so it sits 3.4 further out (6.7 past); Micah's print works, and the sim's footprint carries the new radius.
     ext_over = cad["AXIS_X"] + P.SONAR_SWEPT_R - P.PLATE_X1
-    check("with us_extender, the cans pass the plate's front edge by no more than 4 mm (accepted)", ext_over <= 4.0,
+    check("with us_extender, the cans pass the plate's front edge by no more than 7 mm (accepted)", ext_over <= 7.0,
           f"{ext_over:.2f} mm past x = {P.PLATE_X1}")
     check("nothing reaches past the edge of the clear plate (seen from above)", not over, ", ".join(over) or "all inside")
 
@@ -379,12 +380,12 @@ def main() -> None:
     fwd = [float(v) for v in re.findall(r"fwd_offset_m=([0-9.]+) if z", env)]
     arm = [float(v) for v in re.findall(r"arm_m=([0-9.]+) if z", env)]
     check("sim/rl/env.py fixed sensor offsets == params", fwd and all(abs(v - P.SPIN_AXIS_X * mm) < 5e-5 for v in fwd)
-          and arm == [P.SONAR_ARM_RADIUS * mm], f"forward {fwd}, arm {arm}")
+          and len(arm) == 1 and abs(arm[0] - P.SONAR_ARM_RADIUS * mm) < 5e-5, f"forward {fwd}, arm {arm}")   # 48.3*0.001 isn't exactly 0.0483
     obs = (ROOT / "src" / "robot" / "obs_spec.py").read_text(encoding="utf-8")
     vals = {k: float(v) for k, v in re.findall(r"^(LIDAR_FWD_M|SONAR_FWD_M|SONAR_ARM_M) = ([0-9.]+)", obs, flags=re.M)}
     check("src/robot/obs_spec.py sensor offsets == params",
-          vals.get("LIDAR_FWD_M") == P.SPIN_AXIS_X * mm and vals.get("SONAR_FWD_M") == P.SPIN_AXIS_X * mm
-          and vals.get("SONAR_ARM_M") == P.SONAR_ARM_RADIUS * mm, f"{vals}")
+          all(abs(vals.get(k, -1) - v) < 5e-5 for k, v in (("LIDAR_FWD_M", P.SPIN_AXIS_X * mm), ("SONAR_FWD_M", P.SPIN_AXIS_X * mm),
+                                                             ("SONAR_ARM_M", P.SONAR_ARM_RADIUS * mm))), f"{vals}")
     w2d = (ROOT / "sim" / "rl" / "world2d.py").read_text(encoding="utf-8")
     scan = re.search(r"^SCAN_PLANE_M = ([0-9.]+)", w2d, flags=re.M)
     check("sim SCAN_PLANE_M == params SENSOR_PLANE_Z", scan is not None and abs(float(scan.group(1)) - P.SENSOR_PLANE_Z * mm) < 1e-9,

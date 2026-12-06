@@ -36,7 +36,7 @@
 | PASS | [us_pinion] fits the 250 mm bed | 4 x 29 x 29 mm |
 | PASS | [us_extender] one watertight solid | watertight=True, 1 bodies |
 | PASS | [us_extender] sits on the bed (z min = 0) | z min 0.00 |
-| PASS | [us_extender] fits the 250 mm bed | 11 x 26 x 48 mm |
+| PASS | [us_extender] fits the 250 mm bed | 15 x 26 x 49 mm |
 | PASS | [lidar_base] one watertight solid | watertight=True, 1 bodies |
 | PASS | [lidar_base] sits on the bed (z min = 0) | z min 0.00 |
 | PASS | [lidar_base] fits the 250 mm bed | 19 x 95 x 104 mm |
@@ -74,11 +74,11 @@
 | PASS | CAD us_can_cc == params | CAD 26.0 vs params 26.0 |
 | PASS | CAD us_can_d == params | CAD 16.0 vs params 16.0 |
 | PASS | CAD SONAR_SWEPT_R == params | CAD 45.1774 vs params 45.17742799230607 |
-| PASS | CAD EXT_SWEPT_R == params | CAD 50.1667 vs params 50.166695227938646 |
+| PASS | CAD EXT_SWEPT_R == params | CAD 53.2004 vs params 53.20036311109011 |
 | PASS | CAD EXT_TILT == params | CAD 15.0 vs params 15.0 |
-| PASS | CAD EXT_XF == params | CAD 36.0 vs params 36.0 |
-| PASS | CAD EXT_ZF == params | CAD 96.5 vs params 96.5 |
-| PASS | CAD EXT_BEAM_Z == params | CAD 109.265 vs params 109.26508680412094 |
+| PASS | CAD EXT_XF == params | CAD 39.2841 vs params 39.28414780938283 |
+| PASS | CAD EXT_ZF == params | CAD 97.38 vs params 97.37998475334857 |
+| PASS | CAD EXT_BEAM_Z == params | CAD 110.145 vs params 110.1450715574695 |
 | PASS | CAD MOD_Z0 == params | CAD 70.0 vs params 70.0 |
 | PASS | CAD ROOF_Z1 == params | CAD 95.5 vs params 95.5 |
 | PASS | CAD BODY_X0 == params | CAD -73.5 vs params -73.5 |
@@ -90,11 +90,11 @@
 | PASS | LiDAR build: no printed parts pass through each other | clear |
 | PASS | LiDAR build: no printed part runs into the kit or a part you buy | clear |
 | PASS | LiDAR build: the parts you buy have room, clear of each other and of the kit | clear |
-| PASS | with us_extender, the cans pass the plate's front edge by no more than 4 mm (accepted) | 3.67 mm past x = 130.0 |
+| PASS | with us_extender, the cans pass the plate's front edge by no more than 7 mm (accepted) | 6.70 mm past x = 130.0 |
 | PASS | nothing reaches past the edge of the clear plate (seen from above) | all inside |
 | PASS | the turning head and the small gear clear everything through 360 deg | clear at every 5 deg |
 | PASS | SONAR_SWEPT_R_HEAD == the transducer can rim, and covers the printed head parts | can rim 45.18 mm, printed parts 42.72 mm, params 45.18 mm |
-| PASS | SONAR_SWEPT_R (us_extender fitted) covers the head without it | 50.17 >= 45.18 mm (verify_us_extender.py checks the extender itself) |
+| PASS | SONAR_SWEPT_R (us_extender fitted) covers the head without it | 53.20 >= 45.18 mm (verify_us_extender.py checks the extender itself) |
 | PASS | the head's lowest point == SONAR_HEAD_Z0 | 90.20 vs 90.2 |
 | PASS | LD19 window at SENSOR_PLANE_Z (seat + optic height) | seat 73.00 + 28.0 = 101.00 |
 | PASS | LiDAR build: nothing but the LD19 reaches the band the sensors see | all below z 96 |
@@ -135,7 +135,7 @@
 | PASS | footprint WHEEL_LEFT == params | (0.0, 0.066, 0.035, 0.0125) vs (0.0, 0.066, 0.035, 0.0125) |
 | PASS | footprint WHEEL_RIGHT == params | (0.0, -0.066, 0.035, 0.0125) vs (0.0, -0.066, 0.035, 0.0125) |
 | PASS | footprint CASTER == params | (0.113, 0.0, 0.028, 0.0) vs (0.113, 0.0, 0.028, 0.0) |
-| PASS | footprint sonar head == params | (0.0835, 0.05017, 0.0902) vs (0.0835, 0.05017, 0.0902) |
+| PASS | footprint sonar head == params | (0.0835, 0.0532, 0.0902) vs (0.0835, 0.0532, 0.0902) |
 | PASS | sim/domain_randomization.py sonar blind half-angle == params (2.74) | found [2.74] |
 | PASS | src/robot/sensors.py sonar blind half-angle == params (2.74) | found [2.74] |
 | PASS | randomised blind half-angle range brackets params | "sonar_blind_half_deg":    (2.5,   3.4 |
@@ -145,10 +145,10 @@
 | PASS | sim randomised lidar_fwd_offset_m range is centred on params (within 0.5 mm) | "lidar_fwd_offset_m":      (0.0785, 0.0885 |
 | PASS | sim pinned sonar_fwd_offset_m == params (0.0835 m) | found [0.0835] |
 | PASS | sim randomised sonar_fwd_offset_m range is centred on params (within 0.5 mm) | "sonar_fwd_offset_m":      (0.0785, 0.0885 |
-| PASS | sim pinned sonar_arm_m == params (0.0450 m) | found [0.045] |
-| PASS | sim randomised sonar_arm_m range is centred on params (within 0.5 mm) | "sonar_arm_m":             (0.042, 0.048 |
-| PASS | sim/rl/env.py fixed sensor offsets == params | forward [0.0835, 0.0835], arm [0.045] |
-| PASS | src/robot/obs_spec.py sensor offsets == params | {'LIDAR_FWD_M': 0.0835, 'SONAR_FWD_M': 0.0835, 'SONAR_ARM_M': 0.045} |
+| PASS | sim pinned sonar_arm_m == params (0.0483 m) | found [0.0483] |
+| PASS | sim randomised sonar_arm_m range is centred on params (within 0.5 mm) | "sonar_arm_m":             (0.0453, 0.0513 |
+| PASS | sim/rl/env.py fixed sensor offsets == params | forward [0.0835, 0.0835], arm [0.0483] |
+| PASS | src/robot/obs_spec.py sensor offsets == params | {'LIDAR_FWD_M': 0.0835, 'SONAR_FWD_M': 0.0835, 'SONAR_ARM_M': 0.0483} |
 | PASS | sim SCAN_PLANE_M == params SENSOR_PLANE_Z | SCAN_PLANE_M = 0.101 |
 | PASS | sim cone taper == params CONE_TOP_D / CONE_BASE_D | CONE_TOP_RATIO = 30.0 / 101.6 |
 | PASS | calibration.json ENC_CPR == params ENC_COUNTS_PER_WHEEL_REV | calibration 604.1 vs params 604.1 |
@@ -177,7 +177,7 @@ Every part prints in the orientation it is exported in, without supports.
 | us_rotor | 40 x 40 x 48 | 15.8 cm³ | 19.6 g |
 | us_head | 69 x 49 x 24 | 20.2 cm³ | 25.0 g |
 | us_pinion | 29 x 29 x 4 | 1.2 cm³ | 1.5 g |
-| us_extender | 11 x 48 x 26 | 2.9 cm³ | 3.6 g |
+| us_extender | 15 x 49 x 26 | 4.2 cm³ | 5.2 g |
 | lidar_base | 104 x 95 x 19 | 48.7 cm³ | 60.4 g |
 | lidar_lid | 31 x 61 x 2 | 3.6 cm³ | 4.5 g |
 | cone | 102 x 102 x 229 | 36.4 cm³ | 45.1 g |

@@ -117,7 +117,11 @@ ORBIT_R_HEAD = 40.0      # in the head's own board channel: the spin axis to the
 # The HC-SR04 runs in us_extender (sensorbot.scad, 2026-12-04): an upside-down V that clips into the head's channel
 # and holds the board tilted EXT_TILT_DEG up, in front of the channel, so its beam stops hearing the floor.
 EXT_TILT_DEG = 15.0      # how far the board leans back
-EXT_XF, EXT_ZF = 36.0, 96.5   # the board's front-bottom edge: from the spin axis, and its height
+# The board is 5.0 thick at its edges (chips on its back, measured 2026-12-06), so the extender's slot is 5 deep and
+# the board's front face sits 3.4 (5.0 - 1.6) further along the beam than a bare board would (EXT_U0 in sensorbot.scad).
+_EXT_SXF, _EXT_SZF, _EXT_U0 = 36.0, 96.5, 5.0 - 1.6
+EXT_XF = _EXT_SXF + _EXT_U0 * math.cos(math.radians(EXT_TILT_DEG))   # 39.28: the board's front-bottom edge, from the spin axis
+EXT_ZF = _EXT_SZF + _EXT_U0 * math.sin(math.radians(EXT_TILT_DEG))   # 97.38: ... and its height
 
 HCSR04_PCB_L, HCSR04_PCB_W = 45.0, 20.0
 HCSR04_CAN_D     = 16.0
@@ -131,12 +135,12 @@ SONAR_SWEPT_R_HEAD = ((HCSR04_BOARD_FRONT_R + HCSR04_CAN_H) ** 2
 _EA = math.radians(EXT_TILT_DEG)
 # In the extender: where the ping starts (the cans' front faces, seen from above), and the circle the cans sweep
 # (the bottom of each front rim swings out with the tilt). EXT_SWEPT_R in sensorbot.scad.
-SONAR_ARM_RADIUS = round(EXT_XF + HCSR04_CAN_H * math.cos(_EA) - HCSR04_CAN_Z * math.sin(_EA), 1)   # 45.0 (45.003)
+SONAR_ARM_RADIUS = round(EXT_XF + HCSR04_CAN_H * math.cos(_EA) - HCSR04_CAN_Z * math.sin(_EA), 1)   # 48.3 (48.287)
 SONAR_SWEPT_R = max(math.hypot(EXT_XF + HCSR04_CAN_H * math.cos(_EA)
                                - (HCSR04_CAN_Z + HCSR04_CAN_D / 2 * math.sin(math.radians(p))) * math.sin(_EA),
                                HCSR04_CAN_PITCH / 2 + HCSR04_CAN_D / 2 * math.cos(math.radians(p)))
-                    for p in range(360))    # 50.17
-SONAR_BEAM_Z = EXT_ZF + HCSR04_CAN_H * math.sin(_EA) + HCSR04_CAN_Z * math.cos(_EA)    # 109.3: the sound axis's height
+                    for p in range(360))    # 53.2
+SONAR_BEAM_Z = EXT_ZF + HCSR04_CAN_H * math.sin(_EA) + HCSR04_CAN_Z * math.cos(_EA)    # 110.2: the sound axis's height
 SONAR_HEAD_Z0 = 90.2     # the lowest point of the turning head (Z_HEAD0 in sensorbot.scad)
 
 # The blind slice: the slice behind the ultrasonic head that is blocked by the neck of the

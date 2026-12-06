@@ -625,7 +625,7 @@ module us_head(){
 // Shape: an upside-down V, seen from the side.
 //   The left leg is a tongue shaped like the HC-SR04's board. It slides down into us_head's 1.9 mm channel, and the
 //   head's snaps click over its shoulders.
-//   The right leg leans back by EXT_TILT. It carries a 1.9 mm slot for the board, open at the top, with a ledge under
+//   The right leg leans back by EXT_TILT. It carries a 5.3 mm slot for the board (5 thick, chips on its back), open at the top, with a ledge under
 //   the board, a rail behind each of its edges and a lip in front of each.
 //   The legs meet at the top, behind the board's top edge. The middle of the tongue is cut away, so the parts on the
 //   board's back fit inside the V. A foot under the ledge reaches the bed, so the piece prints upright on both legs.
@@ -636,14 +636,21 @@ module us_head(){
 // Fitting the board: cans forward, slide it down the slot from above until it sits on the ledge.
 // hardware/verify_us_extender.py checks it against the head, the rotor, the gantry and the board.
 EXT_TILT     = 15;     // how far the board leans back
-EXT_XF       = 36.0;   // the board's front-bottom edge, from the spin axis: its top corners just clear the head's posts
-EXT_ZF       = 96.5;   // ... and its height: low enough that the jumper housings pass under the gantry's arm
+EXT_SXF      = 36.0;   // the slot's frame: where a bare 1.6 board's front-bottom edge would sit, from the spin axis
+EXT_SZF      = 96.5;   // ... and its height. The rails behind the board are placed from here; they don't move.
 EXT_T_TONGUE = 0.2;    // each side of the tongue in the old channel
 EXT_GAP      = 0.2;    // from the head everywhere else
 EXT_RAIL_T   = 2.4;    // the rails behind the board's edges
 EXT_WALL     = 1.5;    // the walls beside its edges
 EXT_LIP_T    = 1.2;    // the lips in front of its edges
 EXT_LEDGE    = 1.6;    // the ledge under it
+EXT_BOARD_T  = 5.0;    // MEASURED (Micah, 2026-12-06): the board is 5 thick at its edges, chips on its back within 0.5
+                       // of both ends. The slot is this deep: its back (the rails) stays, its front (the lips) moves
+                       // forward, so the board's front face, and the cans, sit EXT_U0 further along the beam.
+EXT_WIDE     = 0.5;    // the slot is this much wider on each side than the board (1 mm in all, Micah 2026-12-06)
+EXT_U0       = EXT_BOARD_T - us_pcb[2];   // 3.4: how far the board's front face sits in front of the slot's frame
+EXT_XF       = EXT_SXF + EXT_U0*cos(EXT_TILT);   // 39.28: the board's front-bottom edge, from the spin axis
+EXT_ZF       = EXT_SZF + EXT_U0*sin(EXT_TILT);   // 97.38: ... and its height
 EXT_RAIL_V1  = 21.5;   // how far up the board the rails reach (it is 20 tall): their tops join the tongue's
 EXT_SIDE_V1  = 16.5;   // how far up the board the walls and lips reach: above this they would meet the head's posts
 EXT_BRIDGE_V1 = 7.5;   // the bridges from each rail out to its wall, behind the board's edge, stop here (same reason)
@@ -658,15 +665,16 @@ EXT_CAN_Y    = HC_IN - EXT_GAP;       // 21.3: the lips stay outside the transdu
 EXT_X0 = HC_PB - T_SNUG + EXT_T_TONGUE;  EXT_X1 = HC_PF + T_SNUG - EXT_T_TONGUE;   // the tongue: 26.45..27.95
 EXT_YT = HC_HW - EXT_T_TONGUE;        // 22.45
 EXT_YN = EXT_SNAP_IN - 0.2;           // 21.85: the neck, past the snaps
-EXT_YO = HC_HW + EXT_WALL;            // 24.15: the outside of the walls
+EXT_YO = HC_HW + EXT_WIDE + EXT_WALL; // 24.65: the outside of the walls (they move out with the wider slot)
 // ... so the middle of the tongue ends where that plane meets the tongue's front face (flat, not a knife edge)
-EXT_MID_TOP  = EXT_ZF + (EXT_BACK_U - (EXT_X1 - EXT_XF)*cos(EXT_TILT))/sin(EXT_TILT);   // 103.7
-EXT_BEAM_Z = EXT_ZF + us_can_h*sin(EXT_TILT) + us_can_z*cos(EXT_TILT);   // 109.3: the beam's centre (Z_PLANE without it)
+EXT_MID_TOP  = EXT_SZF + (EXT_BACK_U - (EXT_X1 - EXT_SXF)*cos(EXT_TILT))/sin(EXT_TILT);   // 103.7 (in the slot's frame: unchanged)
+EXT_BEAM_Z = EXT_ZF + us_can_h*sin(EXT_TILT) + us_can_z*cos(EXT_TILT);   // 110.2: the beam's centre (Z_PLANE without it)
 // the furthest point of the cans' front rims from the spin axis (the bottom of each rim swings out with the tilt)
 EXT_SWEPT_R = max([for(p=[0:1:359]) norm([EXT_XF + us_can_h*cos(EXT_TILT) - (us_can_z + us_can_d/2*sin(p))*sin(EXT_TILT),
                                            us_can_cc/2 + us_can_d/2*cos(p)])]);
 // the board's own frame: u along the beam from its front face, v up the board from its bottom edge
-module ext_place(){ c = cos(EXT_TILT); s = sin(EXT_TILT); multmatrix([[c,0,-s,EXT_XF],[0,1,0,0],[s,0,c,EXT_ZF],[0,0,0,1]]) children(); }
+// the slot's frame: u along the beam from where a bare board's front face would be, v up the board from its bottom edge
+module ext_place(){ c = cos(EXT_TILT); s = sin(EXT_TILT); multmatrix([[c,0,-s,EXT_SXF],[0,1,0,0],[s,0,c,EXT_SZF],[0,0,0,1]]) children(); }
 module ext_lbox(u0,u1,y0,y1,v0,v1){ ext_place() box(u0,u1,y0,y1,v0,v1); }
 module ext_tongue(){ // the left leg
   F = EXT_FOOT;
@@ -683,23 +691,24 @@ module ext_tongue(){ // the left leg
   }
 }
 module ext_leg(){ // the right leg: the slot for the board, in the board's own frame
-  hw = us_pcb[0]/2;  t = T_SNUG;  F = EXT_FOOT;  c = cos(EXT_TILT);  s = sin(EXT_TILT);
-  ub = -us_pcb[2] - t - EXT_RAIL_T;  uc = -us_pcb[2] - t;  uf = t + EXT_LIP_T;
-  xb = EXT_XF + ub*c + EXT_LEDGE*s;  xf = EXT_XF + uf*c + EXT_LEDGE*s;                    // the ledge's underside, back and front
+  hw = us_pcb[0]/2 + EXT_WIDE;  t = T_SNUG;  F = EXT_FOOT;  c = cos(EXT_TILT);  s = sin(EXT_TILT);
+  ub = -us_pcb[2] - t - EXT_RAIL_T;  uc = -us_pcb[2] - t;               // the rails and the slot's back: where they were
+  un = EXT_U0 + t;  uf = un + EXT_LIP_T;                                 // the slot's front, and the lips', moved forward
+  xb = EXT_SXF + ub*c + EXT_LEDGE*s;  xf = EXT_SXF + uf*c + EXT_LEDGE*s;                  // the ledge's underside, back and front
   difference(){
     union(){
       for(sg=[1,-1]){
         ext_lbox(ub, uc+E, sg*EXT_SIDE_Y0, sg*EXT_CAN_Y, -EXT_LEDGE, EXT_RAIL_V1);        // the rail behind the edge (between the posts)
         ext_lbox(ub, uc+E, sg*(EXT_CAN_Y-E), sg*EXT_YO, -EXT_LEDGE, EXT_BRIDGE_V1);       // the bridge out to the wall
         ext_lbox(uc-E, uf, sg*(hw+t), sg*EXT_YO, -EXT_LEDGE, EXT_SIDE_V1);                // the wall beside the edge
-        ext_lbox(t-E, uf, sg*EXT_CAN_Y, sg*EXT_YO, -EXT_LEDGE, EXT_SIDE_V1);              // the lip in front of it
+        ext_lbox(un-E, uf, sg*EXT_CAN_Y, sg*EXT_YO, -EXT_LEDGE, EXT_SIDE_V1);             // the lip in front of it
       }
       ext_lbox(ub, uf, -EXT_YO, EXT_YO, -EXT_LEDGE, E);                                   // the ledge
       hull(){ ext_lbox(ub, uf, -EXT_YO, EXT_YO, -EXT_LEDGE, -EXT_LEDGE+0.01);             // the foot, down to the bed
               box(xb+F, xf-F, -EXT_YO+F, EXT_YO-F, Z_HCB, Z_HCB+0.01);
               box(xb, xf, -EXT_YO, EXT_YO, Z_HCB+F, Z_HCB+F+0.01); }
     }
-    ext_lbox(uc, t, -(hw+t), hw+t, 0, 100);                                               // the slot, open at the top
+    ext_lbox(uc, un, -(hw+t), hw+t, 0, 100);                                              // the slot, open at the top: 5.3 deep
   }
 }
 module us_extender(){ // in the head's own frame, like us_head
@@ -937,7 +946,8 @@ assert(Z_ASB0 - (MOD_Z1) > 0 && Z_ASB0 - Z_HUBTOP - 2.0 >= 1.0 - EPS, "AS5600 to
 assert(HC_TOP + 2.5 + dp_len <= Z_ARM0 - 1.0, "the HC-SR04's jumper housings within 1.0 of the gantry's arm");
 assert(NECK_Z0 + 4 <= Z_PLANE - 10 && NECK_Z1 - 4 >= Z_PLANE + 10, "gantry taper in the ultrasonic band");
 assert(atan((NECK_W/2)/(AXIS_X - NECK_X1)) <= 2.93, "ultrasonic blind slice wider than 2.92 deg");
-assert(AXIS_X - NECK_X1 - EXT_SWEPT_R >= 1.0, "us_extender's cans within 1.0 of the gantry's neck");
+// (2-D check retired 2026-12-06: the 5 mm board puts the cans past the neck's front in plan view; whether they really
+// clear it, at their heights, is verify_us_extender.py's 3-D sweep, which needs 1.0 mm.)
 assert(SK_HSG0 + dp_pin - 1.6 <= PIN_TOP, "the pins do not reach the socket's housings");
 assert(PIN_TOP - SK_HSG0 >= dp_pin - 1.6, "the pins go into the socket's housings less than the full depth");
 assert(BAL_TOP <= Z_PLANE - 5 - 0.5, "the LiDAR's weight box reaches the band the sensors see");

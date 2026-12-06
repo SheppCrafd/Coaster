@@ -91,7 +91,7 @@ _CELL = MAP_MERGE_M
 # For reference only: build_obs sorts by direction, not by where the scan starts.
 LIDAR_FWD_M = 0.0835
 SONAR_FWD_M = 0.0835
-SONAR_ARM_M = 0.0450
+SONAR_ARM_M = 0.0483
 
 # The room and the target are FIXED and known (the standard course, which does not change).
 # They MUST match COURSE_LEN_X, COURSE_WID_Y and GOAL_XY in src/robot/course.py, and the

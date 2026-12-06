@@ -74,7 +74,7 @@ LIDAR_BLIND_CENTER_DEG = 180.0
 # The robot and the simulation blank out that arc (no reading), exactly like the gantry slice.
 # hardware/params.rear_roof_shadow_half_deg() works these out; tests/test_rear_roof.py checks them.
 ROOF_BLIND_HALF_DEG_LIDAR = 41.0
-ROOF_BLIND_HALF_DEG_SONAR = 57.0
+ROOF_BLIND_HALF_DEG_SONAR = 56.4
 SONAR_BLIND_EFF_DEG = max(SONAR_BLIND_HALF_DEG, ROOF_BLIND_HALF_DEG_SONAR)   # what is blanked
 # LD19.sample takes the nearest return within +-LD19_WINDOW_DEG, so near the arc's edge it would
 # pick up the tub's back wall (6 to 8 cm away): the thrown-away arc is widened by that window.

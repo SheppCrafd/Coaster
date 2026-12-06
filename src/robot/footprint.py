@@ -73,7 +73,7 @@ CASTER = (0.113, 0.0, 0.028, 0.0)                 # (centre_x, centre_y, radius,
 # (params SONAR_SWEPT_R, the front rim of a sound transducer, with the board in us_extender), and the lowest point
 # of the head
 SONAR_AXIS_X = 0.0835
-SONAR_SWEPT_R = 0.050167
+SONAR_SWEPT_R = 0.053200
 SONAR_HEAD_Z0 = 0.0902
 
 
