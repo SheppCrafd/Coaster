@@ -135,6 +135,7 @@ _TRACK_WARMUP_STEPS = 80
 _TRACK_MAXLEN = 90
 _TRACK_SPAN_XY = 0.20
 _TRACK_STEP_XY = 0.05
+_TRACK_STEP_XY_SONAR = 0.10   # the ultrasonic's coarser steps (see TrackingLocalizer.refine)
 _TRACK_SPAN_DEG = 3.0
 _TRACK_STEP_DEG = 1.0
 _TRACK_GAIN = 0.5
@@ -540,10 +541,18 @@ class TrackingLocalizer(SpinLocalizer):
         OX = np.fromiter(self._ox, dtype=float)
         OY = np.fromiter(self._oy, dtype=float)
         OYAW = np.fromiter(self._oyaw, dtype=float)
+        step_xy = _TRACK_STEP_XY
+        if self._sonar:
+            # The ultrasonic's echo model is costly: with every reading and 5 cm steps one refine took
+            # 536 ms on the Pi 4, and the control loop waits for it, so the first run after the
+            # start-up fix (session 23 run 01, 2026-12-06) ran at 12.9 Hz instead of 50 and lost its
+            # way. Every third reading and 10 cm steps cut it about ten times. The sim runs this code.
+            A, R, OX, OY, OYAW = A[::3], R[::3], OX[::3], OY[::3], OYAW[::3]
+            step_xy = _TRACK_STEP_XY_SONAR
         Rshort = R < _SHORT_M
 
-        rx = np.arange(Tx - _TRACK_SPAN_XY, Tx + _TRACK_SPAN_XY + 1e-6, _TRACK_STEP_XY)
-        ry = np.arange(Ty - _TRACK_SPAN_XY, Ty + _TRACK_SPAN_XY + 1e-6, _TRACK_STEP_XY)
+        rx = np.arange(Tx - _TRACK_SPAN_XY, Tx + _TRACK_SPAN_XY + 1e-6, step_xy)
+        ry = np.arange(Ty - _TRACK_SPAN_XY, Ty + _TRACK_SPAN_XY + 1e-6, step_xy)
         rd = np.arange(Td - math.radians(_TRACK_SPAN_DEG),
                        Td + math.radians(_TRACK_SPAN_DEG) + 1e-6,
                        math.radians(_TRACK_STEP_DEG))
