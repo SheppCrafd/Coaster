@@ -23,6 +23,12 @@ def _clip(value: float, low: float, high: float) -> float:
     return max(low, min(high, value))
 
 
+# How long a wheel may turn against its command before the run is stopped. 1.5 s, not 0.75 s: pulling
+# out of a spin, the real left wheel took longer than 0.75 s to reverse (session 23 run 01,
+# 2026-12-06: target +0.112 m/s, still -0.031 m/s) and the run was ended with nothing wrong.
+REVERSE_FAULT_S = 1.5
+
+
 class MotorFeedbackDrive:
     """Drive-compatible wrapper with independent wheel-speed feedback."""
 
@@ -180,7 +186,7 @@ class MotorFeedbackDrive:
             if wrong_way:
                 if self._reverse_since[index] is None:
                     self._reverse_since[index] = now
-                elif now - self._reverse_since[index] >= 0.75:
+                elif now - self._reverse_since[index] >= REVERSE_FAULT_S:
                     return (
                         f"{side} wheel is moving opposite to its command: "
                         f"target={target:+.3f} m/s, measured={measured:+.3f} m/s"
