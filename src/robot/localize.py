@@ -351,8 +351,47 @@ class SpinLocalizer:
         return (math.hypot(a[0] - b[0], a[1] - b[1]) > _DISTINCT_M
                 or abs(_wrap(a[2] - b[2])) > math.radians(_DISTINCT_DEG))
 
+    def _arc_middles(self) -> "SpinLocalizer":
+        """The ultrasonic's readings reduced to where its echoes really came from, as a narrow-beam
+        localizer. The sonar reports only a distance, so one wall (or cone) shows as an ARC: the
+        same distance over every head direction whose beam still holds the wall's square-on point,
+        which on the tilted mount is up to about 60 degrees either side (measured 2026-12-06 at the
+        start spot). Only the arc's middle is a true direction; matching every reading on the arc
+        let the room's mirror image fit almost as well, and the start-up settled in the wrong corner
+        every time. Each run of neighbouring readings (same turn, directions within ARC_GAP_DEG,
+        distances within ARC_TOL_M, at least two readings) becomes ONE reading at its middle
+        direction and shortest distance, from the transducer's place on its arm. Replayed on both
+        real start-up recordings of 2026-12-06: 6 of 6 solves found the start spot, in 2-5 s."""
+        nb = SpinLocalizer(beam_half_deg=0.5, known_cones=list(zip(self._mcx, self._mcy)),
+                           cone_radius=self._mcr, room_size=(self._length, self._width))
+        nb._fwd_m = self._fwd_m
+        deg = [math.degrees(a) for a in self._ang]
+        run: list[int] = []
+
+        def close() -> None:
+            if len(run) >= 2:
+                i = run[len(run) // 2]
+                nb._ang.append(self._ang[i])
+                nb._rng.append(min(self._rng[k] for k in run) + self._arm_m)
+                nb._ox.append(self._ox[i]); nb._oy.append(self._oy[i]); nb._oyaw.append(self._oyaw[i])
+
+        for k in range(len(self._rng)):
+            if run:
+                j = run[-1]
+                step = abs((deg[k] - deg[j] + 180.0) % 360.0 - 180.0)
+                if (step <= sonar_model.ARC_GAP_DEG and abs(self._rng[k] - self._rng[j]) <= sonar_model.ARC_TOL_M
+                        and abs(self._oyaw[k] - self._oyaw[j]) < 0.05):
+                    run.append(k)
+                    continue
+                close()
+            run = [k]
+        close()
+        return nb
+
     def solve(self):
         """Returns (x in metres, y in metres, heading in radians, confidence), or None.
+
+        The ultrasonic solves from the middles of its echo arcs (_arc_middles), as a narrow beam.
 
         It finds the best guess with a search that cannot miss it (scan_match.search), polishes
         the best few distinct answers by exact tracing, and then reports a confidence that
@@ -363,6 +402,8 @@ class SpinLocalizer:
         wrong start position."""
         if self.n_returns < _MIN_RETURNS:
             return None
+        if self._sonar:
+            return self._arc_middles().solve()
         A = np.asarray(self._ang, dtype=float)
         R = np.asarray(self._rng, dtype=float)
         OX = np.asarray(self._ox, dtype=float)

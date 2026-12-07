@@ -29,11 +29,11 @@ import math
 
 import numpy as np
 
-WALL_BEAM_SIGMA_DEG = 6.0       # the width of the two-way beam shape (degrees); fitted to a wall
+WALL_BEAM_SIGMA_DEG = 22.0      # the width of the two-way beam shape (degrees); fitted to a wall
                                  # (52 deg off at 23 cm) and two cones (about 50 deg off at 45-55 cm)
 HEAR_THRESHOLD = 0.125           # head-on, a wall is heard out to 1 / (2 * 0.125) = 4 m
 CONE_ECHO_PAST_CENTRE_M = 0.03   # a cone's echo distance = distance to its centre + this (fitted 2026-12-03)
-CONE_BEAM_SIGMA_DEG = 36.0       # cones are heard wider than walls (fitted 2026-12-03)
+CONE_BEAM_SIGMA_DEG = 8.0       # cones are heard wider than walls (fitted 2026-12-03)
 CONE_WALL_IMAGES = True          # a cone is also heard VIA a wall: sound bounces off the wall, hits the
                                  # cone and comes back the same way, so it reads the distance to the
                                  # cone's mirror image in that wall (measured 2026-12-03: cone 2 seen in

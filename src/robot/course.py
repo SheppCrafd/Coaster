@@ -50,7 +50,7 @@ CONES_XY = [
     (1.600, 0.508), (1.956, 2.337),
 ]
 CONE_RADIUS_M = 0.0508      # radius at the base: the part the robot could hit (used to keep a safe gap when planning)
-CONE_HEIGHT_M = 0.2286
+CONE_HEIGHT_M = 0.3048     # 12 in: raised 2026-12-06 so the 15-degree-tilted ultrasonic beam hears them (was 9 in)
 
 def match_beam_half_deg(sensor: str) -> float:
     """How wide a beam, in degrees to each side, the position-finding step assumes for
