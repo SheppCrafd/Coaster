@@ -223,9 +223,11 @@ mapped course geometry, so held-out layouts are not a generalization benchmark. 
 
 ### Limits
 
-- All the results so far come from the simulation.
-- Several of the random ranges (gyro noise, motor response, ultrasonic beam width) come from datasheets or estimates, not
-  from measuring the real parts. They are measured on the built robot, and the ranges are narrowed to match.
+- The real-robot results (2026-12-03 for the LiDAR, 2026-12-06 for the ultrasonic) are in `data/runs.csv` on the Pi. The
+  cones were 9 in for the LiDAR runs; for the ultrasonic runs a rolled cardboard tube in each top made them 12 in, for the
+  tilted sonar beam. The LiDAR scans at about 10 cm, below the change.
+- Several of the random ranges (gyro noise, motor response) come from datasheets or estimates, not from measuring the real
+  parts (the ultrasonic beam widths are now measured). They are measured on the built robot, and the ranges are narrowed to match.
   `python -m src.robot.calibrate` covers the drive speed and trim, the wheel-sensor counts and directions, the gyro's
   direction, both sensors' zero angles, and the ultrasonic head's spin rate.
 - A few effects depend on the finished arena and can only be measured there: how strongly the paper walls return an
@@ -330,7 +332,18 @@ before the first sweep, while the robot is still. The simulation and the robot r
 cones and near the middle), and sorts every wrong answer into a search miss (the true pose scores higher but was not found) or a genuine
 ambiguity (the readings really do fit the wrong pose as well).
 
+**The ultrasonic solves from the middles of its echo arcs** (`SpinLocalizer._arc_middles`, since 2026-12-06). A range-only
+sensor with a wide beam hears a wall or a cone over a whole span of angles at almost the same distance, so on a map its readings
+draw an *arc of a circle* around the robot, not the line of a wall. Only the middle of each arc points at the thing that
+echoed. The start-up therefore groups each run of readings that are close in angle (12° or less apart) and in range (3 cm or
+less) into an arc, keeps one reading at its middle, and matches those with a narrow beam. The echo model's beam widths are
+measured on the real robot (wall 22°, cone 8°, `sonar_model.py`), not taken from the datasheet. On the real robot this turned
+the start-up from settling on the room's mirror image to finding the start spot.
+
 `TrackingLocalizer` runs the same scan match while driving, but only over a small area (±0.20 m and ±3°) around the current correction. It is
 refreshed every 14 steps, over the last 1.6 s of readings or so. That area is too small to reach the room's mirror image, so once the start-up has
-settled the direction, it stays settled. The same match quality feeds a speed limit (`speed_cap_from_conf`). While the match stays poor, it slows
+settled the direction, it stays settled. The control loop waits for each refresh, so its cost matters on the Pi 4: the ultrasonic's
+echo model on every reading took 536 ms, and the first real run after the start-up fix ran at 12.9 updates a second instead of 50 and got
+lost. The ultrasonic's refresh now uses every third reading and 10 cm steps (48 ms on the Pi; the LiDAR's takes about 225 ms). The
+simulation steps a virtual clock, so it cannot see a stall like this: the real run's `controller ran at __ Hz` line is the check. The same match quality feeds a speed limit (`speed_cap_from_conf`). While the match stays poor, it slows
 the robot, but never below 85% of its normal speed.

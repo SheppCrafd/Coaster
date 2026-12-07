@@ -60,6 +60,9 @@ There are 14 identical cones. You print them from `hardware/stl/cone.stl`, which
 - The slope matters. At the 101 mm height of the sensors, a cone is about 70 mm across, and the
   simulation treats the sensors as seeing exactly that.
 - Print all cones in one colour. The colours on the map are only labels.
+- **For the ultrasonic runs (since 2026-12-06), push a rolled cardboard tube into each cone's open top** so it
+  stands 12 in (305 mm) tall. The sonar is tilted down, and a 9 in cone was too short for its beam. The cone body
+  is unchanged below the tube, so the LiDAR (scanning at about 10 cm) sees the same cone either way.
 
 Put the middle of each cone's base on its mark, and draw around the base on the tape. If a cone is
 knocked, it then goes back to exactly the same place. The table gives X and Y for each cone, with
@@ -106,6 +109,10 @@ edge), the parts under it, both drive wheels, the caster, and, when the
 ultrasonic sensor is fitted, the circle that its spinning head sweeps out
 (`src/robot/footprint.py`). On the real robot, you decide whether it touched something by
 watching the video from above.
+
+If the robot stops itself (for example the stall check after it pushes against a wall), **wait about 10 s before
+pressing Ctrl-C.** The program can take a moment to close the live view, and the run's row is saved only after that.
+If a row is lost anyway, its numbers are in `runs/logs/coaster.log` and can be added by hand, with a note saying so.
 
 ### In the simulation
 
