@@ -30,6 +30,7 @@ STATIC = HERE / "range3d"
 REPO = HERE.parents[1]
 STL = REPO / "hardware" / "stl"
 BEAM_KEEP_S = {"lidar": 1.0, "ultrasonic": 2.0}   # how long a reading stays on screen (it fades out)
+DEMO_ROOM_M = 6.0                 # the demo view's floor grid: 6 x 6 m, the robot in the middle
 WALL_H_M = 0.30                   # the paper walls' height (change it to your paper's width)
 
 # Where the sensors sit on the robot (hardware/params.py), in metres from the middle of the driven axle
@@ -54,8 +55,9 @@ FILES = {   # the only paths served, so nothing else on the Pi can be read throu
 class RangeView:
     """Holds what the page shows. Feed it with beam() and pose(); it is safe to call from any thread."""
 
-    def __init__(self, sensor_name: str, max_range_cm: float | None = None, course_spec=None):
+    def __init__(self, sensor_name: str, max_range_cm: float | None = None, course_spec=None, demo: bool = False):
         self.sensor_name = sensor_name
+        self.demo = demo                  # the judges' view (src/robot/demo_view.py): no course, just the robot and what it sees
         self.max_range_cm = max_range_cm or (1200.0 if sensor_name == "lidar" else 400.0)
         self.course_spec = course_spec or course.STANDARD_COURSE
         self._lock = threading.Lock()
@@ -152,7 +154,8 @@ class RangeView:
         out = {
             "sensor": self.sensor_name,
             "max_range_m": self.max_range_cm / 100.0,
-            "room": [self.course_spec.length_m, self.course_spec.width_m],
+            "room": [DEMO_ROOM_M, DEMO_ROOM_M] if self.demo else [self.course_spec.length_m, self.course_spec.width_m],
+            "demo": self.demo,
             "wall_h": WALL_H_M,
             "cones": [list(c) for c in self.course_spec.cones_xy],
             "cone_radius": self.course_spec.cone_radius_m,

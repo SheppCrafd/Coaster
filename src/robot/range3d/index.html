@@ -144,6 +144,7 @@ function buildArena(s) {
   const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.Float32BufferAttribute(grid, 3));
   arena.add(new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: 0x1c2b33 })));
 
+  if (s.demo) { if (!built) loadRobot(s); built = true; setView(new URLSearchParams(location.search).get("view") || "orbit", s); return; }   // the judges' demo: floor and grid only, no course
   const paper = paperTexture();
   const walls = [[L / 2, 0, L, 0], [L / 2, W, L, Math.PI], [0, W / 2, W, -Math.PI / 2], [L, W / 2, W, Math.PI / 2]];
   for (const [x, y, len, rot] of walls) {

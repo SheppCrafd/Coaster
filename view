@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# The judges' demo: ./view --lidar  or  ./view --ultrasonic  (live 3D view, no course, no motors)
+cd "$(dirname "$(readlink -f "$0")")"
+PY=python3; [ -x .venv/bin/python ] && PY=.venv/bin/python
+exec "$PY" -m src.robot.demo_view "$@"
