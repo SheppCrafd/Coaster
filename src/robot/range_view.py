@@ -76,6 +76,9 @@ class RangeView:
         self.can_switch = False           # the sim lets the page switch sensors; the robot cannot
         self.requested = sensor_name
         self.command = None               # "new" or "replay", from the sim's buttons
+        self.drivable = False             # demo_view --drive: the page sends the held W/A/S/D keys
+        self.keys = ""                    # the keys held right now, e.g. "wa"
+        self.keys_at = 0.0                # when the page last sent them (time.monotonic)
 
     # ---- what the programs call ---- #
     def beam(self, bearing_deg: float, distance_cm: float, at=None) -> None:
@@ -156,6 +159,7 @@ class RangeView:
             "max_range_m": self.max_range_cm / 100.0,
             "room": [DEMO_ROOM_M, DEMO_ROOM_M] if self.demo else [self.course_spec.length_m, self.course_spec.width_m],
             "demo": self.demo,
+            "drive": self.drivable,
             "wall_h": WALL_H_M,
             "cones": [list(c) for c in self.course_spec.cones_xy],
             "cone_radius": self.course_spec.cone_radius_m,
@@ -203,6 +207,10 @@ class RangeView:
                 self.command = want
                 return "text/plain", b"ok"
             return None
+        if path == "/key" and self.drivable:
+            self.keys = "".join(c for c in query.removeprefix("k=") if c in "wasd")
+            self.keys_at = time.monotonic()
+            return "text/plain", b"ok"
         if path == "/state":
             return "application/json", json.dumps(self.state()).encode()
         if path in FILES:

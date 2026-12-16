@@ -511,6 +511,21 @@ addEventListener("keydown", (e) => {
   e.preventDefault();                                                     // space would otherwise scroll or press a focused button
 });
 
+// ---- remote control (./view --drive): hold W/A/S/D or the arrow keys ----------------------
+// The held keys go to the robot 10 times a second; if they stop arriving for 0.3 s, it stops.
+const DRIVE_KEYS = { w: "w", a: "a", s: "s", d: "d", arrowup: "w", arrowleft: "a", arrowdown: "s", arrowright: "d" };
+const held = new Set();
+addEventListener("keydown", (e) => {
+  const k = DRIVE_KEYS[e.key.toLowerCase()];
+  if (!k || !(last && last.drive)) return;
+  held.add(k); e.preventDefault();
+});
+addEventListener("keyup", (e) => { const k = DRIVE_KEYS[e.key.toLowerCase()]; if (k) held.delete(k); });
+addEventListener("blur", () => held.clear());                             // switching tabs lets go of every key
+setInterval(() => {
+  if (last && last.drive) fetch("/key?k=" + [...held].join(""), { cache: "no-store" }).catch(() => {});
+}, 100);
+
 // ---- the readout -----------------------------------------------------------------------
 const $ = (id) => document.getElementById(id);
 const sg = (v, d = 2) => (v < 0 ? "-" : " ") + Math.abs(v).toFixed(d);     // a sign column, so numbers do not jump
