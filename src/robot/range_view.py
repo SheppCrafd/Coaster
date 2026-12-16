@@ -16,6 +16,7 @@ Only the standard library is used here, so it runs on the Pi as it is.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import threading
 import time
@@ -79,6 +80,7 @@ class RangeView:
         self.drivable = False             # demo_view --drive: the page sends the held W/A/S/D keys
         self.keys = ""                    # the keys held right now, e.g. "wa"
         self.keys_at = 0.0                # when the page last sent them (time.monotonic)
+        self.drive_token = ""             # a random secret, in the printed link; /key needs it
 
     # ---- what the programs call ---- #
     def beam(self, bearing_deg: float, distance_cm: float, at=None) -> None:
@@ -208,7 +210,10 @@ class RangeView:
                 return "text/plain", b"ok"
             return None
         if path == "/key" and self.drivable:
-            self.keys = "".join(c for c in query.removeprefix("k=") if c in "wasd")
+            q = dict(part.partition("=")[::2] for part in query.split("&"))
+            if not self.drive_token or not hmac.compare_digest(q.get("t", ""), self.drive_token):
+                return None                       # only the page opened from the link the Pi printed can drive
+            self.keys = "".join(c for c in q.get("k", "") if c in "wasd")
             self.keys_at = time.monotonic()
             return "text/plain", b"ok"
         if path == "/state":

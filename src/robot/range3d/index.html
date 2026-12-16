@@ -523,7 +523,7 @@ addEventListener("keydown", (e) => {
 addEventListener("keyup", (e) => { const k = DRIVE_KEYS[e.key.toLowerCase()]; if (k) held.delete(k); });
 addEventListener("blur", () => held.clear());                             // switching tabs lets go of every key
 setInterval(() => {
-  if (last && last.drive) fetch("/key?k=" + [...held].join(""), { cache: "no-store" }).catch(() => {});
+  if (last && last.drive) fetch("/key?t=" + encodeURIComponent(new URLSearchParams(location.search).get("t") || "") + "&k=" + [...held].join(""), { cache: "no-store" }).catch(() => {});
 }, 100);
 
 // ---- the readout -----------------------------------------------------------------------

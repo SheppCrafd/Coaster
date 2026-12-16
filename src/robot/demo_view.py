@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import secrets
 import socket
 import threading
 import time
@@ -79,12 +80,14 @@ def main(argv=None) -> None:
 
     view = RangeView(args.sensor, demo=True)
     view.drivable = args.drive
+    view.drive_token = secrets.token_urlsafe(12) if args.drive else ""
     mid = DEMO_ROOM_M / 2
     x, y, yaw = mid, mid, 0.0                        # starts in the middle, facing +x
     view.pose(x, y, yaw)
     view.status(f"{args.sensor} · live · " + ("drive with W A S D" if args.drive else "standing still"))
     view.serve(args.port)
-    print(f"{args.sensor.upper()} VIEW: open http://{lan_address()}:{args.port}  (Ctrl+C to stop)")
+    link = f"http://{lan_address()}:{args.port}/3d" + (f"?t={view.drive_token}" if args.drive else "")
+    print(f"{args.sensor.upper()} VIEW: open {link}  (Ctrl+C to stop)")
     if args.drive:
         print("Click the page, then hold W/A/S/D (or the arrow keys) to drive. Kill switch in hand.")
 
