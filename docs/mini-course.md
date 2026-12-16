@@ -10,7 +10,7 @@ layout**. Do not combine mini-course and standard-course data in one result tabl
 ## Build it
 
 Use seven ordinary printed cones and one 3 ft target circle. Exact coordinates and the marked
-start are in [the procedure](procedure.md#mini-practice-course). Tape around every cone base and
+start are in [the procedure](procedure.md#the-course). Tape around every cone base and
 the target. Start at X = 0.686 m, Y = 1.651 m, facing +X for every mini-course run. Cones block
 a physical straight drive to the target, so the robot must plan a route.
 
